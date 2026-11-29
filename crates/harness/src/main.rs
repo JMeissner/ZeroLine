@@ -1,8 +1,10 @@
-use std::io::{BufWriter, Write};
-use std::path::{Path, PathBuf};
+mod hash;
+mod import_map;
+
+use std::path::PathBuf;
+use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use sim::{Setup, Sim};
 
 #[derive(Parser)]
 #[command(name = "harness", about = "ZeroLine headless tools")]
@@ -15,6 +17,9 @@ struct Cli {
 enum Command {
     /// Print the state hash at tick 0 and after every tick (one hex value per line).
     Hash {
+        /// Map JSON, for example content/maps/river-town.json.
+        #[arg(long)]
+        map: PathBuf,
         /// Setup JSON, for example content/debug/wander.json.
         #[arg(long)]
         setup: PathBuf,
@@ -23,27 +28,45 @@ enum Command {
         #[arg(long)]
         ticks: u32,
     },
+    /// Convert Tiled maps (.tmj) into content/maps/<name>.json.
+    ImportMap {
+        /// A .tmj file, or a directory: every .tmj directly inside it.
+        path: PathBuf,
+        /// Where to write the map (a single file only). Default: content/maps/<file stem>.json.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Don't write; fail if the file on disk differs from a fresh import.
+        #[arg(long)]
+        check: bool,
+    },
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> ExitCode {
     match Cli::parse().command {
-        Command::Hash { setup, seed, ticks } => print_hashes(&load_setup(&setup)?, seed, ticks),
+        Command::Hash {
+            map,
+            setup,
+            seed,
+            ticks,
+        } => {
+            let result = hash::load_json(&map)
+                .and_then(|map| Ok((map, hash::load_json(&setup)?)))
+                .map_err(Into::into)
+                .and_then(|(map, setup)| hash::print_hashes(&map, &setup, seed, ticks));
+            match result {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("{e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Command::ImportMap { path, out, check } => {
+            if import_map::run(&path, out.as_deref(), check) {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
     }
-}
-
-fn load_setup(path: &Path) -> Result<Setup, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
-}
-
-fn print_hashes(setup: &Setup, seed: u64, ticks: u32) -> Result<(), Box<dyn std::error::Error>> {
-    let mut out = BufWriter::new(std::io::stdout().lock());
-    let mut sim = Sim::new(setup, seed)?;
-    writeln!(out, "{:016x}", sim.state_hash())?;
-    for _ in 0..ticks {
-        sim.step();
-        writeln!(out, "{:016x}", sim.state_hash())?;
-    }
-    out.flush()?;
-    Ok(())
 }

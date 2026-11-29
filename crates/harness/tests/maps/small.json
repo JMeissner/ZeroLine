@@ -1,0 +1,100 @@
+{
+  "name": "Small",
+  "cellSize": 2.0,
+  "width": 16,
+  "height": 10,
+  "legend": [
+    {
+      "symbol": ".",
+      "terrain": "open"
+    },
+    {
+      "symbol": "=",
+      "terrain": "road"
+    },
+    {
+      "symbol": "T",
+      "terrain": "forest"
+    },
+    {
+      "symbol": "~",
+      "terrain": "water"
+    },
+    {
+      "symbol": "f",
+      "terrain": "ford"
+    },
+    {
+      "symbol": "^",
+      "terrain": "hill"
+    }
+  ],
+  "terrain": [
+    "TTT....~~.......",
+    "TT.....~~....^^.",
+    ".......~~...^^^.",
+    ".......~~.......",
+    "=======~~=======",
+    "=======~~=======",
+    ".......~~.......",
+    "..^....~~...TT..",
+    ".......ff...TTT.",
+    ".......~~......."
+  ],
+  "sectors": [
+    {
+      "key": "A",
+      "name": "West"
+    },
+    {
+      "key": "B",
+      "name": "East"
+    }
+  ],
+  "sectorGrid": [
+    "AAAAAAAABBBBBBBB",
+    "AAAAAAAABBBBBBBB",
+    "AAAAAAAABBBBBBBB",
+    "AAAAAAAABBBBBBBB",
+    "AAAAAAAABBBBBBBB",
+    "AAAAAAAABBBBBBBB",
+    "AAAAAAAABBBBBBBB",
+    "AAAAAAAABBBBBBBB",
+    "AAAAAAAABBBBBBBB",
+    "AAAAAAAABBBBBBBB"
+  ],
+  "destructibles": [
+    {
+      "kind": "bridge",
+      "name": "Bridge",
+      "area": {
+        "x": 6,
+        "y": 4,
+        "width": 4,
+        "height": 2
+      },
+      "hp": 300.0
+    },
+    {
+      "kind": "building",
+      "name": "House",
+      "area": {
+        "x": 2,
+        "y": 1,
+        "width": 2,
+        "height": 2
+      },
+      "hp": 200.0,
+      "capacity": 4
+    }
+  ],
+  "entries": [
+    {
+      "name": "East road",
+      "at": {
+        "x": 31.0,
+        "y": 9.0
+      }
+    }
+  ]
+}

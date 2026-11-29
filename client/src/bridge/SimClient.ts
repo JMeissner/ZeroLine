@@ -1,4 +1,4 @@
-import type { Setup, SimStatus, Speed } from './protocol';
+import type { MapDef, Setup, SimStatus, Speed } from './protocol';
 import type { Snapshot } from './snapshot';
 
 export type Unsubscribe = () => void;
@@ -11,7 +11,7 @@ export type SimEvent =
 
 /** The client's only way to talk to the simulation. */
 export interface SimClient {
-  start(setup: Setup, seed: bigint): void;
+  start(map: MapDef, setup: Setup, seed: bigint): void;
   setSpeed(speed: Speed): void;
   onMessage(listener: (event: SimEvent) => void): Unsubscribe;
   dispose(): void;

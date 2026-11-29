@@ -1,7 +1,7 @@
 import { _electron as electron, test } from '@playwright/test';
 import { expectGameScreen } from './expectGameScreen';
 
-test('3,000 agents run in Electron, and speed control works', async () => {
+test('River town and 3,000 agents run in Electron; speed and camera work', async () => {
   const app = await electron.launch({ args: ['desktop'] });
   try {
     const window = await app.firstWindow();

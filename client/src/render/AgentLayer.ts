@@ -1,6 +1,7 @@
 import { Graphics, Particle, ParticleContainer, type Renderer, type Texture } from 'pixi.js';
-import { type Side, sideOf, type Snapshot } from '../bridge/snapshot';
+import { type Side, sideOf } from '../bridge/snapshot';
 import { interpolate } from './interpolate';
+import type { Frame, Layer } from './Layer';
 
 /** Drawn size of one agent, in meters (world units). */
 const DOT_METERS = 0.9;
@@ -12,7 +13,7 @@ const SIDE_TINT: Record<Side, number> = { 0: 0x8cc4ff, 1: 0xff8466 };
 const NO_SIDE = 0xff;
 
 /** Every agent as one dot, drawn between its last two positions. */
-export class AgentLayer {
+export class AgentLayer implements Layer {
   readonly container: ParticleContainer;
   /** The container's particles, typed as `Particle` (the container only knows `IParticle`). */
   private readonly particles: Particle[] = [];
@@ -30,7 +31,8 @@ export class AgentLayer {
     return new AgentLayer(texture);
   }
 
-  update(snapshot: Snapshot, alpha: number): void {
+  update({ snapshot, alpha }: Frame): void {
+    if (!snapshot) return;
     this.resize(snapshot.agentCount);
     interpolate(snapshot, alpha, this.positions);
 

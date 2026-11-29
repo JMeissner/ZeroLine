@@ -3,10 +3,10 @@
 
 use crate::behavior::WanderTuning;
 use crate::core::clock::Tick;
-use crate::core::math::Bounds;
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
 use crate::forces::Agents;
+use crate::map::Map;
 use crate::movement::SeparationTuning;
 use crate::setup::Setup;
 
@@ -16,7 +16,7 @@ const RNG_STREAM: u64 = 0x5a45_524f; // "ZERO"
 pub struct World {
     pub clock: Tick,
     pub rng: Rng,
-    pub bounds: Bounds,
+    pub map: Map,
     pub wander: WanderTuning,
     pub separation: SeparationTuning,
     pub agents: Agents,
@@ -25,16 +25,17 @@ pub struct World {
 }
 
 impl World {
-    /// Empty stores for `setup`. Spawning happens in `Sim::new`.
-    pub fn new(setup: &Setup, seed: u64) -> World {
+    /// Empty stores on `map`. Spawning happens in `Sim::new`.
+    pub fn new(map: Map, setup: &Setup, seed: u64) -> World {
+        let spatial = SpatialHash::new(map.bounds(), setup.spatial_cell_size);
         World {
             clock: Tick::default(),
             rng: Rng::new(seed, RNG_STREAM),
-            bounds: setup.bounds,
+            map,
             wander: setup.wander,
             separation: setup.separation,
             agents: Agents::default(),
-            spatial: SpatialHash::new(setup.bounds, setup.spatial_cell_size),
+            spatial,
         }
     }
 }

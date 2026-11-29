@@ -1,7 +1,7 @@
 // Sim host: loads sim.wasm, runs the fixed-rate tick loop at the chosen speed, and posts
 // one snapshot per wake-up. The sim never learns the speed; it always steps 50 ms.
 import init, { SimHandle, snapshotLayout, ticksPerSecond } from '../generated/sim-wasm/sim_wasm';
-import type { FromWorker, Setup, Speed, ToWorker } from '../bridge/protocol';
+import type { FromWorker, MapDef, Setup, Speed, ToWorker } from '../bridge/protocol';
 import { TickSchedule } from './tickSchedule';
 
 /** Weight of the newest sample in the step-time average. */
@@ -27,9 +27,10 @@ function fail(error: unknown): void {
   post({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
 }
 
-async function start(setup: Setup, seed: bigint, speed: Speed): Promise<void> {
+async function start(map: MapDef, setup: Setup, seed: bigint, speed: Speed): Promise<void> {
   await init();
-  const sim = new SimHandle(setup, seed);
+  // Throws with the sim's problems, one per line, if it rejects the map or the setup.
+  const sim = new SimHandle(map, setup, seed);
   const schedule = new TickSchedule(performance.now(), ticksPerSecond(), speed);
   host = { kind: 'running', sim, schedule, timer: setTimeout(wake, schedule.tickMs), stepMs: 0 };
   post({ kind: 'ready', status: sim.status(), layout: snapshotLayout(), speed });
@@ -80,7 +81,7 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
   switch (message.kind) {
     case 'init':
       if (host.kind !== 'idle') return;
-      start(message.setup, message.seed, host.speed).catch(fail);
+      start(message.map, message.setup, message.seed, host.speed).catch(fail);
       break;
     case 'setSpeed':
       setSpeed(message.speed);

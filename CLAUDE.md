@@ -64,6 +64,8 @@ npm test                   Vitest (client)
 cargo test                 Rust unit, invariant and scenario tests
 npm run test:determinism   native vs. WASM state-hash comparison
 npm run test:e2e           Playwright smoke test
+npm run import:maps        maps-src/*.tmj → content/maps/*.json (harness import-map)
+npm run check:maps         fail if content/maps is out of date with maps-src
 npm run check              all of the above (run before calling work done)
 cargo bench                tick performance (budget: ≤ 12 ms per tick in WASM at 3,000 agents)
 ```

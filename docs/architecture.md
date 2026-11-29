@@ -214,7 +214,8 @@ Each module exposes **data types** and **system functions** through its module f
 ### 4.2 Stores and identity
 
 - **Agents (thousands):** a dense store behind a small API (`spawn`, `get`, `iter`, `iter_mut`, `remove`). It holds compact `Agent` structs keyed by a `slotmap`, which is contiguous memory and plenty fast for 10,000 agents. Systems only use the API, so the inside of `Agents` can change (for example to structure-of-arrays) without touching any system.
-- **Everything else (tens to hundreds):** squads, structures, sectors, effects, abilities in flight are plain structs in `slotmap`s.
+- **Everything else (tens to hundreds):** squads, structures, effects, abilities in flight are plain structs in `slotmap`s.
+- **Static stores:** sectors and destructibles are created at load and never removed, so they are plain `Vec`s addressed by index newtypes (`SectorId(u16)`, `DestructibleId(u16)`). Generational keys only protect against reuse after removal.
 - **IDs are typed** (`SquadId`, not `u32`) and generational, so a dead squad's ID can never accidentally point at a new squad.
 - **Agents store `prev_pos` and `pos`.** The snapshot sends both, so the client interpolates without matching IDs between frames.
 
@@ -341,8 +342,8 @@ struct ProbeAndExploit { /* … */ }
 
 ### 4.8 Map, vision and movement
 
-- **One grid is the backbone.** The terrain is a `Grid<Cell>` (roughly 2 m per cell). Movement cost, line-of-sight blocking and cover are derived per cell. Buildings and bridges are entities that *override* cells, so blowing a bridge updates the cells and emits `MapChanged`.
-- **Sectors** are a graph authored with the map. They drive territory, rally points, and the AI's reasoning.
+- **One grid is the backbone.** The base terrain is a `Grid<Terrain>` (roughly 2 m per cell). Buildings and bridges are destructibles that *override* cells: the ground grid (`Ground = Terrain | Bridge | Building | Rubble`) is derived from the terrain and the destructibles' state, so blowing a bridge rebuilds the affected cells and emits `MapChanged`. Movement cost, line-of-sight blocking and cover are derived from `Ground`, not stored.
+- **Sectors** are authored with the map and stored as a grid of sector IDs. Their adjacency is derived from that grid at load (cells touching along an edge). They drive territory, rally points, and the AI's reasoning.
 - **Vision:** line of sight is checked on the grid with a cell-walking ray. The fog grid for each side is refreshed at a lower rate (for example 5 Hz) to save time.
 - **Flow fields** are cached per *(goal, movement class)* and rebuilt only when `MapChanged` touches them. Steering and separation use the spatial hash.
 
@@ -352,13 +353,13 @@ Maps are drawn in **Tiled** and converted by `harness import-map <file.tmj>` int
 
 | Tiled layer | Type | Becomes |
 |---|---|---|
-| `terrain` | tile layer | terrain grid (open, road, forest, water, ford, hill, building footprint) |
-| `sectors` | object layer, polygons | sector graph (adjacency computed by the importer) |
-| `destructibles` | object layer | bridges and garrisonable buildings, with properties (HP, capacity) |
-| `spawns` | object layer | enemy attack axes, entry points and rally points |
-| `objectives` | object layer | objective markers (hold zones, demolition targets) |
+| `terrain` | tile layer (CSV) | terrain grid: open, road, forest, water, ford, hill |
+| `sectors` | object layer, polygons and rectangles | sector grid, rasterized by the importer (cell center inside); adjacency is derived by the simulation at load |
+| `destructibles` | object layer, grid-snapped rectangles | bridges and garrisonable buildings, with properties (`hp`, `capacity`). Their rectangle is their only shape; the terrain under them is what's left when they're destroyed |
+| `spawns` | object layer, points | the attackers' entry points (rally points join in M7) |
+| `objectives` | object layer | objective markers (hold zones, demolition targets), from M10 |
 
-The importer validates what it can: every sector is reachable, every bridge spans water, and every spawn lies inside a sector. It reports problems with the Tiled object's name.
+The importer does the geometry, so the simulation only ever sees grids. `MapDef` stores grids as rows of one-character symbols with the legend in the file, so a map stays readable and diffable. **All semantic validation lives in `sim::map::validate`** (sizes, legend, sector contiguity, destructible placement, a bridge spans water and reaches land at both ends, entries on walkable ground, every sector reachable on foot). `Sim::new` runs it on every map it gets, and the importer runs the same function and adds only the checks about Tiled itself (layer names, tile properties, shapes, snapping). The importer reports every problem in one run, located by layer, object name, object ID and tile, and writes nothing if there is any. See `maps-src/README.md`.
 
 ### 4.10 Determinism rules
 

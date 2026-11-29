@@ -47,10 +47,12 @@ Build the core building blocks (IDs, math, rng, clock, events, grid, spatial has
 ### M2: Map import and terrain
 Build the Tiled importer (`harness import-map`) with validation, `MapDef`, the terrain grid, the sector graph, destructibles, the terrain layer, and the camera (pan/zoom). Make a blockout of *River town*.
 **Done when:** River town is drawn in Tiled, imported, and rendered. A deliberately broken map gives readable importer errors.
+**Plan:** [plans/m2-map-terrain.md](plans/m2-map-terrain.md)
 
 ### M3: Content and movement
 Load and validate content (unit definitions first). Add squads, movement classes, cached flow fields, steering and separation, and a debug "move squad" command. Blowing a bridge (debug command) updates the map and rebuilds the affected flow fields.
 **Done when:** squads of different movement classes path across River town through bridges and the ford, and they reroute after a bridge is blown.
+**Plan:** [plans/m3-content-movement.md](plans/m3-content-movement.md)
 
 ### M4: Vision and combat
 Add line of sight on the grid, fog per side, target selection, fire resolution, suppression, hits and deaths. Render tracers, impacts and the fog layer.

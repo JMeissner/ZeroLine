@@ -1,0 +1,82 @@
+// The battlefield camera: pure math. View state, never game state; it produces no Command.
+//
+// `center` is in meters, `zoom` in screen px per meter. The smallest zoom shows the whole
+// map; along an axis where the map is larger than the view it always covers the view, and
+// along an axis where it's smaller it's centered.
+
+export type Point = { x: number; y: number };
+export type Size = { width: number; height: number };
+export type Camera = { center: Point; zoom: number };
+
+/** The closest zoom: a 2 m cell is 24 px, a soldier's dot about 11 px. */
+export const MAX_ZOOM = 12;
+
+/** The zoom at which the whole map just fits the viewport. */
+export function fitZoom(viewport: Size, bounds: Size): number {
+  return Math.max(1e-6, Math.min(viewport.width / bounds.width, viewport.height / bounds.height));
+}
+
+export function zoomLimits(viewport: Size, bounds: Size): { min: number; max: number } {
+  const min = fitZoom(viewport, bounds);
+  return { min, max: Math.max(MAX_ZOOM, min) };
+}
+
+/** The whole map, centered. */
+export function fit(viewport: Size, bounds: Size): Camera {
+  return { center: { x: bounds.width / 2, y: bounds.height / 2 }, zoom: fitZoom(viewport, bounds) };
+}
+
+/** The camera with its zoom inside the limits and the map covering (or centered in) the view. */
+export function clamp(camera: Camera, viewport: Size, bounds: Size): Camera {
+  const { min, max } = zoomLimits(viewport, bounds);
+  const zoom = Math.min(max, Math.max(min, camera.zoom));
+  const axis = (center: number, view: number, extent: number) => {
+    const half = view / (2 * zoom);
+    return 2 * half >= extent ? extent / 2 : Math.min(extent - half, Math.max(half, center));
+  };
+  return {
+    zoom,
+    center: {
+      x: axis(camera.center.x, viewport.width, bounds.width),
+      y: axis(camera.center.y, viewport.height, bounds.height),
+    },
+  };
+}
+
+export function worldToScreen(camera: Camera, p: Point, viewport: Size): Point {
+  return {
+    x: (p.x - camera.center.x) * camera.zoom + viewport.width / 2,
+    y: (p.y - camera.center.y) * camera.zoom + viewport.height / 2,
+  };
+}
+
+export function screenToWorld(camera: Camera, p: Point, viewport: Size): Point {
+  return {
+    x: (p.x - viewport.width / 2) / camera.zoom + camera.center.x,
+    y: (p.y - viewport.height / 2) / camera.zoom + camera.center.y,
+  };
+}
+
+/** Zooms by `factor`, keeping the world point under `screen` where it is (unless clamping
+ * has to move the view, at the map's edges). */
+export function zoomAt(camera: Camera, screen: Point, factor: number, viewport: Size, bounds: Size): Camera {
+  const anchor = screenToWorld(camera, screen, viewport);
+  const { min, max } = zoomLimits(viewport, bounds);
+  const zoom = Math.min(max, Math.max(min, camera.zoom * factor));
+  const center = {
+    x: anchor.x - (screen.x - viewport.width / 2) / zoom,
+    y: anchor.y - (screen.y - viewport.height / 2) / zoom,
+  };
+  return clamp({ center, zoom }, viewport, bounds);
+}
+
+/** Moves the view as if the map were dragged by `delta` screen px. */
+export function panBy(camera: Camera, delta: Point, viewport: Size, bounds: Size): Camera {
+  const center = { x: camera.center.x - delta.x / camera.zoom, y: camera.center.y - delta.y / camera.zoom };
+  return clamp({ center, zoom: camera.zoom }, viewport, bounds);
+}
+
+/** The zoom relative to the fitted view: 1 when the whole map just fits. */
+export function relativeZoom(camera: Camera, viewport: Size, bounds: Size): number {
+  return camera.zoom / fitZoom(viewport, bounds);
+}

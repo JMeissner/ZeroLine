@@ -38,6 +38,23 @@ impl<T: Clone> Grid<T> {
         }
     }
 
+    /// A grid from its cells, row by row. Panics unless there are `width × height` of them.
+    pub fn from_cells(width: u32, height: u32, cell_size: Scalar, cells: Vec<T>) -> Grid<T> {
+        assert!(width > 0 && height > 0, "grid must have at least one cell");
+        assert!(cell_size > 0.0, "cell size must be positive");
+        assert_eq!(
+            cells.len(),
+            width as usize * height as usize,
+            "cell count must be width × height"
+        );
+        Grid {
+            width,
+            height,
+            cell_size,
+            cells,
+        }
+    }
+
     /// The smallest grid of `cell_size` cells that covers `bounds`.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     pub fn covering(bounds: Bounds, cell_size: Scalar, fill: T) -> Grid<T> {
@@ -112,6 +129,47 @@ impl<T> Grid<T> {
         }
     }
 
+    /// The cell at row-major `index` (the inverse of `index`).
+    #[allow(clippy::cast_possible_truncation)] // grids have far fewer than u32::MAX cells
+    pub fn cell_at(&self, index: usize) -> Cell {
+        let w = self.width as usize;
+        Cell {
+            x: (index % w) as u32,
+            y: (index / w) as u32,
+        }
+    }
+
+    /// The four edge-adjacent cells of `cell` that lie inside the grid (west, east, north, south).
+    pub fn neighbours4(&self, cell: Cell) -> impl Iterator<Item = Cell> + use<T> {
+        let (w, h) = (self.width, self.height);
+        let west = (cell.x > 0).then(|| Cell {
+            x: cell.x - 1,
+            ..cell
+        });
+        let east = (cell.x + 1 < w).then(|| Cell {
+            x: cell.x + 1,
+            ..cell
+        });
+        let north = (cell.y > 0).then(|| Cell {
+            y: cell.y - 1,
+            ..cell
+        });
+        let south = (cell.y + 1 < h).then(|| Cell {
+            y: cell.y + 1,
+            ..cell
+        });
+        [west, east, north, south].into_iter().flatten()
+    }
+
+    /// The bounds this grid covers, in meters.
+    #[allow(clippy::cast_precision_loss)] // map sizes are at most a few thousand cells
+    pub fn bounds(&self) -> Bounds {
+        Bounds {
+            width: self.width as Scalar * self.cell_size,
+            height: self.height as Scalar * self.cell_size,
+        }
+    }
+
     /// All cells, row by row.
     pub fn as_slice(&self) -> &[T] {
         &self.cells
@@ -175,6 +233,34 @@ mod tests {
         let r = g.cells_around(vec2(5.0, 5.0), 1.5);
         assert_eq!(r.min, Cell { x: 1, y: 1 });
         assert_eq!(r.max, Cell { x: 3, y: 3 });
+    }
+
+    #[test]
+    fn cell_at_inverts_index() {
+        let g = Grid::new(4, 3, 1.0, ());
+        for i in 0..g.len() {
+            assert_eq!(g.index(g.cell_at(i)), i);
+        }
+    }
+
+    #[test]
+    fn neighbours4_stay_inside() {
+        let g = Grid::new(3, 2, 1.0, ());
+        let corner: Vec<Cell> = g.neighbours4(Cell { x: 0, y: 0 }).collect();
+        assert_eq!(corner, [Cell { x: 1, y: 0 }, Cell { x: 0, y: 1 }]);
+        assert_eq!(g.neighbours4(Cell { x: 1, y: 1 }).count(), 3);
+    }
+
+    #[test]
+    fn bounds_are_size_times_cell_size() {
+        let g = Grid::new(5, 3, 2.0, ());
+        assert_eq!(
+            g.bounds(),
+            Bounds {
+                width: 10.0,
+                height: 6.0
+            }
+        );
     }
 
     #[test]

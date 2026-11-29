@@ -6,7 +6,7 @@
 
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Declared for TypeScript too (`type Scalar = number`), since shared types use it.
 #[cfg_attr(feature = "ts", tsify::declare)]
@@ -50,7 +50,9 @@ pub fn angle_diff(from: Scalar, to: Scalar) -> Scalar {
 }
 
 /// A 2D vector in world space (meters).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct Vec2 {
     pub x: Scalar,
     pub y: Scalar,

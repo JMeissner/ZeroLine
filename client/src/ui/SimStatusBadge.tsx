@@ -4,6 +4,7 @@ import { type SimView, useViewModel } from '../state/store';
 export function SimStatusBadge() {
   const sim = useViewModel((vm) => vm.sim);
   const fps = useViewModel((vm) => vm.fps);
+  const zoom = useViewModel((vm) => vm.zoom);
 
   return (
     <div
@@ -11,22 +12,25 @@ export function SimStatusBadge() {
       data-testid="sim-status"
       data-state={sim.kind}
       data-tick={sim.kind === 'running' ? sim.tick : undefined}
+      data-zoom={zoom.toFixed(2)}
     >
-      {label(sim, fps)}
+      {label(sim, fps, zoom)}
     </div>
   );
 }
 
-function label(sim: SimView, fps: number): string {
+function label(sim: SimView, fps: number, zoom: number): string {
   switch (sim.kind) {
     case 'loading':
       return 'sim.wasm · loading…';
     case 'running':
       return [
+        sim.mapName,
         `tick ${sim.tick}`,
         `${sim.agentCount} agents`,
         `${Math.round(fps)} fps`,
         `step ${sim.stepMs.toFixed(2)} ms`,
+        `zoom ${zoom.toFixed(1)}x`,
       ].join(' · ');
     case 'failed':
       return `sim.wasm · failed: ${sim.message}`;

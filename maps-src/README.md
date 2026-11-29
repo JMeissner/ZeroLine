@@ -1,0 +1,49 @@
+# Maps
+
+Maps are drawn in [Tiled](https://www.mapeditor.org/) (1.10 or later; made with 1.12.2) and converted into `content/maps/<name>.json` by the importer:
+
+```
+npm run import:maps     # every .tmj in this folder → content/maps/<file name>.json
+npm run check:maps      # fails if content/maps is out of date (part of npm run check)
+```
+
+The game only reads `content/maps/*.json`. Commit the `.tmj` and the imported `.json` together.
+
+## Map settings
+
+- **Map → Map Properties:** orientation *Orthogonal*, not *Infinite*, tile size **8 × 8 px**, **Tile Layer Format: CSV**.
+- **Custom properties on the map:** `name` (string, shown in the game) and `cellSize` (float, meters per tile; River town uses 2).
+- **Tileset:** `terrain.tsj`, the external JSON tileset in this folder. Don't embed it, and don't use a `.tsx`.
+- **Save as `.tmj`** (JSON), not `.tmx`.
+- **View → Snapping → Snap to Grid** while drawing destructibles.
+
+## Layers
+
+Exactly these four, with these names. Any other layer is an error.
+
+| Layer | Kind | What goes in it |
+|---|---|---|
+| `terrain` | tile layer | One terrain tile per cell, placed as is (not flipped or rotated). No empty cells. |
+| `sectors` | object layer | Polygons or rectangles, each with a unique name and no class. Together they cover every cell exactly once (a cell belongs to the shape its center lies in). At most 62. |
+| `destructibles` | object layer | Unrotated rectangles snapped to the grid. Class `bridge` with property `hp` (float), or class `building` with `hp` (float) and `capacity` (int). Unique names. |
+| `spawns` | object layer | Points of class `entry`: where attackers enter. Unique names. |
+
+The terrain tiles (`terrain.png`, one 8 × 8 px tile each): open, road, forest, water, ford, hill. Each tile's `terrain` property names its kind.
+
+Buildings and bridges are only rectangles in `destructibles`. Paint the terrain under them as what's left when they're destroyed: water under a bridge, ground under a building.
+
+## What gets checked
+
+The importer reports every problem in one run, by layer, object name, object ID and tile (the coordinates Tiled's status bar shows), and writes nothing if there is any. Besides the settings above, the map itself must make sense:
+
+- each sector is one connected piece;
+- a bridge has water under it, is longer than it is wide, and reaches walkable land at both short ends;
+- no building stands on water or a ford; destructibles don't overlap;
+- entries are inside the map, on walkable ground;
+- every sector can be reached on foot from an entry, with all bridges intact.
+
+These checks are `sim::map::validate`, the same function the game runs on every map it loads.
+
+## River town
+
+`river-town.tmj`: 320 × 200 tiles (640 × 400 m). Attackers come from the east; the defender holds the west bank. Three bridges (North, Town, Mill), a ford south of Mill bridge, eight sectors. A blockout for testing the pipeline and movement; the layout is tuned in M7 and M11.

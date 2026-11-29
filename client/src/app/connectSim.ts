@@ -1,17 +1,32 @@
+import type { MapDef } from '../bridge/protocol';
 import type { SimClient, SimEvent, Unsubscribe } from '../bridge/SimClient';
 import type { Snapshot } from '../bridge/snapshot';
 import type { SimView } from '../state/store';
 
-/** Where snapshots go to be drawn (the renderer, or a fake in tests). */
-export type SnapshotSink = { setSnapshot(snapshot: Snapshot, tickMs: number): void };
+/** Where the map and snapshots go to be drawn (the renderer, or a fake in tests). */
+export type Battlefield = {
+  showMap(map: MapDef): void;
+  setSnapshot(snapshot: Snapshot, tickMs: number): void;
+};
 
-/** Feeds simulation events into the battlefield and the view-model store. */
-export function connectSim(client: SimClient, setSim: (sim: SimView) => void, battlefield: SnapshotSink): Unsubscribe {
+/**
+ * Feeds simulation events into the battlefield and the view-model store. The map is drawn
+ * on `ready`, once the sim has accepted it, so a rejected map is never drawn.
+ */
+export function connectSim(
+  client: SimClient,
+  map: MapDef,
+  setSim: (sim: SimView) => void,
+  battlefield: Battlefield,
+): Unsubscribe {
+  const mapName = map.name;
   return client.onMessage((event: SimEvent) => {
     switch (event.kind) {
       case 'ready':
+        battlefield.showMap(map);
         setSim({
           kind: 'running',
+          mapName,
           tick: event.status.tick,
           agentCount: event.status.agentCount,
           speed: event.speed,
@@ -22,6 +37,7 @@ export function connectSim(client: SimClient, setSim: (sim: SimView) => void, ba
         battlefield.setSnapshot(event.snapshot, event.tickMs);
         setSim({
           kind: 'running',
+          mapName,
           tick: event.snapshot.tick,
           agentCount: event.snapshot.agentCount,
           speed: event.speed,

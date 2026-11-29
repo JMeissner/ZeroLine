@@ -2,7 +2,7 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import wanderSetup from '../../../content/debug/wander.json';
-import type { Setup } from '../bridge/protocol';
+import type { MapDef, Setup } from '../bridge/protocol';
 import { WorkerSimClient } from '../bridge/WorkerSimClient';
 import { Renderer } from '../render/Renderer';
 import { useViewModel } from '../state/store';
@@ -21,12 +21,20 @@ export async function start(): Promise<void> {
   const sim = new WorkerSimClient();
   createRoot(ui).render(createElement(App, { onSpeed: (speed) => sim.setSpeed(speed) }));
 
-  const renderer = await Renderer.mount(battlefield, SETUP.bounds);
-  const { setSim, setFps } = useViewModel.getState();
-  connectSim(sim, setSim, renderer);
-  sim.start(SETUP, SEED);
+  const { setSim, setFps, setZoom } = useViewModel.getState();
+  const [map, renderer] = await Promise.all([loadMap(), Renderer.mount(battlefield, { onZoom: setZoom })]);
+  connectSim(sim, map, setSim, renderer);
+  sim.start(map, SETUP, SEED);
 
   setInterval(() => setFps(renderer.fps()), FPS_SAMPLE_MS);
+}
+
+/** River town, in its own chunk (it's about 130 KB). A cast, not a check: TS widens JSON
+ * strings, so `"water"` can't be matched against the `Terrain` union at compile time. The
+ * sim validates every map it gets. */
+async function loadMap(): Promise<MapDef> {
+  const { default: map } = await import('../../../content/maps/river-town.json');
+  return map as MapDef;
 }
 
 function requireElement(id: string): HTMLElement {

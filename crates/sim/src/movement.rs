@@ -71,7 +71,7 @@ mod tests {
     use super::*;
     use crate::core::math::vec2;
     use crate::forces::{Agent, Side};
-    use crate::testing::{TestWorld, at};
+    use crate::testing::{TestMap, TestWorld, at};
     use proptest::prelude::*;
 
     const NO_SEPARATION: SeparationTuning = SeparationTuning {
@@ -87,7 +87,7 @@ mod tests {
         for (_, a) in w.agents.iter_mut() {
             a.desired = vec2(2.0, -1.0);
         }
-        move_agents(&mut w.agents, &w.spatial, &w.bounds, &NO_SEPARATION);
+        move_agents(&mut w.agents, &w.spatial, &w.map.bounds(), &NO_SEPARATION);
         let a = w.agents.iter().next().unwrap().1;
         assert_eq!(a.prev_pos, at(10.0, 10.0));
         assert!((a.pos - at(10.1, 9.95)).length() < 1e-5);
@@ -105,7 +105,7 @@ mod tests {
             .agent(Side::Attacker, at(30.0, 30.0))
             .agent(Side::Attacker, at(30.0, 30.0))
             .build();
-        move_agents(&mut w.agents, &w.spatial, &w.bounds, &tuning);
+        move_agents(&mut w.agents, &w.spatial, &w.map.bounds(), &tuning);
 
         let pos: Vec<Vec2> = w.agents.iter().map(|(_, a)| a.pos).collect();
         assert!(pos[1].x - pos[0].x > 0.5, "{pos:?}");
@@ -123,7 +123,7 @@ mod tests {
         }
         for _ in 0..3 {
             let before: Vec<Vec2> = w.agents.iter().map(|(_, a)| a.pos).collect();
-            move_agents(&mut w.agents, &w.spatial, &w.bounds, &NO_SEPARATION);
+            move_agents(&mut w.agents, &w.spatial, &w.map.bounds(), &NO_SEPARATION);
             let prev: Vec<Vec2> = w.agents.iter().map(|(_, a)| a.prev_pos).collect();
             assert_eq!(before, prev);
         }
@@ -135,7 +135,7 @@ mod tests {
             starts in prop::collection::vec((0.0f32..20.0, 0.0f32..20.0, -20.0f32..20.0, -20.0f32..20.0), 1..40),
         ) {
             let tuning = SeparationTuning { radius: 1.5, strength: 3.0 };
-            let mut w = TestWorld::new().bounds(20.0, 20.0).build();
+            let mut w = TestWorld::new().map(TestMap::open(10, 10)).build();
             for &(x, y, vx, vy) in &starts {
                 let mut agent = Agent::new(Side::Defender, at(x, y), 0.0);
                 agent.desired = vec2(vx, vy);
@@ -143,8 +143,8 @@ mod tests {
             }
             for _ in 0..200 {
                 w.spatial.rebuild(w.agents.positions());
-                move_agents(&mut w.agents, &w.spatial, &w.bounds, &tuning);
-                prop_assert!(w.agents.iter().all(|(_, a)| w.bounds.contains(a.pos)));
+                move_agents(&mut w.agents, &w.spatial, &w.map.bounds(), &tuning);
+                prop_assert!(w.agents.iter().all(|(_, a)| w.map.bounds().contains(a.pos)));
             }
         }
     }

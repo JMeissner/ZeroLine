@@ -23,7 +23,9 @@
     "test:rust": "cargo test --workspace",
     "test:determinism": "node scripts/determinism.mjs",
     "test:e2e": "playwright test",
-    "check": "npm run build && npm run lint && npm run test:rust && npm test && npm run test:determinism && npm run test:e2e"
+    "import:maps": "cargo run -q -p harness --release -- import-map maps-src",
+    "check:maps": "cargo run -q -p harness --release -- import-map maps-src --check",
+    "check": "npm run build && npm run check:maps && npm run lint && npm run test:rust && npm test && npm run test:determinism && npm run test:e2e"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

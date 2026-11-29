@@ -1,4 +1,4 @@
-import type { FromWorker, Setup, SnapshotLayout, Speed, ToWorker } from './protocol';
+import type { FromWorker, MapDef, Setup, SnapshotLayout, Speed, ToWorker } from './protocol';
 import { Listeners, type SimClient, type SimEvent, type Unsubscribe } from './SimClient';
 import { decodeSnapshot } from './snapshot';
 
@@ -13,8 +13,8 @@ export class WorkerSimClient implements SimClient {
     this.worker.onerror = (event) => this.listeners.emit({ kind: 'error', message: event.message || 'worker failed' });
   }
 
-  start(setup: Setup, seed: bigint): void {
-    this.post({ kind: 'init', setup, seed });
+  start(map: MapDef, setup: Setup, seed: bigint): void {
+    this.post({ kind: 'init', map, setup, seed });
   }
 
   setSpeed(speed: Speed): void {

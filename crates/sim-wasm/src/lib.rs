@@ -1,7 +1,7 @@
 //! The WASM boundary. Conversions only; no logic.
 
 use serde::Serialize;
-use sim::{Setup, Sim, SnapshotLayout};
+use sim::{MapDef, Setup, Sim, SnapshotLayout};
 use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
 
@@ -20,11 +20,13 @@ pub struct SimHandle(Sim);
 
 #[wasm_bindgen]
 impl SimHandle {
-    /// Fails with the setup error's message (for example `setup.bounds.width: …`).
+    /// Fails with the setup error's message: one map problem per line, or a setup field
+    /// (for example `setup.wander.speed: …`).
     #[wasm_bindgen(constructor)]
-    pub fn new(setup: &Ts<Setup>, seed: u64) -> Result<SimHandle, JsError> {
+    pub fn new(map: &Ts<MapDef>, setup: &Ts<Setup>, seed: u64) -> Result<SimHandle, JsError> {
+        let map = map.to_rust()?;
         let setup = setup.to_rust()?;
-        Ok(SimHandle(Sim::new(&setup, seed)?))
+        Ok(SimHandle(Sim::new(&map, &setup, seed)?))
     }
 
     pub fn step(&mut self) {

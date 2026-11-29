@@ -1,13 +1,24 @@
 // Messages between the main thread and the sim worker.
-import type { Bounds, Setup, SimStatus, SnapshotLayout } from '../generated/sim-wasm/sim_wasm';
+import type {
+  CellArea,
+  DestructibleDef,
+  EntryDef,
+  LegendEntry,
+  MapDef,
+  SectorDef,
+  Setup,
+  SimStatus,
+  SnapshotLayout,
+  Terrain,
+} from '../generated/sim-wasm/sim_wasm';
 
-export type { Bounds, Setup, SimStatus, SnapshotLayout };
+export type { CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, SectorDef, Setup, SimStatus, SnapshotLayout, Terrain };
 
 /** Speed multipliers the worker runs at. No pause: the slice uses speed controls only. */
 export const SPEEDS = [0.5, 1, 2, 4] as const;
 export type Speed = (typeof SPEEDS)[number];
 
-export type ToWorker = { kind: 'init'; setup: Setup; seed: bigint } | { kind: 'setSpeed'; speed: Speed };
+export type ToWorker = { kind: 'init'; map: MapDef; setup: Setup; seed: bigint } | { kind: 'setSpeed'; speed: Speed };
 
 export type FromWorker =
   | { kind: 'ready'; status: SimStatus; layout: SnapshotLayout; speed: Speed }

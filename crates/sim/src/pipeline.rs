@@ -5,8 +5,9 @@ use crate::world::World;
 use crate::{behavior, movement};
 
 pub fn step(w: &mut World) {
-    behavior::wander(&mut w.agents, &w.bounds, &w.wander, &mut w.rng);
-    movement::move_agents(&mut w.agents, &w.spatial, &w.bounds, &w.separation);
+    let bounds = w.map.bounds();
+    behavior::wander(&mut w.agents, &bounds, &w.wander, &mut w.rng);
+    movement::move_agents(&mut w.agents, &w.spatial, &bounds, &w.separation);
 
     w.spatial.rebuild(w.agents.positions());
     w.clock = w.clock.next();

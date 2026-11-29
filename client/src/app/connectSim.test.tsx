@@ -1,17 +1,24 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeSimClient } from '../bridge/FakeSimClient';
+import type { MapDef } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
 import { Side } from '../bridge/snapshot';
+import { testMap } from '../bridge/testMaps';
 import { testSnapshot } from '../bridge/testSnapshots';
 import { useViewModel } from '../state/store';
 import { App } from '../ui/App';
-import { connectSim, type SnapshotSink } from './connectSim';
+import { type Battlefield, connectSim } from './connectSim';
 
 const STATUS = { tick: 0, agentCount: 2, stateHash: '00ff00ff00ff00ff' };
+const MAP: MapDef = { ...testMap(['..~..']), name: 'River town' };
 
-class FakeBattlefield implements SnapshotSink {
+class FakeBattlefield implements Battlefield {
+  readonly maps: MapDef[] = [];
   readonly received: { snapshot: Snapshot; tickMs: number }[] = [];
+  showMap(map: MapDef): void {
+    this.maps.push(map);
+  }
   setSnapshot(snapshot: Snapshot, tickMs: number): void {
     this.received.push({ snapshot, tickMs });
   }
@@ -22,16 +29,31 @@ describe('the client wiring', () => {
   let battlefield: FakeBattlefield;
 
   beforeEach(() => {
-    useViewModel.setState({ sim: { kind: 'loading' }, fps: 0 });
+    useViewModel.setState({ sim: { kind: 'loading' }, fps: 0, zoom: 1 });
     sim = new FakeSimClient();
     battlefield = new FakeBattlefield();
-    connectSim(sim, useViewModel.getState().setSim, battlefield);
+    connectSim(sim, MAP, useViewModel.getState().setSim, battlefield);
     render(<App onSpeed={(speed) => sim.setSpeed(speed)} />);
   });
 
   it('shows loading until the simulation reports', () => {
     expect(screen.getByTestId('sim-status')).toHaveTextContent('loading');
     expect(screen.getByRole('button', { name: '1x' })).toBeDisabled();
+    expect(battlefield.maps).toEqual([]);
+  });
+
+  it('draws the map once the simulation accepted it, and names it in the badge', () => {
+    act(() => sim.send({ kind: 'ready', status: STATUS, speed: 1 }));
+    expect(battlefield.maps).toEqual([MAP]);
+    expect(screen.getByTestId('sim-status')).toHaveTextContent(/^River town · tick 0 · 2 agents/);
+  });
+
+  it('shows the zoom', () => {
+    act(() => sim.send({ kind: 'ready', status: STATUS, speed: 1 }));
+    act(() => useViewModel.getState().setZoom(2.345));
+    const badge = screen.getByTestId('sim-status');
+    expect(badge).toHaveTextContent('zoom 2.3x');
+    expect(badge).toHaveAttribute('data-zoom', '2.35');
   });
 
   it('sends snapshots to the battlefield and shows tick and agent count', () => {
@@ -63,11 +85,12 @@ describe('the client wiring', () => {
     expect(screen.getByRole('button', { name: '4x' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('shows the reason when the simulation fails', () => {
-    act(() => sim.send({ kind: 'error', message: 'wasm missing' }));
+  it('shows the reason when the simulation fails, and draws no map', () => {
+    act(() => sim.send({ kind: 'error', message: 'map: terrain row 4 has 318 cells, expected 320' }));
 
     const badge = screen.getByTestId('sim-status');
-    expect(badge).toHaveTextContent('failed: wasm missing');
+    expect(badge).toHaveTextContent('failed: map: terrain row 4 has 318 cells, expected 320');
     expect(badge).toHaveAttribute('data-state', 'failed');
+    expect(battlefield.maps).toEqual([]);
   });
 });

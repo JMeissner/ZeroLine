@@ -19,6 +19,7 @@ use serde::Serialize;
 use crate::core::clock::Tick;
 use crate::core::hash::Fnv1a;
 use crate::forces::{Agent, Agents};
+use crate::map::{DestructibleState, Map};
 use crate::world::World;
 
 /// Where each field sits in a packed snapshot. All values are in bytes.
@@ -93,11 +94,13 @@ fn style(agent: &Agent) -> u32 {
 }
 
 /// A hash of the full simulation state, for native-vs-WASM determinism checks.
-/// Derived stores (the spatial hash) are left out; everything they come from is in.
+/// Derived stores (the spatial hash, the ground grid) are left out; everything they come
+/// from is in. The map is in too, so the tick-0 hash catches a map that loads differently.
 pub fn state_hash(w: &World) -> u64 {
     let mut h = Fnv1a::default();
     let (state, inc) = w.rng.fingerprint();
     h.u32(w.clock.0).u64(state).u64(inc);
+    hash_map(&mut h, &w.map);
     for (id, a) in w.agents.iter() {
         h.u64(id_bits(id))
             .u8(a.side as u8)
@@ -110,6 +113,27 @@ pub fn state_hash(w: &World) -> u64 {
             .f32(a.desired.y);
     }
     h.finish()
+}
+
+fn hash_map(h: &mut Fnv1a, map: &Map) {
+    h.u32(map.terrain.width())
+        .u32(map.terrain.height())
+        .f32(map.cell_size());
+    for &t in map.terrain.as_slice() {
+        h.u8(t as u8);
+    }
+    for id in map.sectors.grid().as_slice() {
+        h.u16(id.0);
+    }
+    for d in &map.destructibles {
+        match d.state {
+            DestructibleState::Intact { hp } => h.u8(0).f32(hp),
+            DestructibleState::Destroyed => h.u8(1),
+        };
+    }
+    for e in &map.entries {
+        h.f32(e.at.x).f32(e.at.y);
+    }
 }
 
 fn id_bits(id: crate::core::ids::AgentId) -> u64 {

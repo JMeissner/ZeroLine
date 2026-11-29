@@ -1,8 +1,8 @@
-//! `Setup`: everything a simulation starts from, besides the seed.
+//! `Setup`: everything a simulation starts from, besides the map and the seed.
 //!
-//! M1's stand-in for `(content, map, mission)`: bounds, population and wander tuning,
-//! loaded from `content/debug/wander.json`. M2 adds `MapDef`, M3 adds `Content`,
-//! M6 turns this into `MissionSetup`.
+//! The stand-in for `(content, mission)`: population and wander tuning, loaded from
+//! `content/debug/wander.json`. The battlefield's size comes from the map. M3 adds
+//! `Content`, M6 turns this into `MissionSetup`.
 
 use std::fmt;
 
@@ -11,6 +11,7 @@ use serde::Deserialize;
 use crate::behavior::WanderTuning;
 use crate::core::math::{Bounds, Scalar};
 use crate::forces::Population;
+use crate::map::MapProblem;
 use crate::movement::SeparationTuning;
 
 /// The most agents a setup may ask for (the slice targets 3,000; the engine aims for 10,000).
@@ -23,7 +24,6 @@ const MAX_SPATIAL_CELLS: Scalar = 4_000_000.0;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct Setup {
-    pub bounds: Bounds,
     pub population: Population,
     pub wander: WanderTuning,
     pub separation: SeparationTuning,
@@ -31,27 +31,45 @@ pub struct Setup {
     pub spatial_cell_size: Scalar,
 }
 
-/// Why a setup was rejected: which value, and what's wrong with it.
+/// Why a simulation couldn't start.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SetupError {
+pub enum SetupError {
+    Setup(FieldError),
+    Map(Vec<MapProblem>),
+}
+
+/// A setup value that's wrong, and what's wrong with it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FieldError {
     pub field: &'static str,
     pub problem: String,
 }
 
 impl fmt::Display for SetupError {
+    /// One problem per line, so the message is readable as it is.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "setup.{}: {}", self.field, self.problem)
+        match self {
+            SetupError::Setup(e) => write!(f, "setup.{}: {}", e.field, e.problem),
+            SetupError::Map(problems) => {
+                for (i, p) in problems.iter().enumerate() {
+                    if i > 0 {
+                        writeln!(f)?;
+                    }
+                    write!(f, "{p}")?;
+                }
+                Ok(())
+            }
+        }
     }
 }
 
 impl std::error::Error for SetupError {}
 
 impl Setup {
-    pub fn validate(&self) -> Result<(), SetupError> {
-        positive("bounds.width", self.bounds.width)?;
-        positive("bounds.height", self.bounds.height)?;
+    /// Checks every value; `bounds` is the map's size, which sizes the spatial hash.
+    pub fn validate(&self, bounds: Bounds) -> Result<(), FieldError> {
         if self.population.count > MAX_AGENTS {
-            return Err(SetupError {
+            return Err(FieldError {
                 field: "population.count",
                 problem: format!(
                     "{} is more than the maximum of {MAX_AGENTS}",
@@ -66,7 +84,7 @@ impl Setup {
         non_negative("separation.strength", self.separation.strength)?;
         positive("spatialCellSize", self.spatial_cell_size)?;
         if self.spatial_cell_size < self.separation.radius {
-            return Err(SetupError {
+            return Err(FieldError {
                 field: "spatialCellSize",
                 problem: format!(
                     "{} is smaller than separation.radius ({})",
@@ -74,10 +92,10 @@ impl Setup {
                 ),
             });
         }
-        let cells = (self.bounds.width / self.spatial_cell_size).ceil()
-            * (self.bounds.height / self.spatial_cell_size).ceil();
+        let cells = (bounds.width / self.spatial_cell_size).ceil()
+            * (bounds.height / self.spatial_cell_size).ceil();
         if cells > MAX_SPATIAL_CELLS {
-            return Err(SetupError {
+            return Err(FieldError {
                 field: "spatialCellSize",
                 problem: format!("{} makes the spatial hash too fine", self.spatial_cell_size),
             });
@@ -86,22 +104,22 @@ impl Setup {
     }
 }
 
-fn positive(field: &'static str, v: Scalar) -> Result<(), SetupError> {
+fn positive(field: &'static str, v: Scalar) -> Result<(), FieldError> {
     if v.is_finite() && v > 0.0 {
         Ok(())
     } else {
-        Err(SetupError {
+        Err(FieldError {
             field,
             problem: format!("must be a positive number, got {v}"),
         })
     }
 }
 
-fn non_negative(field: &'static str, v: Scalar) -> Result<(), SetupError> {
+fn non_negative(field: &'static str, v: Scalar) -> Result<(), FieldError> {
     if v.is_finite() && v >= 0.0 {
         Ok(())
     } else {
-        Err(SetupError {
+        Err(FieldError {
             field,
             problem: format!("must be zero or more, got {v}"),
         })
@@ -111,31 +129,39 @@ fn non_negative(field: &'static str, v: Scalar) -> Result<(), SetupError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::map::MapSubject;
     use crate::testing::wander_setup;
+
+    const BOUNDS: Bounds = Bounds {
+        width: 640.0,
+        height: 400.0,
+    };
 
     #[test]
     fn the_debug_setup_parses_and_is_valid() {
         let setup = wander_setup();
         assert_eq!(setup.population.count, 3000);
-        assert_eq!(setup.validate(), Ok(()));
+        assert_eq!(setup.validate(BOUNDS), Ok(()));
     }
 
     #[test]
     fn unknown_fields_are_rejected() {
-        let json =
-            include_str!("../../../content/debug/wander.json").replace("\"bounds\"", "\"bonds\"");
+        let json = include_str!("../../../content/debug/wander.json")
+            .replace("\"population\"", "\"populace\"");
         assert!(serde_json::from_str::<Setup>(&json).is_err());
+        let with_bounds = include_str!("../../../content/debug/wander.json").replacen(
+            '{',
+            r#"{ "bounds": { "width": 1, "height": 1 },"#,
+            1,
+        );
+        assert!(serde_json::from_str::<Setup>(&with_bounds).is_err());
     }
 
     #[test]
     fn errors_name_the_field() {
         let mut setup = wander_setup();
-        setup.bounds.width = 0.0;
-        assert_eq!(setup.validate().unwrap_err().field, "bounds.width");
-
-        let mut setup = wander_setup();
         setup.population.count = MAX_AGENTS + 1;
-        let err = setup.validate().unwrap_err();
+        let err = SetupError::Setup(setup.validate(BOUNDS).unwrap_err());
         assert_eq!(
             err.to_string(),
             "setup.population.count: 20001 is more than the maximum of 20000"
@@ -143,15 +169,30 @@ mod tests {
 
         let mut setup = wander_setup();
         setup.wander.speed = Scalar::NAN;
-        assert_eq!(setup.validate().unwrap_err().field, "wander.speed");
+        assert_eq!(setup.validate(BOUNDS).unwrap_err().field, "wander.speed");
 
         let mut setup = wander_setup();
         setup.spatial_cell_size = setup.separation.radius / 2.0;
-        assert_eq!(setup.validate().unwrap_err().field, "spatialCellSize");
+        assert_eq!(setup.validate(BOUNDS).unwrap_err().field, "spatialCellSize");
 
         let mut setup = wander_setup();
         setup.spatial_cell_size = 0.01;
         setup.separation.radius = 0.0;
-        assert_eq!(setup.validate().unwrap_err().field, "spatialCellSize");
+        assert_eq!(setup.validate(BOUNDS).unwrap_err().field, "spatialCellSize");
+    }
+
+    #[test]
+    fn map_errors_list_one_problem_per_line() {
+        let err = SetupError::Map(vec![
+            MapProblem::map("cellSize must be between 0.5 and 10, got 0".into()),
+            MapProblem {
+                subject: MapSubject::Entry("North road".into()),
+                problem: "name is used twice".into(),
+            },
+        ]);
+        assert_eq!(
+            err.to_string(),
+            "map: cellSize must be between 0.5 and 10, got 0\nentry \"North road\": name is used twice"
+        );
     }
 }

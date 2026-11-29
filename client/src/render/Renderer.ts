@@ -1,42 +1,91 @@
-import { Application, Container, Graphics } from 'pixi.js';
-import type { Bounds } from '../bridge/protocol';
+import { Application, Container, type Ticker } from 'pixi.js';
+import { decodeSectors, decodeTerrain } from '../bridge/mapGrid';
+import type { MapDef } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
 import { AgentLayer } from './AgentLayer';
+import {
+  type Camera,
+  clamp,
+  fit,
+  panBy,
+  type Point,
+  relativeZoom,
+  screenToWorld,
+  type Size,
+  zoomAt,
+} from './camera';
+import { attachCameraInput, type CameraInput } from './cameraInput';
+import type { Layer } from './Layer';
 import { alphaAt } from './interpolate';
+import { SectorLayer } from './SectorLayer';
+import { TerrainLayer } from './TerrainLayer';
 
 const BACKGROUND = 0x1b2016;
-const GROUND = 0x262d1f;
-/** Space around the battlefield when it's fitted to the window, in px. */
-const MARGIN = 16;
+
+export type RendererOptions = {
+  /** Called when the zoom relative to the fitted view changes (1 = whole map). */
+  onZoom?: (relativeZoom: number) => void;
+};
 
 type Latest = { snapshot: Snapshot; tickMs: number; receivedAtMs: number };
 
+/** The map and the view of it, once `showMap` was called. */
+type Shown = { bounds: Size; camera: Camera; layers: Layer[] };
+
 /**
- * The battlefield canvas. M1: the ground and the agents, fitted to the window.
- * The `Layer` interface and the camera come in M2, with the terrain layer.
+ * The battlefield canvas. Owns the Pixi app and the camera; draws its layers in order
+ * (terrain, sectors, agents) under the camera. Nothing is drawn before `showMap`, so a
+ * map the sim rejected is never drawn.
  */
 export class Renderer {
   private readonly world = new Container();
   private readonly agents: AgentLayer;
+  private readonly input: CameraInput;
+  private shown: Shown | undefined;
   private latest: Latest | undefined;
-  private fittedTo = { width: 0, height: 0 };
+  private viewport: Size;
+  /** The relative zoom last passed to `onZoom`. */
+  private reportedZoom: number | undefined;
 
   private constructor(
     private readonly app: Application,
-    private readonly bounds: Bounds,
+    private readonly options: RendererOptions,
   ) {
     this.agents = AgentLayer.create(app.renderer);
-    const ground = new Graphics().rect(0, 0, bounds.width, bounds.height).fill(GROUND);
-    this.world.addChild(ground, this.agents.container);
+    this.world.visible = false;
     app.stage.addChild(this.world);
-    app.ticker.add(() => this.frame());
+    this.viewport = { width: app.screen.width, height: app.screen.height };
+    this.input = attachCameraInput(app.canvas, window, {
+      zoomAt: (screen, factor) => this.moveCamera((c, b) => zoomAt(c, screen, factor, this.viewport, b)),
+      panBy: (delta) => this.moveCamera((c, b) => panBy(c, delta, this.viewport, b)),
+      fit: () => this.moveCamera((_, b) => fit(this.viewport, b)),
+    });
+    app.ticker.add((ticker) => this.frame(ticker));
   }
 
-  static async mount(host: HTMLElement, bounds: Bounds): Promise<Renderer> {
+  static async mount(host: HTMLElement, options: RendererOptions = {}): Promise<Renderer> {
     const app = new Application();
     await app.init({ background: BACKGROUND, resizeTo: host, antialias: true });
     host.appendChild(app.canvas);
-    return new Renderer(app, bounds);
+    return new Renderer(app, options);
+  }
+
+  /** Draws `map` (which the sim has accepted) and fits the view to it. */
+  showMap(map: MapDef): void {
+    for (const layer of this.shown?.layers ?? []) {
+      if (layer !== this.agents) layer.destroy();
+    }
+    const layers = [
+      new TerrainLayer(map, decodeTerrain(map)),
+      new SectorLayer(map, decodeSectors(map)),
+      this.agents,
+    ];
+    this.world.removeChildren();
+    this.world.addChild(...layers.map((l) => l.container));
+    const bounds = { width: map.width * map.cellSize, height: map.height * map.cellSize };
+    this.shown = { bounds, camera: fit(this.viewport, bounds), layers };
+    this.world.visible = true;
+    this.applyCamera();
   }
 
   /** The newest snapshot; it's drawn interpolated over the next `tickMs`. */
@@ -44,31 +93,61 @@ export class Renderer {
     this.latest = { snapshot, tickMs, receivedAtMs: performance.now() };
   }
 
+  /** The world point (meters) under a canvas point (px), once a map is shown. For M6's tools. */
+  screenToWorld(p: Point): Point | undefined {
+    return this.shown && screenToWorld(this.shown.camera, p, this.viewport);
+  }
+
   fps(): number {
     return this.app.ticker.FPS;
   }
 
   destroy(): void {
-    this.agents.destroy();
+    this.input.detach();
+    for (const layer of this.shown?.layers ?? [this.agents]) layer.destroy();
     this.app.destroy(true);
   }
 
-  private frame(): void {
-    this.fitIfResized();
-    const latest = this.latest;
-    if (!latest) return;
-    this.agents.update(latest.snapshot, alphaAt(performance.now(), latest.receivedAtMs, latest.tickMs));
+  private moveCamera(move: (camera: Camera, bounds: Size) => Camera): void {
+    if (!this.shown) return;
+    this.shown.camera = move(this.shown.camera, this.shown.bounds);
+    this.applyCamera();
   }
 
-  private fitIfResized(): void {
+  private frame(ticker: Ticker): void {
+    this.input.update(ticker.deltaMS);
+    this.keepViewport();
+    const shown = this.shown;
+    if (!shown) return;
+    const latest = this.latest;
+    const frame = {
+      snapshot: latest?.snapshot,
+      alpha: latest ? alphaAt(performance.now(), latest.receivedAtMs, latest.tickMs) : 1,
+      camera: shown.camera,
+    };
+    for (const layer of shown.layers) layer.update(frame);
+  }
+
+  /** On resize, keeps the center and re-clamps. */
+  private keepViewport(): void {
     const { width, height } = this.app.screen;
-    if (width === this.fittedTo.width && height === this.fittedTo.height) return;
-    this.fittedTo = { width, height };
-    const scale = Math.max(
-      0.01,
-      Math.min((width - 2 * MARGIN) / this.bounds.width, (height - 2 * MARGIN) / this.bounds.height),
+    if (width === this.viewport.width && height === this.viewport.height) return;
+    this.viewport = { width, height };
+    this.moveCamera((c, b) => clamp(c, this.viewport, b));
+  }
+
+  private applyCamera(): void {
+    if (!this.shown) return;
+    const { camera, bounds } = this.shown;
+    this.world.scale.set(camera.zoom);
+    this.world.position.set(
+      this.viewport.width / 2 - camera.center.x * camera.zoom,
+      this.viewport.height / 2 - camera.center.y * camera.zoom,
     );
-    this.world.scale.set(scale);
-    this.world.position.set((width - this.bounds.width * scale) / 2, (height - this.bounds.height * scale) / 2);
+    const zoom = relativeZoom(camera, this.viewport, bounds);
+    if (this.reportedZoom === undefined || Math.abs(zoom - this.reportedZoom) > 1e-3) {
+      this.reportedZoom = zoom;
+      this.options.onZoom?.(zoom);
+    }
   }
 }
