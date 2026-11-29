@@ -1,4 +1,5 @@
 {
+  "rally": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
   "squads": [
     { "unit": "rifle_squad", "side": "attacker", "at": { "x": 524, "y": 52 }, "count": 50, "order": { "kind": "moveTo", "to": { "x": 330, "y": 60 } } },
     { "unit": "assault_squad", "side": "attacker", "at": { "x": 520, "y": 201 }, "count": 50, "order": { "kind": "moveTo", "to": { "x": 330, "y": 200 } } },

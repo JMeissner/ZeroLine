@@ -3,7 +3,7 @@
 //! The public API is `Sim::new`, `step`, `catalog`, `snapshot` and `state_hash`. Commands
 //! are the only input; snapshots and presentation events the only output. A snapshot is
 //! fog-filtered for a `View`. See docs/architecture.md §2.4 and
-//! docs/plans/m4-vision-combat.md.
+//! docs/plans/m5-behavior-morale.md.
 
 pub mod behavior;
 pub mod combat;
@@ -11,6 +11,7 @@ pub mod content;
 pub mod core;
 pub mod forces;
 pub mod map;
+pub mod morale;
 pub mod movement;
 pub mod orders;
 pub mod output;
@@ -47,7 +48,7 @@ impl Sim {
         let content = content::Content::load(content).map_err(SetupError::Content)?;
         let map = map::Map::load(map).map_err(SetupError::Map)?;
         setup.validate(&content, &map).map_err(SetupError::Setup)?;
-        let mut w = World::new(content, map, seed);
+        let mut w = World::new(content, map, setup.rally, seed);
         forces::spawn_groups(setup, &w.content, &w.map, &mut w.rng, &mut w.forces)
             .map_err(SetupError::Setup)?;
         // Fields for the setup's orders, so the first snapshot's statuses are right.
@@ -56,6 +57,7 @@ impl Sim {
             &w.map,
             &w.content,
             &w.forces.squads,
+            &w.rally,
             &EventQueue::default(),
         );
         w.spatial.rebuild(w.forces.bodies(&w.content));
@@ -65,6 +67,7 @@ impl Sim {
             &w.map,
             &w.forces.squads,
             &w.rosters,
+            &w.behavior.stances,
             &w.content,
         );
         Ok(Sim { world: w })
@@ -82,15 +85,7 @@ impl Sim {
 
     /// The world as `view` may see it.
     pub fn snapshot(&self, view: View) -> Snapshot {
-        let w = &self.world;
-        let summaries = behavior::summarize(
-            &w.forces.agents,
-            &w.forces.squads,
-            &w.flow_fields,
-            &w.map,
-            &w.content,
-        );
-        output::pack(w.clock, &w.forces, &summaries, &w.map, &w.vision, view)
+        output::snapshot(&self.world, view)
     }
 
     /// Hash of the full simulation state, for native-vs-WASM determinism checks.
@@ -110,9 +105,24 @@ impl Sim {
         &self.world.map
     }
 
-    /// The forces, read-only (for the bench).
+    /// The forces, read-only (for the bench and tests).
     pub fn forces(&self) -> &forces::Forces {
         &self.world.forces
+    }
+
+    /// Each soldier's stance, read-only (for tests and the bench).
+    pub fn stances(&self) -> &behavior::Stances {
+        &self.world.behavior.stances
+    }
+
+    /// Aims and candidate targets, read-only (for the bench).
+    pub fn combat(&self) -> &combat::Combat {
+        &self.world.combat
+    }
+
+    /// Each side's rally point.
+    pub fn rally(&self) -> &forces::PerSide<core::math::Vec2> {
+        &self.world.rally
     }
 
     /// The loaded content (the harness and tests read weapon ranges from it).

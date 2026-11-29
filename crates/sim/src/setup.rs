@@ -1,6 +1,6 @@
 //! `Setup`: the scenario a simulation starts from, besides content, map and seed: groups of
-//! squads, where they stand and what they're told. Loaded from `content/debug/*.json`; M6
-//! turns it into `MissionSetup`.
+//! squads, where they stand and what they're told, and each side's rally point. Loaded from
+//! `content/debug/*.json`; M6 turns it into `MissionSetup`.
 
 use std::fmt;
 
@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::content::{Content, ContentProblem};
 use crate::core::math::Vec2;
-use crate::forces::{Side, SquadOrder};
+use crate::forces::{PerSide, Side, SquadOrder};
 use crate::map::{Map, MapProblem};
 
 /// The most agents a setup may ask for (the slice targets 3,000; the engine aims for 10,000).
@@ -19,6 +19,9 @@ pub const MAX_AGENTS: u32 = 20_000;
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct Setup {
     pub squads: Vec<SquadGroup>,
+    /// Where each side's broken and falling-back squads go, m. On ground every movement
+    /// class can enter. (M7 replaces it with rally points per sector.)
+    pub rally: PerSide<Vec2>,
 }
 
 /// `count` squads of one unit, spawned around `at`, all with the same order.
@@ -85,9 +88,25 @@ fn lines<T: fmt::Display>(f: &mut fmt::Formatter<'_>, items: &[T]) -> fmt::Resul
 impl std::error::Error for SetupError {}
 
 impl Setup {
-    /// Checks every group against the content and the map. Whether there's room to spawn
-    /// a group is checked while spawning (`forces::spawn_groups`).
+    /// Checks every group and the rally points against the content and the map. Whether
+    /// there's room to spawn a group is checked while spawning (`forces::spawn_groups`).
     pub fn validate(&self, content: &Content, map: &Map) -> Result<(), FieldError> {
+        for side in Side::BOTH {
+            let at = self.rally.get(side);
+            let field = || format!("rally.{}", side.name());
+            let Some(kind) = map.ground_kind_at(at) else {
+                return Err(FieldError {
+                    field: field(),
+                    problem: format!("({}, {}) is outside the map", at.x, at.y),
+                });
+            };
+            if let Some((_, class)) = content.classes().find(|(_, c)| !c.passable(kind)) {
+                return Err(FieldError {
+                    field: field(),
+                    problem: format!("{} can't stand on {}", class.name, kind.name()),
+                });
+            }
+        }
         let mut total: u64 = 0;
         for (i, group) in self.squads.iter().enumerate() {
             let Some(unit) = content.unit_id(&group.unit) else {
@@ -115,7 +134,7 @@ impl Setup {
                     format!("{} can't stand on {}", class.name, kind.name()),
                 ));
             }
-            if let SquadOrder::MoveTo { to } = group.order
+            if let Some(to) = group.order.to()
                 && map.ground_kind_at(to).is_none()
             {
                 return Err(FieldError::group(
@@ -123,6 +142,10 @@ impl Setup {
                     "order.to",
                     format!("({}, {}) is outside the map", to.x, to.y),
                 ));
+            }
+            if let SquadOrder::Garrison { building } = group.order {
+                crate::orders::can_garrison(content.unit(unit), building, map)
+                    .map_err(|problem| FieldError::group(i, "order.building", problem))?;
             }
             total += u64::from(group.count) * u64::from(content.unit(unit).squad_size);
         }
@@ -141,10 +164,23 @@ mod tests {
     use super::*;
     use crate::core::math::vec2;
     use crate::map::MapSubject;
-    use crate::testing::{TestMap, group, river_crossing, shipped_content};
+    use crate::testing::{RALLY, TestMap, group, river_crossing, shipped_content};
 
     fn map() -> Map {
-        Map::load(&TestMap::rows(&["....~~....", "....~~...."]).build()).unwrap()
+        let rows = ["....~~....", "....~~ff.."];
+        Map::load(
+            &TestMap::rows(&rows)
+                .building("Hut", crate::testing::rect(8, 0, 2, 1), 2)
+                .build(),
+        )
+        .unwrap()
+    }
+
+    fn rally() -> PerSide<Vec2> {
+        PerSide {
+            defender: vec2(1.0, 1.0),
+            attacker: vec2(19.0, 3.0),
+        }
     }
 
     fn error(setup: &Setup) -> String {
@@ -191,6 +227,7 @@ mod tests {
                 group("rifle_squad", vec2(1.0, 1.0), 1),
                 group("tank", vec2(1.0, 1.0), 1),
             ],
+            rally: rally(),
         };
         assert_eq!(error(&s), "setup.squads[1].unit: unknown unit \"tank\"");
 
@@ -215,11 +252,52 @@ mod tests {
             "setup.squads[1].order.to: (-1, 0) is outside the map"
         );
 
+        s.squads[1].order = SquadOrder::Garrison {
+            building: crate::core::ids::DestructibleId(0),
+        };
+        assert_eq!(
+            error(&s),
+            "setup.squads[1].order.building: Light armor can't garrison"
+        );
+        s.squads[1].unit = "rifle_squad".into();
+        s.squads[1].order = SquadOrder::Garrison {
+            building: crate::core::ids::DestructibleId(3),
+        };
+        assert_eq!(
+            error(&s),
+            "setup.squads[1].order.building: no such building: 3"
+        );
+
         s.squads[1] = group("rifle_squad", vec2(1.0, 1.0), MAX_AGENTS);
         assert_eq!(
             error(&s),
             "setup.squads: 200010 agents is more than the maximum of 20000"
         );
+    }
+
+    #[test]
+    fn rally_points_must_be_on_ground_everyone_can_enter() {
+        let mut s = Setup {
+            squads: vec![group("rifle_squad", vec2(1.0, 1.0), 1)],
+            rally: rally(),
+        };
+        assert_eq!(s.validate(&shipped_content(), &map()), Ok(()));
+        s.rally.attacker = vec2(13.0, 3.0);
+        assert_eq!(
+            error(&s),
+            "setup.rally.attacker: Vehicle can't stand on ford"
+        );
+        s.rally.attacker = vec2(9.0, 1.0);
+        assert_eq!(
+            error(&s),
+            "setup.rally.attacker: On foot can't stand on water"
+        );
+        s.rally.defender = vec2(-1.0, 1.0);
+        assert_eq!(
+            error(&s),
+            "setup.rally.defender: (-1, 1) is outside the map"
+        );
+        let _ = RALLY;
     }
 
     #[test]

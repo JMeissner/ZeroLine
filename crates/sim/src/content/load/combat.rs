@@ -15,6 +15,7 @@ const HILL: (Scalar, Scalar) = (1.0, 2.0);
 const RECOVERY: (Scalar, Scalar) = (0.0, 10.0);
 const FIRE_RATE: (Scalar, Scalar) = (0.0, 10.0);
 const MARGIN: (Scalar, Scalar) = (0.0, 50.0);
+const PRONE_COVER: (Scalar, Scalar) = (0.0, 0.9);
 
 pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) -> Vec<Weapon> {
     let mut seen: Vec<&str> = Vec::new();
@@ -81,6 +82,15 @@ pub(super) fn combat(c: &CombatDef, problems: &mut Vec<ContentProblem>) {
     r.between("suppression accuracy", c.suppression.accuracy, UNIT);
     r.between("suppression fireRate", c.suppression.fire_rate, FIRE_RATE);
     r.between("suppression speed", c.suppression.speed, UNIT);
+    let s = c.suppression;
+    let ordered = 0.0 < s.suppressed && s.suppressed < s.pinned && s.pinned <= 1.0;
+    if !ordered {
+        r.push(format!(
+            "suppressed ({}) must be below pinned ({}), both in (0, 1]",
+            s.suppressed, s.pinned
+        ));
+    }
+    r.between("proneCover", s.prone_cover, PRONE_COVER);
     r.between("movingAccuracy", c.moving_accuracy, UNIT);
     r.positive("scanInterval", c.scan_interval);
     r.non_negative("demolition damage", c.demolition.damage);

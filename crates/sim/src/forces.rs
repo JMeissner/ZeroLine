@@ -2,7 +2,8 @@
 //!
 //! Field owners (one writer per piece of state):
 //! - `orders` writes squad orders.
-//! - `behavior` writes agent `heading` and `desired`.
+//! - `behavior::update_squads` writes squad `state`; `morale::update` writes squad `morale`.
+//! - `behavior` writes agent `heading` and `desired` (and the stances, in its own store).
 //! - `movement` writes agent `prev_pos` and `pos`.
 //! - `forces::apply_hits` writes agent `health` and `suppression`.
 //! - `forces` spawns agents and squads; `forces::despawn_dead` removes them.
@@ -37,10 +38,30 @@ pub enum Side {
 }
 
 impl Side {
+    pub const BOTH: [Side; 2] = [Side::Defender, Side::Attacker];
+
     pub fn name(self) -> &'static str {
         match self {
             Side::Defender => "defender",
             Side::Attacker => "attacker",
+        }
+    }
+}
+
+/// One value per side. A struct, not an array, so the JSON says which is which.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct PerSide<T> {
+    pub defender: T,
+    pub attacker: T,
+}
+
+impl<T: Copy> PerSide<T> {
+    pub fn get(&self, side: Side) -> T {
+        match side {
+            Side::Defender => self.defender,
+            Side::Attacker => self.attacker,
         }
     }
 }

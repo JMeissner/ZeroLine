@@ -4,7 +4,7 @@ use super::*;
 use crate::core::ids::DestructibleId;
 use crate::core::math::{Vec2, vec2};
 use crate::forces::{Side, SquadOrder};
-use crate::testing::{TestMap, TestWorld, at, rect, step};
+use crate::testing::{TestMap, TestWorld, at, rect, shipped_content, step};
 use crate::world::World;
 
 /// `n` soldiers in a north–south line at `x`.
@@ -303,4 +303,120 @@ fn the_same_world_fires_the_same_shots() {
     let a = run();
     assert!(a.len() > 20);
     assert_eq!(a, run());
+}
+
+/// One fearless rifleman (defender) 60 m from three engineers who can't die and can't
+/// reach him.
+fn range_world() -> World {
+    TestWorld::shipped()
+        .tune(|c| {
+            let rifles = c.units.iter_mut().find(|u| u.id == "rifle_squad").unwrap();
+            rifles.nerve = 10.0;
+            let engineers = c.units.iter_mut().find(|u| u.id == "engineers").unwrap();
+            engineers.health = 1e9;
+            engineers.cover = 0.0;
+            let carbine = c.weapons.iter_mut().find(|w| w.id == "carbine").unwrap();
+            carbine.range = 30.0;
+        })
+        .map(TestMap::open(80, 40))
+        .squad(
+            "rifle_squad",
+            Side::Defender,
+            SquadOrder::Hold,
+            &[at(10.0, 40.0)],
+        )
+        .squad(
+            "engineers",
+            Side::Attacker,
+            SquadOrder::Hold,
+            &line(70.0, 3),
+        )
+        .build()
+}
+
+fn defender_shots(w: &mut World, ticks: u32, each: impl Fn(&mut World)) -> u32 {
+    let mut shots = 0;
+    for _ in 0..ticks {
+        each(w);
+        for e in step(w, &[]).events {
+            if matches!(
+                e,
+                PresentationEvent::Shot {
+                    side: Side::Defender,
+                    ..
+                }
+            ) {
+                shots += 1;
+            }
+        }
+    }
+    shots
+}
+
+#[test]
+fn a_routed_squad_fires_no_shot() {
+    let mut w = range_world();
+    let rifles = squad_of(&w, Side::Defender, "rifle_squad");
+    let shots = defender_shots(&mut w, 400, |w| {
+        let s = w.forces.squads.get_mut(rifles).unwrap();
+        s.state = crate::behavior::SquadState::Routed {
+            since: crate::core::clock::Tick(0),
+        };
+        s.morale = 0.0;
+    });
+    assert_eq!(shots, 0);
+    assert!(defender_shots(&mut range_world(), 400, |_| {}) > 0);
+}
+
+#[test]
+fn a_pinned_soldier_fires_again_once_his_suppression_drops() {
+    let mut w = range_world();
+    let pinned = w.content.combat().suppression.pinned;
+    let shooter = w.forces.agents.iter().next().unwrap().0;
+    let pin = |w: &mut World| w.forces.agents.get_mut(shooter).unwrap().suppression = 1.0;
+    assert_eq!(defender_shots(&mut w, 300, pin), 0);
+    // Left alone, he calms down below the threshold, then fires.
+    let mut fired = false;
+    for _ in 0..600 {
+        let calm = w.forces.agents.get(shooter).unwrap().suppression < pinned;
+        if defender_shots(&mut w, 1, |_| {}) > 0 {
+            assert!(calm, "fired while pinned");
+            fired = true;
+        }
+    }
+    assert!(fired, "never fired again");
+}
+
+#[test]
+fn a_pinned_target_is_harder_to_hit() {
+    let rate = |pin: bool| {
+        let mut w = range_world();
+        let (mut hits, mut shots) = (0u32, 0u32);
+        for _ in 0..6000 {
+            if pin {
+                let targets: Vec<AgentId> =
+                    w.forces.agents.iter().skip(1).map(|(id, _)| id).collect();
+                for t in targets {
+                    w.forces.agents.get_mut(t).unwrap().suppression = 1.0;
+                }
+            }
+            for e in step(&mut w, &[]).events {
+                if let PresentationEvent::Shot {
+                    hit,
+                    side: Side::Defender,
+                    ..
+                } = e
+                {
+                    shots += 1;
+                    hits += u32::from(hit);
+                }
+            }
+        }
+        #[allow(clippy::cast_precision_loss)]
+        let r = hits as f32 / shots.max(1) as f32;
+        r
+    };
+    let (open, prone) = (rate(false), rate(true));
+    let cover = shipped_content().combat().suppression.prone_cover;
+    assert!(prone < open * (1.0 - cover / 2.0), "{prone} vs {open}");
 }

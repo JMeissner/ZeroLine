@@ -31,21 +31,28 @@ struct Battle {
     seconds: u32,
     shots: [u32; 2],
     left: [usize; 2],
+    /// Per side: whether it still has a squad that isn't routed.
+    standing: [bool; 2],
 }
 
 impl Battle {
+    /// A side wins when the other has no soldiers left, or only routed squads.
     fn outcome(&self) -> Outcome {
-        match self.left {
-            [0, a] if a > 0 => Outcome::Won(Side::Attacker),
-            [d, 0] if d > 0 => Outcome::Won(Side::Defender),
+        match self.standing {
+            [false, true] => Outcome::Won(Side::Attacker),
+            [true, false] => Outcome::Won(Side::Defender),
             _ => Outcome::Draw,
         }
+    }
+
+    fn over(&self) -> bool {
+        self.standing.contains(&false)
     }
 }
 
 /// `n` soldiers in a north–south line around `(x, y)`.
 #[allow(clippy::cast_precision_loss)]
-fn line(x: Scalar, y: Scalar, n: usize) -> Vec<Vec2> {
+pub(super) fn line(x: Scalar, y: Scalar, n: usize) -> Vec<Vec2> {
     (0..n)
         .map(|i| vec2(x, y + (i as Scalar - (n as Scalar - 1.0) / 2.0) * 2.0))
         .collect()
@@ -87,7 +94,7 @@ fn strip() -> TestMap {
     TestMap::open(150, 40)
 }
 
-/// Runs until one side has no soldiers left or `seconds` pass.
+/// Runs until one side has no soldiers left, or only routed squads, or `seconds` pass.
 fn fight(w: &mut World, seconds: u32) -> Battle {
     let mut b = Battle::default();
     for tick in 0..seconds * TICKS_PER_SECOND {
@@ -96,13 +103,22 @@ fn fight(w: &mut World, seconds: u32) -> Battle {
                 b.shots[side as usize] += 1;
             }
         }
-        b.left = [Side::Defender, Side::Attacker].map(|s| alive(w, s));
+        b.left = Side::BOTH.map(|s| alive(w, s));
+        b.standing = Side::BOTH.map(|s| standing(w, s));
         b.seconds = tick / TICKS_PER_SECOND;
-        if b.left.contains(&0) {
+        if b.over() {
             break;
         }
     }
     b
+}
+
+/// Whether `side` has a squad that isn't routed.
+pub(super) fn standing(w: &World, side: Side) -> bool {
+    w.forces
+        .squads
+        .iter()
+        .any(|(_, s)| s.side == side && !s.state.routed())
 }
 
 fn alive(w: &World, side: Side) -> usize {
@@ -263,24 +279,31 @@ fn fire_slows_an_advancing_squad() {
         .filter(|(_, s)| s.side == Side::Attacker)
         .map(|(id, _)| id)
         .collect();
+    // An assault keeps moving under fire (an advance would stop and fight).
     for id in attackers {
-        w.forces.squads.get_mut(id).unwrap().order = SquadOrder::MoveTo {
+        let squad = w.forces.squads.get_mut(id).unwrap();
+        squad.order = SquadOrder::Assault {
             to: vec2(WEST + 20.0, MID),
         };
+        squad.state = crate::behavior::SquadState::Assaulting;
     }
     crate::movement::flow_fields::update(
         &mut w.flow_fields,
         &w.map,
         &w.content,
         &w.forces.squads,
+        &w.rally,
         &EventQueue::default(),
     );
     let (mut calm, mut rattled) = (Vec::new(), Vec::new());
     for _ in 0..40 * TICKS_PER_SECOND {
         step(&mut w, &[]);
         for (_, a) in w.forces.agents.iter() {
-            let side = w.forces.squads.get(a.squad).map(|s| s.side);
-            if side == Some(Side::Attacker) && a.moving() {
+            // Routed soldiers run, whatever their suppression.
+            let assaulting = w.forces.squads.get(a.squad).is_some_and(|s| {
+                s.side == Side::Attacker && s.state == crate::behavior::SquadState::Assaulting
+            });
+            if assaulting && a.moving() {
                 let speed = a.desired.length();
                 if a.suppression < 0.05 {
                     calm.push(speed);
@@ -322,6 +345,7 @@ fn shift_side(w: &mut World, side: Side, dx: Scalar) {
         &w.map,
         &w.forces.squads,
         &w.rosters,
+        &w.behavior.stances,
         &w.content,
     );
 }

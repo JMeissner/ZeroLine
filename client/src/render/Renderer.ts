@@ -88,7 +88,7 @@ export class Renderer {
       new FogLayer(catalog.sightGrid),
       this.agents,
       effects,
-      new OverlayLayer(catalog),
+      new OverlayLayer(catalog, map),
     ];
     this.world.removeChildren();
     this.world.addChild(...layers.map((l) => l.container));

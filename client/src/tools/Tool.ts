@@ -13,6 +13,9 @@ export type ToolContext = {
   catalog: Catalog;
 };
 
+/** The keys held during a click. */
+export type Modifiers = { shift: boolean };
+
 /** What a tool shows while active. */
 export type ToolPreview = { selected: SquadRef | undefined };
 
@@ -21,7 +24,7 @@ export type ToolKind = 'move' | 'demolish';
 export interface Tool {
   readonly kind: ToolKind;
   /** A left click at `at` (meters). Returns the commands to send (often none). */
-  onPointerDown(at: Vec2, context: ToolContext): Command[];
+  onPointerDown(at: Vec2, context: ToolContext, modifiers?: Modifiers): Command[];
   /** A key press (`KeyboardEvent.key`). */
   onKey(key: string): void;
   /** A new picture of the battlefield (a selected squad may be gone, or out of sight). */

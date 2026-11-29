@@ -1,4 +1,4 @@
-//! Rosters: each squad's members, centroid, extent and eye. Derived from the agents and
+//! Rosters: each squad's members, centroid, extent, eye and mean suppression. Derived from the agents and
 //! rebuilt at the end of every tick (next to the spatial hash), so systems don't scan every
 //! agent to find a squad's members.
 
@@ -20,6 +20,8 @@ pub struct Roster<'a> {
     /// Where the squad looks from: the member nearest the centroid. Unlike the centroid,
     /// it's always where a soldier stands (a centroid can fall inside a building).
     pub eye: Vec2,
+    /// The members' mean suppression.
+    pub suppression: Scalar,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -29,6 +31,7 @@ struct Span {
     centroid: Vec2,
     extent: Scalar,
     eye: Vec2,
+    suppression: Scalar,
     /// While rebuilding: members placed so far, and the eye's squared distance.
     filled: u32,
     nearest: Scalar,
@@ -51,6 +54,7 @@ impl Rosters {
                 Some(span) => {
                     span.len += 1;
                     span.centroid += a.pos;
+                    span.suppression += a.suppression;
                 }
                 None => {
                     self.spans.insert(
@@ -58,6 +62,7 @@ impl Rosters {
                         Span {
                             len: 1,
                             centroid: a.pos,
+                            suppression: a.suppression,
                             ..Span::default()
                         },
                     );
@@ -69,6 +74,7 @@ impl Rosters {
             span.start = start;
             start += span.len;
             span.centroid = span.centroid / span.len as Scalar;
+            span.suppression /= span.len as Scalar;
             span.nearest = Scalar::INFINITY;
         }
         self.members.clear();
@@ -96,6 +102,7 @@ impl Rosters {
             centroid: s.centroid,
             extent: s.extent,
             eye: s.eye,
+            suppression: s.suppression,
         })
     }
 }

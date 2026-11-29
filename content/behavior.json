@@ -1,0 +1,16 @@
+{
+  "morale": {
+    "casualty": 1.4,
+    "suppression": 0.06,
+    "recovery": 0.03,
+    "calm": 0.15,
+    "garrison": 0.6,
+    "cascade": { "radius": 40, "shock": 0.15 }
+  },
+  "fallBack": { "below": 0.45, "seconds": 8 },
+  "break": { "below": 0.2 },
+  "rout": { "seconds": 12, "speed": 1.6 },
+  "rally": 0.6,
+  "contact": { "suppression": 0.25, "memory": 4 },
+  "cover": { "distance": 0.03 }
+}

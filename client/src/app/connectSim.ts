@@ -1,10 +1,10 @@
 import type { Catalog, MapDef, PresentationEvent, SquadRef, TickEvents } from '../bridge/protocol';
 import type { SimClient, SimEvent, Unsubscribe } from '../bridge/SimClient';
-import { Side, type Snapshot, type SquadView, sideOf } from '../bridge/snapshot';
+import { Side, type Snapshot, type SquadView, sideOf, type Viewer } from '../bridge/snapshot';
 import { type BattleView, NO_SQUADS, type PerSide, type SquadCounts, type ViewModel } from '../state/store';
 
 /** How many events the panel lists. */
-export const EVENT_LOG_LENGTH = 5;
+export const EVENT_LOG_LENGTH = 8;
 /** The simulation's fixed rate (architecture §2.2): a game second, for the shot rate. */
 const TICKS_PER_SECOND = 20;
 
@@ -71,8 +71,10 @@ export function connectSim(
           const unit = units.get(refKey(squad));
           return (unit !== undefined && catalog?.units[unit]?.name) || 'Squad';
         };
-        const lines = event.events.flatMap((t) => t.events).flatMap((e) => eventText(e, map, name) ?? []);
         for (const squad of snapshot.squads) units.set(refKey(squad.ref), squad.unit);
+        const lines = event.events
+          .flatMap((t) => t.events)
+          .flatMap((e) => eventText(e, map, name, snapshot.viewer) ?? []);
         if (lines.length > 0) {
           log = [...log, ...lines].slice(-EVENT_LOG_LENGTH);
           view.setEvents(log);
@@ -135,13 +137,25 @@ function seenPerSide(snapshot: Snapshot): PerSide {
   return seen;
 }
 
-/** One line for the panel's event log, or none for the frequent combat events. */
+/** One line for the panel's event log, or none for the frequent combat events. Squads
+ * breaking, rallying and taking buildings are logged for the viewer's own side only (the
+ * enemy's routing shows on the map). */
 export function eventText(
   event: PresentationEvent,
   map: MapDef,
   squadName: (squad: SquadRef) => string,
+  viewer: Viewer = 'all',
 ): string | undefined {
+  const own = (side: 'defender' | 'attacker') => viewer === 'all' || viewer === sideIndex(side);
   switch (event.kind) {
+    case 'squadBroke':
+      return own(event.side) ? `${squadName(event.squad)} broke` : undefined;
+    case 'squadRallied':
+      return own(event.side) ? `${squadName(event.squad)} rallied` : undefined;
+    case 'garrisoned': {
+      const building = map.destructibles[event.building]?.name ?? `building ${event.building}`;
+      return own(event.side) ? `${squadName(event.squad)} took the ${building}` : undefined;
+    }
     case 'demolished':
       return `${map.destructibles[event.target]?.name ?? `Destructible ${event.target}`} destroyed`;
     case 'commandRejected':

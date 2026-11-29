@@ -1,5 +1,5 @@
-//! Content: units, weapons, movement classes and combat rules, validated once at load,
-//! read-only afterwards.
+//! Content: units, weapons, movement classes, combat and behavior rules, validated once at
+//! load, read-only afterwards.
 //!
 //! `ContentDef` is the raw JSON. `Content::load` checks all of it (collecting every
 //! problem) and turns string ids into index newtypes assigned in file order.
@@ -10,9 +10,10 @@ mod load;
 
 pub use catalog::{Catalog, CatalogClass, CatalogUnit, CatalogWeapon, SightGridInfo};
 pub use defs::{
-    Accuracy, CombatDef, ContentDef, Cost, DemolitionDef, GroundCosts, HillDef, Impassable, Look,
-    MovementClassDef, MovementDef, PerGround, Prefers, SteeringDef, SuppressionDef, UnitDef,
-    WeaponDef,
+    Accuracy, BehaviorDef, BreakDef, CascadeDef, CombatDef, ContactDef, ContentDef, Cost,
+    CoverSearchDef, DemolitionDef, FallBackDef, GroundCosts, HillDef, Impassable, Look, MoraleDef,
+    MovementClassDef, MovementDef, PerGround, Prefers, RoutDef, SteeringDef, SuppressionDef,
+    UnitDef, WeaponDef,
 };
 pub use load::{ContentProblem, ContentSubject};
 
@@ -28,6 +29,7 @@ pub struct Content {
     classes: Vec<MovementClass>,
     steering: SteeringDef,
     combat: CombatRules,
+    behavior: BehaviorRules,
 }
 
 /// A validated unit definition.
@@ -46,6 +48,12 @@ pub struct Unit {
     /// m.
     pub sight: Scalar,
     pub weapon: WeaponDefId,
+    /// Morale losses are divided by it.
+    pub nerve: Scalar,
+    /// How far a soldier looks for cover when his squad stops, m. 0: he doesn't.
+    pub cover_search: Scalar,
+    /// Whether the squad can be ordered into a building.
+    pub garrison: bool,
 }
 
 impl Unit {
@@ -125,6 +133,57 @@ impl CombatRules {
 
     pub fn cover(&self, kind: GroundKind) -> Scalar {
         self.cover[kind.index()]
+    }
+
+    /// Whether a soldier with this much suppression is pinned (derived, never stored).
+    pub fn pinned(&self, suppression: Scalar) -> bool {
+        suppression >= self.suppression.pinned
+    }
+}
+
+/// The validated behavior rules (`behavior.json`), with times in ticks and rates per tick.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BehaviorRules {
+    /// Morale lost when the whole squad is killed (per soldier: ÷ squad size).
+    pub casualty: Scalar,
+    /// Morale lost per tick at full mean suppression.
+    pub suppression: Scalar,
+    /// Morale gained per tick while calm.
+    pub recovery: Scalar,
+    /// Mean suppression below which morale recovers.
+    pub calm: Scalar,
+    pub garrison: Scalar,
+    pub cascade: CascadeDef,
+    pub fall_back: Scalar,
+    pub fall_back_for: Duration,
+    pub breaks: Scalar,
+    pub rout_for: Duration,
+    pub rout_speed: Scalar,
+    pub rally: Scalar,
+    pub contact_suppression: Scalar,
+    pub contact_memory: Duration,
+    pub cover_distance: Scalar,
+}
+
+impl BehaviorRules {
+    pub fn new(def: &BehaviorDef) -> BehaviorRules {
+        BehaviorRules {
+            casualty: def.morale.casualty,
+            suppression: def.morale.suppression * TICK_SECONDS,
+            recovery: def.morale.recovery * TICK_SECONDS,
+            calm: def.morale.calm,
+            garrison: def.morale.garrison,
+            cascade: def.morale.cascade,
+            fall_back: def.fall_back.below,
+            fall_back_for: Duration::from_seconds(def.fall_back.seconds),
+            breaks: def.breaking.below,
+            rout_for: Duration::from_seconds(def.rout.seconds),
+            rout_speed: def.rout.speed,
+            rally: def.rally,
+            contact_suppression: def.contact.suppression,
+            contact_memory: Duration::from_seconds(def.contact.memory),
+            cover_distance: def.cover.distance,
+        }
     }
 }
 
@@ -207,6 +266,10 @@ impl Content {
 
     pub fn steering(&self) -> &SteeringDef {
         &self.steering
+    }
+
+    pub fn behavior(&self) -> &BehaviorRules {
+        &self.behavior
     }
 
     /// The largest body radius of any unit. Sizes the spatial hash and separation queries.

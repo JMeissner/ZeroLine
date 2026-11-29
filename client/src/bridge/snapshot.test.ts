@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SnapshotLayout } from './protocol';
-import { decodeSnapshot, fogVisible, Side, sideOf, squadSlotOf } from './snapshot';
+import { decodeSnapshot, fogVisible, Side, seatedOf, sideOf, squadSlotOf, visualOf } from './snapshot';
 import { packSnapshot, TEST_LAYOUT } from './testSnapshots';
 
 describe('decodeSnapshot', () => {
@@ -54,6 +54,7 @@ describe('decodeSnapshot', () => {
         target: { x: 30, y: 40 },
         alive: 7,
         suppression: 102 / 255,
+        morale: 1,
       },
       {
         ref: { index: 2, version: 3 },
@@ -64,11 +65,44 @@ describe('decodeSnapshot', () => {
         target: { x: 1, y: 2 },
         alive: 1,
         suppression: 0,
+        morale: 1,
       },
     ]);
     expect(s.destroyed).toEqual([false, true]);
     expect(s.viewer).toBe('all');
     expect(s.fog).toHaveLength(0);
+  });
+
+  it('reads the visual state, seats, morale and who holds a building (v4)', () => {
+    const buffer = packSnapshot(1, {
+      agents: [
+        { prev: [0, 0], pos: [0, 0], side: Side.Defender, squadSlot: 4, visual: 'pinned', seated: true },
+        { prev: [0, 0], pos: [0, 0], side: Side.Attacker, squadSlot: 9, visual: 'routing' },
+      ],
+      squads: [
+        { ref: { index: 4, version: 1 }, side: Side.Defender, unit: 0, status: 'garrisoned', centroid: [0, 0], morale: 0.62 },
+        { ref: { index: 9, version: 1 }, side: Side.Attacker, unit: 0, status: 'routed', centroid: [0, 0], morale: 0 },
+      ],
+      destructibles: [
+        { destroyed: false, holder: Side.Defender, seated: 7 },
+        { destroyed: true, holder: undefined, seated: 0 },
+      ],
+    });
+    const s = decodeSnapshot(buffer, TEST_LAYOUT);
+    const { stride, style } = s.fields;
+    const first = s.words[style] ?? 0;
+    const second = s.words[stride + style] ?? 0;
+    expect([visualOf(first), seatedOf(first), squadSlotOf(first)]).toEqual(['pinned', true, 4]);
+    expect([visualOf(second), seatedOf(second), sideOf(second)]).toEqual(['routing', false, Side.Attacker]);
+    expect(s.squads.map((q) => [q.status, Math.round(q.morale * 100)])).toEqual([
+      ['garrisoned', 62],
+      ['routed', 0],
+    ]);
+    expect(s.destructibles).toEqual([
+      { destroyed: false, holder: Side.Defender, seated: 7 },
+      { destroyed: true, holder: undefined, seated: 0 },
+    ]);
+    expect(s.destroyed).toEqual([false, true]);
   });
 
   it('reads the viewer and its fog after the destructibles', () => {
@@ -91,8 +125,8 @@ describe('decodeSnapshot', () => {
   });
 
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 4 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 3.*version 4/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 5 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 4.*version 5/);
   });
 
   it('rejects a truncated snapshot', () => {

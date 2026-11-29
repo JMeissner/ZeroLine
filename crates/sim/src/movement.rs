@@ -2,8 +2,10 @@
 //!
 //! `move_agents` adds separation to the velocity behavior asked for and moves each agent,
 //! but never into a cell its class can't enter: it tries the move, then its x-only and
-//! y-only parts, then stays put. An agent already on such ground (a blown bridge) may only
-//! move to cells no farther from passable ground. The map edge is impassable too.
+//! y-only parts, then stays put. An agent already on such ground (a blown bridge, a
+//! building it just left) may only move to cells no farther from passable ground. The map
+//! edge is impassable too. A soldier seated in a building may also walk on that building's
+//! cells, and isn't pushed apart from others.
 
 pub mod costs;
 pub mod escape;
@@ -16,14 +18,15 @@ mod tests;
 
 pub use flow_fields::{FieldKey, FlowFields, Goal};
 
+use crate::behavior::{Stance, Stances};
 use crate::content::{Content, MovementClass, SteeringDef};
 use crate::core::clock::TICK_SECONDS;
 use crate::core::grid::Cell;
-use crate::core::ids::AgentId;
+use crate::core::ids::{AgentId, DestructibleId};
 use crate::core::math::{Scalar, Vec2, vec2};
 use crate::core::spatial::SpatialHash;
 use crate::forces::{Agents, Squads};
-use crate::map::Map;
+use crate::map::{Ground, Map};
 use crate::movement::escape::Escape;
 
 /// Moves every agent by one tick. Neighbors come from `spatial`, which still holds the
@@ -31,6 +34,7 @@ use crate::movement::escape::Escape;
 pub fn move_agents(
     agents: &mut Agents,
     squads: &Squads,
+    stances: &Stances,
     spatial: &SpatialHash,
     fields: &FlowFields,
     map: &Map,
@@ -45,19 +49,28 @@ pub fn move_agents(
         let unit = content.unit(squad.unit);
         // A fast body pushes as hard as it moves, or an arriving vehicle drives into a crowd.
         let strength = steering.separation_strength.max(unit.speed);
-        let push = separation(
-            id,
-            agent.pos,
-            unit.radius,
-            max_radius,
-            strength,
-            steering,
-            spatial,
-        );
+        let inside = match stances.get(id) {
+            Stance::Seated { building, .. } => Some(building),
+            _ => None,
+        };
+        let push = if inside.is_some() {
+            Vec2::ZERO
+        } else {
+            separation(
+                id,
+                agent.pos,
+                unit.radius,
+                max_radius,
+                strength,
+                steering,
+                spatial,
+            )
+        };
         let ground = Guard {
             map,
             class: content.class(unit.movement),
             escape: fields.escape(unit.movement),
+            inside,
         };
         agent.prev_pos = agent.pos;
         agent.pos = ground.step(agent.pos, (agent.desired + push) * TICK_SECONDS);
@@ -73,6 +86,8 @@ struct Guard<'a> {
     map: &'a Map,
     class: &'a MovementClass,
     escape: &'a Escape,
+    /// The building it's seated in, whose cells it may walk on.
+    inside: Option<DestructibleId>,
 }
 
 impl Guard<'_> {
@@ -90,8 +105,12 @@ impl Guard<'_> {
         let Some(cell) = self.map.cell_at(to) else {
             return false;
         };
-        if self.class.passable(self.map.ground().get(cell).kind()) {
+        let ground = *self.map.ground().get(cell);
+        if self.class.passable(ground.kind()) {
             return true;
+        }
+        if let (Some(b), Ground::Building(here)) = (self.inside, ground) {
+            return b == here;
         }
         // Stranded: any cell no farther from passable ground is fine. (Not only closer
         // ones: a diagonal way out would otherwise need the move to hit the exact corner.)

@@ -2,6 +2,8 @@
 //!
 //! - **Fog** is per side, on a 4 m sight grid (`SightGrid`). Each squad looks from its eye
 //!   (the member nearest its centroid) out to its unit's sight, by symmetric shadowcasting.
+//!   A squad with soldiers in a building also looks from each one's seat: a garrison sees
+//!   out of every wall it sits at, not through the building.
 //!   Squads cast over `VISION_PERIOD` ticks into the side's `next` grid (a quarter per
 //!   tick, by squad slot), which then replaces `current`. Visibility lags by at most
 //!   `VISION_PERIOD` ticks; the fog is state and is hashed.
@@ -17,6 +19,7 @@ pub use fog::{Bits, Fog};
 pub use line::line_clear;
 pub use sight_grid::SightGrid;
 
+use crate::behavior::{Stance, Stances};
 use crate::content::{Content, SightGridInfo};
 use crate::core::clock::Tick;
 use crate::core::events::{EventQueue, MapChanged};
@@ -73,11 +76,13 @@ impl Vision {
 
 /// One tick of vision: patch the sight grid where the map changed, let this tick's quarter
 /// of the squads cast into `next`, and swap on the last tick of the period.
+#[allow(clippy::too_many_arguments)] // the stores vision reads, spelled out (architecture §3)
 pub fn update(
     vision: &mut Vision,
     map: &Map,
     squads: &Squads,
     rosters: &Rosters,
+    stances: &Stances,
     content: &Content,
     changes: &EventQueue<MapChanged>,
     clock: Tick,
@@ -88,7 +93,14 @@ pub fn update(
             .patch(map.ground(), content.combat(), change.area);
     }
     let phase = clock.0 % VISION_PERIOD;
-    cast_squads(vision, map, squads, rosters, content, Some(phase));
+    let eyes = Eyes {
+        map,
+        squads,
+        rosters,
+        stances,
+        content,
+    };
+    cast_squads(vision, &eyes, Some(phase));
     if phase == VISION_PERIOD - 1 {
         for fog in &mut vision.fog {
             fog.swap();
@@ -97,22 +109,45 @@ pub fn update(
 }
 
 /// Fills `current` from every squad at once, so the first tick already has fog.
-pub fn init(vision: &mut Vision, map: &Map, squads: &Squads, rosters: &Rosters, content: &Content) {
-    cast_squads(vision, map, squads, rosters, content, None);
+pub fn init(
+    vision: &mut Vision,
+    map: &Map,
+    squads: &Squads,
+    rosters: &Rosters,
+    stances: &Stances,
+    content: &Content,
+) {
+    let eyes = Eyes {
+        map,
+        squads,
+        rosters,
+        stances,
+        content,
+    };
+    cast_squads(vision, &eyes, None);
     for fog in &mut vision.fog {
         fog.swap();
     }
 }
 
+/// What the eyes are cast from.
+struct Eyes<'a> {
+    map: &'a Map,
+    squads: &'a Squads,
+    rosters: &'a Rosters,
+    stances: &'a Stances,
+    content: &'a Content,
+}
+
 /// Casts every squad whose slot falls in `phase` (or all of them) into its side's `next`.
-fn cast_squads(
-    vision: &mut Vision,
-    map: &Map,
-    squads: &Squads,
-    rosters: &Rosters,
-    content: &Content,
-    phase: Option<u32>,
-) {
+fn cast_squads(vision: &mut Vision, from: &Eyes<'_>, phase: Option<u32>) {
+    let Eyes {
+        map,
+        squads,
+        rosters,
+        stances,
+        content,
+    } = *from;
     let Vision { sight, fog } = vision;
     // Eyes in the same sight cell with the same reach see the same: cast each once.
     let mut eyes: Vec<Eye> = Vec::new();
@@ -130,6 +165,14 @@ fn cast_squads(
             1.0
         };
         eyes.push(Eye::new(sight, squad.side, roster.eye, unit.sight * bonus));
+        for &m in roster.members {
+            if let Stance::Seated { building, seat } = stances.get(m)
+                && let Some(&cell) = map.seats(building).get(usize::from(seat))
+            {
+                let at = map.cell_center(cell);
+                eyes.push(Eye::new(sight, squad.side, at, unit.sight));
+            }
+        }
     }
     eyes.sort_unstable();
     eyes.dedup();

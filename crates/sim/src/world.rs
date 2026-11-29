@@ -1,13 +1,15 @@
 //! `World`: the stores, and nothing else. No logic lives here; systems are free functions
 //! that take only the stores they need (see `pipeline.rs`).
 
+use crate::behavior::Behavior;
 use crate::combat::Combat;
 use crate::content::Content;
 use crate::core::clock::Tick;
-use crate::core::events::{Death, Demolish, EventQueue, Explosion, Hit, MapChanged};
+use crate::core::events::{Broke, Death, Demolish, EventQueue, Explosion, Hit, MapChanged};
+use crate::core::math::Vec2;
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
-use crate::forces::{Forces, Rosters};
+use crate::forces::{Forces, PerSide, Rosters};
 use crate::map::Map;
 use crate::movement::FlowFields;
 use crate::output::PresentationEvent;
@@ -23,6 +25,10 @@ pub struct World {
     pub content: Content,
     pub map: Map,
     pub forces: Forces,
+    /// Each soldier's stance. Written only by `behavior::update_agents`.
+    pub behavior: Behavior,
+    /// Where each side's broken squads run to. Static, from the setup.
+    pub rally: PerSide<Vec2>,
     /// The fog per side. Written only by `vision`.
     pub vision: Vision,
     /// Aims and candidate targets. Written only by `combat`.
@@ -44,6 +50,7 @@ pub struct Events {
     pub explosions: EventQueue<Explosion>,
     pub hits: EventQueue<Hit>,
     pub deaths: EventQueue<Death>,
+    pub broke: EventQueue<Broke>,
     /// What the client is told.
     pub out: EventQueue<PresentationEvent>,
 }
@@ -52,7 +59,7 @@ impl World {
     /// Empty forces on `map`. Spawning happens in `Sim::new`. The spatial hash's cells fit
     /// the widest separation query (two of the largest bodies plus the gap), and are never
     /// finer than the map's own cells.
-    pub fn new(content: Content, map: Map, seed: u64) -> World {
+    pub fn new(content: Content, map: Map, rally: PerSide<Vec2>, seed: u64) -> World {
         let reach = 2.0 * content.max_radius() + content.steering().separation_gap;
         let spatial = SpatialHash::new(map.bounds(), reach.max(map.cell_size()));
         let flow_fields = FlowFields::new(&content, &map);
@@ -63,6 +70,8 @@ impl World {
             content,
             map,
             forces: Forces::default(),
+            behavior: Behavior::default(),
+            rally,
             vision,
             combat: Combat::default(),
             rosters: Rosters::default(),

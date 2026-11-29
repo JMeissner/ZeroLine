@@ -2,6 +2,7 @@
 // clicks → tools → commands.
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import behavior from '../../../content/behavior.json';
 import combat from '../../../content/combat.json';
 import riverCrossing from '../../../content/debug/river-crossing.json';
 import movement from '../../../content/movement.json';
@@ -18,7 +19,7 @@ import { ToolHost } from './ToolHost';
 const SEED = 42n;
 /** Casts, not checks: TS widens JSON strings, so `"impassable"` or `"attacker"` can't be
  * matched against their unions at compile time. The sim validates everything it gets. */
-const CONTENT = { units, weapons, movement, combat } as ContentDef;
+const CONTENT = { units, weapons, movement, combat, behavior } as ContentDef;
 const SETUP = riverCrossing as Setup;
 /** How often the frame rate is copied into the store. */
 const FPS_SAMPLE_MS = 500;
@@ -53,7 +54,7 @@ export async function start(): Promise<void> {
     if (event.button !== LEFT) return;
     const rect = battlefield.getBoundingClientRect();
     const at = renderer.screenToWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top });
-    if (at) host.pointerDown(at);
+    if (at) host.pointerDown(at, { shift: event.shiftKey });
   });
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') host.key(event.key);

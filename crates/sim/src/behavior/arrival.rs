@@ -1,6 +1,7 @@
-//! Where moving squads stop: formation slots, derived from the orders each tick, never stored.
+//! Where moving squads stop: formation slots, derived from the squads' objectives each tick
+//! (`behavior::objective`: an order's target, or the rally point), never stored.
 //!
-//! Squads ordered to the same cell share its flow field, but each gets its own slot around
+//! Squads headed for the same cell share its flow field, but each gets its own slot around
 //! the target: the first in setup (store) order at the target itself, the rest on hex
 //! rings around it, one squad width apart. A slot the squad's class can't stand on, or
 //! can't reach in a straight line from the target, is skipped. A squad follows the shared
@@ -14,12 +15,14 @@ use std::collections::BTreeMap;
 
 use slotmap::SecondaryMap;
 
+use crate::behavior::destination::objective;
 use crate::content::{Content, MovementClass};
 use crate::core::grid::Cell;
 use crate::core::ids::SquadId;
 use crate::core::math::{Scalar, TAU, Vec2};
-use crate::forces::{SquadOrder, Squads};
+use crate::forces::{PerSide, Squads};
 use crate::map::Map;
+use crate::movement::Goal;
 
 /// One squad's place in the formation at its target.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,14 +47,14 @@ const MAX_RINGS: u32 = 12;
 
 impl Arrivals {
     #[allow(clippy::cast_precision_loss)] // squad sizes are at most 50
-    pub fn new(squads: &Squads, content: &Content, map: &Map) -> Arrivals {
+    pub fn new(squads: &Squads, rally: &PerSide<Vec2>, content: &Content, map: &Map) -> Arrivals {
         // Squads by target cell, in store order.
         let mut groups: BTreeMap<Cell, Vec<(SquadId, Vec2)>> = BTreeMap::new();
         for (id, squad) in squads.iter() {
-            if let SquadOrder::MoveTo { to } = squad.order
-                && let Some(cell) = map.cell_at(to)
+            if let Some(d) = objective(squad, rally, map)
+                && let Goal::Cell(cell) = d.goal
             {
-                groups.entry(cell).or_default().push((id, to));
+                groups.entry(cell).or_default().push((id, d.point));
             }
         }
 
@@ -94,7 +97,7 @@ impl Arrivals {
         Arrivals { slots }
     }
 
-    /// The slot of a squad that's moving.
+    /// The slot of a squad headed for a point.
     pub fn slot(&self, squad: SquadId) -> Option<&Slot> {
         self.slots.get(squad)
     }
@@ -134,15 +137,15 @@ fn hex_points(center: Vec2, spacing: Scalar) -> impl Iterator<Item = Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::forces::{Side, Squad};
-    use crate::testing::{TestMap, at, shipped_content};
+    use crate::forces::{Side, Squad, SquadOrder};
+    use crate::testing::{RALLY, TestMap, at, shipped_content};
 
     fn moving(unit: &str, to: Vec2, content: &Content) -> Squad {
-        Squad {
-            unit: content.unit_id(unit).unwrap(),
-            side: Side::Attacker,
-            order: SquadOrder::MoveTo { to },
-        }
+        Squad::new(
+            content.unit_id(unit).unwrap(),
+            Side::Attacker,
+            SquadOrder::MoveTo { to },
+        )
     }
 
     #[test]
@@ -152,7 +155,7 @@ mod tests {
         let mut squads = Squads::default();
         let rifles = squads.spawn(moving("rifle_squad", at(10.0, 10.0), &content));
         let armor = squads.spawn(moving("light_armor", at(50.0, 50.0), &content));
-        let a = Arrivals::new(&squads, &content, &map);
+        let a = Arrivals::new(&squads, &RALLY, &content, &map);
         let slot = a.slot(rifles).unwrap();
         assert_eq!(slot.point, at(10.0, 10.0));
         // 1.6 m × √10 / 2
@@ -171,7 +174,7 @@ mod tests {
         let ids: Vec<SquadId> = (0..7)
             .map(|_| squads.spawn(moving("rifle_squad", at(26.0, 36.0), &content)))
             .collect();
-        let a = Arrivals::new(&squads, &content, &map);
+        let a = Arrivals::new(&squads, &RALLY, &content, &map);
         let points: Vec<Vec2> = ids.iter().map(|&id| a.slot(id).unwrap().point).collect();
         assert_eq!(points[0], at(26.0, 36.0));
         for (i, p) in points.iter().enumerate() {

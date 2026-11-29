@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 
 use super::*;
-use crate::behavior::{SquadStatus, summarize};
+use crate::behavior::SquadStatus;
 use crate::core::ids::MovementClassId;
 use crate::forces::{Agent, Side, SquadOrder};
 use crate::testing::{TestMap, TestWorld, at, rect, step};
@@ -41,6 +41,7 @@ fn move_all(w: &mut World) {
     move_agents(
         &mut w.forces.agents,
         &w.forces.squads,
+        &w.behavior.stances,
         &w.spatial,
         &w.flow_fields,
         &w.map,
@@ -118,17 +119,11 @@ fn a_squad_ordered_across_the_map_arrives_and_settles() {
     for _ in 0..1200 {
         step(&mut w, &[]);
     }
-    let summary = summarize(
-        &w.forces.agents,
-        &w.forces.squads,
-        &w.flow_fields,
-        &w.map,
-        &w.content,
-    );
+    let summary = crate::testing::summaries(&w);
     let s = summary.values().next().unwrap();
     assert_eq!(s.status, SquadStatus::Arrived);
     let first = w.forces.squads.iter().next().unwrap().0;
-    let arrivals = crate::behavior::Arrivals::new(&w.forces.squads, &w.content, &w.map);
+    let arrivals = crate::behavior::Arrivals::new(&w.forces.squads, &w.rally, &w.content, &w.map);
     let arrival = arrivals.slot(first).unwrap().radius;
     assert!((s.centroid - to).length() < arrival, "{:?}", s.centroid);
     // Settled: nobody is still walking.
@@ -139,6 +134,7 @@ fn a_squad_ordered_across_the_map_arrives_and_settles() {
 
 #[test]
 fn a_holding_squad_does_not_drift() {
+    // In the open, each soldier's post is where he stands.
     let spots: Vec<Vec2> = (0u8..6)
         .map(|i| at(10.0 + 2.0 * f32::from(i), 10.0))
         .collect();
@@ -172,8 +168,8 @@ proptest! {
         starts in prop::collection::vec((0.0f32..20.0, 0.0f32..16.0, -8.0f32..8.0, -8.0f32..8.0, any::<bool>()), 1..30),
     ) {
         let mut w = TestWorld::new().map(river()).build();
-        let soldiers = w.forces.squads.spawn(crate::forces::Squad { unit: w.content.unit_id("soldier").unwrap(), side: Side::Attacker, order: SquadOrder::Hold });
-        let jeeps = w.forces.squads.spawn(crate::forces::Squad { unit: w.content.unit_id("jeep").unwrap(), side: Side::Defender, order: SquadOrder::Hold });
+        let soldiers = w.forces.squads.spawn(crate::forces::Squad::new(w.content.unit_id("soldier").unwrap(), Side::Attacker, SquadOrder::Hold));
+        let jeeps = w.forces.squads.spawn(crate::forces::Squad::new(w.content.unit_id("jeep").unwrap(), Side::Defender, SquadOrder::Hold));
         for &(x, y, vx, vy, jeep) in &starts {
             let mut agent = Agent::new(if jeep { jeeps } else { soldiers }, at(x, y), 0.0, 100.0);
             agent.desired = vec2(vx, vy);
@@ -207,5 +203,66 @@ proptest! {
         }
         let a = *w.forces.agents.iter().next().unwrap().1;
         prop_assert!(passable(&w, &a), "{a:?} still in the water after {seconds} s");
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(24))]
+
+    /// No agent ends a tick on a building cell unless it's seated in that building, or it
+    /// was already inside (its seat was released, or the building fell) and is walking out.
+    #[test]
+    fn nobody_walks_into_a_building_without_a_seat(
+        plan in prop::collection::vec((0u8..4, 0u32..300), 1..8)
+    ) {
+        use crate::behavior::Stance;
+        use crate::core::ids::DestructibleId;
+        use crate::forces::SquadRef;
+        use crate::map::Ground;
+        use crate::orders::{Command, Order};
+        let house = DestructibleId(0);
+        let map = TestMap::open(30, 20).building("House", rect(12, 6, 4, 4), 6);
+        let mut w = TestWorld::new()
+            .map(map)
+            .squad(
+                "soldier",
+                Side::Defender,
+                SquadOrder::Garrison { building: house },
+                &[at(10.0, 10.0), at(10.0, 14.0), at(12.0, 26.0), at(40.0, 30.0)],
+            )
+            .squad("soldier", Side::Attacker, SquadOrder::Hold, &[at(58.0, 2.0)])
+            .build();
+        let squad = SquadRef::of(w.forces.squads.iter().next().unwrap().0);
+        let inside = |w: &World, p: Vec2| match w.map.cell_at(p).map(|c| *w.map.ground().get(c)) {
+            Some(Ground::Building(b)) => Some(b),
+            _ => None,
+        };
+        for tick in 0..300 {
+            let commands: Vec<Command> = plan
+                .iter()
+                .filter(|(_, t)| *t == tick)
+                .map(|&(kind, t)| {
+                    Command::new(match kind {
+                        0 => Order::DebugGarrison { squad, building: house },
+                        1 => Order::DebugMoveSquad {
+                            squad,
+                            to: [at(5.0, 5.0), at(50.0, 30.0), at(20.0, 35.0)][t as usize % 3],
+                        },
+                        2 => Order::DebugAssault { squad, to: at(50.0, 20.0) },
+                        _ => Order::DebugDemolish { target: house },
+                    })
+                })
+                .collect();
+            step(&mut w, &commands);
+            for (id, a) in w.forces.agents.iter() {
+                let Some(b) = inside(&w, a.pos) else { continue };
+                let seated = matches!(
+                    w.behavior.stances.get(id),
+                    Stance::Seated { building, .. } if building == b
+                );
+                let leaving = inside(&w, a.prev_pos).is_some();
+                prop_assert!(seated || leaving, "{id:?} at {:?} (from {:?}) on tick {tick}", a.pos, a.prev_pos);
+            }
+        }
     }
 }

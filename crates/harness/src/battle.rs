@@ -12,11 +12,11 @@ use crate::hash::{load_content, load_json};
 
 const TICKS_PER_SECOND: u32 = 20;
 
-/// How one battle ended.
+/// How one battle ended. A side loses when it has no soldiers left, or only routed squads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
     Won(Side),
-    /// Both sides still stand when the time is up.
+    /// Both sides still stand when the time is up (or both fell together).
     Draw,
 }
 
@@ -29,6 +29,8 @@ pub struct Result {
     /// Soldiers left, and at the start, per side (defender, attacker).
     pub left: [usize; 2],
     pub start: [usize; 2],
+    /// Squads routed at the end, per side.
+    pub routed: [usize; 2],
 }
 
 /// Parses `"3"` or `"1..50"` (inclusive).
@@ -53,7 +55,22 @@ fn alive(sim: &Sim) -> [usize; 2] {
     left
 }
 
-/// Runs one battle until a side has no soldiers left or `seconds` pass.
+/// Per side: squads that are routed, and squads that aren't.
+fn squads(sim: &Sim) -> ([usize; 2], [usize; 2]) {
+    let (mut routed, mut standing) = ([0; 2], [0; 2]);
+    for (_, s) in sim.forces().squads.iter() {
+        let side = s.side as usize;
+        if s.state.routed() {
+            routed[side] += 1;
+        } else {
+            standing[side] += 1;
+        }
+    }
+    (routed, standing)
+}
+
+/// Runs one battle until a side has no squad standing (none left, or all routed) or
+/// `seconds` pass.
 pub fn fight(
     content: &ContentDef,
     map: &MapDef,
@@ -63,16 +80,16 @@ pub fn fight(
 ) -> std::result::Result<Result, Box<dyn std::error::Error>> {
     let mut sim = Sim::new(content, map, setup, seed)?;
     let start = alive(&sim);
-    let mut left = start;
     let mut elapsed = 0;
-    while elapsed < seconds && !left.contains(&0) {
+    let (mut routed, mut standing) = squads(&sim);
+    while elapsed < seconds && !standing.contains(&0) {
         for _ in 0..TICKS_PER_SECOND {
             sim.step(&[]);
         }
         elapsed += 1;
-        left = alive(&sim);
+        (routed, standing) = squads(&sim);
     }
-    let outcome = match left {
+    let outcome = match standing {
         [0, a] if a > 0 => Outcome::Won(Side::Attacker),
         [d, 0] if d > 0 => Outcome::Won(Side::Defender),
         _ => Outcome::Draw,
@@ -81,8 +98,9 @@ pub fn fight(
         seed,
         outcome,
         seconds: elapsed,
-        left,
+        left: alive(&sim),
         start,
+        routed,
     })
 }
 
@@ -93,12 +111,13 @@ pub fn line(r: &Result) -> String {
         Outcome::Draw => format!("draw after {} s", r.seconds),
     };
     format!(
-        "seed {}: {what} · left D {}/{} A {}/{}",
-        r.seed, r.left[0], r.start[0], r.left[1], r.start[1]
+        "seed {}: {what} · left D {}/{} A {}/{} · routed D {} / A {}",
+        r.seed, r.left[0], r.start[0], r.left[1], r.start[1], r.routed[0], r.routed[1]
     )
 }
 
-/// The summary: `defender wins 41 · attacker wins 7 · draw 2 · mean 64 s · left D 23% / A 4%`.
+/// The summary: `defender wins 41 · attacker wins 7 · draw 2 · mean 64 s · left D 23% / A 4%
+/// · routed D 1 / A 9` (routed squads at the end, mean per battle).
 #[allow(clippy::cast_precision_loss)]
 pub fn summary(results: &[Result]) -> String {
     let count = |o: Outcome| results.iter().filter(|r| r.outcome == o).count();
@@ -112,15 +131,18 @@ pub fn summary(results: &[Result]) -> String {
             / n
             * 100.0
     };
+    let routed = |i: usize| results.iter().map(|r| r.routed[i] as f64).sum::<f64>() / n;
     let mut s = String::new();
     let _ = write!(
         s,
-        "defender wins {} · attacker wins {} · draw {} · mean {mean:.0} s · left D {:.0}% / A {:.0}%",
+        "defender wins {} · attacker wins {} · draw {} · mean {mean:.0} s · left D {:.0}% / A {:.0}% · routed D {:.0} / A {:.0}",
         count(Outcome::Won(Side::Defender)),
         count(Outcome::Won(Side::Attacker)),
         count(Outcome::Draw),
         share(0),
         share(1),
+        routed(0),
+        routed(1),
     );
     s
 }
@@ -166,6 +188,7 @@ mod tests {
             seconds: 60,
             left,
             start: [10, 20],
+            routed: [0, 3],
         };
         let results = [
             r(1, Outcome::Won(Side::Defender), [5, 0]),
@@ -174,11 +197,11 @@ mod tests {
         ];
         assert_eq!(
             summary(&results),
-            "defender wins 1 · attacker wins 1 · draw 1 · mean 60 s · left D 33% / A 33%"
+            "defender wins 1 · attacker wins 1 · draw 1 · mean 60 s · left D 33% / A 33% · routed D 0 / A 3"
         );
         assert_eq!(
             line(&results[0]),
-            "seed 1: defender wins at 60 s · left D 5/10 A 0/20"
+            "seed 1: defender wins at 60 s · left D 5/10 A 0/20 · routed D 0 / A 3"
         );
     }
 

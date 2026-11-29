@@ -1,8 +1,9 @@
 // Native vs. WASM determinism check: run the same replay (seed + content + map + setup +
 // command log) in both, and compare state_hash at tick 0 (which covers the content and the
-// map) and after every tick. The log moves a squad and blows two bridges, so commands cross
-// the WASM boundary and flow fields are rebuilt; the two armies fight (fog, aim, hit rolls,
-// deaths, blasts). Also reports the WASM step time, which includes passing the tick's
+// map) and after every tick. The log sends a squad into the Town hall, moves one, sends one
+// on an assault and blows two bridges, so commands cross the WASM boundary and flow fields
+// are rebuilt; the two armies fight (fog, aim, hit rolls, deaths, blasts, cover, seats,
+// morale, routs and cascades). Also reports the WASM step time, which includes passing the tick's
 // events (shots) to JS.
 // Run `npm run build:wasm` first.
 import { spawnSync } from 'node:child_process';
@@ -55,6 +56,7 @@ async function wasmRun() {
     weapons: read(`${CONTENT}/weapons.json`),
     movement: read(`${CONTENT}/movement.json`),
     combat: read(`${CONTENT}/combat.json`),
+    behavior: read(`${CONTENT}/behavior.json`),
   };
   const log = read(COMMANDS);
   const sim = new wasm.SimHandle(content, read(MAP), read(SETUP), SEED);

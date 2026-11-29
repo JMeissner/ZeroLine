@@ -28,8 +28,15 @@ pub struct Command {
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub enum Order {
-    /// Send a squad to a point (m).
+    /// Send a squad to a point (m): it advances, stopping to fight on contact.
     DebugMoveSquad { squad: SquadRef, to: Vec2 },
+    /// Send a squad through fire to a point (m), without stopping.
+    DebugAssault { squad: SquadRef, to: Vec2 },
+    /// Send a squad into a building.
+    DebugGarrison {
+        squad: SquadRef,
+        building: DestructibleId,
+    },
     /// Blow up a bridge or building.
     DebugDemolish { target: DestructibleId },
 }
@@ -98,8 +105,12 @@ mod tests {
             "../../../../content/debug/river-crossing.commands.json"
         ))
         .unwrap();
-        assert_eq!(log.len(), 3);
+        assert_eq!(log.len(), 5);
         assert_eq!(due(&log, 400).len(), 1);
+        assert!(matches!(
+            due(&log, 100)[0].order,
+            Order::DebugGarrison { .. }
+        ));
         assert_eq!(due(&log, 401), []);
     }
 }

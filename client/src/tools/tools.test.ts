@@ -17,6 +17,7 @@ function squad(index: number, x: number, y: number): SquadView {
     target: at,
     alive: 4,
     suppression: 0,
+    morale: 1,
   };
 }
 
@@ -64,6 +65,20 @@ describe('MoveSquadTool', () => {
     expect(tool.onPointerDown({ x: 100, y: 80 }, CONTEXT)).toEqual([
       { player: 0, order: { kind: 'debugMoveSquad', squad: { index: 2, version: 1 }, to: { x: 100, y: 80 } } },
     ]);
+  });
+
+  it('sends a garrison order for a click on a standing building, and an assault on Shift', () => {
+    const tool = new MoveSquadTool();
+    tool.onPointerDown({ x: 31, y: 11 }, CONTEXT);
+    const squad = { index: 2, version: 1 };
+    // The house covers cells (20–21, 20–21): 40–44 m.
+    expect(tool.onPointerDown({ x: 41, y: 41 }, CONTEXT)).toEqual([{ player: 0, order: { kind: 'debugGarrison', squad, building: 1 } }]);
+    expect(tool.onPointerDown({ x: 100, y: 80 }, CONTEXT, { shift: true })).toEqual([
+      { player: 0, order: { kind: 'debugAssault', squad, to: { x: 100, y: 80 } } },
+    ]);
+    // A building that's rubble is just ground to move to.
+    const rubble = { ...CONTEXT, destroyed: [false, true] };
+    expect(tool.onPointerDown({ x: 41, y: 41 }, rubble)[0]?.order.kind).toBe('debugMoveSquad');
   });
 
   it('does nothing on empty ground without a selection, and Escape deselects', () => {

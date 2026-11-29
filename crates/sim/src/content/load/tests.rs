@@ -198,3 +198,104 @@ fn loaded_weapons_count_in_ticks() {
     assert!(content.combat().blocks_sight(GroundKind::Forest));
     assert!(!content.combat().blocks_sight(GroundKind::Rubble));
 }
+
+#[test]
+fn unit_nerve_and_cover_are_checked() {
+    let mut def = TestContent::new().unit("mg_team", "foot").build();
+    def.units[0].nerve = 0.0;
+    def.units[0].cover = 31.0;
+    assert_eq!(
+        messages(&def),
+        [
+            "unit \"mg_team\": nerve must be between 0.1 and 10, got 0",
+            "unit \"mg_team\": cover must be between 0 and 30, got 31",
+        ]
+    );
+}
+
+#[test]
+fn morale_rates_are_checked() {
+    let mut def = TestContent::new().build();
+    def.behavior.morale.cascade.radius = -5.0;
+    def.behavior.morale.calm = 1.5;
+    def.behavior.morale.recovery = 11.0;
+    assert_eq!(
+        messages(&def),
+        [
+            "behavior: morale recovery must be between 0 and 10, got 11",
+            "behavior: morale calm must be between 0 and 1, got 1.5",
+            "behavior: cascade radius must be between 0 and 500, got -5",
+        ]
+    );
+}
+
+#[test]
+fn morale_thresholds_are_in_order() {
+    let mut def = TestContent::new().build();
+    def.behavior.breaking.below = 0.5;
+    assert_eq!(
+        messages(&def),
+        ["behavior: break (0.5) must be below fallBack (0.45)"]
+    );
+    let mut def = TestContent::new().build();
+    def.behavior.rally = 0.4;
+    assert_eq!(
+        messages(&def),
+        ["behavior: fallBack (0.45) must be below rally (0.4)"]
+    );
+    let mut def = TestContent::new().build();
+    def.behavior.rally = 1.2;
+    def.behavior.breaking.below = 0.0;
+    assert_eq!(
+        messages(&def),
+        [
+            "behavior: break must be above 0, got 0",
+            "behavior: rally must be at most 1, got 1.2",
+        ]
+    );
+}
+
+#[test]
+fn behavior_durations_are_checked() {
+    let mut def = TestContent::new().build();
+    def.behavior.rout.seconds = 0.0;
+    def.behavior.rout.speed = 4.0;
+    def.behavior.contact.memory = -1.0;
+    assert_eq!(
+        messages(&def),
+        [
+            "behavior: rout seconds must be at least one tick, got 0",
+            "behavior: rout speed must be between 0.5 and 3, got 4",
+            "behavior: contact memory must be zero or more, got -1",
+        ]
+    );
+}
+
+#[test]
+fn suppression_thresholds_are_in_order() {
+    let mut def = TestContent::new().build();
+    def.combat.suppression.suppressed = 0.8;
+    def.combat.suppression.prone_cover = 1.0;
+    assert_eq!(
+        messages(&def),
+        [
+            "combat: suppressed (0.8) must be below pinned (0.7), both in (0, 1]",
+            "combat: proneCover must be between 0 and 0.9, got 1",
+        ]
+    );
+}
+
+#[test]
+fn loaded_behavior_counts_in_ticks() {
+    let content = Content::load(&shipped_content_def()).unwrap();
+    let b = content.behavior();
+    assert_eq!(b.rout_for.0, 240);
+    assert_eq!(b.fall_back_for.0, 160);
+    assert_eq!(b.contact_memory.0, 80);
+    assert!((b.recovery - 0.03 / 20.0).abs() < 1e-7);
+    let armor = content.unit(content.unit_id("light_armor").unwrap());
+    assert!(!armor.garrison);
+    assert!(armor.cover_search.abs() < 1e-6);
+    assert!(content.combat().pinned(0.7));
+    assert!(!content.combat().pinned(0.69));
+}

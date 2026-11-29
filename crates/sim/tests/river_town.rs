@@ -6,13 +6,18 @@
 use sim::behavior::SquadStatus;
 use sim::core::ids::DestructibleId;
 use sim::core::math::{Vec2, vec2};
-use sim::forces::{Side, SquadOrder};
+use sim::forces::{PerSide, Side, SquadOrder};
 use sim::map::{GroundKind, Map};
 use sim::output::SquadRecord;
 use sim::setup::SquadGroup;
 use sim::{Command, ContentDef, MapDef, Order, Setup, Sim, View};
 
 const SEED: u64 = 42;
+/// On the main road, behind each side's lines (as in the debug setups).
+const RALLY: PerSide<Vec2> = PerSide {
+    defender: Vec2 { x: 150.0, y: 201.0 },
+    attacker: Vec2 { x: 600.0, y: 201.0 },
+};
 const TICKS_PER_SECOND: u32 = 20;
 
 /// The shipped content, with harmless demolitions: these scenarios are about movement
@@ -24,6 +29,7 @@ fn content() -> ContentDef {
         weapons: serde_json::from_str(include_str!("../../../content/weapons.json")).unwrap(),
         movement: serde_json::from_str(include_str!("../../../content/movement.json")).unwrap(),
         combat: serde_json::from_str(include_str!("../../../content/combat.json")).unwrap(),
+        behavior: serde_json::from_str(include_str!("../../../content/behavior.json")).unwrap(),
     };
     content.combat.demolition.damage = 0.0;
     content.combat.demolition.suppression = 0.0;
@@ -35,7 +41,11 @@ fn river_town() -> MapDef {
 }
 
 fn sim(groups: Vec<SquadGroup>) -> Sim {
-    Sim::new(&content(), &river_town(), &Setup { squads: groups }, SEED).unwrap()
+    let setup = Setup {
+        squads: groups,
+        rally: RALLY,
+    };
+    Sim::new(&content(), &river_town(), &setup, SEED).unwrap()
 }
 
 fn moving(unit: &str, at: Vec2, to: Vec2) -> SquadGroup {

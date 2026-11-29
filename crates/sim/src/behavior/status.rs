@@ -1,13 +1,16 @@
-//! A squad's status (holding, moving, arrived, no route): derived from its order, its
-//! agents' positions and the flow field, never stored.
+//! A squad's status, as the client shows it: derived from its state, its order, its
+//! soldiers (pinned, seated) and the flow field, never stored.
+//!
+//! Precedence: routed, falling back, pinned, garrisoned, then the state's own status.
 
 use slotmap::SecondaryMap;
 
-use crate::behavior::Arrivals;
+use crate::behavior::SquadState;
+use crate::behavior::stances::{Stance, Stances};
 use crate::content::Content;
 use crate::core::ids::SquadId;
 use crate::core::math::{Scalar, Vec2};
-use crate::forces::{Agents, SquadOrder, Squads};
+use crate::forces::{Agents, PerSide, SquadOrder, Squads};
 use crate::map::Map;
 use crate::movement::flow_fields::{FlowFields, key_of};
 
@@ -16,20 +19,35 @@ use crate::movement::flow_fields::{FlowFields, key_of};
 pub enum SquadStatus {
     Holding = 0,
     Moving = 1,
-    /// Every soldier is within one rank (`spacing`) of its slot's radius (`Arrivals`).
+    /// Holding at its order's target.
     Arrived = 2,
     /// Moving, but no soldier stands where the target can be reached from.
     NoRoute = 3,
-    /// An enemy squad in a fog-filtered snapshot: its orders aren't known.
+    InContact = 4,
+    Assaulting = 5,
+    FallingBack = 6,
+    Routed = 7,
+    /// Some of its soldiers sit in a building.
+    Garrisoned = 8,
+    /// At least half its soldiers are pinned.
+    Pinned = 9,
+    /// An enemy squad in a fog-filtered snapshot that isn't visibly routed or pinned: its
+    /// orders aren't known.
     Unknown = 0xff,
 }
 
 impl SquadStatus {
-    pub const ALL: [SquadStatus; 5] = [
+    pub const ALL: [SquadStatus; 11] = [
         SquadStatus::Holding,
         SquadStatus::Moving,
         SquadStatus::Arrived,
         SquadStatus::NoRoute,
+        SquadStatus::InContact,
+        SquadStatus::Assaulting,
+        SquadStatus::FallingBack,
+        SquadStatus::Routed,
+        SquadStatus::Garrisoned,
+        SquadStatus::Pinned,
         SquadStatus::Unknown,
     ];
 
@@ -44,6 +62,8 @@ pub struct SquadSummary {
     pub centroid: Vec2,
     pub agents: u32,
     pub status: SquadStatus,
+    /// At least half its soldiers are pinned (visible to the enemy too).
+    pub pinned: bool,
 }
 
 #[derive(Default)]
@@ -51,57 +71,74 @@ struct Tally {
     sum: Vec2,
     agents: u32,
     /// Agents standing where the field has a route from.
-    routed: u32,
-    /// Agents farther from the target than the arrived distance.
-    away: u32,
+    on_route: u32,
+    pinned: u32,
+    seated: u32,
+}
+
+/// What `summarize` reads.
+pub struct Picture<'a> {
+    pub agents: &'a Agents,
+    pub squads: &'a Squads,
+    pub stances: &'a Stances,
+    pub fields: &'a FlowFields,
+    pub map: &'a Map,
+    pub content: &'a Content,
+    pub rally: &'a PerSide<Vec2>,
 }
 
 /// Every squad's centroid and status, in one pass over the agents.
 #[allow(clippy::cast_precision_loss)] // agent counts are far below 2^24
-pub fn summarize(
-    agents: &Agents,
-    squads: &Squads,
-    fields: &FlowFields,
-    map: &Map,
-    content: &Content,
-) -> SecondaryMap<SquadId, SquadSummary> {
-    let arrivals = Arrivals::new(squads, content, map);
+pub fn summarize(p: &Picture<'_>) -> SecondaryMap<SquadId, SquadSummary> {
+    let rules = p.content.combat();
     let mut tallies: SecondaryMap<SquadId, Tally> = SecondaryMap::new();
-    for (id, _) in squads.iter() {
+    for (id, _) in p.squads.iter() {
         tallies.insert(id, Tally::default());
     }
-    for (_, agent) in agents.iter() {
-        let Some(squad) = squads.get(agent.squad) else {
+    for (id, agent) in p.agents.iter() {
+        let Some(squad) = p.squads.get(agent.squad) else {
             continue;
         };
         let tally = &mut tallies[agent.squad];
         tally.sum += agent.pos;
         tally.agents += 1;
-        if let (SquadOrder::MoveTo { .. }, Some(slot)) = (squad.order, arrivals.slot(agent.squad)) {
-            let done = slot.radius + content.spacing_of(squad.unit);
-            if (agent.pos - slot.point).length_squared() > done * done {
-                tally.away += 1;
-            }
-            let field = key_of(squad, content, map).and_then(|k| fields.get(&k));
-            let class = content.class_of(squad.unit);
-            let routed = map.cell_at(agent.pos).is_some_and(|cell| {
-                class.passable(map.ground().get(cell).kind())
+        if rules.pinned(agent.suppression) {
+            tally.pinned += 1;
+        }
+        if matches!(p.stances.get(id), Stance::Seated { .. }) {
+            tally.seated += 1;
+        }
+        if matches!(squad.state, SquadState::Advancing | SquadState::Assaulting) {
+            let field = key_of(squad, p.rally, p.content, p.map).and_then(|k| p.fields.get(&k));
+            let class = p.content.class_of(squad.unit);
+            let routed = p.map.cell_at(agent.pos).is_some_and(|cell| {
+                class.passable(p.map.ground().get(cell).kind())
                     && field.is_none_or(|f| f.has_route(cell))
             });
             if routed {
-                tally.routed += 1;
+                tally.on_route += 1;
             }
         }
     }
 
     let mut out = SecondaryMap::new();
-    for (id, squad) in squads.iter() {
+    for (id, squad) in p.squads.iter() {
         let t = &tallies[id];
-        let status = match squad.order {
-            SquadOrder::Hold => SquadStatus::Holding,
-            SquadOrder::MoveTo { .. } if t.agents > 0 && t.routed == 0 => SquadStatus::NoRoute,
-            SquadOrder::MoveTo { .. } if t.agents > 0 && t.away == 0 => SquadStatus::Arrived,
-            SquadOrder::MoveTo { .. } => SquadStatus::Moving,
+        let pinned = t.agents > 0 && 2 * t.pinned >= t.agents;
+        let lost = t.agents > 0 && t.on_route == 0;
+        let status = match squad.state {
+            SquadState::Routed { .. } => SquadStatus::Routed,
+            SquadState::FallingBack { .. } => SquadStatus::FallingBack,
+            _ if pinned => SquadStatus::Pinned,
+            _ if t.seated > 0 => SquadStatus::Garrisoned,
+            SquadState::Holding => match squad.order {
+                SquadOrder::MoveTo { .. } | SquadOrder::Assault { .. } => SquadStatus::Arrived,
+                SquadOrder::Hold | SquadOrder::Garrison { .. } => SquadStatus::Holding,
+            },
+            SquadState::InContact { .. } => SquadStatus::InContact,
+            SquadState::Advancing | SquadState::Assaulting if lost => SquadStatus::NoRoute,
+            SquadState::Advancing => SquadStatus::Moving,
+            SquadState::Assaulting => SquadStatus::Assaulting,
         };
         let centroid = if t.agents > 0 {
             t.sum / t.agents as Scalar
@@ -114,6 +151,7 @@ pub fn summarize(
                 centroid,
                 agents: t.agents,
                 status,
+                pinned,
             },
         );
     }

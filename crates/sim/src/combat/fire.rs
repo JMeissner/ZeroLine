@@ -1,5 +1,7 @@
 //! Firing: each soldier aims at a member of one of his squad's candidate squads and fires
-//! when his weapon is ready. Every shot is a `Hit` (0 damage on a miss) and a `Shot`.
+//! when his weapon is ready. Every shot is a `Hit` (0 damage on a miss) and a `Shot`. The
+//! target's cover (plus `proneCover` if he's pinned) lowers both the hit chance and the
+//! suppression the shot causes.
 
 use crate::combat::hit_chance::hit_chance;
 use crate::combat::targets::range_bonus;
@@ -39,7 +41,8 @@ pub(super) struct Out<'a> {
 }
 
 /// One soldier's tick: fire if his weapon is ready and his target still valid, find a new
-/// target if he has none (or lost it), or keep waiting.
+/// target if he has none (or lost it), or keep waiting. A soldier who is pinned, or whose
+/// squad is routed, keeps his head down: he drops his aim and starts no shot.
 pub(super) fn soldier(
     combat: &Combat,
     f: &Field<'_>,
@@ -48,6 +51,14 @@ pub(super) fn soldier(
     me: &Agent,
     aim: Aim,
 ) -> Aim {
+    let routed = f
+        .forces
+        .squads
+        .get(me.squad)
+        .is_some_and(|s| s.state.routed());
+    if routed || f.content.combat().pinned(me.suppression) {
+        return Aim::Searching { next_scan: f.clock };
+    }
     match aim {
         Aim::Engaging { next_shot, .. }
         | Aim::Searching {
@@ -125,14 +136,19 @@ fn shoot(
     let weapon = f.content.weapon(weapon_id);
     let rules = f.content.combat();
     let t = f.forces.agents.get(target).expect("validated target");
-    let cover = f.map.ground_kind_at(t.pos).map_or(0.0, |k| rules.cover(k));
+    let mut cover = f.map.ground_kind_at(t.pos).map_or(0.0, |k| rules.cover(k));
+    if rules.pinned(t.suppression) {
+        cover += rules.suppression.prone_cover;
+    }
     let p = hit_chance(weapon, distance, cover, me.suppression, me.moving(), rules);
     let hit = out.rng.chance(p);
+    // Cover is harder to hit and harder to rattle: walls and trees stop the near misses
+    // too (and a ford, exposed, rattles more).
     out.hits.push(Hit {
         target,
         source: HitSource::Agent(id),
         damage: if hit { weapon.damage } else { 0.0 },
-        suppression: weapon.suppression,
+        suppression: weapon.suppression * (1.0 - cover).max(0.0),
     });
     let side = f.forces.squads.get(me.squad).expect("live squad").side;
     out.events.push(PresentationEvent::Shot {

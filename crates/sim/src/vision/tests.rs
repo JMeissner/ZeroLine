@@ -116,3 +116,37 @@ fn the_same_world_gives_the_same_fog() {
     assert_eq!(fog, run());
     assert!(fog.count() > 100);
 }
+
+#[test]
+fn a_soldier_seated_on_a_wall_sees_out_of_it_and_not_through_the_house() {
+    use crate::behavior::Stance;
+    // A house over x = 40–64 m; a soldier seated on its east wall.
+    let map = TestMap::open(60, 20).building("House", rect(20, 6, 12, 8), 12);
+    let mut w = TestWorld::shipped()
+        .map(map)
+        .squad(
+            "rifle_squad",
+            Side::Defender,
+            SquadOrder::Garrison {
+                building: DestructibleId(0),
+            },
+            &[at(63.0, 20.0)],
+        )
+        .build();
+    let id = w.forces.agents.iter().next().unwrap().0;
+    let seats = w.map.seats(DestructibleId(0)).to_vec();
+    let east = seats
+        .iter()
+        .position(|c| c.x == 31 && (8..=11).contains(&c.y))
+        .unwrap();
+    w.behavior.stances.insert_for_test(
+        id,
+        Stance::Seated {
+            building: DestructibleId(0),
+            seat: u8::try_from(east).unwrap(),
+        },
+    );
+    crate::testing::refresh(&mut w);
+    assert!(w.vision.sees(Side::Defender, at(90.0, 20.0)), "east");
+    assert!(!w.vision.sees(Side::Defender, at(20.0, 20.0)), "west");
+}

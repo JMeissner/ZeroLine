@@ -4,7 +4,7 @@ import { sameSquad, Side, type Snapshot } from '../bridge/snapshot';
 import type { SelectionView, ToolChoice, ToolState, ViewModel } from '../state/store';
 import { DemolishTool } from '../tools/DemolishTool';
 import { MoveSquadTool } from '../tools/MoveSquadTool';
-import type { Tool, ToolContext } from '../tools/Tool';
+import type { Modifiers, Tool, ToolContext } from '../tools/Tool';
 
 /** The store setters the tools' state goes to. */
 export type ToolSink = Pick<ViewModel, 'setTool' | 'setSelection'>;
@@ -36,10 +36,10 @@ export class ToolHost {
     this.refresh();
   }
 
-  pointerDown(at: Vec2): void {
+  pointerDown(at: Vec2, modifiers: Modifiers = { shift: false }): void {
     const context = this.context();
     if (!this.active || !context) return;
-    const commands = this.active.onPointerDown(at, context);
+    const commands = this.active.onPointerDown(at, context, modifiers);
     if (commands.length > 0) this.sim.send(commands);
     this.refresh();
   }
@@ -102,6 +102,8 @@ export class ToolHost {
         shown.side === next.side &&
         shown.status === next.status &&
         shown.alive === next.alive &&
+        shown.own === next.own &&
+        shown.morale === next.morale &&
         shown.suppression === next.suppression);
     if (same) return;
     this.shownSelection = next;
@@ -120,8 +122,10 @@ export class ToolHost {
       status: squad.status,
       alive: squad.alive,
       size: unit?.squadSize ?? squad.alive,
-      // Tenths: the panel shows one decimal, and the store changes only when it does.
-      suppression: Math.round(squad.suppression * 10) / 10,
+      own: snapshot.viewer === 'all' || snapshot.viewer === squad.side,
+      // Hundredths: the panel shows two decimals, and the store changes only when they do.
+      morale: Math.round(squad.morale * 100) / 100,
+      suppression: Math.round(squad.suppression * 100) / 100,
     };
   }
 }

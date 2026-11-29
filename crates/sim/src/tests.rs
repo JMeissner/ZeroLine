@@ -1,5 +1,6 @@
 //! Tests of the public `Sim` API.
 
+mod behavior;
 mod matchups;
 
 use super::*;
@@ -25,6 +26,10 @@ fn small_setup() -> Setup {
     };
     Setup {
         squads: vec![moving, group("mg_team", vec2(50.0, 30.0), 1)],
+        rally: crate::forces::PerSide {
+            defender: vec2(2.0, 20.0),
+            attacker: vec2(62.0, 20.0),
+        },
     }
 }
 
@@ -162,7 +167,7 @@ fn a_move_command_changes_the_order_and_the_squad_moves() {
     let snapshot = sim.snapshot(View::All);
     let record = snapshot.squads().find(|s| s.squad == mg).unwrap();
     assert_eq!(record.target, to);
-    assert_eq!(record.status, behavior::SquadStatus::Arrived);
+    assert_eq!(record.status, crate::behavior::SquadStatus::Arrived);
 }
 
 #[test]

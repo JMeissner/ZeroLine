@@ -1,0 +1,280 @@
+//! What each soldier is doing within his squad's state: following its movement, standing
+//! at a post with cover, or sitting in a building. Written only by `update_agents`.
+//!
+//! A missing entry means `Free`, so spawning needs no behavior code. Being pinned isn't a
+//! stance: it's derived from suppression. Who holds a building, and how full it is, is
+//! derived from the stances (`Occupancy`), never stored.
+
+use slotmap::SecondaryMap;
+
+use crate::behavior::cover::{self, Search};
+use crate::combat::{Aim, Combat};
+use crate::content::Content;
+use crate::core::grid::Cell;
+use crate::core::ids::{AgentId, DestructibleId, SquadId};
+use crate::core::math::Vec2;
+use crate::forces::{Forces, Rosters, Side, Squad, SquadOrder, Squads};
+use crate::map::{Map, seats};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Stance {
+    /// Follows the squad's movement.
+    #[default]
+    Free,
+    /// Stands at a spot with cover while the squad is stopped: the center of the cell the
+    /// cover search picked, or where he stood if that's his own cell.
+    Posted { post: Vec2 },
+    /// Sits in a building, at one of its seats (`Map::seats`).
+    Seated { building: DestructibleId, seat: u8 },
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Stances {
+    stances: SecondaryMap<AgentId, Stance>,
+}
+
+impl Stances {
+    pub fn get(&self, agent: AgentId) -> Stance {
+        self.stances.get(agent).copied().unwrap_or_default()
+    }
+
+    /// Every stance that isn't `Free`, in agent slot order (for the state hash).
+    pub fn iter(&self) -> impl Iterator<Item = (AgentId, Stance)> + '_ {
+        self.stances.iter().map(|(id, s)| (id, *s))
+    }
+
+    #[cfg(test)]
+    pub fn insert_for_test(&mut self, agent: AgentId, stance: Stance) {
+        self.set(agent, stance);
+    }
+
+    fn set(&mut self, agent: AgentId, stance: Stance) {
+        if stance == Stance::Free {
+            self.stances.remove(agent);
+        } else {
+            self.stances.insert(agent, stance);
+        }
+    }
+}
+
+/// Who sits in each building, derived from the stances of the living soldiers.
+pub struct Occupancy {
+    /// Per destructible, in map order.
+    buildings: Vec<Held>,
+}
+
+#[derive(Clone, Debug, Default)]
+struct Held {
+    side: Option<Side>,
+    /// Per seat: taken.
+    taken: Vec<bool>,
+}
+
+impl Occupancy {
+    pub fn new(stances: &Stances, squads: &Squads, rosters: &Rosters, map: &Map) -> Occupancy {
+        let mut buildings: Vec<Held> = (0..map.destructibles().len())
+            .map(|i| Held {
+                taken: vec![false; map.seats(id(i)).len()],
+                ..Held::default()
+            })
+            .collect();
+        for (sid, squad) in squads.iter() {
+            let Some(roster) = rosters.get(sid) else {
+                continue;
+            };
+            for &m in roster.members {
+                if let Stance::Seated { building, seat } = stances.get(m)
+                    && let Some(held) = buildings.get_mut(building.index())
+                {
+                    held.side = Some(squad.side);
+                    if let Some(t) = held.taken.get_mut(usize::from(seat)) {
+                        *t = true;
+                    }
+                }
+            }
+        }
+        Occupancy { buildings }
+    }
+
+    /// The side with soldiers in `building`, if any.
+    pub fn holder(&self, building: DestructibleId) -> Option<Side> {
+        self.buildings.get(building.index()).and_then(|h| h.side)
+    }
+
+    /// Seats `side` could still take: none in a building the other side holds.
+    #[allow(clippy::cast_possible_truncation)] // capacities are small
+    pub fn seats_left(&self, building: DestructibleId, side: Side) -> u32 {
+        match self.buildings.get(building.index()) {
+            Some(h) if h.side.is_none_or(|s| s == side) => {
+                h.taken.iter().filter(|t| !**t).count() as u32
+            }
+            _ => 0,
+        }
+    }
+
+    /// Takes the lowest free seat for `side`, if there is one.
+    #[allow(clippy::cast_possible_truncation)] // seats per building fit a u8
+    fn take(&mut self, building: DestructibleId, side: Side) -> Option<u8> {
+        let held = self.buildings.get_mut(building.index())?;
+        if held.side.is_some_and(|s| s != side) {
+            return None;
+        }
+        let seat = held.taken.iter().position(|t| !*t)?;
+        held.taken[seat] = true;
+        held.side = Some(side);
+        Some(seat as u8)
+    }
+
+    /// The free seats of a building, in seat order.
+    #[allow(clippy::cast_possible_truncation)] // seats per building fit a u8
+    fn free(&self, building: DestructibleId) -> impl Iterator<Item = u8> + '_ {
+        self.buildings
+            .get(building.index())
+            .into_iter()
+            .flat_map(|h| h.taken.iter().enumerate())
+            .filter(|(_, t)| !**t)
+            .map(|(i, _)| i as u8)
+    }
+
+    /// Moves a soldier from one seat to another (free) one of the same building.
+    fn swap(&mut self, building: DestructibleId, from: u8, to: u8) {
+        if let Some(h) = self.buildings.get_mut(building.index()) {
+            h.taken[usize::from(from)] = false;
+            h.taken[usize::from(to)] = true;
+        }
+    }
+}
+
+fn id(i: usize) -> DestructibleId {
+    DestructibleId(u16::try_from(i).expect("maps have fewer than 65,536 destructibles"))
+}
+
+/// Whether a soldier of `squad` may stay in (or take) a seat in `building`: the squad is
+/// garrisoning it, isn't shaken, and it still stands.
+fn may_sit(squad: &Squad, building: DestructibleId, map: &Map) -> bool {
+    squad.order == SquadOrder::Garrison { building }
+        && !squad.state.shaken()
+        && map.intact_building(building).is_some()
+}
+
+/// One tick of stances, in agent store order:
+/// - Seated soldiers whose squad stopped garrisoning (a new order, or it broke) or whose
+///   building fell become `Free`; so do posted soldiers whose squad moves again.
+/// - A seated soldier with nothing to shoot at, while his squad has an enemy in its sights,
+///   moves to the free seat nearest that enemy, if it's nearer than his own: a garrison
+///   refills the wall it's fighting from.
+/// - A soldier of a garrisoning squad standing next to its building takes the lowest free
+///   seat.
+/// - A free soldier of a stopped squad picks a post with cover (`cover::post`), and keeps
+///   it until the squad moves again.
+pub fn update_agents(
+    stances: &mut Stances,
+    forces: &Forces,
+    rosters: &Rosters,
+    combat: &Combat,
+    map: &Map,
+    content: &Content,
+) {
+    stances
+        .stances
+        .retain(|id, _| forces.agents.get(id).is_some());
+    for (id, a) in forces.agents.iter() {
+        let Some(squad) = forces.squads.get(a.squad) else {
+            continue;
+        };
+        let keep = match stances.get(id) {
+            Stance::Free => true,
+            Stance::Posted { .. } => squad.state.stopped(),
+            Stance::Seated { building, .. } => may_sit(squad, building, map),
+        };
+        if !keep {
+            stances.set(id, Stance::Free);
+        }
+    }
+
+    let mut occupancy = Occupancy::new(stances, &forces.squads, rosters, map);
+    let rules = content.combat();
+    for (id, a) in forces.agents.iter() {
+        let Stance::Seated { building, seat } = stances.get(id) else {
+            continue;
+        };
+        let idle = !matches!(combat.aim(id), Some(Aim::Engaging { .. }));
+        let enemy = combat
+            .candidates(a.squad)
+            .first()
+            .and_then(|&e| rosters.get(e))
+            .map(|r| r.centroid);
+        let (Some(enemy), true) = (enemy, idle && !rules.pinned(a.suppression)) else {
+            continue;
+        };
+        let seats = map.seats(building);
+        let distance = |s: u8| (map.cell_center(seats[usize::from(s)]) - enemy).length();
+        let here = distance(seat) - map.cell_size();
+        let nearer = occupancy
+            .free(building)
+            .map(|s| (distance(s), s))
+            .filter(|(d, _)| *d < here)
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, to)) = nearer {
+            occupancy.swap(building, seat, to);
+            stances.set(id, Stance::Seated { building, seat: to });
+        }
+    }
+    let mut posts: SecondaryMap<SquadId, Vec<Cell>> = SecondaryMap::new();
+    for (id, a) in forces.agents.iter() {
+        if let Stance::Posted { post } = stances.get(id)
+            && let Some(cell) = map.cell_at(post)
+            && let Some(e) = posts.entry(a.squad)
+        {
+            e.or_default().push(cell);
+        }
+    }
+    for (id, a) in forces.agents.iter() {
+        if stances.get(id) != Stance::Free {
+            continue;
+        }
+        let Some(squad) = forces.squads.get(a.squad) else {
+            continue;
+        };
+        let unit = content.unit(squad.unit);
+        let class = content.class(unit.movement);
+        if let SquadOrder::Garrison { building } = squad.order
+            && may_sit(squad, building, map)
+            && let Some(cell) = map.cell_at(a.pos)
+            && class.passable(map.ground().get(cell).kind())
+            && seats::next_to(map.destructible(building).area, cell)
+            && let Some(seat) = occupancy.take(building, squad.side)
+        {
+            stances.set(id, Stance::Seated { building, seat });
+            continue;
+        }
+        if !squad.state.stopped() || unit.cover_search <= 0.0 {
+            continue;
+        }
+        let search = Search {
+            map,
+            class,
+            rules,
+            radius: unit.cover_search,
+            per_meter: content.behavior().cover_distance,
+        };
+        let Some(taken) = posts
+            .entry(a.squad)
+            .map(slotmap::secondary::Entry::or_default)
+        else {
+            continue;
+        };
+        if let Some(cell) = cover::post(&search, a.pos, taken) {
+            taken.push(cell);
+            let post = if map.cell_at(a.pos) == Some(cell) {
+                a.pos
+            } else {
+                map.cell_center(cell)
+            };
+            stances.set(id, Stance::Posted { post });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

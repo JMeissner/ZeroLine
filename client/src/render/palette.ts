@@ -1,6 +1,7 @@
 // Battlefield colors. Placeholder palette after design-research §D.1 (blue water, green
 // forest, gray buildings, brown hills); the final one comes with the art pass (M11).
 import type { Terrain } from '../bridge/protocol';
+import type { Visual } from '../bridge/snapshot';
 
 /** A `Record`, so a new terrain kind is a compile error until it has a color. */
 export const TERRAIN_COLORS: Record<Terrain, number> = {
@@ -25,6 +26,15 @@ export const SECTOR_LABEL = 0xf2f4ea;
 /** Agent dots by side (defender, attacker), and the selected squad's. */
 export const SIDE_TINT = [0x8cc4ff, 0xff8466] as const;
 export const SELECTED_TINT = [0xe6f4ff, 0xfff0c2] as const;
+/** How a dot's state changes its side color (moved `amount` toward `toward`) and size. */
+export const DOT_STATE: Record<Visual, { toward: number; amount: number; scale: number }> = {
+  steady: { toward: 0x000000, amount: 0, scale: 1 },
+  suppressed: { toward: 0x000000, amount: 0.3, scale: 1 },
+  pinned: { toward: 0x000000, amount: 0.55, scale: 0.75 },
+  routing: { toward: 0xffffff, amount: 0.65, scale: 1 },
+};
+/** A building's outline in its holder's side color (defender, attacker). */
+export const HOLDER_TINT = [0x8cc4ff, 0xff8466] as const;
 /** The selected squad's ring, and the line to its order's target. */
 export const SELECTION = 0xfff0c2;
 export const ORDER_LINE = 0xffe08a;

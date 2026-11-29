@@ -1,4 +1,5 @@
-//! One flow field: for every cell, the cheapest way to one goal for one movement class.
+//! One flow field: for every cell, the cheapest way to a goal (one cell, or the nearest of
+//! several) for one movement class.
 //!
 //! Built with Dial's algorithm (a bucket queue over integer costs): near-linear time, and
 //! its visiting order is fixed by bucket and insertion order, so it is deterministic without
@@ -33,7 +34,6 @@ const UNREACHED: u32 = u32::MAX;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlowField {
-    goal: Cell,
     width: u32,
     height: u32,
     /// Cost from each cell to the goal (`UNREACHED` if there's no route). Needed to tell
@@ -138,29 +138,26 @@ impl CellCosts {
 }
 
 impl FlowField {
-    /// The field toward `goal` over `ground`, for the class `costs` describe. A goal the
-    /// class can't enter (a bridge that was blown after the order) is still a goal: agents
-    /// gather next to it.
-    pub fn build(goal: Cell, ground: &Grid<Ground>, costs: &StepCosts) -> FlowField {
+    /// The field toward the nearest of `goals` over `ground`, for the class `costs`
+    /// describe. A goal the class can't enter (a bridge that was blown after the order) is
+    /// still a goal: agents gather next to it. Without goals, nothing has a route.
+    pub fn build(goals: &[Cell], ground: &Grid<Ground>, costs: &StepCosts) -> FlowField {
         let cells = CellCosts::new(ground, costs);
-        let goal_index = cells.index(goal);
-        let (padded, toward) = integrate(&cells, goal_index, costs.max_step());
+        let mut seeds: Vec<usize> = goals.iter().map(|&g| cells.index(g)).collect();
+        seeds.sort_unstable();
+        seeds.dedup();
+        let (padded, toward) = integrate(&cells, &seeds, costs.max_step());
         let direction = cells
             .interior()
-            .map(|i| direction(&cells, &padded, &toward, i, goal_index))
+            .map(|i| direction(&cells, &padded, &toward, i))
             .collect();
         let cost = cells.interior().map(|i| padded[i]).collect();
         FlowField {
-            goal,
             width: ground.width(),
             height: ground.height(),
             cost,
             direction,
         }
-    }
-
-    pub fn goal(&self) -> Cell {
-        self.goal
     }
 
     fn index(&self, cell: Cell) -> usize {
@@ -200,22 +197,25 @@ impl FlowField {
     }
 }
 
-/// Cost to the goal from every (padded) cell, and the direction each cell was reached
-/// from: Dial's algorithm, run outward from the goal. A move costs the step out of the cell
+/// Cost to the nearest goal from every (padded) cell, and the direction each cell was
+/// reached from: Dial's algorithm, run outward from every goal at once. A move costs the step out of the cell
 /// it starts in, so `cost[v] = cost[u] + step(v)`. A cell's direction is the one toward
 /// the neighbour that last lowered its cost, which is the cheapest (on a tie, the first
 /// found, in bucket and `DIRECTIONS` order).
 #[allow(clippy::cast_possible_truncation)] // k < 8
-fn integrate(cells: &CellCosts, goal: usize, max_step: u32) -> (Vec<u32>, Vec<u8>) {
+fn integrate(cells: &CellCosts, goals: &[usize], max_step: u32) -> (Vec<u32>, Vec<u8>) {
     let mut cost = vec![UNREACHED; cells.padded_len()];
     let mut toward = vec![NO_ROUTE; cells.padded_len()];
     // A ring of buckets: every step is shorter than the ring, so a cell pushed while one
     // bucket is processed never lands in that bucket.
     let ring = max_step as usize + 1;
     let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); ring];
-    cost[goal] = 0;
-    buckets[0].push(u32::try_from(goal).expect("grids have fewer than u32::MAX cells"));
-    let mut pending = 1usize;
+    for &goal in goals {
+        cost[goal] = 0;
+        toward[goal] = GOAL;
+        buckets[0].push(u32::try_from(goal).expect("grids have fewer than u32::MAX cells"));
+    }
+    let mut pending = goals.len();
     let mut d: u32 = 0;
     while pending > 0 {
         let slot = d as usize % ring;
@@ -262,8 +262,8 @@ fn integrate(cells: &CellCosts, goal: usize, max_step: u32) -> (Vec<u32>, Vec<u8
 }
 
 /// The direction of (padded) cell `i`.
-fn direction(cells: &CellCosts, cost: &[u32], toward: &[u8], i: usize, goal: usize) -> u8 {
-    if i == goal {
+fn direction(cells: &CellCosts, cost: &[u32], toward: &[u8], i: usize) -> u8 {
+    if cost[i] == 0 && toward[i] == GOAL {
         GOAL
     } else if !cells.passable(i) {
         BLOCKED

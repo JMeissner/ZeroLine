@@ -3,12 +3,13 @@
 
 use std::fmt;
 
+mod behavior;
 mod combat;
 #[cfg(test)]
 mod tests;
 
 use crate::content::defs::{ContentDef, Cost, MovementClassDef, SteeringDef};
-use crate::content::{CombatRules, Content, MovementClass, Unit};
+use crate::content::{BehaviorRules, CombatRules, Content, MovementClass, Unit};
 use crate::core::ids::{MovementClassId, WeaponDefId};
 use crate::core::math::Scalar;
 use crate::map::GroundKind;
@@ -19,6 +20,8 @@ const COST: (Scalar, Scalar) = (0.25, 10.0);
 const LOOKAHEAD: (u32, u32) = (1, 16);
 const ARMOR: (u32, u32) = (0, 3);
 const SIGHT: (Scalar, Scalar) = (1.0, 500.0);
+const NERVE: (Scalar, Scalar) = (0.1, 10.0);
+const COVER_SEARCH: (Scalar, Scalar) = (0.0, 30.0);
 
 /// One thing wrong with the content, and what it's about.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,6 +38,7 @@ pub enum ContentSubject {
     MovementClass(String),
     Steering,
     Combat,
+    Behavior,
 }
 
 impl fmt::Display for ContentProblem {
@@ -46,6 +50,7 @@ impl fmt::Display for ContentProblem {
             ContentSubject::MovementClass(id) => write!(f, "movement class \"{id}\": ")?,
             ContentSubject::Steering => write!(f, "steering: ")?,
             ContentSubject::Combat => write!(f, "combat: ")?,
+            ContentSubject::Behavior => write!(f, "behavior: ")?,
         }
         f.write_str(&self.problem)
     }
@@ -142,6 +147,7 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
     steering(&def.movement.steering, &mut problems);
     let weapons = combat::weapons(&def.weapons, &mut problems);
     combat::combat(&def.combat, &mut problems);
+    behavior::behavior(&def.behavior, &mut problems);
     let units = units(def, &mut problems);
 
     if problems.is_empty() {
@@ -151,6 +157,7 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
             classes,
             steering: def.movement.steering,
             combat: CombatRules::new(&def.combat),
+            behavior: BehaviorRules::new(&def.behavior),
         })
     } else {
         Err(problems)
@@ -210,6 +217,8 @@ fn units(def: &ContentDef, problems: &mut Vec<ContentProblem>) -> Vec<Unit> {
         r.positive("health", unit.health);
         r.between_u32("armor", u32::from(unit.armor), ARMOR);
         r.between("sight", unit.sight, SIGHT);
+        r.between("nerve", unit.nerve, NERVE);
+        r.between("cover", unit.cover, COVER_SEARCH);
         let movement = def
             .movement
             .classes
@@ -239,6 +248,9 @@ fn units(def: &ContentDef, problems: &mut Vec<ContentProblem>) -> Vec<Unit> {
             armor: unit.armor,
             sight: unit.sight,
             weapon: WeaponDefId(weapon.and_then(|i| u16::try_from(i).ok()).unwrap_or(0)),
+            nerve: unit.nerve,
+            cover_search: unit.cover,
+            garrison: unit.garrison,
         });
     }
     units

@@ -1,14 +1,44 @@
 import type { View } from '../bridge/protocol';
 import type { SquadStatus } from '../bridge/snapshot';
-import { type ToolChoice, useViewModel } from '../state/store';
+import { type SelectionView, type SquadCounts, type ToolChoice, useViewModel } from '../state/store';
 
 const STATUS_TEXT: Record<SquadStatus, string> = {
   holding: 'holding',
   moving: 'moving',
   arrived: 'arrived',
   noRoute: 'no route',
+  inContact: 'in contact',
+  assaulting: 'assaulting',
+  fallingBack: 'falling back',
+  routed: 'routed',
+  garrisoned: 'garrisoned',
+  pinned: 'pinned',
   unknown: 'unknown',
 };
+
+/** One line of the selection: `Rifle squad · defender · in contact · 7/10 · morale 0.62 ·
+ * suppression 0.40`. An enemy squad's morale isn't known, so it's left out. */
+export function selectionText(s: SelectionView): string {
+  const parts = [s.unit, s.side, STATUS_TEXT[s.status], `${s.alive}/${s.size}`];
+  if (s.own) parts.push(`morale ${s.morale.toFixed(2)}`);
+  parts.push(`suppression ${s.suppression.toFixed(2)}`);
+  return parts.join(' · ');
+}
+
+/** The squad counts line, by status. */
+export function countsText(c: SquadCounts): string {
+  return [
+    `squads: ${c.total}`,
+    `moving ${c.moving}`,
+    `arrived ${c.arrived}`,
+    `in contact ${c.inContact}`,
+    `pinned ${c.pinned}`,
+    `falling back ${c.fallingBack}`,
+    `routed ${c.routed}`,
+    `garrisoned ${c.garrisoned}`,
+    `no route ${c.noRoute}`,
+  ].join(' · ');
+}
 
 const TOOLS: { kind: ToolChoice; label: string }[] = [
   { kind: 'move', label: 'Move' },
@@ -34,7 +64,7 @@ function sameView(a: View, b: View): boolean {
 
 const count = (n: number) => n.toLocaleString('en-US');
 
-/** Debug tools and readouts for M3–M4. The real HUD comes with prep (M6). */
+/** Debug tools and readouts for M3–M5. The real HUD comes with prep (M6). */
 export function DebugPanel({ onTool, onView }: DebugPanelProps) {
   const running = useViewModel((vm) => vm.sim.kind === 'running');
   const tool = useViewModel((vm) => vm.tool);
@@ -62,19 +92,17 @@ export function DebugPanel({ onTool, onView }: DebugPanelProps) {
       </div>
       {tool.kind === 'move' && (
         <div data-testid="selection">
-          {selection
-            ? [
-                selection.unit,
-                selection.side,
-                STATUS_TEXT[selection.status],
-                `${selection.alive}/${selection.size}`,
-                `suppression ${selection.suppression.toFixed(1)}`,
-              ].join(' · ')
-            : 'click a squad'}
+          {selection ? selectionText(selection) : 'click a squad'}
         </div>
       )}
-      <div data-testid="squad-counts" data-moving={squads.moving}>
-        {`squads: ${squads.total} · moving ${squads.moving} · arrived ${squads.arrived} · no route ${squads.noRoute}`}
+      <div
+        data-testid="squad-counts"
+        data-moving={squads.moving}
+        data-in-contact={squads.inContact}
+        data-routed={squads.routed}
+        data-garrisoned={squads.garrisoned}
+      >
+        {countsText(squads)}
       </div>
       <div
         data-testid="battle"

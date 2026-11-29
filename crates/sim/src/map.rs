@@ -10,6 +10,7 @@ pub mod def;
 mod demolish;
 mod destructibles;
 mod rows;
+pub mod seats;
 mod sectors;
 mod terrain;
 mod validate;
@@ -18,6 +19,7 @@ pub use def::{CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, SectorDe
 pub use demolish::demolish;
 pub use destructibles::{Destructible, DestructibleKind, DestructibleState};
 pub use rows::{symbol_char, write_rows};
+pub use seats::Seats;
 pub use sectors::{Border, Sector, Sectors};
 pub use terrain::{Ground, GroundKind, Terrain, derive_ground};
 pub use validate::{MAX_SIDE, MapProblem, MapSubject, validate};
@@ -33,6 +35,8 @@ pub struct Map {
     pub sectors: Sectors,
     /// Written only by `demolish`.
     destructibles: Vec<Destructible>,
+    /// Where soldiers sit in each building. Static.
+    seats: Seats,
     pub entries: Vec<Entry>,
     /// Derived from `terrain` and `destructibles`. Rebuilt by `demolish`.
     ground: Grid<Ground>,
@@ -72,6 +76,19 @@ impl Map {
     /// The destructible with `id`, if there is one.
     pub fn find_destructible(&self, id: DestructibleId) -> Option<&Destructible> {
         self.destructibles.get(id.index())
+    }
+
+    /// A building's garrison seats, in seat order (none for a bridge).
+    pub fn seats(&self, building: DestructibleId) -> &[Cell] {
+        self.seats.of(building)
+    }
+
+    /// The building `id`, if it's a building and still standing.
+    pub fn intact_building(&self, id: DestructibleId) -> Option<&Destructible> {
+        self.find_destructible(id).filter(|d| {
+            matches!(d.kind, DestructibleKind::Building { .. })
+                && d.state != DestructibleState::Destroyed
+        })
     }
 
     pub fn ground(&self) -> &Grid<Ground> {

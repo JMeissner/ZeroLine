@@ -37,11 +37,9 @@ pub fn spawn_groups(
         let mut cells = Flood::new(ground, start, content.class(unit.movement), cell_size);
         let claim = claim_radius(unit.radius, cell_size);
         for _ in 0..group.count {
-            let squad = forces.squads.spawn(Squad {
-                unit: unit_id,
-                side: group.side,
-                order: group.order,
-            });
+            let squad = forces
+                .squads
+                .spawn(Squad::new(unit_id, group.side, group.order));
             for _ in 0..unit.squad_size {
                 let Some(cell) = cells.find(|c| !taken[ground.index(*c)]) else {
                     let agents = group.count * unit.squad_size;
@@ -160,7 +158,10 @@ mod tests {
     ) -> Result<(Forces, Map), FieldError> {
         let map = Map::load(&map.clone().build()).unwrap();
         let content = shipped_content();
-        let setup = Setup { squads: groups };
+        let setup = Setup {
+            squads: groups,
+            rally: crate::testing::RALLY,
+        };
         setup.validate(&content, &map)?;
         let mut forces = Forces::default();
         spawn_groups(&setup, &content, &map, &mut Rng::new(seed, 1), &mut forces)?;

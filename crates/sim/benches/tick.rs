@@ -9,6 +9,10 @@
 //! - `vision/refresh/<squads>`: casting every squad's eye once (a full refresh; a normal
 //!   tick casts a quarter), at the contact tick.
 //! - `combat/fire/<agents>`: one tick of aiming and firing at the contact tick.
+//! - `behavior/update_squads/<squads>`, `behavior/update_agents/<agents>`,
+//!   `morale/update/<squads>`: one tick of each at the contact tick. `update_agents` starts
+//!   from no stances, so every soldier of every stopped squad searches for cover at once
+//!   (the cover search's worst case).
 //! - `flow_field/build/<class>`: one field across River town; `flow_field/escape/<class>`
 //!   the class's escape field.
 //! - `demolish/rebuild`: the tick that blows Town bridge, with every scenario field live.
@@ -16,6 +20,7 @@
 use std::hint::black_box;
 
 use criterion::{BatchSize, BenchmarkId, Criterion, criterion_group, criterion_main};
+use sim::behavior::{Reads, Stances};
 use sim::combat::Combat;
 use sim::content::Content;
 use sim::core::clock::Tick;
@@ -41,6 +46,7 @@ fn content() -> ContentDef {
         weapons: serde_json::from_str(include_str!("../../../content/weapons.json")).unwrap(),
         movement: serde_json::from_str(include_str!("../../../content/movement.json")).unwrap(),
         combat: serde_json::from_str(include_str!("../../../content/combat.json")).unwrap(),
+        behavior: serde_json::from_str(include_str!("../../../content/behavior.json")).unwrap(),
     }
 }
 
@@ -132,14 +138,31 @@ fn tick(c: &mut Criterion) {
     let mut rosters = Rosters::default();
     rosters.rebuild(&forces.agents);
     let mut vision = Vision::new(map, &content);
-    sim::vision::init(&mut vision, map, &forces.squads, &rosters, &content);
+    let stances = contact.stances();
+    sim::vision::init(
+        &mut vision,
+        map,
+        &forces.squads,
+        &rosters,
+        stances,
+        &content,
+    );
     let mut group = c.benchmark_group("vision");
     group.bench_function(BenchmarkId::new("refresh", forces.squads.len()), |b| {
         b.iter(|| {
-            sim::vision::init(&mut vision, map, &forces.squads, &rosters, &content);
+            sim::vision::init(
+                &mut vision,
+                map,
+                &forces.squads,
+                &rosters,
+                stances,
+                &content,
+            );
         });
     });
     group.finish();
+
+    behavior(c, &contact, &content, &rosters);
 
     let mut group = c.benchmark_group("combat");
     group.bench_function(BenchmarkId::new("fire", agents), |b| {
@@ -169,6 +192,77 @@ fn tick(c: &mut Criterion) {
     group.finish();
 }
 
+/// The behavior and morale systems, one tick each, at the contact tick.
+fn behavior(c: &mut Criterion, contact: &Sim, content: &Content, rosters: &Rosters) {
+    let forces = contact.forces();
+    let map = contact.map();
+    let reads = Reads {
+        rosters,
+        combat: contact.combat(),
+        stances: contact.stances(),
+        map,
+        content,
+        rally: contact.rally(),
+        clock: contact.tick(),
+    };
+    let mut group = c.benchmark_group("behavior");
+    group.bench_function(
+        BenchmarkId::new("update_squads", forces.squads.len()),
+        |b| {
+            b.iter_batched_ref(
+                || forces.squads.clone(),
+                |squads| {
+                    let mut broke = EventQueue::default();
+                    let mut out = EventQueue::default();
+                    sim::behavior::update_squads(squads, &reads, &mut broke, &mut out);
+                    black_box(out.len())
+                },
+                BatchSize::SmallInput,
+            );
+        },
+    );
+    group.bench_function(
+        BenchmarkId::new("update_agents", forces.agents.len()),
+        |b| {
+            b.iter_batched_ref(
+                Stances::default,
+                |stances| {
+                    sim::behavior::update_agents(
+                        stances,
+                        forces,
+                        rosters,
+                        contact.combat(),
+                        map,
+                        content,
+                    );
+                },
+                BatchSize::SmallInput,
+            );
+        },
+    );
+    group.finish();
+
+    let mut group = c.benchmark_group("morale");
+    group.bench_function(BenchmarkId::new("update", forces.squads.len()), |b| {
+        b.iter_batched_ref(
+            || forces.squads.clone(),
+            |squads| {
+                sim::morale::update(
+                    squads,
+                    rosters,
+                    contact.stances(),
+                    contact.combat(),
+                    content,
+                    &EventQueue::default(),
+                    &EventQueue::default(),
+                );
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.finish();
+}
+
 fn flow_field(c: &mut Criterion) {
     let content = Content::load(&content()).unwrap();
     let map = Map::load(&river_town()).unwrap();
@@ -180,7 +274,7 @@ fn flow_field(c: &mut Criterion) {
     for (_, class) in content.classes() {
         let costs = StepCosts::new(class, map.cell_size());
         group.bench_function(BenchmarkId::new("build", &class.id), |b| {
-            b.iter(|| black_box(FlowField::build(goal, map.ground(), &costs)));
+            b.iter(|| black_box(FlowField::build(&[goal], map.ground(), &costs)));
         });
         group.bench_function(BenchmarkId::new("escape", &class.id), |b| {
             b.iter(|| black_box(Escape::build(map.ground(), class)));

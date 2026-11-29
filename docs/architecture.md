@@ -170,6 +170,27 @@ Two rules keep it that way:
 - **Systems never take `&mut World`,** only the specific stores they need. This stops `World` from becoming a god object.
 - **A new system is a new module plus one line in `pipeline.rs`.** The order of a tick is always visible in one place.
 
+**As built (M5).** The tick in `crates/sim/src/pipeline.rs`, in order (AI, abilities, territory, economy and objectives come later):
+
+```
+orders::apply                 commands → squad orders, Demolish requests, rejections
+map::demolish                 destructibles, ground; MapChanged, Explosion
+vision::update                fog per side (eyes: each squad's eye, plus each seated soldier's seat)
+behavior::update_squads       squad states (next_state); Broke, SquadBroke, SquadRallied, Garrisoned
+behavior::update_agents       stances: posts with cover, seats in buildings
+movement::flow_fields::update the field cache, from each squad's objective (target, building, rally point)
+behavior::steer               headings and desired velocities, from states and stances
+combat::fire                  aims, candidates; Hit, Shot
+combat::explode               blasts → Hit
+forces::apply_hits            health, suppression; Death
+morale::update                morale, from deaths, suppression and this tick's Broke (the cascade)
+forces::despawn_dead          removes the dead; Killed, SquadDestroyed
+movement::move_agents         positions
+then: spatial hash and rosters rebuilt, clock advanced, presentation events collected
+```
+
+`update_squads` runs before the flow fields, so a squad that breaks gets its rally field the same tick; it reads last tick's candidates and aims, so contact lags by at most a tick plus the scan interval.
+
 ---
 
 ## 4. Simulation core in detail
@@ -234,8 +255,10 @@ Each module exposes **data types** and **system functions** through its module f
 | Agent health, suppression, death | `forces::apply_hits` (and `forces::despawn_dead`, which removes the dead) | `Hit` events (from `combat::fire` and `combat::explode`; a miss is a 0-damage hit that still suppresses) |
 | Aim (per agent) and candidate targets (per squad) | `combat` | — |
 | Fog per side | `vision` | squads' eyes; the sight grid is patched on `MapChanged` |
-| Morale / routing | `morale` | reads `Hit`, `Death` events |
-| Squad state | `behavior` | reads orders, vision, territory |
+| Squad morale | `morale::update` | reads `Death` and `Broke` events, rosters (mean suppression), stances (garrisoned), candidates (a shaken squad recovers only out of the fight) |
+| Squad state | `behavior::update_squads` | reads orders, morale, rosters, candidates and aims, stances, arrival slots |
+| Soldier stances (posts, seats) | `behavior::update_agents` | reads squad states and orders, the map's seats, aims and candidates |
+| Garrison seats | map data, built at load (`map/seats.rs`) | — (who sits where is a stance; occupancy is derived from the stances, never stored) |
 | Squad orders | `orders` | `Command`s only |
 | Flow fields (derived cache) | `movement::flow_fields` | rebuilt from orders and `MapChanged` |
 | Rosters, spatial hash (derived) | rebuilt at the end of every tick | — |
@@ -271,6 +294,21 @@ enum SquadState {
 ```
 
 Transitions live in **one function per state machine**: `fn next_state(&self, ctx: &SquadContext) -> SquadState`. That function is the single place to read and test "what does a squad do next?"
+
+**As built (M5).** The squad keeps `order: SquadOrder` (the intention: `Hold`, `MoveTo { to }`, `Assault { to }`, `Garrison { building }`, written only by `orders`) and `state: SquadState` (how it carries it out, written only by `behavior::update_squads`):
+
+```rust
+pub enum SquadState {
+    Holding,
+    Advancing,
+    InContact { until: Tick },     // contact is remembered for a moment
+    Assaulting,
+    FallingBack { since: Tick },   // lasts a minimum time
+    Routed { since: Tick },
+}
+```
+
+A state never copies what the order already says: an advance's target is in the order, not the state, so the two can't disagree, and after a squad rallies it simply goes back to its order. Where a squad is going is one function (`behavior::destination`, and `objective` for where it's headed even while stopped), used by slots, flow fields, steering, statuses and the snapshot. Each soldier has a `Stance` (`Free`, `Posted { post }`, `Seated { building, seat }`) in the behavior store; "pinned" is not a stance but `suppression ≥ pinned`, derived.
 
 **Rule 2: store facts, derive statuses.** Store continuous values and turn them into statuses with methods. Never store the status as well.
 
@@ -402,6 +440,7 @@ These are enforced by code review, a small `clippy` configuration, and the deter
 - **Rejected commands** come back as `CommandRejected { reason, command }` events, which the UI shows as feedback. They never fail silently.
 - **As built (M3):** `Command { player: PlayerId, order: Order }`, with `Order` tagged by `kind` (`debugMoveSquad`, `debugDemolish`). The client names a squad by `SquadRef { index, version }` (its slotmap key split into two `u32`s, so no `bigint`); a stale or invented ref is rejected. `step` returns `TickOutput { events }`; the worker passes the commands it got between wake-ups to the next step and sends the events of all its steps with the snapshot. The snapshot (v2) has sections for agents, squads (ref, unit, side, status, centroid, target) and destructibles; `SnapshotLayout` is nested (`header`, `agent`, `squad`, `destructible`).
 - **As built (M4):** the snapshot (v3) is packed for a `View`: the viewer's own agents and the enemies its side sees, enemy squads only with a visible member (status `unknown`, no target), and a fog section (one bit per sight cell). The client picks the view with a `setView` message to the worker (not a `Command`: it isn't game state). New events: `shot` (sent even from hidden shooters: muzzle flashes are seen and heard), `killed`, `explosion`, `squadDestroyed`. The worker stamps each step's events with its tick (`{ tick, events }[]`), and reports the total agent count with each snapshot.
+- **As built (M5):** snapshot v4. An agent's style carries its visual state (bits 8–11: steady, suppressed, pinned, routing; derived when packing) and whether it's seated (bit 12). A squad's status gains `inContact`, `assaulting`, `fallingBack`, `routed`, `garrisoned` and `pinned`; an enemy squad shows `routed` or `pinned` when it is (visible from across the field) and `unknown` otherwise. The strength word carries an own squad's morale (bits 24–31). A destructible's state word carries who holds it and how many sit inside (an enemy garrison only as far as it's seen). New orders `debugAssault` and `debugGarrison`; new events `squadBroke`, `squadRallied`, `garrisoned` (sent to both sides until per-viewer filtering; the client logs only its own side's).
 - **Snapshots are fog-filtered per viewer.** The client never receives enemies it shouldn't see.
 - **Debug channel (dev builds only):** flow fields, line-of-sight rays, sector scores and AI utility values, for overlay rendering. This is essential for tuning AI legibility.
 

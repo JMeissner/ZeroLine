@@ -1,5 +1,5 @@
 use super::*;
-use crate::behavior::{SquadStatus, summarize};
+use crate::behavior::SquadStatus;
 use crate::core::clock::Tick;
 use crate::core::ids::DestructibleId;
 use crate::forces::Side;
@@ -35,14 +35,9 @@ fn snapshot(w: &World) -> Snapshot {
 }
 
 fn snapshot_for(w: &World, view: View) -> Snapshot {
-    let s = summarize(
-        &w.forces.agents,
-        &w.forces.squads,
-        &w.flow_fields,
-        &w.map,
-        &w.content,
-    );
-    pack(Tick(7), &w.forces, &s, &w.map, &w.vision, view)
+    let mut w = w.clone();
+    w.clock = Tick(7);
+    super::snapshot(&w, view)
 }
 
 #[test]
@@ -52,20 +47,20 @@ fn packs_the_documented_bytes() {
     let w = |v: u32| v.to_le_bytes().to_vec();
     let f = |v: f32| v.to_le_bytes().to_vec();
     let expected: Vec<u8> = [
-        // header: version 3, tick 7, 3 agents, 2 squads, 1 destructible, view all, no fog
-        w(3), w(7), w(3), w(2), w(1), w(255), w(0),
+        // header: version 4, tick 7, 3 agents, 2 squads, 1 destructible, view all, no fog
+        w(4), w(7), w(3), w(2), w(1), w(255), w(0),
         // agent 0: prev (1, 2), pos (1.5, 2.5), attacker, squad slot 1
         f(1.0), f(2.0), f(1.5), f(2.5), w(1 | (1 << 16)),
         // agents 1 and 2: defenders in squad slot 2
         f(-1.0), f(0.25), f(-1.0), f(0.25), w(2 << 16),
         f(1.0), f(0.25), f(1.0), f(0.25), w(2 << 16),
-        // squad 1: ref (1, 1), unit 0, attacker, moving, 1 alive and calm;
+        // squad 1: ref (1, 1), unit 0, attacker, moving, 1 alive, calm, full morale;
         // centroid (1.5, 2.5), target (20, 10)
-        w(1), w(1), w((1 << 16) | (1 << 24)), w(1), f(1.5), f(2.5), f(20.0), f(10.0),
+        w(1), w(1), w((1 << 16) | (1 << 24)), w(1 | (255 << 24)), f(1.5), f(2.5), f(20.0), f(10.0),
         // squad 2: ref (2, 1), unit 1, defender, holding, 2 alive; target = centroid (0, 0.25)
-        w(2), w(1), w(1), w(2), f(0.0), f(0.25), f(0.0), f(0.25),
-        // the bridge, intact
-        w(0),
+        w(2), w(1), w(1), w(2 | (255 << 24)), f(0.0), f(0.25), f(0.0), f(0.25),
+        // the bridge, intact, held by nobody
+        w(255 << 8),
     ]
     .concat();
     assert_eq!(bytes, expected);
@@ -250,4 +245,106 @@ fn derived_stores_are_not_hashed() {
     let (_, a) = w.forces.agents.iter_mut().next().unwrap();
     a.suppression = 0.5;
     assert_ne!(changed, state_hash(&w));
+}
+
+#[test]
+fn agents_carry_their_visual_state_and_squads_their_morale() {
+    use crate::behavior::SquadState;
+    let mut w = fogged();
+    let ids: Vec<_> = w.forces.agents.iter().map(|(id, _)| id).collect();
+    // The defender pinned; the first attacker squad routed; one attacker suppressed.
+    w.forces.agents.get_mut(ids[0]).unwrap().suppression = 0.8;
+    w.forces.agents.get_mut(ids[2]).unwrap().suppression = 0.4;
+    let squads: Vec<_> = w.forces.squads.iter().map(|(id, _)| id).collect();
+    let s = w.forces.squads.get_mut(squads[1]).unwrap();
+    s.state = SquadState::Routed { since: Tick(0) };
+    s.morale = 0.1;
+    w.forces.squads.get_mut(squads[0]).unwrap().morale = 0.5;
+
+    let all = snapshot_for(&w, View::All);
+    let agents: Vec<AgentRecord> = all.agents().collect();
+    assert_eq!(agents[0].visual, Visual::Pinned);
+    assert_eq!(agents[1].visual, Visual::Routing);
+    assert_eq!(agents[2].visual, Visual::Suppressed);
+    assert_eq!(agents[3].visual, Visual::Steady);
+    assert!(agents.iter().all(|a| !a.seated));
+
+    let defenders = snapshot_for(&w, View::of(Side::Defender));
+    let records: Vec<SquadRecord> = defenders.squads().collect();
+    // Own: morale × 255. Enemy: routed is visible, morale isn't, an advance isn't.
+    assert_eq!(records[0].morale, 128);
+    assert_eq!(records[0].status, SquadStatus::Pinned);
+    assert_eq!(records[1].status, SquadStatus::Routed);
+    assert_eq!(records[1].morale, 0);
+    assert_eq!(records[2].status, SquadStatus::Unknown);
+}
+
+#[test]
+fn an_enemy_garrison_shows_only_as_far_as_it_is_seen() {
+    use crate::behavior::Stance;
+    use crate::core::ids::DestructibleId;
+    // A house east of a defender; two attackers sit in it, one on its west wall, one on
+    // its east wall. The defender sees the west wall only.
+    let map = TestMap::open(40, 10).building("House", rect(20, 2, 6, 6), 8);
+    let house = DestructibleId(0);
+    let mut w = TestWorld::new()
+        .map(map)
+        .squad(
+            "soldier",
+            Side::Defender,
+            SquadOrder::Hold,
+            &[at(20.0, 10.0)],
+        )
+        .squad(
+            "soldier",
+            Side::Attacker,
+            SquadOrder::Garrison { building: house },
+            &[at(41.0, 9.0), at(51.0, 9.0)],
+        )
+        .build();
+    let ids: Vec<_> = w.forces.agents.iter().map(|(id, _)| id).collect();
+    let seats = w.map.seats(house).to_vec();
+    let west = seats.iter().position(|c| c.x == 20 && c.y == 5).unwrap();
+    let east = seats.iter().position(|c| c.x == 25).unwrap();
+    let sit = |w: &mut World, agent, seat: usize| {
+        let at = w.map.cell_center(seats[seat]);
+        let a = w.forces.agents.get_mut(agent).unwrap();
+        a.pos = at;
+        a.prev_pos = at;
+        w.behavior.stances.insert_for_test(
+            agent,
+            Stance::Seated {
+                building: house,
+                seat: u8::try_from(seat).unwrap(),
+            },
+        );
+        crate::testing::refresh(w);
+    };
+    sit(&mut w, ids[1], west);
+    sit(&mut w, ids[2], east);
+    let record = |w: &World, view| snapshot_for(w, view).destructibles().next().unwrap();
+    assert_eq!(
+        record(&w, View::All),
+        DestructibleRecord {
+            destroyed: false,
+            holder: Some(Side::Attacker),
+            seated: 2
+        }
+    );
+    assert_eq!(record(&w, View::of(Side::Attacker)).seated, 2);
+    let seen = record(&w, View::of(Side::Defender));
+    assert_eq!((seen.holder, seen.seated), (Some(Side::Attacker), 1));
+    let seated: Vec<bool> = snapshot_for(&w, View::All)
+        .agents()
+        .map(|a| a.seated)
+        .collect();
+    assert_eq!(seated, [false, true, true]);
+    // Nobody visible inside: the house shows no holder.
+    let other = seats
+        .iter()
+        .position(|c| c.x == 25 && c.y != seats[east].y)
+        .unwrap();
+    sit(&mut w, ids[1], other);
+    let seen = record(&w, View::of(Side::Defender));
+    assert_eq!((seen.holder, seen.seated), (None, 0));
 }

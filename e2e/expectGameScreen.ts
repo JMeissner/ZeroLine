@@ -9,15 +9,18 @@ const SAMPLE_MS = 1500;
 const MIN_SPEEDUP = 2.5;
 /** At 4x the armies meet within about 10 s; generous for slow headless runs. */
 const KILLS_WITHIN_MS = 45_000;
+/** At 4x: squads stop to fight within seconds, and the first ones break soon after. */
+const CONTACT_WITHIN_MS = 20_000;
+const BREAK_WITHIN_MS = 60_000;
 
 type Area = { x: number; y: number; width: number; height: number };
 type RiverTown = { cellSize: number; width: number; height: number; destructibles: { name: string; area: Area }[] };
 const RIVER_TOWN = JSON.parse(readFileSync(new URL('../content/maps/river-town.json', import.meta.url), 'utf8')) as RiverTown;
 
-/** The M4 game screen: River town with 3,000 dots in squads that move and fight, the
- * defender's fog (the `All` view shows everyone), a running tick, speed control, a camera
- * that zooms with the wheel and fits the map again on Home, and a debug tool that blows up
- * a bridge. */
+/** The M5 game screen: River town with 3,000 dots in squads that move and fight, stop on
+ * contact and break, the defender's fog (the `All` view shows everyone), a running tick,
+ * speed control, a camera that zooms with the wheel and fits the map again on Home, and a
+ * debug tool that blows up a bridge. */
 export async function expectGameScreen(page: Page): Promise<void> {
   const badge = page.getByTestId('sim-status');
   await expect(badge).toHaveAttribute('data-state', 'running');
@@ -51,7 +54,14 @@ export async function expectGameScreen(page: Page): Promise<void> {
   await expect.poll(() => killed(page, 'attackers'), { timeout: KILLS_WITHIN_MS }).toBeGreaterThan(0);
   await expect(battle).toContainText('killed');
 
+  // Squads stop to fight, and some break.
+  await expect.poll(() => inContact(page), { timeout: CONTACT_WITHIN_MS }).toBeGreaterThan(0);
+  await expect(page.getByTestId('events')).toContainText('broke', { timeout: BREAK_WITHIN_MS });
+
   await expectCamera(page);
+  // Back to 1x and the defender's own events, so the log doesn't scroll the next line away.
+  await page.getByRole('button', { name: '1x' }).click();
+  await page.getByRole('button', { name: 'Defender' }).click();
   await expectDemolish(page);
 }
 
@@ -105,6 +115,10 @@ async function killed(page: Page, side: 'defenders' | 'attackers'): Promise<numb
 
 async function movingSquads(page: Page): Promise<number> {
   return Number(await page.getByTestId('squad-counts').getAttribute('data-moving'));
+}
+
+async function inContact(page: Page): Promise<number> {
+  return Number(await page.getByTestId('squad-counts').getAttribute('data-in-contact'));
 }
 
 async function zoomOf(page: Page): Promise<number> {

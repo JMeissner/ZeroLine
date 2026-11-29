@@ -32,6 +32,10 @@ export type SelectionView = {
   status: SquadStatus;
   alive: number;
   size: number;
+  /** Whether it's the viewer's own (else its morale isn't known). */
+  own: boolean;
+  /** 0–1 (0 for an enemy squad: not known). */
+  morale: number;
   /** Mean, 0–1. */
   suppression: number;
 };
@@ -74,7 +78,20 @@ export type ViewModel = {
   setEvents: (events: string[]) => void;
 };
 
-export const NO_SQUADS: SquadCounts = { total: 0, holding: 0, moving: 0, arrived: 0, noRoute: 0, unknown: 0 };
+export const NO_SQUADS: SquadCounts = {
+  total: 0,
+  holding: 0,
+  moving: 0,
+  arrived: 0,
+  noRoute: 0,
+  inContact: 0,
+  assaulting: 0,
+  fallingBack: 0,
+  routed: 0,
+  garrisoned: 0,
+  pinned: 0,
+  unknown: 0,
+};
 export const NO_BATTLE: BattleView = { seen: [0, 0], killed: [0, 0], shotsPerSecond: 0 };
 
 export const useViewModel = create<ViewModel>()((set) => ({

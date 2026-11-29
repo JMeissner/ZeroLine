@@ -8,6 +8,7 @@
 use crate::core::grid::CellRect;
 use crate::core::ids::{AgentId, DestructibleId, SquadId};
 use crate::core::math::{Scalar, Vec2};
+use crate::forces::Side;
 
 /// A request to destroy a bridge or building. Applied by `map::demolish`, the only writer
 /// of destructible state.
@@ -48,6 +49,16 @@ pub struct Death {
     pub squad: SquadId,
     pub at: Vec2,
     pub source: HitSource,
+}
+
+/// A squad broke this tick (pushed by `behavior::update_squads`). `morale::update` shocks
+/// its friendly neighbours with it: the cascade.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Broke {
+    pub squad: SquadId,
+    pub side: Side,
+    /// Its centroid.
+    pub at: Vec2,
 }
 
 /// A blast: every agent within `radius` of `at` takes one hit. `combat::explode` turns it

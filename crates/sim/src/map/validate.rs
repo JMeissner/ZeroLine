@@ -116,6 +116,7 @@ pub(super) fn load(def: &MapDef) -> Result<Map, Vec<MapProblem>> {
             name: def.name.clone(),
             terrain,
             sectors,
+            seats: crate::map::Seats::new(&destructibles),
             destructibles,
             entries,
             ground,

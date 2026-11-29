@@ -1,8 +1,14 @@
 //! The content file formats (`content/units.json`, `weapons.json`, `movement.json`,
-//! `combat.json`), as read.
+//! `combat.json`, `behavior.json`), as read.
 //!
 //! JSON refers to other definitions by string `id`. `Content::load` validates all of it and
 //! turns the ids into index newtypes; nothing here has logic.
+
+mod behavior;
+
+pub use behavior::{
+    BehaviorDef, BreakDef, CascadeDef, ContactDef, CoverSearchDef, FallBackDef, MoraleDef, RoutDef,
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -11,7 +17,8 @@ use crate::map::GroundKind;
 
 /// Everything the simulation reads from `content/`. The harness, the determinism script and
 /// the client each assemble it from the files:
-/// `{ units: units.json, weapons: weapons.json, movement: movement.json, combat: combat.json }`.
+/// `{ units: units.json, weapons: weapons.json, movement: movement.json, combat: combat.json,
+/// behavior: behavior.json }`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
@@ -20,6 +27,7 @@ pub struct ContentDef {
     pub weapons: Vec<WeaponDef>,
     pub movement: MovementDef,
     pub combat: CombatDef,
+    pub behavior: BehaviorDef,
 }
 
 /// One kind of squad. Side-neutral: the setup says which side a squad is on.
@@ -45,6 +53,12 @@ pub struct UnitDef {
     pub sight: Scalar,
     /// A weapon `id`. Every soldier of the squad carries it.
     pub weapon: String,
+    /// How well the squad takes losses and fire: morale losses are divided by it.
+    pub nerve: Scalar,
+    /// How far a soldier looks for a spot with cover when his squad stops, m (0: never).
+    pub cover: Scalar,
+    /// Whether the squad can be ordered into a building.
+    pub garrison: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -248,6 +262,13 @@ pub struct SuppressionDef {
     pub fire_rate: Scalar,
     /// Speed × (1 − speed × suppression).
     pub speed: Scalar,
+    /// From here a soldier is drawn as suppressed (visual only).
+    pub suppressed: Scalar,
+    /// From here a soldier is pinned: he keeps his head down, doesn't move or start a shot,
+    /// and is harder to hit.
+    pub pinned: Scalar,
+    /// The cover a pinned soldier adds to his ground's.
+    pub prone_cover: Scalar,
 }
 
 /// The blast of a demolished bridge or building.

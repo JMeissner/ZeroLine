@@ -31,4 +31,19 @@ pub enum PresentationEvent {
     Explosion { at: Vec2, radius: Scalar },
     /// A squad's last soldier died.
     SquadDestroyed { squad: SquadRef },
+    /// A squad broke and runs for its rally point, from `at` (its centroid). Sent to both
+    /// sides (until M9's per-viewer filtering).
+    SquadBroke {
+        squad: SquadRef,
+        side: Side,
+        at: Vec2,
+    },
+    /// A squad that was falling back or routed goes back to its order.
+    SquadRallied { squad: SquadRef, side: Side },
+    /// A squad settled into a building.
+    Garrisoned {
+        squad: SquadRef,
+        side: Side,
+        building: DestructibleId,
+    },
 }

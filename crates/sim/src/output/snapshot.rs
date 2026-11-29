@@ -1,4 +1,4 @@
-//! The packed snapshot (v3). The layout is defined **only here**; the client reads it from
+//! The packed snapshot (v4). The layout is defined **only here**; the client reads it from
 //! `SnapshotLayout::CURRENT` (sent over by the worker), never from its own copy.
 //!
 //! Little-endian, every field 4-byte aligned, so the client can read it through typed-array
@@ -8,16 +8,21 @@
 //! | Section       | Record                                                             | Bytes |
 //! |---------------|--------------------------------------------------------------------|-------|
 //! | header        | version, tick, agent count, squad count, destructible count, viewer (0 defender, 1 attacker, 255 all), fog words (u32) | 28 |
-//! | agent         | `prev_x`, `prev_y`, x, y (f32); style (u32): side bits 0–7, visual state 8–15, squad slot index 16–31 | 20 |
-//! | squad         | ref index, ref version (u32); info (u32): unit bits 0–15, side 16–23, status 24–31; strength (u32): alive bits 0–15, mean suppression × 255 bits 16–23; centroid x, y, target x, y (f32) | 32 |
-//! | destructible  | state (u32): 0 intact, 1 destroyed                                 | 4     |
+//! | agent         | `prev_x`, `prev_y`, x, y (f32); style (u32): side bits 0–7, visual state 8–11 (0 steady, 1 suppressed, 2 pinned, 3 routing), seated bit 12, squad slot index 16–31 | 20 |
+//! | squad         | ref index, ref version (u32); info (u32): unit bits 0–15, side 16–23, status 24–31; strength (u32): alive bits 0–15, mean suppression × 255 bits 16–23, morale × 255 bits 24–31 (own squads; 0 for enemies); centroid x, y, target x, y (f32) | 32 |
+//! | destructible  | state (u32): destroyed bit 0, holder's side bits 8–15 (255 none), seated soldiers bits 16–31 | 4 |
 //! | fog           | one bit per sight cell, row by row (bit `i % 32` of word `i / 32`): the viewer sees it | 4 per word |
 //!
 //! The snapshot is **fog-filtered** for its `View`: it holds the viewer's own agents and the
 //! enemy agents the viewer's side sees. An enemy squad appears only with a visible member,
-//! with the visible members' count and centroid, status `Unknown` and its centroid as
-//! target (no enemy orders leak). `View::All` holds everyone, and no fog words.
-//! A holding squad's target is its centroid.
+//! with the visible members' count and centroid, status `Routed` or `Pinned` when it is
+//! (that's visible from across the field) and `Unknown` otherwise, morale 0, and its
+//! centroid as target (no enemy orders leak). A building the enemy holds counts only the
+//! occupants the viewer sees, and shows the holder only if one is seen. `View::All` holds
+//! everyone, and no fog words.
+//!
+//! An own squad's target is where it's headed (`behavior::objective`: its order's target,
+//! its building, or the rally point when it falls back); a holding squad's is its centroid.
 
 mod pack;
 
@@ -28,6 +33,34 @@ use serde::{Deserialize, Serialize};
 use crate::behavior::SquadStatus;
 use crate::core::math::{Vec2, vec2};
 use crate::forces::{Side, SquadRef};
+
+pub use pack::Sources;
+
+/// How an agent is drawn: derived from its suppression and its squad's state when packing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Visual {
+    Steady = 0,
+    Suppressed = 1,
+    Pinned = 2,
+    Routing = 3,
+}
+
+impl Visual {
+    pub fn from_code(code: u8) -> Option<Visual> {
+        [
+            Visual::Steady,
+            Visual::Suppressed,
+            Visual::Pinned,
+            Visual::Routing,
+        ]
+        .into_iter()
+        .find(|v| *v as u8 == code)
+    }
+}
+
+/// The side code of "nobody" in a destructible's state word.
+pub(crate) const NO_SIDE: u32 = 255;
 
 /// Whose picture of the battle a snapshot is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -131,7 +164,7 @@ pub struct FogLayout {
 
 impl SnapshotLayout {
     pub const CURRENT: SnapshotLayout = SnapshotLayout {
-        version: 3,
+        version: 4,
         header: HeaderLayout {
             bytes: 28,
             version: 0,
@@ -181,6 +214,8 @@ pub struct AgentRecord {
     pub prev: Vec2,
     pub pos: Vec2,
     pub side: u8,
+    pub visual: Visual,
+    pub seated: bool,
     pub squad_slot: u16,
 }
 
@@ -195,8 +230,20 @@ pub struct SquadRecord {
     pub alive: u16,
     /// Their mean suppression, × 255.
     pub suppression: u8,
+    /// × 255 (0 for an enemy squad).
+    pub morale: u8,
     pub centroid: Vec2,
     pub target: Vec2,
+}
+
+/// One destructible record, read back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DestructibleRecord {
+    pub destroyed: bool,
+    /// The side with soldiers inside, as far as the viewer knows.
+    pub holder: Option<Side>,
+    /// Soldiers inside (for an enemy garrison: the ones the viewer sees).
+    pub seated: u16,
 }
 
 impl Snapshot {
@@ -253,6 +300,8 @@ impl Snapshot {
                 prev: vec2(f(a.prev_x), f(a.prev_y)),
                 pos: vec2(f(a.x), f(a.y)),
                 side: style as u8,
+                visual: Visual::from_code(((style >> 8) & 0xf) as u8).expect("a packed visual"),
+                seated: style & (1 << 12) != 0,
                 squad_slot: (style >> 16) as u16,
             }
         })
@@ -277,6 +326,7 @@ impl Snapshot {
                 status: SquadStatus::from_code((info >> 24) as u8).expect("a packed status"),
                 alive: strength as u16,
                 suppression: (strength >> 16) as u8,
+                morale: (strength >> 24) as u8,
                 centroid: vec2(f(s.centroid_x), f(s.centroid_y)),
                 target: vec2(f(s.target_x), f(s.target_y)),
             }
@@ -285,10 +335,21 @@ impl Snapshot {
 
     /// Whether each destructible (in map order) is destroyed.
     pub fn destroyed(&self) -> Vec<bool> {
+        self.destructibles().map(|d| d.destroyed).collect()
+    }
+
+    /// Each destructible, in map order.
+    #[allow(clippy::cast_possible_truncation)] // packed fields
+    pub fn destructibles(&self) -> impl Iterator<Item = DestructibleRecord> + '_ {
         let start = self.destructibles_start();
-        (0..self.count(LAYOUT.header.destructible_count))
-            .map(|i| self.word(start + i * LAYOUT.destructible.stride as usize) == 1)
-            .collect()
+        (0..self.count(LAYOUT.header.destructible_count)).map(move |i| {
+            let state = self.word(start + i * LAYOUT.destructible.stride as usize);
+            DestructibleRecord {
+                destroyed: state & 1 != 0,
+                holder: side_of(((state >> 8) & 0xff) as u8),
+                seated: (state >> 16) as u16,
+            }
+        })
     }
 
     /// The fog words (empty for `View::All`).

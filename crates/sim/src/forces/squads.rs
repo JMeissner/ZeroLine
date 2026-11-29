@@ -1,30 +1,64 @@
-//! The squad store. A squad holds only facts (its unit, side and order); its members are
-//! the agents whose `squad` names it, and its status is derived (`behavior::status`).
+//! The squad store. A squad holds only facts (its unit, side, order, state and morale);
+//! its members are the agents whose `squad` names it, and its status is derived
+//! (`behavior::status`).
 
 use serde::{Deserialize, Serialize};
 use slotmap::{Key, KeyData, SlotMap};
 
-use crate::core::ids::{SquadId, UnitDefId};
-use crate::core::math::Vec2;
+use crate::behavior::SquadState;
+use crate::core::ids::{DestructibleId, SquadId, UnitDefId};
+use crate::core::math::{Scalar, Vec2};
 use crate::forces::Side;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Squad {
     pub unit: UnitDefId,
     pub side: Side,
-    /// Written only by `orders::apply`. A squad keeps its order after arriving.
+    /// The intention. Written only by `orders::apply`. A squad keeps its order after
+    /// arriving, and goes back to it after it rallies.
     pub order: SquadOrder,
+    /// How it carries the order out right now. Written only by `behavior::update_squads`.
+    pub state: SquadState,
+    /// 0–1, starting at 1. Written only by `morale::update`.
+    pub morale: Scalar,
 }
 
-/// What a squad was told to do. The state machine (advancing, in contact, …) is M5.
+impl Squad {
+    /// A fresh squad: full morale, in the state its order starts in.
+    pub fn new(unit: UnitDefId, side: Side, order: SquadOrder) -> Squad {
+        Squad {
+            unit,
+            side,
+            order,
+            state: SquadState::starting(order),
+            morale: 1.0,
+        }
+    }
+}
+
+/// What a squad was told to do. How it does it is its `SquadState`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub enum SquadOrder {
     #[default]
     Hold,
-    /// Go to `to` (m) and stay there.
+    /// Advance to `to` (m): stop and fight on contact, then go on. Stay there.
     MoveTo { to: Vec2 },
+    /// Go to `to` (m) through fire, firing on the move, without stopping for contact.
+    Assault { to: Vec2 },
+    /// Walk to the building and take seats inside.
+    Garrison { building: DestructibleId },
+}
+
+impl SquadOrder {
+    /// The point it sends the squad to, for orders that have one.
+    pub fn to(self) -> Option<Vec2> {
+        match self {
+            SquadOrder::MoveTo { to } | SquadOrder::Assault { to } => Some(to),
+            SquadOrder::Hold | SquadOrder::Garrison { .. } => None,
+        }
+    }
 }
 
 /// How the client names a squad: its slotmap key split into two `u32`s, so it crosses to
@@ -105,11 +139,7 @@ mod tests {
     use super::*;
 
     fn squad() -> Squad {
-        Squad {
-            unit: UnitDefId(0),
-            side: Side::Attacker,
-            order: SquadOrder::Hold,
-        }
+        Squad::new(UnitDefId(0), Side::Attacker, SquadOrder::Hold)
     }
 
     #[test]
@@ -151,5 +181,16 @@ mod tests {
         );
         let hold: SquadOrder = serde_json::from_str(r#"{ "kind": "hold" }"#).unwrap();
         assert_eq!(hold, SquadOrder::Hold);
+        let garrison: SquadOrder =
+            serde_json::from_str(r#"{ "kind": "garrison", "building": 6 }"#).unwrap();
+        assert_eq!(
+            garrison,
+            SquadOrder::Garrison {
+                building: DestructibleId(6)
+            }
+        );
+        let assault: SquadOrder =
+            serde_json::from_str(r#"{ "kind": "assault", "to": { "x": 1, "y": 2 } }"#).unwrap();
+        assert_eq!(assault.to(), Some(crate::core::math::vec2(1.0, 2.0)));
     }
 }

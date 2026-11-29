@@ -4,8 +4,9 @@
 use crate::orders::Command;
 use crate::output::TickOutput;
 use crate::world::World;
-use crate::{behavior, combat, forces, map, movement, orders, output, vision};
+use crate::{behavior, combat, forces, map, morale, movement, orders, output, vision};
 
+#[allow(clippy::too_many_lines)] // one call per system, in order: the table of contents
 pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     orders::apply(
         commands,
@@ -28,23 +29,51 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.map,
         &w.forces.squads,
         &w.rosters,
+        &w.behavior.stances,
         &w.content,
         &w.events.map_changed,
         w.clock,
+    );
+    // Before the flow fields, so a squad that breaks gets its rally field this tick. It
+    // reads last tick's candidates and rosters.
+    behavior::update_squads(
+        &mut w.forces.squads,
+        &behavior::Reads {
+            rosters: &w.rosters,
+            combat: &w.combat,
+            stances: &w.behavior.stances,
+            map: &w.map,
+            content: &w.content,
+            rally: &w.rally,
+            clock: w.clock,
+        },
+        &mut w.events.broke,
+        &mut w.events.out,
+    );
+    behavior::update_agents(
+        &mut w.behavior.stances,
+        &w.forces,
+        &w.rosters,
+        &w.combat,
+        &w.map,
+        &w.content,
     );
     movement::flow_fields::update(
         &mut w.flow_fields,
         &w.map,
         &w.content,
         &w.forces.squads,
+        &w.rally,
         &w.events.map_changed,
     );
     behavior::steer(
         &mut w.forces.agents,
         &w.forces.squads,
+        &w.behavior.stances,
         &w.flow_fields,
         &w.map,
         &w.content,
+        &w.rally,
     );
     // Fire and blasts read the positions from the start of the tick, like the spatial hash.
     combat::fire(
@@ -71,10 +100,20 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.events.hits,
         &mut w.events.deaths,
     );
+    morale::update(
+        &mut w.forces.squads,
+        &w.rosters,
+        &w.behavior.stances,
+        &w.combat,
+        &w.content,
+        &w.events.deaths,
+        &w.events.broke,
+    );
     forces::despawn_dead(&mut w.forces, &w.events.deaths, &mut w.events.out);
     movement::move_agents(
         &mut w.forces.agents,
         &w.forces.squads,
+        &w.behavior.stances,
         &w.spatial,
         &w.flow_fields,
         &w.map,

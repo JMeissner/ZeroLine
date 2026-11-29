@@ -1,0 +1,119 @@
+//! `update_squads`: the only writer of squad states. Builds each squad's context, runs the
+//! state machine (`next_state`), and reports breaking, rallying and taking a building.
+
+use crate::behavior::Arrivals;
+use crate::behavior::stances::{Occupancy, Stance, Stances};
+use crate::behavior::state::{SquadContext, SquadState, next_state};
+use crate::combat::{Aim, Combat};
+use crate::content::Content;
+use crate::core::clock::Tick;
+use crate::core::events::{Broke, EventQueue};
+use crate::core::ids::SquadId;
+use crate::core::math::Vec2;
+use crate::forces::{PerSide, Rosters, SquadOrder, SquadRef, Squads};
+use crate::map::Map;
+use crate::output::PresentationEvent;
+
+/// What `update_squads` reads besides the squads.
+pub struct Reads<'a> {
+    pub rosters: &'a Rosters,
+    pub combat: &'a Combat,
+    pub stances: &'a Stances,
+    pub map: &'a Map,
+    pub content: &'a Content,
+    pub rally: &'a PerSide<Vec2>,
+    pub clock: Tick,
+}
+
+/// Moves every squad with soldiers to its next state. A squad that breaks pushes `Broke`
+/// (for the morale cascade) and `SquadBroke`; one that stops falling back or running pushes
+/// `SquadRallied`; one that settles into its building pushes `Garrisoned`.
+pub fn update_squads(
+    squads: &mut Squads,
+    r: &Reads<'_>,
+    broke: &mut EventQueue<Broke>,
+    out: &mut EventQueue<PresentationEvent>,
+) {
+    let occupancy = Occupancy::new(r.stances, squads, r.rosters, r.map);
+    let arrivals = Arrivals::new(squads, r.rally, r.content, r.map);
+    let rules = r.content.behavior();
+    let ids: Vec<SquadId> = squads.iter().map(|(id, _)| id).collect();
+    for id in ids {
+        let squad = *squads.get(id).expect("listed above");
+        let Some(roster) = r.rosters.get(id) else {
+            continue;
+        };
+        // Arrived when its centroid is inside its slot. Once holding, a looser radius: its
+        // soldiers have spread to their posts, and it shouldn't start walking again.
+        let arrived = match (squad.order.to(), arrivals.slot(id)) {
+            (Some(_), Some(slot)) if !squad.state.shaken() => {
+                let reach = if squad.state == SquadState::Holding {
+                    slot.radius
+                        + r.content.spacing_of(squad.unit)
+                        + r.content.unit(squad.unit).cover_search
+                } else {
+                    slot.radius
+                };
+                (roster.centroid - slot.point).length() <= reach
+            }
+            _ => false,
+        };
+        let seated = roster
+            .members
+            .iter()
+            .filter(|&&m| matches!(r.stances.get(m), Stance::Seated { .. }))
+            .count();
+        let seats_left = match squad.order {
+            SquadOrder::Garrison { building } if r.map.intact_building(building).is_some() => {
+                occupancy.seats_left(building, squad.side)
+            }
+            _ => 0,
+        };
+        let context = SquadContext {
+            order: squad.order,
+            morale: squad.morale,
+            now: r.clock,
+            arrived,
+            engaged: roster
+                .members
+                .iter()
+                .any(|&m| matches!(r.combat.aim(m), Some(Aim::Engaging { .. }))),
+            suppression: roster.suppression,
+            soldiers: u32::try_from(roster.members.len()).expect("squads are small"),
+            seated: u32::try_from(seated).expect("squads are small"),
+            seats_left,
+        };
+        let next = next_state(squad.state, &context, rules);
+        let (squad_ref, side) = (SquadRef::of(id), squad.side);
+        if next.routed() && !squad.state.routed() {
+            broke.push(Broke {
+                squad: id,
+                side,
+                at: roster.centroid,
+            });
+            out.push(PresentationEvent::SquadBroke {
+                squad: squad_ref,
+                side,
+                at: roster.centroid,
+            });
+        }
+        if squad.state.shaken() && !next.shaken() {
+            out.push(PresentationEvent::SquadRallied {
+                squad: squad_ref,
+                side,
+            });
+        }
+        if let SquadOrder::Garrison { building } = squad.order
+            && next == SquadState::Holding
+            && squad.state != SquadState::Holding
+            && seated > 0
+        {
+            out.push(PresentationEvent::Garrisoned {
+                squad: squad_ref,
+                side,
+                building,
+            });
+        }
+        squads.get_mut(id).expect("listed above").state = next;
+    }
+}

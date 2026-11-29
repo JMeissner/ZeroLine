@@ -1,9 +1,9 @@
 import { Graphics, Particle, ParticleContainer, type Renderer, type Texture } from 'pixi.js';
 import type { Catalog } from '../bridge/protocol';
-import { type Snapshot, sideOf, squadSlotOf } from '../bridge/snapshot';
+import { type Snapshot, sideOf, squadSlotOf, visualOf } from '../bridge/snapshot';
+import { dotLook } from './dots';
 import { interpolate } from './interpolate';
 import type { Frame, Layer } from './Layer';
-import { SELECTED_TINT, SIDE_TINT } from './palette';
 
 /** The smallest drawn size of one agent, in meters, so soldiers stay visible. */
 const MIN_DOT_METERS = 0.9;
@@ -12,7 +12,8 @@ const TEXTURE_RADIUS = 8;
 /** Marks a particle whose look hasn't been set yet. */
 const UNSET = -1;
 
-/** Every agent as one dot, drawn between its last two positions, sized by its unit's body. */
+/** Every agent as one dot, drawn between its last two positions, sized by its unit's body,
+ * tinted and scaled by its visual state (suppressed, pinned, routing; `dotLook`). */
 export class AgentLayer implements Layer {
   readonly container: ParticleContainer;
   /** The container's particles, typed as `Particle` (the container only knows `IParticle`). */
@@ -59,14 +60,14 @@ export class AgentLayer implements Layer {
       if (!p) break;
       p.x = this.positions[2 * i] ?? 0;
       p.y = this.positions[2 * i + 1] ?? 0;
-      const look = words[i * stride + style] ?? 0;
-      const slot = squadSlotOf(look);
-      const tint = (slot === selectedSlot ? SELECTED_TINT : SIDE_TINT)[sideOf(look)];
-      if (this.tints[i] !== tint) {
-        this.tints[i] = tint;
-        p.tint = tint;
+      const packed = words[i * stride + style] ?? 0;
+      const slot = squadSlotOf(packed);
+      const look = dotLook(sideOf(packed), visualOf(packed), slot === selectedSlot);
+      if (this.tints[i] !== look.tint) {
+        this.tints[i] = look.tint;
+        p.tint = look.tint;
       }
-      const scale = slotScales.get(slot) ?? fallback;
+      const scale = (slotScales.get(slot) ?? fallback) * look.scale;
       if (this.scales[i] !== scale) {
         this.scales[i] = scale;
         p.scaleX = scale;

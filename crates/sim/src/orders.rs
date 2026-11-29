@@ -6,10 +6,12 @@ mod command;
 
 pub use command::{Command, Order, PlayerId, ScheduledCommand, due};
 
-use crate::content::Content;
+use crate::content::{Content, Unit};
 use crate::core::events::{Demolish, EventQueue};
-use crate::forces::{SquadOrder, Squads};
-use crate::map::{DestructibleState, Map};
+use crate::core::ids::DestructibleId;
+use crate::core::math::Vec2;
+use crate::forces::{SquadOrder, SquadRef, Squads};
+use crate::map::{DestructibleKind, DestructibleState, Map};
 use crate::output::PresentationEvent;
 use crate::world::Events;
 
@@ -46,16 +48,20 @@ fn apply_one(
     }
     match command.order {
         Order::DebugMoveSquad { squad, to } => {
+            move_to(squad, to, content, map, squads, |to| SquadOrder::MoveTo {
+                to,
+            })?;
+        }
+        Order::DebugAssault { squad, to } => {
+            move_to(squad, to, content, map, squads, |to| SquadOrder::Assault {
+                to,
+            })?;
+        }
+        Order::DebugGarrison { squad, building } => {
             let id = squads.find(squad).ok_or("no such squad")?;
-            let kind = map
-                .ground_kind_at(to)
-                .ok_or("the target is outside the map")?;
             let squad = squads.get_mut(id).expect("found above");
-            let unit = content.unit(squad.unit);
-            if !content.class(unit.movement).passable(kind) {
-                return Err(format!("{} can't go there: {}", unit.name, kind.name()));
-            }
-            squad.order = SquadOrder::MoveTo { to };
+            can_garrison(content.unit(squad.unit), building, map)?;
+            squad.order = SquadOrder::Garrison { building };
         }
         Order::DebugDemolish { target } => {
             let d = map
@@ -71,6 +77,47 @@ fn apply_one(
     Ok(())
 }
 
+/// Orders `squad` to a point: `to` must be on ground its class can enter.
+fn move_to(
+    squad: SquadRef,
+    to: Vec2,
+    content: &Content,
+    map: &Map,
+    squads: &mut Squads,
+    order: impl FnOnce(Vec2) -> SquadOrder,
+) -> Result<(), String> {
+    let id = squads.find(squad).ok_or("no such squad")?;
+    let kind = map
+        .ground_kind_at(to)
+        .ok_or("the target is outside the map")?;
+    let squad = squads.get_mut(id).expect("found above");
+    let unit = content.unit(squad.unit);
+    if !content.class(unit.movement).passable(kind) {
+        return Err(format!("{} can't go there: {}", unit.name, kind.name()));
+    }
+    squad.order = order(to);
+    Ok(())
+}
+
+/// Whether `unit` may be ordered into `building`: it must be a standing building, and the
+/// unit one that garrisons. A full building, or one the enemy holds, is fine: the soldiers
+/// who find no seat wait outside.
+pub fn can_garrison(unit: &Unit, building: DestructibleId, map: &Map) -> Result<(), String> {
+    let d = map
+        .find_destructible(building)
+        .ok_or_else(|| format!("no such building: {}", building.0))?;
+    if !matches!(d.kind, DestructibleKind::Building { .. }) {
+        return Err(format!("{} is not a building", d.name));
+    }
+    if d.state == DestructibleState::Destroyed {
+        return Err(format!("{} is destroyed", d.name));
+    }
+    if !unit.garrison {
+        return Err(format!("{} can't garrison", unit.name));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,7 +129,8 @@ mod tests {
 
     fn world() -> World {
         let map = TestMap::rows(&["..~~..", "..~~..", "..ff..", "......"])
-            .bridge("North bridge", rect(1, 0, 4, 1));
+            .bridge("North bridge", rect(1, 0, 4, 1))
+            .building("Shed", rect(5, 3, 1, 1), 2);
         TestWorld::new()
             .map(map)
             .squad("soldier", Side::Attacker, SquadOrder::Hold, &[at(1.0, 5.0)])
@@ -189,6 +237,68 @@ mod tests {
                 .squads
                 .iter()
                 .all(|(_, s)| s.order == SquadOrder::Hold)
+        );
+    }
+
+    #[test]
+    fn assault_and_garrison_orders() {
+        let mut w = world();
+        let [soldier, jeep] = refs(&w)[..] else {
+            unreachable!()
+        };
+        let garrison = |squad, building| {
+            Command::new(Order::DebugGarrison {
+                squad,
+                building: DestructibleId(building),
+            })
+        };
+        let assault = Command::new(Order::DebugAssault {
+            squad: soldier,
+            to: at(9.0, 7.0),
+        });
+        assert_eq!(rejections(&mut w, &[assault]), [] as [String; 0]);
+        let first = w.forces.squads.iter().next().unwrap().1.order;
+        assert_eq!(first, SquadOrder::Assault { to: at(9.0, 7.0) });
+        let reasons = rejections(
+            &mut w,
+            &[
+                garrison(soldier, 0),
+                garrison(soldier, 7),
+                garrison(jeep, 1),
+                garrison(soldier, 1),
+            ],
+        );
+        assert_eq!(
+            reasons,
+            [
+                "North bridge is not a building",
+                "no such building: 7",
+                "Jeep can't garrison",
+            ]
+        );
+        let first = w.forces.squads.iter().next().unwrap().1.order;
+        assert_eq!(
+            first,
+            SquadOrder::Garrison {
+                building: DestructibleId(1)
+            }
+        );
+        // Destroyed.
+        w.events.demolish.push(Demolish {
+            target: DestructibleId(1),
+        });
+        crate::map::demolish(
+            &mut w.map,
+            &w.content,
+            &w.events.demolish,
+            &mut w.events.map_changed,
+            &mut w.events.explosions,
+            &mut w.events.out,
+        );
+        w.events.out.clear();
+        assert_eq!(
+            rejections(&mut w, &[garrison(soldier, 1)]),
+            ["Shed is destroyed"]
         );
     }
 

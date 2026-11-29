@@ -9,7 +9,7 @@ import { type TestSquad, testSnapshot } from '../bridge/testSnapshots';
 import { DEFAULT_VIEW, type TickEvents } from '../bridge/protocol';
 import { NO_BATTLE, NO_SQUADS, useViewModel } from '../state/store';
 import { App } from '../ui/App';
-import { type Battlefield, connectSim } from './connectSim';
+import { type Battlefield, connectSim, eventText } from './connectSim';
 import { ToolHost } from './ToolHost';
 
 const STATUS = { tick: 0, agentCount: 2, stateHash: '00ff00ff00ff00ff' };
@@ -19,7 +19,9 @@ const MAP: MapDef = {
   destructibles: [{ kind: 'bridge', name: 'Town bridge', area: { x: 1, y: 0, width: 5, height: 1 }, hp: 100 }],
 };
 const CATALOG: Catalog = {
-  units: [{ id: 'light_armor', name: 'Light armor', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0 }],
+  units: [
+    { id: 'light_armor', name: 'Light armor', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false },
+  ],
   weapons: [{ id: 'autocannon', name: 'Autocannon', range: 140, look: 'shell' }],
   movementClasses: [
     { id: 'foot', name: 'On foot' },
@@ -133,7 +135,7 @@ describe('the client wiring', () => {
     expect(badge).toHaveAttribute('data-tick', '120');
 
     snapshot(121);
-    expect(screen.getByTestId('squad-counts')).toHaveTextContent('squads: 1 · moving 1 · arrived 0 · no route 0');
+    expect(screen.getByTestId('squad-counts')).toHaveTextContent('squads: 1 · moving 1 · arrived 0 · in contact 0 · pinned 0');
   });
 
   it('shows the speed the worker reports, and asks for a new one on click', () => {
@@ -182,6 +184,43 @@ describe('the client wiring', () => {
     expect(battlefield.events.at(-1)?.tick).toBe(6);
   });
 
+  it("logs its own side's squads breaking, rallying and taking buildings, not the enemy's", () => {
+    ready();
+    act(() =>
+      sim.emit({
+        kind: 'snapshot',
+        snapshot: testSnapshot(9, { squads: [ARMOR], viewer: Side.Attacker }),
+        speed: 1,
+        tickMs: 50,
+        stepMs: 0,
+        agents: 2,
+        events: [
+          {
+            tick: 8,
+            events: [
+              { kind: 'squadBroke', squad: ARMOR.ref, side: 'attacker', at: { x: 1, y: 1 } },
+              { kind: 'squadBroke', squad: { index: 7, version: 1 }, side: 'defender', at: { x: 1, y: 1 } },
+              { kind: 'squadRallied', squad: ARMOR.ref, side: 'attacker' },
+            ],
+          },
+        ],
+      }),
+    );
+    const log = screen.getByTestId('events');
+    expect(Array.from(log.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['Light armor broke', 'Light armor rallied']);
+  });
+
+  it('names the building a squad took', () => {
+    const map: MapDef = {
+      ...MAP,
+      destructibles: [...MAP.destructibles, { kind: 'building', name: 'Inn', area: { x: 0, y: 0, width: 1, height: 1 }, hp: 1, capacity: 4 }],
+    };
+    const took: PresentationEvent = { kind: 'garrisoned', squad: ARMOR.ref, side: 'defender', building: 1 };
+    expect(eventText(took, map, () => 'Rifle squad', Side.Defender)).toBe('Rifle squad took the Inn');
+    expect(eventText(took, map, () => 'Rifle squad', Side.Attacker)).toBeUndefined();
+    expect(eventText(took, map, () => 'Rifle squad', 'all')).toBe('Rifle squad took the Inn');
+  });
+
   it('counts kills per side and shots over the last game second', () => {
     ready();
     const shot = { kind: 'shot', from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, weapon: 0, side: 'attacker', hit: false } as const;
@@ -222,7 +261,7 @@ describe('the client wiring', () => {
     expect(screen.getByRole('button', { name: 'Move' })).toHaveAttribute('aria-pressed', 'true');
 
     act(() => tools.pointerDown({ x: 11, y: 4 }));
-    expect(screen.getByTestId('selection')).toHaveTextContent('Light armor · attacker · moving · 1/2 · suppression 0.0');
+    expect(screen.getByTestId('selection')).toHaveTextContent('Light armor · attacker · moving · 1/2 · morale 1.00 · suppression 0.00');
     expect(battlefield.selected).toEqual(ARMOR.ref);
 
     act(() => tools.pointerDown({ x: 30, y: 30 }));

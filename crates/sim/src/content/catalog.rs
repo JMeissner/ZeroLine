@@ -58,6 +58,8 @@ pub struct CatalogUnit {
     pub sight: Scalar,
     /// Index into `weapons`.
     pub weapon: u16,
+    /// Whether it can be ordered into a building.
+    pub garrison: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -83,6 +85,7 @@ impl Catalog {
                     armor: u.armor,
                     sight: u.sight,
                     weapon: u.weapon.0,
+                    garrison: u.garrison,
                 })
                 .collect(),
             weapons: content
@@ -131,5 +134,7 @@ mod tests {
         );
         assert_eq!(json["weapons"][4]["look"], "rocket");
         assert_eq!(json["sightGrid"]["cellSize"], 4.0);
+        assert_eq!(json["units"][0]["garrison"], true);
+        assert_eq!(json["units"][5]["garrison"], false);
     }
 }

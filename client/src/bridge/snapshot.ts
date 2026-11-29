@@ -3,7 +3,8 @@
 // typed-array views without copying; the few hundred squads are decoded into objects.
 //
 // A snapshot is fog-filtered for its view: the viewer's own agents and the enemies it sees.
-// An enemy squad has a record only while a member is visible, with status `unknown`.
+// An enemy squad has a record only while a member is visible, with status `routed` or
+// `pinned` when it is (that's visible from across the field) and `unknown` otherwise.
 import type { SnapshotLayout, SquadRef, Vec2 } from './protocol';
 
 /** Offsets in 4-byte words, relative to one agent record. */
@@ -21,7 +22,18 @@ export const Side = { Defender: 0, Attacker: 1 } as const;
 export type Side = (typeof Side)[keyof typeof Side];
 
 /** Squad statuses, in the order of their codes in bits 24–31 of a squad's info. */
-export const SQUAD_STATUSES = ['holding', 'moving', 'arrived', 'noRoute'] as const;
+export const SQUAD_STATUSES = [
+  'holding',
+  'moving',
+  'arrived',
+  'noRoute',
+  'inContact',
+  'assaulting',
+  'fallingBack',
+  'routed',
+  'garrisoned',
+  'pinned',
+] as const;
 /** The code of an enemy squad's status: its orders aren't known. */
 export const UNKNOWN_STATUS = 0xff;
 export type SquadStatus = (typeof SQUAD_STATUSES)[number] | 'unknown';
@@ -51,7 +63,22 @@ export type SquadView = {
   alive: number;
   /** Their mean suppression, 0–1. */
   suppression: number;
+  /** 0–1; 0 for an enemy squad (its morale isn't known). */
+  morale: number;
 };
+
+/** A bridge or building, as the viewer knows it. */
+export type DestructibleView = {
+  destroyed: boolean;
+  /** The side with soldiers inside, if the viewer knows of any. */
+  holder: Side | undefined;
+  /** Soldiers inside (of an enemy garrison: the ones the viewer sees). */
+  seated: number;
+};
+
+/** How an agent's dot is drawn, as packed in bits 8–11 of its style. Derived by the sim. */
+export const VISUALS = ['steady', 'suppressed', 'pinned', 'routing'] as const;
+export type Visual = (typeof VISUALS)[number];
 
 /** One tick's view of the battlefield. `floats` and `words` share one buffer. */
 export type Snapshot = {
@@ -63,6 +90,8 @@ export type Snapshot = {
   words: Uint32Array;
   fields: AgentFields;
   squads: SquadView[];
+  /** Per destructible, in map order. */
+  destructibles: DestructibleView[];
   /** Per destructible, in map order: whether it's destroyed. */
   destroyed: boolean[];
   viewer: Viewer;
@@ -85,6 +114,18 @@ export function sideOf(style: number): Side {
 export function squadSlotOf(style: number): number {
   return style >>> 16;
 }
+
+export function visualOf(style: number): Visual {
+  return VISUALS[(style >>> 8) & 0xf] ?? 'steady';
+}
+
+/** Whether the agent sits in a building. */
+export function seatedOf(style: number): boolean {
+  return ((style >>> 12) & 1) === 1;
+}
+
+/** The side code of "nobody" in a destructible's state. */
+const NO_HOLDER = 255;
 
 export function sameSquad(a: SquadRef | undefined, b: SquadRef | undefined): boolean {
   return a !== undefined && b !== undefined && a.index === b.index && a.version === b.version;
@@ -135,11 +176,18 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       target: { x: float(at + squad.targetX), y: float(at + squad.targetY) },
       alive: strength & 0xffff,
       suppression: ((strength >>> 16) & 0xff) / 255,
+      morale: ((strength >>> 24) & 0xff) / 255,
     });
   }
-  const destroyed: boolean[] = [];
+  const destructibles: DestructibleView[] = [];
   for (let i = 0; i < destructibleCount; i++) {
-    destroyed.push(word(destructiblesAt + i * destructible.stride + destructible.state) === 1);
+    const state = word(destructiblesAt + i * destructible.stride + destructible.state);
+    const holder = (state >>> 8) & 0xff;
+    destructibles.push({
+      destroyed: (state & 1) === 1,
+      holder: holder === NO_HOLDER ? undefined : (holder as Side),
+      seated: state >>> 16,
+    });
   }
 
   const agentWords = (agentCount * agent.stride) / WORD;
@@ -157,7 +205,8 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       style: agent.style / WORD,
     },
     squads,
-    destroyed,
+    destructibles,
+    destroyed: destructibles.map((d) => d.destroyed),
     viewer: viewerCode === ALL_VIEWER ? 'all' : (viewerCode as Side),
     fog: new Uint32Array(buffer, fogAt, fogWords),
   };

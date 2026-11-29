@@ -1,16 +1,23 @@
-//! M4's done criterion on River town, in code: two forces fight across the river, the
-//! results are plausible and deterministic, and forest and buildings block sight. Shipped
-//! content and map; only the public API.
+//! M4's and M5's done criteria on River town, in code: two forces fight across the river;
+//! garrisons and morale change the battle, and a broken attack streams back east; the
+//! results are deterministic, and forest and buildings block sight. Shipped content and
+//! map; only the public API.
 
+use sim::behavior::SquadStatus;
 use sim::core::ids::DestructibleId;
 use sim::core::math::{Vec2, vec2};
-use sim::forces::{Side, SquadOrder};
+use sim::forces::{PerSide, Side, SquadOrder, SquadRef};
 use sim::map::GroundKind;
 use sim::setup::SquadGroup;
 use sim::vision::line_clear;
 use sim::{Command, ContentDef, MapDef, Order, PresentationEvent, Setup, Sim, View};
 
 const TICKS_PER_SECOND: u32 = 20;
+/// On the main road, behind each side's lines (as in the debug setups).
+const RALLY: PerSide<Vec2> = PerSide {
+    defender: Vec2 { x: 150.0, y: 201.0 },
+    attacker: Vec2 { x: 600.0, y: 201.0 },
+};
 
 fn content() -> ContentDef {
     ContentDef {
@@ -18,6 +25,7 @@ fn content() -> ContentDef {
         weapons: serde_json::from_str(include_str!("../../../content/weapons.json")).unwrap(),
         movement: serde_json::from_str(include_str!("../../../content/movement.json")).unwrap(),
         combat: serde_json::from_str(include_str!("../../../content/combat.json")).unwrap(),
+        behavior: serde_json::from_str(include_str!("../../../content/behavior.json")).unwrap(),
     }
 }
 
@@ -59,10 +67,9 @@ fn run(sim: &mut Sim, seconds: u32, mut each: impl FnMut(&Sim, &[PresentationEve
 }
 
 #[test]
-fn they_fight_across_the_river_and_the_defenders_trade_well() {
+fn both_sides_fire_and_lose_soldiers_within_a_minute() {
     let setup = river_battle();
-    let (mut lost_d, mut lost_a) = (0, 0);
-    for seed in 1..=4 {
+    for seed in 1..=2 {
         let mut s = sim(&setup, seed);
         let start = [alive(&s, Side::Defender), alive(&s, Side::Attacker)];
         let mut fired = [false; 2];
@@ -73,26 +80,180 @@ fn they_fight_across_the_river_and_the_defenders_trade_well() {
                 }
             }
         });
-        assert_eq!(
-            fired,
-            [true, true],
-            "seed {seed}: both sides fire within 60 s"
-        );
-        let after_60 = [alive(&s, Side::Defender), alive(&s, Side::Attacker)];
-        assert!(
-            after_60[0] < start[0] && after_60[1] < start[1],
-            "seed {seed}"
-        );
-        run(&mut s, 60, |_, _| {});
-        lost_d += start[0] - alive(&s, Side::Defender);
-        lost_a += start[1] - alive(&s, Side::Attacker);
+        assert_eq!(fired, [true, true], "seed {seed}");
+        let after = [alive(&s, Side::Defender), alive(&s, Side::Attacker)];
+        assert!(after[0] < start[0] && after[1] < start[1], "seed {seed}");
     }
-    #[allow(clippy::cast_precision_loss)]
-    let ratio = lost_a as f32 / lost_d.max(1) as f32;
+}
+
+/// How one battle went: who still stands, losses, and for each attacking squad routed at
+/// the end how far east it got from where it broke.
+#[derive(Debug, Default)]
+struct Report {
+    /// Per side: whether it has a squad that isn't routed.
+    standing: [bool; 2],
+    lost: [usize; 2],
+    /// Attacking squads alive when the battle is decided, and those routed or falling back.
+    attackers_left: usize,
+    attackers_shaken: usize,
+    /// For each attacking squad routed at the end of the aftermath: meters east of where it
+    /// last broke.
+    fled: Vec<f32>,
+}
+
+impl Report {
+    fn defender_won(&self) -> bool {
+        self.standing == [true, false]
+    }
+}
+
+/// How long a battle runs on after it's decided, s.
+const AFTERMATH: u32 = 25;
+
+/// Runs `setup` until one side has no squad standing (Decision 15) or 300 s pass, then
+/// `AFTERMATH` more seconds.
+fn battle(setup: &Setup, seed: u64) -> Report {
+    let mut s = sim(setup, seed);
+    let start = [alive(&s, Side::Defender), alive(&s, Side::Attacker)];
+    let mut broke_at: std::collections::BTreeMap<SquadRef, Vec2> =
+        std::collections::BTreeMap::new();
+    let mut report = Report::default();
+    for _ in 0..300 * TICKS_PER_SECOND {
+        for e in s.step(&[]).events {
+            if let PresentationEvent::SquadBroke { squad, at, .. } = e {
+                broke_at.insert(squad, at);
+            }
+        }
+        report.standing = Side::BOTH.map(|side| {
+            s.forces()
+                .squads
+                .iter()
+                .any(|(_, q)| q.side == side && !q.state.routed())
+        });
+        if report.standing.contains(&false) {
+            break;
+        }
+    }
+    let decided = s.snapshot(View::All);
+    for record in decided.squads().filter(|r| r.side == Side::Attacker as u8) {
+        report.attackers_left += 1;
+        if matches!(
+            record.status,
+            SquadStatus::Routed | SquadStatus::FallingBack
+        ) {
+            report.attackers_shaken += 1;
+        }
+    }
+    // Watch the beaten side run for a while.
+    for _ in 0..AFTERMATH * TICKS_PER_SECOND {
+        for e in s.step(&[]).events {
+            if let PresentationEvent::SquadBroke { squad, at, .. } = e {
+                broke_at.insert(squad, at);
+            }
+        }
+    }
+    report.lost = [
+        start[0] - alive(&s, Side::Defender),
+        start[1] - alive(&s, Side::Attacker),
+    ];
+    let snapshot = s.snapshot(View::All);
+    for record in snapshot.squads().filter(|r| r.side == Side::Attacker as u8) {
+        if record.status == SquadStatus::Routed
+            && let Some(at) = broke_at.get(&record.squad)
+        {
+            report.fled.push(record.centroid.x - at.x);
+        }
+    }
+    report
+}
+
+/// `battle` over `seeds`, on as many threads as there are cores.
+fn battles(setup: &Setup, seeds: std::ops::RangeInclusive<u64>) -> Vec<Report> {
+    let seeds: Vec<u64> = seeds.collect();
+    let threads = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
+    let chunk = seeds.len().div_ceil(threads);
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = seeds
+            .chunks(chunk)
+            .map(|part| {
+                scope.spawn(move || {
+                    part.iter()
+                        .map(|&seed| battle(setup, seed))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().expect("a battle panicked"))
+            .collect()
+    })
+}
+
+/// The same soldiers, holding where they stand instead of going into the buildings.
+fn in_the_open(setup: &Setup) -> Setup {
+    let mut open = setup.clone();
+    for group in &mut open.squads {
+        if matches!(group.order, SquadOrder::Garrison { .. }) {
+            group.order = SquadOrder::Hold;
+        }
+    }
+    open
+}
+
+#[test]
+fn walls_and_morale_change_the_battle_and_the_line_collapses_visibly() {
+    let setup = river_battle();
+    let garrisoned = battles(&setup, 1..=20);
+    let open = battles(&in_the_open(&setup), 1..=20);
+    let wins = |r: &[Report]| r.iter().filter(|b| b.defender_won()).count();
     assert!(
-        ratio >= 1.5,
-        "attackers lost {lost_a}, defenders {lost_d}: {ratio}"
+        wins(&garrisoned) > wins(&open),
+        "garrisoned {} vs open {}",
+        wins(&garrisoned),
+        wins(&open)
     );
+    let lost = |side: usize| garrisoned.iter().map(|b| b.lost[side]).sum::<usize>();
+    #[allow(clippy::cast_precision_loss)]
+    let ratio = lost(1) as f32 / lost(0).max(1) as f32;
+    assert!(ratio >= 1.5, "attackers lost {} to {}", lost(1), lost(0));
+
+    // Where the defenders win, the attack has broken: most of what's left still runs or
+    // falls back after the aftermath, and the runners are well on their way east.
+    for b in garrisoned.iter().filter(|b| b.defender_won()) {
+        assert!(2 * b.attackers_shaken >= b.attackers_left, "{b:?}");
+        if !b.fled.is_empty() {
+            #[allow(clippy::cast_precision_loss)]
+            let mean = b.fled.iter().sum::<f32>() / b.fled.len() as f32;
+            assert!(mean >= 50.0, "{b:?}");
+        }
+    }
+}
+
+#[test]
+fn garrisons_keep_to_their_buildings() {
+    use sim::behavior::Stance;
+    let mut s = sim(&river_battle(), 3);
+    let mut seated_seen = 0;
+    run(&mut s, 120, |sim, _| {
+        for (id, a) in sim.forces().agents.iter() {
+            let Stance::Seated { building, .. } = sim.stances().get(id) else {
+                continue;
+            };
+            seated_seen += 1;
+            let area = sim.map().destructible(building).area;
+            let cell = sim.map().cell_at(a.pos).unwrap();
+            let inside = (area.min.x..=area.max.x).contains(&cell.x)
+                && (area.min.y..=area.max.y).contains(&cell.y);
+            // A soldier who just took his seat is still at the door.
+            assert!(
+                inside || sim::map::seats::next_to(area, cell),
+                "{id:?} at {:?}, seated in {building:?}",
+                a.pos
+            );
+        }
+    });
+    assert!(seated_seen > 0, "nobody garrisoned");
 }
 
 #[test]
@@ -126,6 +287,7 @@ fn the_forest_hides_a_squad_deep_in_it() {
             holding("rifle_squad", Side::Defender, vec2(370.0, 320.0)),
             holding("rifle_squad", Side::Attacker, vec2(470.0, 320.0)),
         ],
+        rally: RALLY,
     };
     let mut s = sim(&setup, 1);
     let seen = |s: &Sim| alive_in(s, View::of(Side::Defender), Side::Attacker);
@@ -172,6 +334,7 @@ fn blowing_the_bridge_under_a_column_kills_the_soldiers_on_it() {
             },
             ..holding("rifle_squad", Side::Attacker, vec2(470.0, 200.0))
         }],
+        rally: RALLY,
     };
     let mut s = sim(&setup, 1);
     let town_bridge = s

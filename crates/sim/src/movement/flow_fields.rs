@@ -1,5 +1,6 @@
-//! The flow-field cache: one field per `(goal, movement class)` that some squad's order
-//! needs, plus one escape field per class. Derived data: not hashed, and only this module
+//! The flow-field cache: one field per `(goal, movement class)` that some squad's objective
+//! needs (`behavior::objective`: its order's target, its building, or its rally point),
+//! plus one escape field per class. Derived data: not hashed, and only this module
 //! writes it.
 //!
 //! A field a new order needs is built at once. Fields a `MapChanged` made stale are rebuilt
@@ -8,12 +9,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::behavior::objective;
 use crate::content::Content;
 use crate::core::events::{EventQueue, MapChanged};
 use crate::core::grid::{Cell, Grid};
-use crate::core::ids::MovementClassId;
-use crate::forces::{Squad, SquadOrder, Squads};
-use crate::map::{GroundKind, Map};
+use crate::core::ids::{DestructibleId, MovementClassId};
+use crate::core::math::Vec2;
+use crate::forces::{PerSide, Squad, Squads};
+use crate::map::{GroundKind, Map, seats};
 use crate::movement::costs::StepCosts;
 use crate::movement::escape::Escape;
 use crate::movement::flow_field::FlowField;
@@ -21,10 +24,12 @@ use crate::movement::flow_field::FlowField;
 /// The most stale fields rebuilt in one tick (a build is about 2 ms native).
 const REBUILDS_PER_TICK: usize = 2;
 
-/// Where a field leads. `Sector` (a multi-cell goal) comes with M7/M8.
+/// Where a field leads. `Sector` comes with M7/M8, as another multi-cell goal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Goal {
     Cell(Cell),
+    /// The cells next to a building, so each soldier walks to the nearest door.
+    Building(DestructibleId),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -98,15 +103,17 @@ impl FlowFields {
     }
 }
 
-/// The field a squad's order needs, if any.
-pub fn key_of(squad: &Squad, content: &Content, map: &Map) -> Option<FieldKey> {
-    match squad.order {
-        SquadOrder::Hold => None,
-        SquadOrder::MoveTo { to } => map.cell_at(to).map(|cell| FieldKey {
-            goal: Goal::Cell(cell),
-            class: content.unit(squad.unit).movement,
-        }),
-    }
+/// The field a squad's objective needs, if any.
+pub fn key_of(
+    squad: &Squad,
+    rally: &PerSide<Vec2>,
+    content: &Content,
+    map: &Map,
+) -> Option<FieldKey> {
+    objective(squad, rally, map).map(|d| FieldKey {
+        goal: d.goal,
+        class: content.unit(squad.unit).movement,
+    })
 }
 
 /// Brings the cache up to date: marks fields stale whose class's costs a `MapChanged`
@@ -117,6 +124,7 @@ pub fn update(
     map: &Map,
     content: &Content,
     squads: &Squads,
+    rally: &PerSide<Vec2>,
     changes: &EventQueue<MapChanged>,
 ) {
     let touched = touched_classes(fields, map, changes);
@@ -134,7 +142,10 @@ pub fn update(
 
     // How many squads need each field.
     let mut needed: BTreeMap<FieldKey, u32> = BTreeMap::new();
-    for key in squads.iter().filter_map(|(_, s)| key_of(s, content, map)) {
+    for key in squads
+        .iter()
+        .filter_map(|(_, s)| key_of(s, rally, content, map))
+    {
         *needed.entry(key).or_default() += 1;
     }
     cache.retain(|key, _| needed.contains_key(key));
@@ -158,8 +169,19 @@ pub fn update(
 }
 
 fn build(key: &FieldKey, map: &Map, costs: &[StepCosts]) -> FlowField {
-    let Goal::Cell(goal) = key.goal;
-    FlowField::build(goal, map.ground(), &costs[key.class.index()])
+    let costs = &costs[key.class.index()];
+    let ground = map.ground();
+    match key.goal {
+        Goal::Cell(goal) => FlowField::build(&[goal], ground, costs),
+        Goal::Building(building) => {
+            let area = map.destructible(building).area;
+            let doors: Vec<Cell> = seats::ring(area, ground.width(), ground.height())
+                .into_iter()
+                .filter(|&c| costs.passable(ground.get(c).kind()))
+                .collect();
+            FlowField::build(&doors, ground, costs)
+        }
+    }
 }
 
 /// Which classes' costs changed anywhere in the changed areas. Records the new ground.

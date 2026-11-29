@@ -62,6 +62,7 @@ Add line of sight on the grid, fog per side, target selection, fire resolution, 
 ### M5: Squad behavior and morale
 Build the squad state machine (hold, advance, in contact, assault, fall back, routed), agent tactics (cover, firing, fleeing), morale with breaking and routing cascades, and garrisoning buildings. Suppressed and routing dots get distinct visuals.
 **Done when:** squads take cover, get pinned, break and stream back visibly. A scenario test shows a suppressed squad losing a fight it would otherwise win.
+**Plan:** [plans/m5-behavior-morale.md](plans/m5-behavior-morale.md)
 
 ### M6: Prep phase and player orders
 Add the `Phase` enum, the command pipeline with validation and rejection feedback, and the prep budget. Add the player units and structures from content. Add tools (deploy a squad to a zone, draw a zone, place a structure) and the React prep UI (palette, budget, start-assault button).

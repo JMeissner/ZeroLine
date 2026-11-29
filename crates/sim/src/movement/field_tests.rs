@@ -17,7 +17,7 @@ const VEHICLE: MovementClassId = MovementClassId(1);
 fn field(map: &Map, goal: Cell, class: MovementClassId) -> FlowField {
     let content = shipped_content();
     FlowField::build(
-        goal,
+        &[goal],
         map.ground(),
         &StepCosts::new(content.class(class), map.cell_size()),
     )
@@ -169,6 +169,7 @@ fn update(w: &mut World, changes: &EventQueue<crate::core::events::MapChanged>) 
         &w.map,
         &w.content,
         &w.forces.squads,
+        &w.rally,
         changes,
     );
 }
@@ -256,4 +257,53 @@ fn stale_fields_are_rebuilt_a_few_per_tick_most_used_first() {
     step(&mut w, &[]);
     assert_eq!(w.flow_fields.stale_count(), 0);
     assert_eq!(w.flow_fields.builds(), 8);
+}
+
+#[test]
+fn a_building_field_leads_to_the_nearest_door() {
+    // A house in the middle of an open map, cells (8–11, 4–7).
+    let map = load(TestMap::open(20, 12).building("House", rect(8, 4, 4, 4), 8));
+    let content = shipped_content();
+    let costs = StepCosts::new(content.class(FOOT), map.cell_size());
+    let area = map.destructible(DestructibleId(0)).area;
+    let doors = crate::map::seats::ring(area, 20, 12);
+    let f = FlowField::build(&doors, map.ground(), &costs);
+    let ground = map.ground();
+    for i in 0..ground.len() {
+        let cell = ground.cell_at(i);
+        if !content.class(FOOT).passable(ground.get(cell).kind()) {
+            continue;
+        }
+        let end = *path(&f, cell).last().unwrap();
+        assert!(crate::map::seats::next_to(area, end), "{cell:?} → {end:?}");
+    }
+    // From due east of the house, the nearest door is on its east side, not round it.
+    let end = *path(&f, Cell { x: 18, y: 5 }).last().unwrap();
+    assert_eq!(end.x, 12, "{end:?}");
+}
+
+#[test]
+fn a_garrison_order_builds_a_building_field_and_drops_it_when_the_house_falls() {
+    let map = TestMap::open(20, 12).building("House", rect(8, 4, 4, 4), 8);
+    let mut w = TestWorld::new()
+        .map(map)
+        .squad(
+            "soldier",
+            Side::Defender,
+            SquadOrder::Garrison {
+                building: DestructibleId(0),
+            },
+            &[at(3.0, 3.0)],
+        )
+        .build();
+    assert!(
+        w.flow_fields
+            .keys()
+            .any(|k| k.goal == Goal::Building(DestructibleId(0)))
+    );
+    w.events.demolish.push(Demolish {
+        target: DestructibleId(0),
+    });
+    step(&mut w, &[]);
+    assert_eq!(w.flow_fields.len(), 0);
 }
