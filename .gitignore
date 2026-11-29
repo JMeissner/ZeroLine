@@ -1,0 +1,9 @@
+target/
+node_modules/
+dist/
+client/src/generated/
+desktop/out/
+test-results/
+playwright-report/
+.run/
+*.log

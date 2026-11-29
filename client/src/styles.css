@@ -1,0 +1,38 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #11140f;
+  color: #d8dccf;
+  font-family: system-ui, sans-serif;
+}
+
+#battlefield,
+#ui {
+  position: fixed;
+  inset: 0;
+}
+
+/* The UI overlay lets pointer input through to the battlefield, except on its widgets. */
+#ui {
+  pointer-events: none;
+}
+
+#ui > * {
+  pointer-events: auto;
+}
+
+.sim-status {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 55%);
+  font: 12px ui-monospace, monospace;
+}
+
+.sim-status[data-state='failed'] {
+  color: #ff8a7a;
+}

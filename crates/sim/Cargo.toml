@@ -1,0 +1,12 @@
+[package]
+name = "sim"
+description = "ZeroLine's pure, deterministic simulation core. No I/O, no time, no rendering."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

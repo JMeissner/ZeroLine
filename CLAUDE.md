@@ -1,0 +1,75 @@
+# ZeroLine
+
+A top-down defense strategy game: prepare a defense, watch thousands of dots fight it out, intervene with scarce abilities. Runs in the browser and on desktop.
+
+- Design: [docs/design-research.md](docs/design-research.md)
+- Architecture (full version, read before structural changes): [docs/architecture.md](docs/architecture.md)
+- Plan: [docs/implementation-plan.md](docs/implementation-plan.md)
+
+## Stack
+
+Rust simulation core → WebAssembly (in a Web Worker) · TypeScript + Vite · PixiJS v8 (battlefield) · React + Zustand (UI) · Electron (desktop) · JSON content · Tiled for maps.
+
+## Layout
+
+```
+crates/sim/        pure deterministic simulation (no I/O, no time, no rendering)
+crates/sim-wasm/   thin wasm-bindgen wrapper + generated TS types (tsify)
+crates/harness/    native CLI: headless battles, replays, sweeps, benches, import-map
+client/src/        app, bridge, worker, render, tools, state, ui, events, content
+desktop/           Electron shell
+content/           JSON definitions (units, structures, abilities, modifiers, maps, missions)
+maps-src/          Tiled sources (.tmj); convert with `harness import-map`
+```
+
+Dependencies point one way: `content → sim → sim-wasm → client/bridge → render | ui | tools`, wired by `client/src/app`. `render`, `ui` and `tools` never import each other.
+
+## Architecture essentials
+
+- **The simulation's only input is `Command`s; its only outputs are `Snapshot`s and `PresentationEvent`s.** The public API is `Sim::new`, `step`, `snapshot`, `state_hash`.
+- **The tick is `crates/sim/src/pipeline.rs`:** one function calling the systems in a fixed order. A new system is a new module plus one line there.
+- **`World` is data only.** Systems are free functions that take only the stores they need, never `&mut World`.
+- **One writer per piece of state.** Other modules request changes through typed events (`EventQueue<Hit>`, …), cleared every tick.
+- **The AI issues the same `Command`s as the player,** via `trait Doctrine`, and sees only a read-only, fog-filtered `CommanderView`.
+- **Abilities are data:** compositions of effect primitives (`Delay`, `Impact`, `Smoke`, …). Mission modifiers are pure functions over definitions, applied at load.
+- **Client:** snapshot → Zustand view-model store → React UI, and snapshot → PixiJS layers. Input → `Tool` → `Command`. React and PixiJS don't share a component tree.
+
+## Code rules
+
+1. No `bool` or `Option` field that encodes "which state am I in". Use an `enum` with data (Rust) or a discriminated union (TS).
+2. Don't store what you can derive (pinned, routing, in range). Store the fact (`suppression: f32`) and derive the status with a method.
+3. Temporary conditions are entities with a lifetime (`Effect { kind, area, ends_at }`), not flags with timers.
+4. No `if mission == …` / `if modifier == …` in systems. Change data at load time.
+5. Systems never take `&mut World`.
+6. No logic in `world.rs` or in the view-model store. Logic lives in systems and tools.
+7. The UI never changes game state. It sends `Command`s.
+8. Add a trait or interface only when there are two real implementations (test fakes count).
+9. Name things after the game (`Squad`, `Sector`, `suppression`), not the pattern (`Manager`, `Handler`, `Data`).
+10. Keep modules small. Split a file at around 400 lines.
+
+## Determinism (simulation only)
+
+- `Scalar = f32`. Call trig, `exp` and similar functions only through `core/math.rs` (which uses `libm`).
+- Randomness only from `World.rng` (seeded PCG). Time only as `Tick`. No threads or I/O.
+- No `HashMap`/`HashSet` iteration. Use `Vec`, `slotmap`, `BTreeMap` or `IndexMap`.
+- seed + mission + command log = replay. A bug found in play becomes a replay test.
+
+## Commands
+
+```
+npm run build:wasm         build sim.wasm + TS types
+npm run dev                client dev server
+npm run lint               eslint + dependency-cruiser + cargo clippy
+npm test                   Vitest (client)
+cargo test                 Rust unit, invariant and scenario tests
+npm run test:determinism   native vs. WASM state-hash comparison
+npm run test:e2e           Playwright smoke test
+npm run check              all of the above (run before calling work done)
+cargo bench                tick performance (budget: ≤ 12 ms per tick in WASM at 3,000 agents)
+```
+
+## Working agreements
+
+- Tests come with the system. Each simulation system gets unit tests with a small `TestWorld`.
+- Game tuning values go in `content/*.json`, not in code.
+- UI text is short and written by hand.

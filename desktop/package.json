@@ -1,0 +1,15 @@
+{
+  "name": "@zeroline/desktop",
+  "private": true,
+  "type": "module",
+  "main": "out/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "electron": "^45.5.0",
+    "typescript": "~6.0.3"
+  }
+}

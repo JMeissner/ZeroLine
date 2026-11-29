@@ -1,0 +1,29 @@
+# Determinism guard rails for the simulation (architecture §4.10).
+# Trig/exp go through core/math.rs (libm), which is the only place allowed to #[allow] these.
+
+doc-valid-idents = ["ZeroLine", ".."]
+
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "iteration order is not deterministic; use Vec, slotmap, BTreeMap or IndexMap" },
+    { path = "std::collections::HashSet", reason = "iteration order is not deterministic; use Vec, slotmap, BTreeSet or IndexSet" },
+]
+
+disallowed-methods = [
+    { path = "std::time::Instant::now", reason = "the simulation has no wall-clock time; use Tick" },
+    { path = "std::time::SystemTime::now", reason = "the simulation has no wall-clock time; use Tick" },
+    { path = "std::thread::spawn", reason = "the simulation is single-threaded" },
+    { path = "f32::sin", reason = "use core/math.rs (libm)" },
+    { path = "f32::cos", reason = "use core/math.rs (libm)" },
+    { path = "f32::tan", reason = "use core/math.rs (libm)" },
+    { path = "f32::atan2", reason = "use core/math.rs (libm)" },
+    { path = "f32::exp", reason = "use core/math.rs (libm)" },
+    { path = "f32::ln", reason = "use core/math.rs (libm)" },
+    { path = "f32::powf", reason = "use core/math.rs (libm)" },
+    { path = "f64::sin", reason = "use core/math.rs (libm)" },
+    { path = "f64::cos", reason = "use core/math.rs (libm)" },
+    { path = "f64::tan", reason = "use core/math.rs (libm)" },
+    { path = "f64::atan2", reason = "use core/math.rs (libm)" },
+    { path = "f64::exp", reason = "use core/math.rs (libm)" },
+    { path = "f64::ln", reason = "use core/math.rs (libm)" },
+    { path = "f64::powf", reason = "use core/math.rs (libm)" },
+]
