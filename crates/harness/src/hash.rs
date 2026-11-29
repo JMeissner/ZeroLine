@@ -4,7 +4,8 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 
 use serde::de::DeserializeOwned;
-use sim::{MapDef, Setup, Sim};
+use sim::orders::due;
+use sim::{ContentDef, MapDef, ScheduledCommand, Setup, Sim};
 
 /// Reads a JSON file into `T`, with the path in any error.
 pub fn load_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
@@ -12,18 +13,55 @@ pub fn load_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
     serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Prints one hex hash per line: tick 0, then after each of `ticks` steps.
-pub fn print_hashes(
-    map: &MapDef,
-    setup: &Setup,
-    seed: u64,
-    ticks: u32,
-) -> Result<(), Box<dyn std::error::Error>> {
+/// The content, assembled from `units.json` and `movement.json` in `dir`.
+pub fn load_content(dir: &Path) -> Result<ContentDef, String> {
+    Ok(ContentDef {
+        units: load_json(&dir.join("units.json"))?,
+        movement: load_json(&dir.join("movement.json"))?,
+    })
+}
+
+/// Everything a replay is: seed + content + map + setup + command log.
+pub struct Replay {
+    pub content: ContentDef,
+    pub map: MapDef,
+    pub setup: Setup,
+    pub commands: Vec<ScheduledCommand>,
+    pub seed: u64,
+}
+
+impl Replay {
+    pub fn load(
+        content: &Path,
+        map: &Path,
+        setup: &Path,
+        commands: Option<&Path>,
+        seed: u64,
+    ) -> Result<Replay, String> {
+        Ok(Replay {
+            content: load_content(content)?,
+            map: load_json(map)?,
+            setup: load_json(setup)?,
+            commands: commands.map(load_json).transpose()?.unwrap_or_default(),
+            seed,
+        })
+    }
+}
+
+/// Prints one hex hash per line: tick 0, then after each of `ticks` steps. A command
+/// logged for tick `t` goes into the step that starts at tick `t`.
+pub fn print_hashes(replay: &Replay, ticks: u32) -> Result<(), Box<dyn std::error::Error>> {
     let mut out = BufWriter::new(std::io::stdout().lock());
-    let mut sim = Sim::new(map, setup, seed)?;
+    let mut sim = Sim::new(&replay.content, &replay.map, &replay.setup, replay.seed)?;
     writeln!(out, "{:016x}", sim.state_hash())?;
     for _ in 0..ticks {
-        sim.step();
+        let commands = due(&replay.commands, sim.tick().0);
+        let output = sim.step(&commands);
+        for event in output.events {
+            if let sim::PresentationEvent::CommandRejected { reason, .. } = event {
+                eprintln!("tick {}: command rejected: {reason}", sim.tick().0 - 1);
+            }
+        }
         writeln!(out, "{:016x}", sim.state_hash())?;
     }
     out.flush()?;

@@ -1,5 +1,10 @@
-//! What agents want to do. M1 has only the `wander` stand-in; squad states arrive in M3–M5.
+//! What agents want to do. M3: squads hold or move to a point along a flow field; the
+//! squad state machine arrives in M5.
 
-mod wander;
+mod arrival;
+mod status;
+mod steer;
 
-pub use wander::{WanderTuning, wander};
+pub use arrival::{Arrivals, Slot};
+pub use status::{SquadStatus, SquadSummary, summarize};
+pub use steer::steer;

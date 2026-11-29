@@ -1,0 +1,8 @@
+[
+  { "id": "rifle_squad", "name": "Rifle squad", "squadSize": 10, "speed": 1.4, "movement": "foot", "radius": 0.4 },
+  { "id": "mg_team", "name": "MG team", "squadSize": 4, "speed": 1.2, "movement": "foot", "radius": 0.4 },
+  { "id": "at_team", "name": "AT team", "squadSize": 3, "speed": 1.3, "movement": "foot", "radius": 0.4 },
+  { "id": "engineers", "name": "Engineers", "squadSize": 6, "speed": 1.3, "movement": "foot", "radius": 0.4 },
+  { "id": "assault_squad", "name": "Assault squad", "squadSize": 10, "speed": 1.7, "movement": "foot", "radius": 0.4 },
+  { "id": "light_armor", "name": "Light armor", "squadSize": 2, "speed": 6.0, "movement": "vehicle", "radius": 1.5 }
+]

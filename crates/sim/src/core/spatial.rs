@@ -3,8 +3,8 @@
 //! A uniform grid of buckets filled by counting sort: no `HashMap`, no per-cell `Vec`.
 //! Entries sit in one flat `Vec`, sorted by cell, and within a cell in the order they
 //! were given (store order). Queries walk cells row by row, so the visit order is
-//! deterministic. Entries carry a copy of the position, so a system can query
-//! neighbors while it mutates the agent store.
+//! deterministic. Entries carry a copy of the position and body radius, so a system can
+//! query neighbors while it mutates the agent store.
 
 use crate::core::grid::{Cell, Grid};
 use crate::core::ids::AgentId;
@@ -14,6 +14,8 @@ use crate::core::math::{Bounds, Scalar, Vec2};
 pub struct Entry {
     pub id: AgentId,
     pub pos: Vec2,
+    /// Body radius, m.
+    pub radius: Scalar,
 }
 
 #[derive(Clone, Debug)]
@@ -39,14 +41,14 @@ impl SpatialHash {
 
     /// Replaces the contents with `items`. Their order decides the order within a cell.
     #[allow(clippy::cast_possible_truncation)] // agent counts are far below u32::MAX
-    pub fn rebuild(&mut self, items: impl IntoIterator<Item = (AgentId, Vec2)>) {
+    pub fn rebuild(&mut self, items: impl IntoIterator<Item = (AgentId, Vec2, Scalar)>) {
         // 1. Count entries per cell.
         self.starts.fill(0);
         self.scratch.clear();
-        for (id, pos) in items {
+        for (id, pos, radius) in items {
             let cell = self.starts.index(self.starts.cell_of(pos));
             self.starts.as_mut_slice()[cell] += 1;
-            self.scratch.push((cell, Entry { id, pos }));
+            self.scratch.push((cell, Entry { id, pos, radius }));
         }
 
         // 2. Exclusive prefix sum: counts become start offsets.
@@ -124,7 +126,7 @@ mod tests {
         let mut keys: SlotMap<AgentId, ()> = SlotMap::with_key();
         let items: Vec<_> = positions.iter().map(|&p| (keys.insert(()), p)).collect();
         let mut hash = SpatialHash::new(BOUNDS, CELL);
-        hash.rebuild(items.iter().copied());
+        hash.rebuild(items.iter().map(|&(id, p)| (id, p, 0.5)));
         (hash, items)
     }
 
@@ -152,7 +154,7 @@ mod tests {
     #[test]
     fn rebuild_replaces_old_contents() {
         let (mut hash, items) = build(&[vec2(1.0, 1.0), vec2(20.0, 20.0)]);
-        hash.rebuild([(items[1].0, vec2(1.0, 1.0))]);
+        hash.rebuild([(items[1].0, vec2(1.0, 1.0), 0.5)]);
         assert_eq!(query(&hash, vec2(1.0, 1.0), 1.0), [items[1].0]);
         assert_eq!(hash.len(), 1);
     }

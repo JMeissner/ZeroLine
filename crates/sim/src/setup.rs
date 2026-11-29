@@ -1,48 +1,64 @@
-//! `Setup`: everything a simulation starts from, besides the map and the seed.
-//!
-//! The stand-in for `(content, mission)`: population and wander tuning, loaded from
-//! `content/debug/wander.json`. The battlefield's size comes from the map. M3 adds
-//! `Content`, M6 turns this into `MissionSetup`.
+//! `Setup`: the scenario a simulation starts from, besides content, map and seed: groups of
+//! squads, where they stand and what they're told. Loaded from `content/debug/*.json`; M6
+//! turns it into `MissionSetup`.
 
 use std::fmt;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-use crate::behavior::WanderTuning;
-use crate::core::math::{Bounds, Scalar};
-use crate::forces::Population;
-use crate::map::MapProblem;
-use crate::movement::SeparationTuning;
+use crate::content::{Content, ContentProblem};
+use crate::core::math::Vec2;
+use crate::forces::{Side, SquadOrder};
+use crate::map::{Map, MapProblem};
 
 /// The most agents a setup may ask for (the slice targets 3,000; the engine aims for 10,000).
 pub const MAX_AGENTS: u32 = 20_000;
 
-/// The most spatial-hash cells a setup may create, so a tiny cell size can't exhaust memory.
-const MAX_SPATIAL_CELLS: Scalar = 4_000_000.0;
-
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct Setup {
-    pub population: Population,
-    pub wander: WanderTuning,
-    pub separation: SeparationTuning,
-    /// Cell size of the spatial hash (m). At least the separation radius.
-    pub spatial_cell_size: Scalar,
+    pub squads: Vec<SquadGroup>,
+}
+
+/// `count` squads of one unit, spawned around `at`, all with the same order.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct SquadGroup {
+    /// A unit `id` from `units.json`.
+    pub unit: String,
+    pub side: Side,
+    /// Where the group is centered, m.
+    pub at: Vec2,
+    pub count: u32,
+    #[serde(default)]
+    pub order: SquadOrder,
 }
 
 /// Why a simulation couldn't start.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SetupError {
-    Setup(FieldError),
+    Content(Vec<ContentProblem>),
     Map(Vec<MapProblem>),
+    Setup(FieldError),
 }
 
-/// A setup value that's wrong, and what's wrong with it.
+/// A setup value that's wrong, and what's wrong with it. `field` is a path such as
+/// `squads[2].unit`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldError {
-    pub field: &'static str,
+    pub field: String,
     pub problem: String,
+}
+
+impl FieldError {
+    pub fn group(index: usize, field: &str, problem: String) -> FieldError {
+        FieldError {
+            field: format!("squads[{index}].{field}"),
+            problem,
+        }
+    }
 }
 
 impl fmt::Display for SetupError {
@@ -50,135 +66,160 @@ impl fmt::Display for SetupError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             SetupError::Setup(e) => write!(f, "setup.{}: {}", e.field, e.problem),
-            SetupError::Map(problems) => {
-                for (i, p) in problems.iter().enumerate() {
-                    if i > 0 {
-                        writeln!(f)?;
-                    }
-                    write!(f, "{p}")?;
-                }
-                Ok(())
-            }
+            SetupError::Map(problems) => lines(f, problems),
+            SetupError::Content(problems) => lines(f, problems),
         }
     }
+}
+
+fn lines<T: fmt::Display>(f: &mut fmt::Formatter<'_>, items: &[T]) -> fmt::Result {
+    for (i, p) in items.iter().enumerate() {
+        if i > 0 {
+            writeln!(f)?;
+        }
+        write!(f, "{p}")?;
+    }
+    Ok(())
 }
 
 impl std::error::Error for SetupError {}
 
 impl Setup {
-    /// Checks every value; `bounds` is the map's size, which sizes the spatial hash.
-    pub fn validate(&self, bounds: Bounds) -> Result<(), FieldError> {
-        if self.population.count > MAX_AGENTS {
-            return Err(FieldError {
-                field: "population.count",
-                problem: format!(
-                    "{} is more than the maximum of {MAX_AGENTS}",
-                    self.population.count
-                ),
-            });
+    /// Checks every group against the content and the map. Whether there's room to spawn
+    /// a group is checked while spawning (`forces::spawn_groups`).
+    pub fn validate(&self, content: &Content, map: &Map) -> Result<(), FieldError> {
+        let mut total: u64 = 0;
+        for (i, group) in self.squads.iter().enumerate() {
+            let Some(unit) = content.unit_id(&group.unit) else {
+                return Err(FieldError::group(
+                    i,
+                    "unit",
+                    format!("unknown unit \"{}\"", group.unit),
+                ));
+            };
+            if group.count == 0 {
+                return Err(FieldError::group(i, "count", "must be at least 1".into()));
+            }
+            let Some(kind) = map.ground_kind_at(group.at) else {
+                return Err(FieldError::group(
+                    i,
+                    "at",
+                    format!("({}, {}) is outside the map", group.at.x, group.at.y),
+                ));
+            };
+            let class = content.class_of(unit);
+            if !class.passable(kind) {
+                return Err(FieldError::group(
+                    i,
+                    "at",
+                    format!("{} can't stand on {}", class.name, kind.name()),
+                ));
+            }
+            if let SquadOrder::MoveTo { to } = group.order
+                && map.ground_kind_at(to).is_none()
+            {
+                return Err(FieldError::group(
+                    i,
+                    "order.to",
+                    format!("({}, {}) is outside the map", to.x, to.y),
+                ));
+            }
+            total += u64::from(group.count) * u64::from(content.unit(unit).squad_size);
         }
-        non_negative("wander.speed", self.wander.speed)?;
-        non_negative("wander.turnRate", self.wander.turn_rate)?;
-        non_negative("wander.edgeMargin", self.wander.edge_margin)?;
-        non_negative("separation.radius", self.separation.radius)?;
-        non_negative("separation.strength", self.separation.strength)?;
-        positive("spatialCellSize", self.spatial_cell_size)?;
-        if self.spatial_cell_size < self.separation.radius {
+        if total > u64::from(MAX_AGENTS) {
             return Err(FieldError {
-                field: "spatialCellSize",
-                problem: format!(
-                    "{} is smaller than separation.radius ({})",
-                    self.spatial_cell_size, self.separation.radius
-                ),
-            });
-        }
-        let cells = (bounds.width / self.spatial_cell_size).ceil()
-            * (bounds.height / self.spatial_cell_size).ceil();
-        if cells > MAX_SPATIAL_CELLS {
-            return Err(FieldError {
-                field: "spatialCellSize",
-                problem: format!("{} makes the spatial hash too fine", self.spatial_cell_size),
+                field: "squads".into(),
+                problem: format!("{total} agents is more than the maximum of {MAX_AGENTS}"),
             });
         }
         Ok(())
-    }
-}
-
-fn positive(field: &'static str, v: Scalar) -> Result<(), FieldError> {
-    if v.is_finite() && v > 0.0 {
-        Ok(())
-    } else {
-        Err(FieldError {
-            field,
-            problem: format!("must be a positive number, got {v}"),
-        })
-    }
-}
-
-fn non_negative(field: &'static str, v: Scalar) -> Result<(), FieldError> {
-    if v.is_finite() && v >= 0.0 {
-        Ok(())
-    } else {
-        Err(FieldError {
-            field,
-            problem: format!("must be zero or more, got {v}"),
-        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::math::vec2;
     use crate::map::MapSubject;
-    use crate::testing::wander_setup;
+    use crate::testing::{TestMap, group, river_crossing, shipped_content};
 
-    const BOUNDS: Bounds = Bounds {
-        width: 640.0,
-        height: 400.0,
-    };
+    fn map() -> Map {
+        Map::load(&TestMap::rows(&["....~~....", "....~~...."]).build()).unwrap()
+    }
+
+    fn error(setup: &Setup) -> String {
+        SetupError::Setup(setup.validate(&shipped_content(), &map()).unwrap_err()).to_string()
+    }
 
     #[test]
-    fn the_debug_setup_parses_and_is_valid() {
-        let setup = wander_setup();
-        assert_eq!(setup.population.count, 3000);
-        assert_eq!(setup.validate(BOUNDS), Ok(()));
+    fn the_demo_scenario_parses_and_is_valid() {
+        let setup = river_crossing();
+        let content = shipped_content();
+        let agents: u32 = setup
+            .squads
+            .iter()
+            .map(|g| g.count * content.unit(content.unit_id(&g.unit).unwrap()).squad_size)
+            .sum();
+        assert_eq!(agents, 3000);
+        let map = Map::load(&crate::testing::river_town()).unwrap();
+        assert_eq!(setup.validate(&content, &map), Ok(()));
     }
 
     #[test]
     fn unknown_fields_are_rejected() {
-        let json = include_str!("../../../content/debug/wander.json")
-            .replace("\"population\"", "\"populace\"");
-        assert!(serde_json::from_str::<Setup>(&json).is_err());
-        let with_bounds = include_str!("../../../content/debug/wander.json").replacen(
-            '{',
-            r#"{ "bounds": { "width": 1, "height": 1 },"#,
+        let json = include_str!("../../../content/debug/river-crossing.json").replacen(
+            "\"count\"",
+            "\"number\"",
             1,
         );
-        assert!(serde_json::from_str::<Setup>(&with_bounds).is_err());
+        assert!(serde_json::from_str::<Setup>(&json).is_err());
     }
 
     #[test]
-    fn errors_name_the_field() {
-        let mut setup = wander_setup();
-        setup.population.count = MAX_AGENTS + 1;
-        let err = SetupError::Setup(setup.validate(BOUNDS).unwrap_err());
+    fn the_order_defaults_to_hold() {
+        let g: SquadGroup = serde_json::from_str(
+            r#"{ "unit": "mg_team", "side": "defender", "at": { "x": 1, "y": 2 }, "count": 3 }"#,
+        )
+        .unwrap();
+        assert_eq!(g.order, SquadOrder::Hold);
+    }
+
+    #[test]
+    fn errors_name_the_group_and_field() {
+        let mut s = Setup {
+            squads: vec![
+                group("rifle_squad", vec2(1.0, 1.0), 1),
+                group("tank", vec2(1.0, 1.0), 1),
+            ],
+        };
+        assert_eq!(error(&s), "setup.squads[1].unit: unknown unit \"tank\"");
+
+        s.squads[1] = group("rifle_squad", vec2(1.0, 1.0), 0);
+        assert_eq!(error(&s), "setup.squads[1].count: must be at least 1");
+
+        s.squads[1] = group("rifle_squad", vec2(25.0, 1.0), 1);
+        assert_eq!(error(&s), "setup.squads[1].at: (25, 1) is outside the map");
+
+        s.squads[1] = group("light_armor", vec2(9.0, 1.0), 1);
         assert_eq!(
-            err.to_string(),
-            "setup.population.count: 20001 is more than the maximum of 20000"
+            error(&s),
+            "setup.squads[1].at: Vehicle can't stand on water"
         );
 
-        let mut setup = wander_setup();
-        setup.wander.speed = Scalar::NAN;
-        assert_eq!(setup.validate(BOUNDS).unwrap_err().field, "wander.speed");
+        s.squads[1].at = vec2(1.0, 1.0);
+        s.squads[1].order = SquadOrder::MoveTo {
+            to: vec2(-1.0, 0.0),
+        };
+        assert_eq!(
+            error(&s),
+            "setup.squads[1].order.to: (-1, 0) is outside the map"
+        );
 
-        let mut setup = wander_setup();
-        setup.spatial_cell_size = setup.separation.radius / 2.0;
-        assert_eq!(setup.validate(BOUNDS).unwrap_err().field, "spatialCellSize");
-
-        let mut setup = wander_setup();
-        setup.spatial_cell_size = 0.01;
-        setup.separation.radius = 0.0;
-        assert_eq!(setup.validate(BOUNDS).unwrap_err().field, "spatialCellSize");
+        s.squads[1] = group("rifle_squad", vec2(1.0, 1.0), MAX_AGENTS);
+        assert_eq!(
+            error(&s),
+            "setup.squads: 200010 agents is more than the maximum of 20000"
+        );
     }
 
     #[test]

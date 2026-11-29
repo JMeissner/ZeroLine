@@ -1,27 +1,33 @@
 import { Graphics, Particle, ParticleContainer, type Renderer, type Texture } from 'pixi.js';
-import { type Side, sideOf } from '../bridge/snapshot';
+import type { Catalog } from '../bridge/protocol';
+import { type Snapshot, sideOf, squadSlotOf } from '../bridge/snapshot';
 import { interpolate } from './interpolate';
 import type { Frame, Layer } from './Layer';
+import { SELECTED_TINT, SIDE_TINT } from './palette';
 
-/** Drawn size of one agent, in meters (world units). */
-const DOT_METERS = 0.9;
+/** The smallest drawn size of one agent, in meters, so soldiers stay visible. */
+const MIN_DOT_METERS = 0.9;
 /** The dot texture is drawn this large (px) and scaled down, so it stays round. */
 const TEXTURE_RADIUS = 8;
-/** Placeholder palette; the final one comes in M12. */
-const SIDE_TINT: Record<Side, number> = { 0: 0x8cc4ff, 1: 0xff8466 };
-/** Marks a particle whose tint hasn't been set yet. */
-const NO_SIDE = 0xff;
+/** Marks a particle whose look hasn't been set yet. */
+const UNSET = -1;
 
-/** Every agent as one dot, drawn between its last two positions. */
+/** Every agent as one dot, drawn between its last two positions, sized by its unit's body. */
 export class AgentLayer implements Layer {
   readonly container: ParticleContainer;
   /** The container's particles, typed as `Particle` (the container only knows `IParticle`). */
   private readonly particles: Particle[] = [];
   private positions = new Float32Array(0);
-  private sides = new Uint8Array(0);
+  /** Per particle, the tint and scale it was last given. */
+  private tints = new Int32Array(0);
+  private scales = new Float32Array(0);
+  private radii: readonly number[] = [];
+  /** Squad slot → dot scale, for the snapshot it was built from. */
+  private slotScales = new Map<number, number>();
+  private scalesFor: Snapshot | undefined;
 
   private constructor(private readonly texture: Texture) {
-    this.container = new ParticleContainer({ texture, dynamicProperties: { position: true, color: true } });
+    this.container = new ParticleContainer({ texture, dynamicProperties: { position: true, color: true, vertex: true } });
   }
 
   static create(renderer: Renderer): AgentLayer {
@@ -31,25 +37,55 @@ export class AgentLayer implements Layer {
     return new AgentLayer(texture);
   }
 
-  update({ snapshot, alpha }: Frame): void {
+  /** Body radii come from the catalog (by unit index). */
+  setCatalog(catalog: Catalog): void {
+    this.radii = catalog.units.map((u) => u.radius);
+    this.scalesFor = undefined;
+  }
+
+  update({ snapshot, alpha, selected }: Frame): void {
     if (!snapshot) return;
     this.resize(snapshot.agentCount);
     interpolate(snapshot, alpha, this.positions);
+    const slotScales = this.scalesOf(snapshot);
+    const selectedSlot = selected ? selected.index & 0xffff : UNSET;
 
     const { particles } = this;
     const { words } = snapshot;
     const { stride, style } = snapshot.fields;
+    const fallback = MIN_DOT_METERS / (2 * TEXTURE_RADIUS);
     for (let i = 0; i < snapshot.agentCount; i++) {
       const p = particles[i];
       if (!p) break;
       p.x = this.positions[2 * i] ?? 0;
       p.y = this.positions[2 * i + 1] ?? 0;
-      const side = sideOf(words[i * stride + style] ?? 0);
-      if (this.sides[i] !== side) {
-        this.sides[i] = side;
-        p.tint = SIDE_TINT[side];
+      const look = words[i * stride + style] ?? 0;
+      const slot = squadSlotOf(look);
+      const tint = (slot === selectedSlot ? SELECTED_TINT : SIDE_TINT)[sideOf(look)];
+      if (this.tints[i] !== tint) {
+        this.tints[i] = tint;
+        p.tint = tint;
+      }
+      const scale = slotScales.get(slot) ?? fallback;
+      if (this.scales[i] !== scale) {
+        this.scales[i] = scale;
+        p.scaleX = scale;
+        p.scaleY = scale;
       }
     }
+  }
+
+  /** Squad slot → particle scale, rebuilt once per snapshot. */
+  private scalesOf(snapshot: Snapshot): Map<number, number> {
+    if (this.scalesFor !== snapshot) {
+      this.slotScales.clear();
+      for (const squad of snapshot.squads) {
+        const meters = Math.max(MIN_DOT_METERS, 2 * (this.radii[squad.unit] ?? 0));
+        this.slotScales.set(squad.ref.index & 0xffff, meters / (2 * TEXTURE_RADIUS));
+      }
+      this.scalesFor = snapshot;
+    }
+    return this.slotScales;
   }
 
   /** Keeps exactly one particle per agent. */
@@ -61,14 +97,18 @@ export class AgentLayer implements Layer {
     }
     if (this.positions.length < 2 * count) {
       this.positions = new Float32Array(2 * count);
-      const sides = new Uint8Array(count).fill(NO_SIDE);
-      sides.set(this.sides.subarray(0, Math.min(this.sides.length, particles.length)));
-      this.sides = sides;
+      const tints = new Int32Array(count).fill(UNSET);
+      tints.set(this.tints.subarray(0, Math.min(this.tints.length, particles.length)));
+      this.tints = tints;
+      const scales = new Float32Array(count).fill(UNSET);
+      scales.set(this.scales.subarray(0, Math.min(this.scales.length, particles.length)));
+      this.scales = scales;
     }
-    const scale = DOT_METERS / (2 * TEXTURE_RADIUS);
     while (particles.length < count) {
-      const particle = new Particle({ texture: this.texture, anchorX: 0.5, anchorY: 0.5, scaleX: scale, scaleY: scale });
-      this.sides[particles.length] = NO_SIDE; // a new particle gets its tint on this update
+      const particle = new Particle({ texture: this.texture, anchorX: 0.5, anchorY: 0.5 });
+      // A new particle gets its tint and scale on this update.
+      this.tints[particles.length] = UNSET;
+      this.scales[particles.length] = UNSET;
       particles.push(particle);
       this.container.addParticle(particle);
     }

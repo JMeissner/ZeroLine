@@ -1,6 +1,26 @@
 //! Typed event queues: one system pushes, later systems in the pipeline read,
 //! and the queue is cleared at the end of the tick. Not callbacks: nothing runs
 //! "somewhere else" when an event is pushed.
+//!
+//! The simulation's internal event types live here too; presentation events (what the
+//! client is told) are in `output::events`.
+
+use crate::core::grid::CellRect;
+use crate::core::ids::DestructibleId;
+
+/// A request to destroy a bridge or building. Applied by `map::demolish`, the only writer
+/// of destructible state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Demolish {
+    pub target: DestructibleId,
+}
+
+/// The ground changed in `area` (a bridge became water, a building rubble). Flow fields
+/// whose costs it touches are rebuilt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MapChanged {
+    pub area: CellRect,
+}
 
 #[derive(Clone, Debug)]
 pub struct EventQueue<T> {

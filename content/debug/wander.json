@@ -1,6 +1,0 @@
-{
-  "population": { "count": 3000 },
-  "wander": { "speed": 1.4, "turnRate": 1.2, "edgeMargin": 10 },
-  "separation": { "radius": 1.5, "strength": 2.0 },
-  "spatialCellSize": 4
-}

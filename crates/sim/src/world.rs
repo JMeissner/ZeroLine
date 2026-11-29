@@ -1,41 +1,59 @@
 //! `World`: the stores, and nothing else. No logic lives here; systems are free functions
 //! that take only the stores they need (see `pipeline.rs`).
 
-use crate::behavior::WanderTuning;
+use crate::content::Content;
 use crate::core::clock::Tick;
+use crate::core::events::{Demolish, EventQueue, MapChanged};
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
-use crate::forces::Agents;
+use crate::forces::Forces;
 use crate::map::Map;
-use crate::movement::SeparationTuning;
-use crate::setup::Setup;
+use crate::movement::FlowFields;
+use crate::output::PresentationEvent;
 
 /// The rng stream for the simulation. Fixed, so the seed alone picks the sequence.
 const RNG_STREAM: u64 = 0x5a45_524f; // "ZERO"
 
+#[derive(Clone, Debug)]
 pub struct World {
     pub clock: Tick,
     pub rng: Rng,
+    pub content: Content,
     pub map: Map,
-    pub wander: WanderTuning,
-    pub separation: SeparationTuning,
-    pub agents: Agents,
-    /// Derived from `agents`; rebuilt at the end of every tick.
+    pub forces: Forces,
+    /// Derived from the map and the squads' orders; kept up to date by `flow_fields::update`.
+    pub flow_fields: FlowFields,
+    /// Derived from the agents; rebuilt at the end of every tick.
     pub spatial: SpatialHash,
+    pub events: Events,
+}
+
+/// The tick's event queues, cleared by `output::collect`.
+#[derive(Clone, Debug, Default)]
+pub struct Events {
+    pub demolish: EventQueue<Demolish>,
+    pub map_changed: EventQueue<MapChanged>,
+    /// What the client is told.
+    pub out: EventQueue<PresentationEvent>,
 }
 
 impl World {
-    /// Empty stores on `map`. Spawning happens in `Sim::new`.
-    pub fn new(map: Map, setup: &Setup, seed: u64) -> World {
-        let spatial = SpatialHash::new(map.bounds(), setup.spatial_cell_size);
+    /// Empty forces on `map`. Spawning happens in `Sim::new`. The spatial hash's cells fit
+    /// the widest separation query (two of the largest bodies plus the gap), and are never
+    /// finer than the map's own cells.
+    pub fn new(content: Content, map: Map, seed: u64) -> World {
+        let reach = 2.0 * content.max_radius() + content.steering().separation_gap;
+        let spatial = SpatialHash::new(map.bounds(), reach.max(map.cell_size()));
+        let flow_fields = FlowFields::new(&content, &map);
         World {
             clock: Tick::default(),
             rng: Rng::new(seed, RNG_STREAM),
+            content,
             map,
-            wander: setup.wander,
-            separation: setup.separation,
-            agents: Agents::default(),
+            forces: Forces::default(),
+            flow_fields,
             spatial,
+            events: Events::default(),
         }
     }
 }

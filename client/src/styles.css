@@ -72,3 +72,54 @@ body {
   opacity: 0.4;
   cursor: default;
 }
+
+.debug-panel {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 260px;
+  max-width: 380px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 55%);
+  font: 12px ui-monospace, monospace;
+}
+
+.debug-panel .tools {
+  display: flex;
+  gap: 2px;
+}
+
+.debug-panel button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 8%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.debug-panel button:hover:not(:disabled, [aria-pressed='true']) {
+  background: rgb(255 255 255 / 16%);
+}
+
+.debug-panel button[aria-pressed='true'] {
+  background: #d8dccf;
+  color: #11140f;
+}
+
+.debug-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.debug-panel .events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #b9bfae;
+}

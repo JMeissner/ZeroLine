@@ -60,9 +60,73 @@ pub enum Ground {
 
 impl Ground {
     /// Whether a soldier can walk here. Content-free, so the map validator can use it;
-    /// M3's movement classes refine it.
+    /// movement classes (content) decide what each kind of unit can enter.
     pub fn walkable(self) -> bool {
         !matches!(self, Ground::Terrain(Terrain::Water) | Ground::Building(_))
+    }
+
+    /// The kind of ground, without the destructible's ID. Movement costs are per kind.
+    pub fn kind(self) -> GroundKind {
+        match self {
+            Ground::Terrain(Terrain::Open) => GroundKind::Open,
+            Ground::Terrain(Terrain::Road) => GroundKind::Road,
+            Ground::Terrain(Terrain::Forest) => GroundKind::Forest,
+            Ground::Terrain(Terrain::Water) => GroundKind::Water,
+            Ground::Terrain(Terrain::Ford) => GroundKind::Ford,
+            Ground::Terrain(Terrain::Hill) => GroundKind::Hill,
+            Ground::Bridge(_) => GroundKind::Bridge,
+            Ground::Rubble => GroundKind::Rubble,
+            Ground::Building(_) => GroundKind::Building,
+        }
+    }
+}
+
+/// `Ground` without its IDs: what a movement class gives a cost for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(u8)]
+pub enum GroundKind {
+    Open = 0,
+    Road = 1,
+    Forest = 2,
+    Water = 3,
+    Ford = 4,
+    Hill = 5,
+    Bridge = 6,
+    Rubble = 7,
+    Building = 8,
+}
+
+impl GroundKind {
+    pub const COUNT: usize = 9;
+    pub const ALL: [GroundKind; GroundKind::COUNT] = [
+        GroundKind::Open,
+        GroundKind::Road,
+        GroundKind::Forest,
+        GroundKind::Water,
+        GroundKind::Ford,
+        GroundKind::Hill,
+        GroundKind::Bridge,
+        GroundKind::Rubble,
+        GroundKind::Building,
+    ];
+
+    /// The name used in content files and messages (`"ford"`, `"bridge"`, …).
+    pub fn name(self) -> &'static str {
+        match self {
+            GroundKind::Open => "open",
+            GroundKind::Road => "road",
+            GroundKind::Forest => "forest",
+            GroundKind::Water => "water",
+            GroundKind::Ford => "ford",
+            GroundKind::Hill => "hill",
+            GroundKind::Bridge => "bridge",
+            GroundKind::Rubble => "rubble",
+            GroundKind::Building => "building",
+        }
+    }
+
+    pub fn index(self) -> usize {
+        self as usize
     }
 }
 

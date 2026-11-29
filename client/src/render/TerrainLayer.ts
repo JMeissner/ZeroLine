@@ -1,25 +1,33 @@
 import { BufferImageSource, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import type { Grid } from '../bridge/mapGrid';
-import type { MapDef, Terrain } from '../bridge/protocol';
+import type { DestructibleDef, MapDef, Terrain } from '../bridge/protocol';
 import { edges } from './edges';
-import type { Layer } from './Layer';
-import { BRIDGE, BRIDGE_EDGE, BUILDING, BUILDING_EDGE, HILL_CONTOUR } from './palette';
+import type { Frame, Layer } from './Layer';
+import { BRIDGE, BRIDGE_EDGE, BUILDING, BUILDING_EDGE, HILL_CONTOUR, RUBBLE, RUBBLE_EDGE } from './palette';
 import { terrainPixels } from './terrainPixels';
 
 /** Outline widths, in meters. */
 const BUILDING_EDGE_M = 0.5;
 const BRIDGE_EDGE_M = 0.3;
+const RUBBLE_EDGE_M = 0.4;
+const RUBBLE_ALPHA = 0.75;
 
 /**
  * The terrain as one texture (one pixel per cell, nearest-neighbour, so it's one draw
- * call and crisp at any zoom), hill contours, and the bridges and buildings on top.
- * Static in M2; M3 redraws a destructible when it's destroyed.
+ * call and crisp at any zoom), hill contours, and the bridges and buildings on top. A
+ * destructible is redrawn when the snapshot says it was destroyed: a blown bridge isn't
+ * drawn (the water under it shows), a destroyed building is drawn as rubble.
  */
 export class TerrainLayer implements Layer {
   readonly container = new Container();
   private readonly texture: Texture;
+  private readonly structures: Graphics[];
+  private readonly destroyed: boolean[];
 
-  constructor(map: MapDef, terrain: Grid<Terrain>) {
+  constructor(
+    private readonly map: MapDef,
+    terrain: Grid<Terrain>,
+  ) {
     const { cellSize } = map;
     const source = new BufferImageSource({
       resource: terrainPixels(terrain),
@@ -39,21 +47,60 @@ export class TerrainLayer implements Layer {
     }
     contours.stroke({ width: 1, color: HILL_CONTOUR, pixelLine: true });
 
-    const structures = new Graphics();
-    for (const d of map.destructibles) {
-      const { x, y, width, height } = d.area;
-      structures.rect(x * cellSize, y * cellSize, width * cellSize, height * cellSize);
-      if (d.kind === 'bridge') {
-        structures.fill(BRIDGE).stroke({ width: BRIDGE_EDGE_M, color: BRIDGE_EDGE, alignment: 1 });
-      } else {
-        structures.fill(BUILDING).stroke({ width: BUILDING_EDGE_M, color: BUILDING_EDGE, alignment: 1 });
-      }
-    }
-
-    this.container.addChild(ground, contours, structures);
+    this.structures = map.destructibles.map((d) => this.drawIntact(new Graphics(), d));
+    this.destroyed = map.destructibles.map(() => false);
+    this.container.addChild(ground, contours, ...this.structures);
   }
 
-  update(): void {}
+  update({ snapshot }: Frame): void {
+    if (!snapshot) return;
+    snapshot.destroyed.forEach((destroyed, i) => {
+      const graphics = this.structures[i];
+      const def = this.map.destructibles[i];
+      if (!graphics || !def || this.destroyed[i] === destroyed) return;
+      this.destroyed[i] = destroyed;
+      graphics.clear();
+      if (!destroyed) this.drawIntact(graphics, def);
+      else if (def.kind === 'building') this.drawRubble(graphics, def);
+    });
+  }
+
+  private rect(g: Graphics, d: DestructibleDef): Graphics {
+    const { cellSize } = this.map;
+    const { x, y, width, height } = d.area;
+    return g.rect(x * cellSize, y * cellSize, width * cellSize, height * cellSize);
+  }
+
+  private drawIntact(g: Graphics, d: DestructibleDef): Graphics {
+    if (d.kind === 'bridge') {
+      return this.rect(g, d).fill(BRIDGE).stroke({ width: BRIDGE_EDGE_M, color: BRIDGE_EDGE, alignment: 1 });
+    }
+    return this.rect(g, d).fill(BUILDING).stroke({ width: BUILDING_EDGE_M, color: BUILDING_EDGE, alignment: 1 });
+  }
+
+  /** A dusty patch with a broken outline: each side drawn as its two outer thirds. */
+  private drawRubble(g: Graphics, d: DestructibleDef): void {
+    this.rect(g, d).fill({ color: RUBBLE, alpha: RUBBLE_ALPHA });
+    const { cellSize } = this.map;
+    const x0 = d.area.x * cellSize;
+    const y0 = d.area.y * cellSize;
+    const x1 = x0 + d.area.width * cellSize;
+    const y1 = y0 + d.area.height * cellSize;
+    const corners: [number, number][] = [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ];
+    corners.forEach(([ax, ay], i) => {
+      const [bx, by] = corners[(i + 1) % corners.length] ?? [ax, ay];
+      const third = (t: number): [number, number] => [ax + (bx - ax) * t, ay + (by - ay) * t];
+      const [p1x, p1y] = third(1 / 3);
+      const [p2x, p2y] = third(2 / 3);
+      g.moveTo(ax, ay).lineTo(p1x, p1y).moveTo(p2x, p2y).lineTo(bx, by);
+    });
+    g.stroke({ width: RUBBLE_EDGE_M, color: RUBBLE_EDGE });
+  }
 
   destroy(): void {
     this.container.destroy({ children: true });

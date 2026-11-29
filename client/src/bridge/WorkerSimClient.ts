@@ -1,4 +1,4 @@
-import type { FromWorker, MapDef, Setup, SnapshotLayout, Speed, ToWorker } from './protocol';
+import type { Command, ContentDef, FromWorker, MapDef, Setup, SnapshotLayout, Speed, ToWorker } from './protocol';
 import { Listeners, type SimClient, type SimEvent, type Unsubscribe } from './SimClient';
 import { decodeSnapshot } from './snapshot';
 
@@ -13,12 +13,16 @@ export class WorkerSimClient implements SimClient {
     this.worker.onerror = (event) => this.listeners.emit({ kind: 'error', message: event.message || 'worker failed' });
   }
 
-  start(map: MapDef, setup: Setup, seed: bigint): void {
-    this.post({ kind: 'init', map, setup, seed });
+  start(content: ContentDef, map: MapDef, setup: Setup, seed: bigint): void {
+    this.post({ kind: 'init', content, map, setup, seed });
   }
 
   setSpeed(speed: Speed): void {
     this.post({ kind: 'setSpeed', speed });
+  }
+
+  send(commands: Command[]): void {
+    if (commands.length > 0) this.post({ kind: 'commands', commands });
   }
 
   onMessage(listener: (event: SimEvent) => void): Unsubscribe {
@@ -38,7 +42,7 @@ export class WorkerSimClient implements SimClient {
     switch (message.kind) {
       case 'ready':
         this.layout = message.layout;
-        this.listeners.emit({ kind: 'ready', status: message.status, speed: message.speed });
+        this.listeners.emit({ kind: 'ready', status: message.status, speed: message.speed, catalog: message.catalog });
         break;
       case 'snapshot': {
         if (!this.layout) {
@@ -47,8 +51,8 @@ export class WorkerSimClient implements SimClient {
         }
         try {
           const snapshot = decodeSnapshot(message.buffer, this.layout);
-          const { speed, tickMs, stepMs } = message;
-          this.listeners.emit({ kind: 'snapshot', snapshot, speed, tickMs, stepMs });
+          const { speed, tickMs, stepMs, events } = message;
+          this.listeners.emit({ kind: 'snapshot', snapshot, speed, tickMs, stepMs, events });
         } catch (error) {
           this.listeners.emit({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
         }

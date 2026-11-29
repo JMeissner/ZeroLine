@@ -1,4 +1,5 @@
 import type { Container } from 'pixi.js';
+import type { SquadRef } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
 import type { Camera } from './camera';
 
@@ -10,6 +11,8 @@ export type Frame = {
   alpha: number;
   /** For keeping line widths and labels at a constant size on screen. */
   camera: Camera;
+  /** The squad the active tool has selected, if any. */
+  selected: SquadRef | undefined;
 };
 
 /** One part of the battlefield picture, drawn in world units (meters) under the camera. */

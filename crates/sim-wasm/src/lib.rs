@@ -1,7 +1,7 @@
 //! The WASM boundary. Conversions only; no logic.
 
-use serde::Serialize;
-use sim::{MapDef, Setup, Sim, SnapshotLayout};
+use serde::{Deserialize, Serialize};
+use sim::{Catalog, Command, ContentDef, MapDef, Setup, Sim, SnapshotLayout, TickOutput};
 use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
 
@@ -15,22 +15,40 @@ pub struct SimStatus {
     pub state_hash: String,
 }
 
+/// The commands for one `step`: a plain array on the JS side.
+#[derive(Deserialize, Tsify)]
+#[serde(transparent)]
+pub struct CommandBatch(pub Vec<Command>);
+
 #[wasm_bindgen]
 pub struct SimHandle(Sim);
 
 #[wasm_bindgen]
 impl SimHandle {
-    /// Fails with the setup error's message: one map problem per line, or a setup field
-    /// (for example `setup.wander.speed: …`).
+    /// Fails with the setup error's message: one content or map problem per line, or a
+    /// setup field (for example `setup.squads[2].unit: …`).
     #[wasm_bindgen(constructor)]
-    pub fn new(map: &Ts<MapDef>, setup: &Ts<Setup>, seed: u64) -> Result<SimHandle, JsError> {
+    pub fn new(
+        content: &Ts<ContentDef>,
+        map: &Ts<MapDef>,
+        setup: &Ts<Setup>,
+        seed: u64,
+    ) -> Result<SimHandle, JsError> {
+        let content = content.to_rust()?;
         let map = map.to_rust()?;
         let setup = setup.to_rust()?;
-        Ok(SimHandle(Sim::new(&map, &setup, seed)?))
+        Ok(SimHandle(Sim::new(&content, &map, &setup, seed)?))
     }
 
-    pub fn step(&mut self) {
-        self.0.step();
+    /// One tick, applying `commands` first. Returns the tick's presentation events.
+    pub fn step(&mut self, commands: &Ts<CommandBatch>) -> Result<Ts<TickOutput>, JsError> {
+        let CommandBatch(commands) = commands.to_rust()?;
+        Ok(self.0.step(&commands).into_ts()?)
+    }
+
+    /// Display data for the client (unit names, sizes), from the validated content.
+    pub fn catalog(&self) -> Result<Ts<Catalog>, JsError> {
+        Ok(self.0.catalog().into_ts()?)
     }
 
     #[wasm_bindgen(js_name = stateHash)]

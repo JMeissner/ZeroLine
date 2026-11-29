@@ -1,0 +1,21 @@
+{
+  "squads": [
+    { "unit": "rifle_squad", "side": "attacker", "at": { "x": 524, "y": 52 }, "count": 50, "order": { "kind": "moveTo", "to": { "x": 330, "y": 60 } } },
+    { "unit": "assault_squad", "side": "attacker", "at": { "x": 520, "y": 201 }, "count": 50, "order": { "kind": "moveTo", "to": { "x": 330, "y": 200 } } },
+    { "unit": "light_armor", "side": "attacker", "at": { "x": 580, "y": 201 }, "count": 15, "order": { "kind": "moveTo", "to": { "x": 330, "y": 200 } } },
+    { "unit": "rifle_squad", "side": "attacker", "at": { "x": 500, "y": 345 }, "count": 50, "order": { "kind": "moveTo", "to": { "x": 340, "y": 342 } } },
+    { "unit": "light_armor", "side": "attacker", "at": { "x": 560, "y": 281 }, "count": 10, "order": { "kind": "moveTo", "to": { "x": 340, "y": 342 } } },
+
+    { "unit": "rifle_squad", "side": "defender", "at": { "x": 290, "y": 175 }, "count": 50 },
+    { "unit": "mg_team", "side": "defender", "at": { "x": 345, "y": 160 }, "count": 25 },
+    { "unit": "at_team", "side": "defender", "at": { "x": 300, "y": 230 }, "count": 25 },
+    { "unit": "engineers", "side": "defender", "at": { "x": 250, "y": 200 }, "count": 8 },
+    { "unit": "rifle_squad", "side": "defender", "at": { "x": 300, "y": 300 }, "count": 30 },
+    { "unit": "mg_team", "side": "defender", "at": { "x": 340, "y": 300 }, "count": 16 },
+    { "unit": "at_team", "side": "defender", "at": { "x": 260, "y": 320 }, "count": 15 },
+    { "unit": "engineers", "side": "defender", "at": { "x": 300, "y": 360 }, "count": 8 },
+    { "unit": "rifle_squad", "side": "defender", "at": { "x": 60, "y": 290 }, "count": 20 },
+    { "unit": "mg_team", "side": "defender", "at": { "x": 100, "y": 250 }, "count": 10 },
+    { "unit": "at_team", "side": "defender", "at": { "x": 60, "y": 330 }, "count": 10 }
+  ]
+}

@@ -117,6 +117,25 @@ impl<T> Grid<T> {
         Cell { x, y }
     }
 
+    /// The cell containing `pos`, or `None` if `pos` is outside the grid (or not finite).
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    pub fn try_cell_of(&self, pos: Vec2) -> Option<Cell> {
+        let (x, y) = (pos.x / self.cell_size, pos.y / self.cell_size);
+        #[allow(clippy::cast_precision_loss)] // grid sides are far below 2^24
+        let inside = x >= 0.0 && y >= 0.0 && x < self.width as Scalar && y < self.height as Scalar;
+        inside.then_some(Cell {
+            x: x as u32,
+            y: y as u32,
+        })
+    }
+
+    /// The cell `(dx, dy)` away from `cell`, if it's inside the grid.
+    pub fn offset(&self, cell: Cell, dx: i32, dy: i32) -> Option<Cell> {
+        let x = cell.x.checked_add_signed(dx)?;
+        let y = cell.y.checked_add_signed(dy)?;
+        (x < self.width && y < self.height).then_some(Cell { x, y })
+    }
+
     /// All cells that a circle at `center` with `radius` can touch, clamped to the grid.
     pub fn cells_around(&self, center: Vec2, radius: Scalar) -> CellRect {
         let r = Vec2 {
@@ -225,6 +244,21 @@ mod tests {
         assert_eq!(g.cell_of(vec2(1.99, 2.0)), Cell { x: 0, y: 1 });
         assert_eq!(g.cell_of(vec2(-5.0, 100.0)), Cell { x: 0, y: 3 });
         assert_eq!(g.cell_of(vec2(8.0, 8.0)), Cell { x: 3, y: 3 });
+    }
+
+    #[test]
+    fn try_cell_of_is_none_outside() {
+        let g = Grid::new(4, 4, 2.0, ());
+        assert_eq!(g.try_cell_of(vec2(7.99, 0.0)), Some(Cell { x: 3, y: 0 }));
+        assert_eq!(g.try_cell_of(vec2(8.0, 0.0)), None);
+        assert_eq!(g.try_cell_of(vec2(-0.01, 1.0)), None);
+        assert_eq!(g.try_cell_of(vec2(f32::NAN, 1.0)), None);
+        assert_eq!(g.offset(Cell { x: 0, y: 3 }, -1, 0), None);
+        assert_eq!(
+            g.offset(Cell { x: 0, y: 3 }, 1, 0),
+            Some(Cell { x: 1, y: 3 })
+        );
+        assert_eq!(g.offset(Cell { x: 0, y: 3 }, 0, 1), None);
     }
 
     #[test]

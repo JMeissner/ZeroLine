@@ -1,38 +1,66 @@
-//! Moves agents. The only writer of agent positions.
+//! Moves agents: the only writer of agent positions. Also owns the flow-field cache.
 //!
-//! M1: integrate the desired velocity, push apart from close neighbors, stay in bounds.
-//! Flow fields and steering arrive in M3.
+//! `move_agents` adds separation to the velocity behavior asked for and moves each agent,
+//! but never into a cell its class can't enter: it tries the move, then its x-only and
+//! y-only parts, then stays put. An agent already on such ground (a blown bridge) may only
+//! move to cells no farther from passable ground. The map edge is impassable too.
 
-use serde::Deserialize;
+pub mod costs;
+pub mod escape;
+#[cfg(test)]
+mod field_tests;
+pub mod flow_field;
+pub mod flow_fields;
+#[cfg(test)]
+mod tests;
 
+pub use flow_fields::{FieldKey, FlowFields, Goal};
+
+use crate::content::{Content, MovementClass, SteeringDef};
 use crate::core::clock::TICK_SECONDS;
+use crate::core::grid::Cell;
 use crate::core::ids::AgentId;
-use crate::core::math::{Bounds, Scalar, Vec2, vec2};
+use crate::core::math::{Scalar, Vec2, vec2};
 use crate::core::spatial::SpatialHash;
-use crate::forces::Agents;
-
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
-pub struct SeparationTuning {
-    /// Agents closer than this (m) push each other apart.
-    pub radius: Scalar,
-    /// Push speed (m/s) between two agents at the same spot; falls off linearly to 0 at `radius`.
-    pub strength: Scalar,
-}
+use crate::forces::{Agents, Squads};
+use crate::map::Map;
+use crate::movement::escape::Escape;
 
 /// Moves every agent by one tick. Neighbors come from `spatial`, which still holds the
 /// positions from the start of the tick, so the result doesn't depend on visit order.
 pub fn move_agents(
     agents: &mut Agents,
+    squads: &Squads,
     spatial: &SpatialHash,
-    bounds: &Bounds,
-    tuning: &SeparationTuning,
+    fields: &FlowFields,
+    map: &Map,
+    content: &Content,
 ) {
+    let steering = content.steering();
+    let max_radius = content.max_radius();
     for (id, agent) in agents.iter_mut() {
-        let push = separation(id, agent.pos, spatial, *tuning);
+        let squad = squads
+            .get(agent.squad)
+            .expect("agents belong to live squads");
+        let unit = content.unit(squad.unit);
+        // A fast body pushes as hard as it moves, or an arriving vehicle drives into a crowd.
+        let strength = steering.separation_strength.max(unit.speed);
+        let push = separation(
+            id,
+            agent.pos,
+            unit.radius,
+            max_radius,
+            strength,
+            steering,
+            spatial,
+        );
+        let ground = Guard {
+            map,
+            class: content.class(unit.movement),
+            escape: fields.escape(unit.movement),
+        };
         agent.prev_pos = agent.pos;
-        agent.pos = bounds.clamp(agent.pos + (agent.desired + push) * TICK_SECONDS);
+        agent.pos = ground.step(agent.pos, (agent.desired + push) * TICK_SECONDS);
         debug_assert!(
             agent.pos.is_finite(),
             "agent {id:?} has a non-finite position"
@@ -40,17 +68,64 @@ pub fn move_agents(
     }
 }
 
-fn separation(id: AgentId, pos: Vec2, spatial: &SpatialHash, tuning: SeparationTuning) -> Vec2 {
+/// Keeps one agent's moves on ground its class can enter.
+struct Guard<'a> {
+    map: &'a Map,
+    class: &'a MovementClass,
+    escape: &'a Escape,
+}
+
+impl Guard<'_> {
+    /// `from + delta`, or as much of it as the ground allows.
+    fn step(&self, from: Vec2, delta: Vec2) -> Vec2 {
+        let here = self.map.cell_at(from);
+        [delta, vec2(delta.x, 0.0), vec2(0.0, delta.y)]
+            .into_iter()
+            .map(|d| from + d)
+            .find(|&to| self.allows(here, to))
+            .unwrap_or(from)
+    }
+
+    fn allows(&self, from: Option<Cell>, to: Vec2) -> bool {
+        let Some(cell) = self.map.cell_at(to) else {
+            return false;
+        };
+        if self.class.passable(self.map.ground().get(cell).kind()) {
+            return true;
+        }
+        // Stranded: any cell no farther from passable ground is fine. (Not only closer
+        // ones: a diagonal way out would otherwise need the move to hit the exact corner.)
+        from.is_some_and(|from| self.escape.distance(cell) <= self.escape.distance(from))
+    }
+}
+
+/// The push away from overlapping neighbours: each pair keeps `rA + rB + gap` apart, the
+/// push falling off linearly from `strength` at the same spot. Capped at that strength, so
+/// a dense crowd can't fling an agent.
+fn separation(
+    id: AgentId,
+    pos: Vec2,
+    radius: Scalar,
+    max_radius: Scalar,
+    strength: Scalar,
+    steering: &SteeringDef,
+    spatial: &SpatialHash,
+) -> Vec2 {
     let mut push = Vec2::ZERO;
-    if tuning.radius <= 0.0 {
+    if strength <= 0.0 {
         return push;
     }
-    spatial.for_each_within(pos, tuning.radius, |other| {
+    let reach = radius + max_radius + steering.separation_gap;
+    spatial.for_each_within(pos, reach, |other| {
         if other.id == id {
             return;
         }
+        let range = radius + other.radius + steering.separation_gap;
         let away = pos - other.pos;
         let distance = away.length();
+        if distance >= range {
+            return;
+        }
         let direction = if distance > 1e-4 {
             away / distance
         } else {
@@ -61,91 +136,12 @@ fn separation(id: AgentId, pos: Vec2, spatial: &SpatialHash, tuning: SeparationT
                 vec2(1.0, 0.0)
             }
         };
-        push += direction * (tuning.strength * (1.0 - distance / tuning.radius));
+        push += direction * (strength * (1.0 - distance / range));
     });
-    push
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::math::vec2;
-    use crate::forces::{Agent, Side};
-    use crate::testing::{TestMap, TestWorld, at};
-    use proptest::prelude::*;
-
-    const NO_SEPARATION: SeparationTuning = SeparationTuning {
-        radius: 0.0,
-        strength: 0.0,
-    };
-
-    #[test]
-    fn integrates_the_desired_velocity() {
-        let mut w = TestWorld::new()
-            .agent(Side::Defender, at(10.0, 10.0))
-            .build();
-        for (_, a) in w.agents.iter_mut() {
-            a.desired = vec2(2.0, -1.0);
-        }
-        move_agents(&mut w.agents, &w.spatial, &w.map.bounds(), &NO_SEPARATION);
-        let a = w.agents.iter().next().unwrap().1;
-        assert_eq!(a.prev_pos, at(10.0, 10.0));
-        assert!((a.pos - at(10.1, 9.95)).length() < 1e-5);
-    }
-
-    #[test]
-    fn overlapping_agents_move_apart() {
-        let tuning = SeparationTuning {
-            radius: 2.0,
-            strength: 4.0,
-        };
-        let mut w = TestWorld::new()
-            .agent(Side::Defender, at(10.0, 10.0))
-            .agent(Side::Attacker, at(10.5, 10.0))
-            .agent(Side::Attacker, at(30.0, 30.0))
-            .agent(Side::Attacker, at(30.0, 30.0))
-            .build();
-        move_agents(&mut w.agents, &w.spatial, &w.map.bounds(), &tuning);
-
-        let pos: Vec<Vec2> = w.agents.iter().map(|(_, a)| a.pos).collect();
-        assert!(pos[1].x - pos[0].x > 0.5, "{pos:?}");
-        assert!(
-            (pos[3] - pos[2]).length() > 0.0,
-            "same-spot agents must split"
-        );
-    }
-
-    #[test]
-    fn prev_pos_is_the_position_before_the_move() {
-        let mut w = TestWorld::new().agent(Side::Defender, at(5.0, 5.0)).build();
-        for (_, a) in w.agents.iter_mut() {
-            a.desired = vec2(1.0, 0.0);
-        }
-        for _ in 0..3 {
-            let before: Vec<Vec2> = w.agents.iter().map(|(_, a)| a.pos).collect();
-            move_agents(&mut w.agents, &w.spatial, &w.map.bounds(), &NO_SEPARATION);
-            let prev: Vec<Vec2> = w.agents.iter().map(|(_, a)| a.prev_pos).collect();
-            assert_eq!(before, prev);
-        }
-    }
-
-    proptest! {
-        #[test]
-        fn agents_never_leave_the_bounds(
-            starts in prop::collection::vec((0.0f32..20.0, 0.0f32..20.0, -20.0f32..20.0, -20.0f32..20.0), 1..40),
-        ) {
-            let tuning = SeparationTuning { radius: 1.5, strength: 3.0 };
-            let mut w = TestWorld::new().map(TestMap::open(10, 10)).build();
-            for &(x, y, vx, vy) in &starts {
-                let mut agent = Agent::new(Side::Defender, at(x, y), 0.0);
-                agent.desired = vec2(vx, vy);
-                w.agents.spawn(agent);
-            }
-            for _ in 0..200 {
-                w.spatial.rebuild(w.agents.positions());
-                move_agents(&mut w.agents, &w.spatial, &w.map.bounds(), &tuning);
-                prop_assert!(w.agents.iter().all(|(_, a)| w.map.bounds().contains(a.pos)));
-            }
-        }
+    let length = push.length();
+    if length > strength {
+        push * (strength / length)
+    } else {
+        push
     }
 }

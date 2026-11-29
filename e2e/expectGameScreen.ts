@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
 const MAP = 'River town';
@@ -7,8 +8,13 @@ const SAMPLE_MS = 1500;
 /** 4x should run 4 times as many ticks; loose, so slow headless timers don't make it flaky. */
 const MIN_SPEEDUP = 2.5;
 
-/** The M2 game screen: River town with 3,000 dots, a running tick, speed control, and a
- * camera that zooms with the wheel and fits the map again on Home. */
+type Area = { x: number; y: number; width: number; height: number };
+type RiverTown = { cellSize: number; width: number; height: number; destructibles: { name: string; area: Area }[] };
+const RIVER_TOWN = JSON.parse(readFileSync(new URL('../content/maps/river-town.json', import.meta.url), 'utf8')) as RiverTown;
+
+/** The M3 game screen: River town with 3,000 dots in squads that move, a running tick, speed
+ * control, a camera that zooms with the wheel and fits the map again on Home, and a debug
+ * tool that blows up a bridge. */
 export async function expectGameScreen(page: Page): Promise<void> {
   const badge = page.getByTestId('sim-status');
   await expect(badge).toHaveAttribute('data-state', 'running');
@@ -16,6 +22,8 @@ export async function expectGameScreen(page: Page): Promise<void> {
   await expect(badge).toContainText(`${AGENTS} agents`);
   const canvas = page.locator('#battlefield canvas');
   await expect(canvas).toBeVisible();
+
+  await expect.poll(() => movingSquads(page)).toBeGreaterThan(0);
 
   const at1x = await ticksPerSecond(page);
   expect(at1x).toBeGreaterThan(0);
@@ -28,6 +36,7 @@ export async function expectGameScreen(page: Page): Promise<void> {
   expect(at4x).toBeGreaterThan(at1x * MIN_SPEEDUP);
 
   await expectCamera(page);
+  await expectDemolish(page);
 }
 
 async function expectCamera(page: Page): Promise<void> {
@@ -44,6 +53,34 @@ async function expectCamera(page: Page): Promise<void> {
   await page.keyboard.press('Home');
   await expect(badge).toHaveAttribute('data-zoom', '1.00');
   await expect(badge).toContainText('zoom 1.0x');
+}
+
+/** With the view fitted to the map: choose "Blow up" and click the middle of Town bridge. */
+async function expectDemolish(page: Page): Promise<void> {
+  const bridge = RIVER_TOWN.destructibles.find((d) => d.name === 'Town bridge');
+  if (!bridge) throw new Error('River town has no Town bridge');
+  const box = await page.locator('#battlefield canvas').boundingBox();
+  if (!box) throw new Error('the battlefield canvas has no size');
+
+  const { cellSize } = RIVER_TOWN;
+  const size = { width: RIVER_TOWN.width * cellSize, height: RIVER_TOWN.height * cellSize };
+  const zoom = Math.min(box.width / size.width, box.height / size.height);
+  const middle = {
+    x: (bridge.area.x + bridge.area.width / 2) * cellSize,
+    y: (bridge.area.y + bridge.area.height / 2) * cellSize,
+  };
+
+  await page.getByRole('button', { name: 'Blow up' }).click();
+  await expect(page.getByRole('button', { name: 'Blow up' })).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.click(
+    box.x + box.width / 2 + (middle.x - size.width / 2) * zoom,
+    box.y + box.height / 2 + (middle.y - size.height / 2) * zoom,
+  );
+  await expect(page.getByTestId('events')).toContainText('Town bridge destroyed');
+}
+
+async function movingSquads(page: Page): Promise<number> {
+  return Number(await page.getByTestId('squad-counts').getAttribute('data-moving'));
 }
 
 async function zoomOf(page: Page): Promise<number> {

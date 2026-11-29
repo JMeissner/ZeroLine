@@ -17,12 +17,18 @@ struct Cli {
 enum Command {
     /// Print the state hash at tick 0 and after every tick (one hex value per line).
     Hash {
+        /// The content directory (with units.json and movement.json), for example content.
+        #[arg(long)]
+        content: PathBuf,
         /// Map JSON, for example content/maps/river-town.json.
         #[arg(long)]
         map: PathBuf,
-        /// Setup JSON, for example content/debug/wander.json.
+        /// Setup JSON, for example content/debug/river-crossing.json.
         #[arg(long)]
         setup: PathBuf,
+        /// A command log (`[{ "tick": …, "command": … }]`), applied at its ticks.
+        #[arg(long)]
+        commands: Option<PathBuf>,
         #[arg(long)]
         seed: u64,
         #[arg(long)]
@@ -44,15 +50,17 @@ enum Command {
 fn main() -> ExitCode {
     match Cli::parse().command {
         Command::Hash {
+            content,
             map,
             setup,
+            commands,
             seed,
             ticks,
         } => {
-            let result = hash::load_json(&map)
-                .and_then(|map| Ok((map, hash::load_json(&setup)?)))
+            let replay = hash::Replay::load(&content, &map, &setup, commands.as_deref(), seed);
+            let result = replay
                 .map_err(Into::into)
-                .and_then(|(map, setup)| hash::print_hashes(&map, &setup, seed, ticks));
+                .and_then(|replay| hash::print_hashes(&replay, ticks));
             match result {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => {

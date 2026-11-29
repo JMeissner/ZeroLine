@@ -3,9 +3,11 @@
 //!
 //! Loaded once from a validated `MapDef`. Everything at load is integer work on grids
 //! (polygons were already rasterized by the importer), so it's identical on every target.
-//! Nothing here changes during a battle yet; M3's `demolish` will be the first writer.
+//! During a battle only `demolish` changes it: destructibles' state, and the ground grid
+//! derived from it.
 
 pub mod def;
+mod demolish;
 mod destructibles;
 mod rows;
 mod sectors;
@@ -13,13 +15,14 @@ mod terrain;
 mod validate;
 
 pub use def::{CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, SectorDef};
+pub use demolish::demolish;
 pub use destructibles::{Destructible, DestructibleKind, DestructibleState};
 pub use rows::{symbol_char, write_rows};
 pub use sectors::{Border, Sector, Sectors};
-pub use terrain::{Ground, Terrain, derive_ground};
+pub use terrain::{Ground, GroundKind, Terrain, derive_ground};
 pub use validate::{MAX_SIDE, MapProblem, MapSubject, validate};
 
-use crate::core::grid::Grid;
+use crate::core::grid::{Cell, Grid};
 use crate::core::ids::DestructibleId;
 use crate::core::math::{Bounds, Scalar, Vec2};
 
@@ -28,10 +31,11 @@ pub struct Map {
     pub name: String,
     pub terrain: Grid<Terrain>,
     pub sectors: Sectors,
-    pub destructibles: Vec<Destructible>,
+    /// Written only by `demolish`.
+    destructibles: Vec<Destructible>,
     pub entries: Vec<Entry>,
-    /// Derived from `terrain` and `destructibles`. Rebuilt when a destructible changes (M3).
-    pub ground: Grid<Ground>,
+    /// Derived from `terrain` and `destructibles`. Rebuilt by `demolish`.
+    ground: Grid<Ground>,
 }
 
 /// Where attackers enter the map.
@@ -59,6 +63,47 @@ impl Map {
     pub fn destructible(&self, id: DestructibleId) -> &Destructible {
         &self.destructibles[id.index()]
     }
+
+    /// All destructibles, in file order (index = `DestructibleId`).
+    pub fn destructibles(&self) -> &[Destructible] {
+        &self.destructibles
+    }
+
+    /// The destructible with `id`, if there is one.
+    pub fn find_destructible(&self, id: DestructibleId) -> Option<&Destructible> {
+        self.destructibles.get(id.index())
+    }
+
+    pub fn ground(&self) -> &Grid<Ground> {
+        &self.ground
+    }
+
+    /// The cell containing `pos`, or `None` outside the map. (Unlike `Grid::cell_of`, which
+    /// clamps: for movement, outside the map is impassable.)
+    pub fn cell_at(&self, pos: Vec2) -> Option<Cell> {
+        self.ground.try_cell_of(pos)
+    }
+
+    /// The kind of ground at `pos`, or `None` outside the map.
+    pub fn ground_kind_at(&self, pos: Vec2) -> Option<GroundKind> {
+        self.cell_at(pos).map(|c| self.ground.get(c).kind())
+    }
+
+    /// The center of `cell`, m.
+    #[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+    pub fn cell_center(&self, cell: Cell) -> Vec2 {
+        let size = self.cell_size();
+        Vec2 {
+            x: (cell.x as Scalar + 0.5) * size,
+            y: (cell.y as Scalar + 0.5) * size,
+        }
+    }
+
+    /// Marks a destructible destroyed and re-derives the ground. Only `demolish` calls it.
+    fn destroy(&mut self, id: DestructibleId) {
+        self.destructibles[id.index()].state = DestructibleState::Destroyed;
+        self.ground = derive_ground(&self.terrain, &self.destructibles);
+    }
 }
 
 #[cfg(test)]
@@ -74,7 +119,7 @@ mod tests {
         assert_eq!(map.name, "River town");
         assert_eq!(map.sectors.len(), 8);
         let bridges = map
-            .destructibles
+            .destructibles()
             .iter()
             .filter(|d| d.kind == DestructibleKind::Bridge)
             .count();

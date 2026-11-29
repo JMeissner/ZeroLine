@@ -1,0 +1,5 @@
+[
+  { "tick": 200, "command": { "player": 0, "order": { "kind": "debugMoveSquad", "squad": { "index": 1, "version": 1 }, "to": { "x": 300, "y": 120 } } } },
+  { "tick": 400, "command": { "player": 0, "order": { "kind": "debugDemolish", "target": 1 } } },
+  { "tick": 800, "command": { "player": 0, "order": { "kind": "debugDemolish", "target": 2 } } }
+]

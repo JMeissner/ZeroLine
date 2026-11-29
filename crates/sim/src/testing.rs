@@ -1,13 +1,16 @@
-//! Test helpers: `TestMap` and `TestWorld` builders, grown by each milestone.
+//! Test helpers: `TestMap`, `TestContent` and `TestWorld` builders, grown by each milestone.
 
-use crate::behavior::WanderTuning;
+use crate::content::{Content, ContentDef, MovementDef, UnitDef};
+use crate::core::events::EventQueue;
 use crate::core::math::{Scalar, Vec2, vec2};
-use crate::forces::{Agent, Population, Side};
+use crate::forces::{Agent, Side, Squad, SquadOrder};
 use crate::map::{
     CellArea, DestructibleDef, EntryDef, LegendEntry, Map, MapDef, SectorDef, Terrain,
 };
-use crate::movement::SeparationTuning;
-use crate::setup::Setup;
+use crate::movement::flow_fields;
+use crate::orders::Command;
+use crate::output::TickOutput;
+use crate::setup::{Setup, SquadGroup};
 use crate::world::World;
 
 pub fn at(x: Scalar, y: Scalar) -> Vec2 {
@@ -24,10 +27,82 @@ pub fn rect(x: u32, y: u32, width: u32, height: u32) -> CellArea {
     }
 }
 
-/// The shipped debug setup (`content/debug/wander.json`).
-pub fn wander_setup() -> Setup {
-    serde_json::from_str(include_str!("../../../content/debug/wander.json"))
-        .expect("wander.json parses")
+/// The shipped content (`content/units.json` + `content/movement.json`), as read.
+pub fn shipped_content_def() -> ContentDef {
+    ContentDef {
+        units: serde_json::from_str(include_str!("../../../content/units.json"))
+            .expect("units.json parses"),
+        movement: shipped_movement(),
+    }
+}
+
+fn shipped_movement() -> MovementDef {
+    serde_json::from_str(include_str!("../../../content/movement.json"))
+        .expect("movement.json parses")
+}
+
+/// The shipped content, loaded.
+pub fn shipped_content() -> Content {
+    Content::load(&shipped_content_def()).expect("shipped content is valid")
+}
+
+/// The demo scenario (`content/debug/river-crossing.json`).
+pub fn river_crossing() -> Setup {
+    serde_json::from_str(include_str!("../../../content/debug/river-crossing.json"))
+        .expect("river-crossing.json parses")
+}
+
+/// One attacking squad group that holds.
+pub fn group(unit: &str, at: Vec2, count: u32) -> SquadGroup {
+    SquadGroup {
+        unit: unit.into(),
+        side: Side::Attacker,
+        at,
+        count,
+        order: SquadOrder::Hold,
+    }
+}
+
+/// Builds a `ContentDef` with the shipped movement classes (`foot`, `vehicle`) and the
+/// units given: `TestContent::new().unit("soldier", "foot").build()`. Units have 4 soldiers
+/// at 2 m/s with a 0.4 m radius; tests change what they need on the built def. Without any
+/// `unit`, there's one, `soldier`.
+pub struct TestContent {
+    units: Vec<UnitDef>,
+}
+
+impl TestContent {
+    pub fn new() -> TestContent {
+        TestContent { units: Vec::new() }
+    }
+
+    pub fn unit(mut self, id: &str, movement: &str) -> TestContent {
+        let mut name = id.replace('_', " ");
+        if let Some(first) = name.get_mut(..1) {
+            first.make_ascii_uppercase();
+        }
+        self.units.push(UnitDef {
+            id: id.into(),
+            name,
+            squad_size: 4,
+            speed: 2.0,
+            movement: movement.into(),
+            radius: 0.4,
+        });
+        self
+    }
+
+    pub fn build(self) -> ContentDef {
+        let units = if self.units.is_empty() {
+            TestContent::new().unit("soldier", "foot").units
+        } else {
+            self.units
+        };
+        ContentDef {
+            units,
+            movement: shipped_movement(),
+        }
+    }
 }
 
 /// The shipped River town map (`content/maps/river-town.json`).
@@ -52,6 +127,7 @@ const LEGEND: [(&str, Terrain); 6] = [
 /// Sectors are named `Sector A`, `Sector B`, … in order of first appearance. Without
 /// `sectors`, the whole map is sector A. Without `entry`, there's one entry, `Entry`, at the
 /// center of the first cell that isn't water.
+#[derive(Clone)]
 pub struct TestMap {
     cell_size: Scalar,
     terrain: Vec<String>,
@@ -170,34 +246,30 @@ impl TestMap {
     }
 }
 
-/// Builds a `World` by hand: `TestWorld::new().agent(Side::Defender, at(10.0, 10.0)).build()`.
+/// Builds a `World` by hand:
+/// `TestWorld::new().squad("soldier", Side::Defender, SquadOrder::Hold, &[at(10.0, 10.0)]).build()`.
+///
+/// The default content has a foot unit `soldier` and a vehicle `jeep` (2 m/s, 1.5 m radius);
+/// the default map is open, 25 × 25 cells of 2 m.
 pub struct TestWorld {
     map: TestMap,
-    setup: Setup,
+    content: ContentDef,
     seed: u64,
-    agents: Vec<Agent>,
+    squads: Vec<(String, Side, SquadOrder, Vec<Vec2>)>,
 }
 
 impl TestWorld {
-    /// An open 25 × 25 map of 2 m cells (50 × 50 m), with no agents and no separation.
     pub fn new() -> TestWorld {
+        let mut content = TestContent::new()
+            .unit("soldier", "foot")
+            .unit("jeep", "vehicle")
+            .build();
+        content.units[1].radius = 1.5;
         TestWorld {
             map: TestMap::open(25, 25),
-            setup: Setup {
-                population: Population { count: 0 },
-                wander: WanderTuning {
-                    speed: 1.0,
-                    turn_rate: 1.0,
-                    edge_margin: 5.0,
-                },
-                separation: SeparationTuning {
-                    radius: 0.0,
-                    strength: 0.0,
-                },
-                spatial_cell_size: 4.0,
-            },
+            content,
             seed: 1,
-            agents: Vec::new(),
+            squads: Vec::new(),
         }
     }
 
@@ -206,18 +278,49 @@ impl TestWorld {
         self
     }
 
-    pub fn agent(mut self, side: Side, pos: Vec2) -> TestWorld {
-        self.agents.push(Agent::new(side, pos, 0.0));
+    /// Changes the content in place (`|c| c.movement.steering.separation_strength = 0.0`).
+    pub fn tune(mut self, change: impl FnOnce(&mut ContentDef)) -> TestWorld {
+        change(&mut self.content);
+        self
+    }
+
+    /// One squad of `unit` with an agent at each of `agents` (facing east).
+    pub fn squad(
+        mut self,
+        unit: &str,
+        side: Side,
+        order: SquadOrder,
+        agents: &[Vec2],
+    ) -> TestWorld {
+        self.squads
+            .push((unit.into(), side, order, agents.to_vec()));
         self
     }
 
     pub fn build(self) -> World {
+        let content = Content::load(&self.content).expect("test content is valid");
         let map = Map::load(&self.map.build()).expect("test map is valid");
-        let mut w = World::new(map, &self.setup, self.seed);
-        for agent in self.agents {
-            w.agents.spawn(agent);
+        let mut w = World::new(content, map, self.seed);
+        for (unit, side, order, agents) in self.squads {
+            let unit = w.content.unit_id(&unit).expect("a test unit");
+            let squad = w.forces.squads.spawn(Squad { unit, side, order });
+            for pos in agents {
+                w.forces.agents.spawn(Agent::new(squad, pos, 0.0));
+            }
         }
-        w.spatial.rebuild(w.agents.positions());
+        flow_fields::update(
+            &mut w.flow_fields,
+            &w.map,
+            &w.content,
+            &w.forces.squads,
+            &EventQueue::default(),
+        );
+        w.spatial.rebuild(w.forces.bodies(&w.content));
         w
     }
+}
+
+/// Runs one full tick of `w`.
+pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
+    crate::pipeline::step(w, commands)
 }

@@ -17,5 +17,14 @@ export const BRIDGE = 0x8f8678;
 export const BRIDGE_EDGE = 0x5a5348;
 export const BUILDING = 0x8a8d90;
 export const BUILDING_EDGE = 0x45484b;
+/** What a destroyed building leaves. */
+export const RUBBLE = 0x8a7a62;
+export const RUBBLE_EDGE = 0x5c4f3d;
 export const SECTOR_LINE = 0xe8ecd8;
 export const SECTOR_LABEL = 0xf2f4ea;
+/** Agent dots by side (defender, attacker), and the selected squad's. */
+export const SIDE_TINT = [0x8cc4ff, 0xff8466] as const;
+export const SELECTED_TINT = [0xe6f4ff, 0xfff0c2] as const;
+/** The selected squad's ring, and the line to its order's target. */
+export const SELECTION = 0xfff0c2;
+export const ORDER_LINE = 0xffe08a;

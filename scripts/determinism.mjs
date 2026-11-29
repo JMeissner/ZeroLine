@@ -1,6 +1,7 @@
-// Native vs. WASM determinism check: run the same map, setup and seed in both, and compare
-// state_hash at tick 0 (which covers the map) and after every tick. Also reports the WASM
-// step time.
+// Native vs. WASM determinism check: run the same replay (seed + content + map + setup +
+// command log) in both, and compare state_hash at tick 0 (which covers the content and the
+// map) and after every tick. The log moves a squad and blows two bridges, so commands cross
+// the WASM boundary and flow fields are rebuilt. Also reports the WASM step time.
 // Run `npm run build:wasm` first.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -10,8 +11,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SEED = 42n;
 const TICKS = 1000;
+const CONTENT = 'content';
 const MAP = 'content/maps/river-town.json';
-const SETUP = 'content/debug/wander.json';
+const SETUP = 'content/debug/river-crossing.json';
+const COMMANDS = 'content/debug/river-crossing.commands.json';
 const BUDGET_MS = 12; // per tick in WASM at 3,000 agents (architecture §7)
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,7 +31,8 @@ function hex(hash) {
 
 function nativeHashes() {
   const args = ['run', '--quiet', '-p', 'harness', '--release', '--', 'hash'];
-  args.push('--map', MAP, '--setup', SETUP, '--seed', String(SEED), '--ticks', String(TICKS));
+  args.push('--content', CONTENT, '--map', MAP, '--setup', SETUP, '--commands', COMMANDS);
+  args.push('--seed', String(SEED), '--ticks', String(TICKS));
   const result = spawnSync('cargo', args, {
     cwd: root,
     encoding: 'utf8',
@@ -43,15 +47,20 @@ function nativeHashes() {
 async function wasmRun() {
   const wasm = await import(pathToFileURL(join(wasmDir, 'sim_wasm.js')).href);
   wasm.initSync({ module: readFileSync(join(wasmDir, 'sim_wasm_bg.wasm')) });
-  const map = JSON.parse(readFileSync(join(root, MAP), 'utf8'));
-  const setup = JSON.parse(readFileSync(join(root, SETUP), 'utf8'));
-  const sim = new wasm.SimHandle(map, setup, SEED);
+  const read = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'));
+  const content = { units: read(`${CONTENT}/units.json`), movement: read(`${CONTENT}/movement.json`) };
+  const log = read(COMMANDS);
+  const sim = new wasm.SimHandle(content, read(MAP), read(SETUP), SEED);
   const hashes = [hex(sim.stateHash())];
   const stepMs = [];
-  for (let i = 0; i < TICKS; i++) {
+  for (let tick = 0; tick < TICKS; tick++) {
+    const commands = log.filter((entry) => entry.tick === tick).map((entry) => entry.command);
     const start = performance.now();
-    sim.step();
+    const output = sim.step(commands);
     stepMs.push(performance.now() - start);
+    for (const event of output.events) {
+      if (event.kind === 'commandRejected') fail(`tick ${tick}: command rejected: ${event.reason}`);
+    }
     hashes.push(hex(sim.stateHash()));
   }
   const agents = sim.status().agentCount;
@@ -73,8 +82,12 @@ if (firstDiff !== -1) {
 
 const mean = stepMs.reduce((a, b) => a + b, 0) / stepMs.length;
 const worst = Math.max(...stepMs);
-console.log(`test:determinism: ${TICKS + 1}/${TICKS + 1} hashes match (${MAP}, tick 0–${TICKS}, seed ${SEED}, ${agents} agents)`);
-console.log(`test:determinism: WASM step ${mean.toFixed(2)} ms mean, ${worst.toFixed(2)} ms worst`);
+const worstTick = stepMs.indexOf(worst);
+const commandTicks = [...new Set(JSON.parse(readFileSync(join(root, COMMANDS), 'utf8')).map((e) => e.tick))];
+const atCommands = commandTicks.map((t) => `tick ${t}: ${stepMs[t]?.toFixed(2)} ms`).join(', ');
+console.log(`test:determinism: ${TICKS + 1}/${TICKS + 1} hashes match (${SETUP} on ${MAP}, ${COMMANDS}, tick 0–${TICKS}, seed ${SEED}, ${agents} agents)`);
+console.log(`test:determinism: WASM step ${mean.toFixed(2)} ms mean, ${worst.toFixed(2)} ms worst (tick ${worstTick})`);
+console.log(`test:determinism: WASM steps with commands: ${atCommands}`);
 if (mean > BUDGET_MS) {
   console.warn(`test:determinism: warning: mean step time is over the ${BUDGET_MS} ms budget`);
 }

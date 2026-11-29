@@ -114,14 +114,17 @@ When goals conflict, the higher one wins.
 pub struct Sim { /* private */ }
 
 impl Sim {
-    pub fn new(content: &Content, map: &MapDef, setup: &MissionSetup, seed: u64) -> Result<Sim, SetupError>;
+    pub fn new(content: &ContentDef, map: &MapDef, setup: &MissionSetup, seed: u64) -> Result<Sim, SetupError>;
     pub fn step(&mut self, commands: &[Command]) -> TickOutput;   // one 50 ms tick
+    pub fn catalog(&self) -> Catalog;                              // display data for the client
     pub fn snapshot(&self, viewer: PlayerId) -> Snapshot;          // fog-filtered view
     pub fn state_hash(&self) -> u64;                               // determinism checks
 }
 ```
 
-Everything else is private. The client, the harness and future netcode all use these four functions.
+Everything else is private. The client, the harness and future netcode all use these functions.
+
+**As built (M3):** `Sim::new(&ContentDef, &MapDef, &Setup, seed)` checks the content, the map and the setup in that order (`SetupError::{Content, Map, Setup}`, one problem per line). `step(&[Command]) -> TickOutput` returns the tick's `PresentationEvent`s. `snapshot()` has no viewer yet (fog arrives in M4); `Setup` becomes `MissionSetup` in M6.
 
 ---
 
@@ -230,9 +233,10 @@ Each module exposes **data types** and **system functions** through its module f
 | Morale / routing | `morale` | reads `Hit`, `Death` events |
 | Squad state | `behavior` | reads orders, vision, territory |
 | Squad orders | `orders` | `Command`s only |
+| Flow fields (derived cache) | `movement::flow_fields` | rebuilt from orders and `MapChanged` |
 | Sector ownership, momentum | `territory` | — |
 | Budget, command points | `economy` | `orders` spends through `economy`'s API |
-| Map destructibles | `map` | `Demolish` events (abilities, engineers) |
+| Map destructibles, ground grid | `map::demolish` | `Demolish` events (debug command now; abilities, engineers later); emits `MapChanged` |
 
 - Events are **typed queues** (`EventQueue<Hit>`, `EventQueue<Death>`, …) stored in `World.events`. They're filled and read in pipeline order and cleared at the end of the tick. They're not callbacks: nothing runs "somewhere else" when an event is emitted.
 - "Why did this agent die?" has exactly one place to look (`apply_hits`), and the `Hit` event says who caused it.
@@ -297,6 +301,8 @@ fn apply_night(defs: &mut ContentDefs) {
 ```
 
 The client gets display data (names, costs, icons, descriptions) from the simulation's validated catalog, so there is **one loader and one source of truth**.
+
+**As built (M3):** `content/units.json` and `content/movement.json` together are a `ContentDef` (raw serde types, `deny_unknown_fields`, with generated TS types). `Content::load(&ContentDef)` validates it once, collecting every problem, into typed read-only definitions: string ids become index newtypes in file order (`UnitDefId(u16)`, `MovementClassId(u8)`). A movement class is a cost per kind of ground (`"impassable"` or seconds per meter relative to open ground); the same number drives path costs and speed. `Sim::catalog()` builds the client's `Catalog` from it. See `content/README.md`.
 
 ### 4.6 Abilities are compositions of a few effect primitives
 
@@ -384,7 +390,8 @@ These are enforced by code review, a small `clippy` configuration, and the deter
 
 - **Shared types are generated, not written twice.** `Command`, `PresentationEvent`, catalog types and the snapshot header are Rust types. TypeScript definitions are generated from them with `tsify` as part of the WASM build.
 - **Transport:** the worker copies the snapshot into an `ArrayBuffer` and *transfers* it to the main thread (no copy on the receiving side). This doesn't need `SharedArrayBuffer`, so it doesn't need COOP/COEP server headers, and it works on any host, including itch.io.
-- **Rejected commands** come back as `CommandRejected { reason }` events, which the UI shows as feedback. They never fail silently.
+- **Rejected commands** come back as `CommandRejected { reason, command }` events, which the UI shows as feedback. They never fail silently.
+- **As built (M3):** `Command { player: PlayerId, order: Order }`, with `Order` tagged by `kind` (`debugMoveSquad`, `debugDemolish`). The client names a squad by `SquadRef { index, version }` (its slotmap key split into two `u32`s, so no `bigint`); a stale or invented ref is rejected. `step` returns `TickOutput { events }`; the worker passes the commands it got between wake-ups to the next step and sends the events of all its steps with the snapshot. The snapshot (v2) has sections for agents, squads (ref, unit, side, status, centroid, target) and destructibles; `SnapshotLayout` is nested (`header`, `agent`, `squad`, `destructible`).
 - **Snapshots are fog-filtered per viewer.** The client never receives enemies it shouldn't see.
 - **Debug channel (dev builds only):** flow fields, line-of-sight rays, sector scores and AI utility values, for overlay rendering. This is essential for tuning AI legibility.
 

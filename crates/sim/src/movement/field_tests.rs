@@ -1,0 +1,255 @@
+//! Flow fields and the flow-field cache, on small `TestMap`s.
+
+use super::*;
+use crate::core::events::{Demolish, EventQueue};
+use crate::core::grid::Cell;
+use crate::core::ids::{DestructibleId, MovementClassId};
+use crate::forces::{Side, SquadOrder};
+use crate::map::{GroundKind, demolish};
+use crate::movement::costs::StepCosts;
+use crate::movement::flow_field::{FlowField, NO_ROUTE};
+use crate::testing::{TestMap, TestWorld, at, rect, shipped_content, step};
+use crate::world::World;
+
+const FOOT: MovementClassId = MovementClassId(0);
+const VEHICLE: MovementClassId = MovementClassId(1);
+
+fn field(map: &Map, goal: Cell, class: MovementClassId) -> FlowField {
+    let content = shipped_content();
+    FlowField::build(
+        goal,
+        map.ground(),
+        &StepCosts::new(content.class(class), map.cell_size()),
+    )
+}
+
+/// The cells from `from` to the goal, following the field.
+fn path(field: &FlowField, from: Cell) -> Vec<Cell> {
+    let mut cells = vec![from];
+    while let Some(next) = field.next(*cells.last().unwrap()) {
+        cells.push(next);
+        assert!(cells.len() < 10_000, "the field loops");
+    }
+    cells
+}
+
+fn kinds(map: &Map, cells: &[Cell]) -> Vec<GroundKind> {
+    cells.iter().map(|&c| map.ground().get(c).kind()).collect()
+}
+
+fn load(map: TestMap) -> Map {
+    Map::load(&map.build()).unwrap()
+}
+
+/// A 12 × 11 river crossing: water in columns 5–6, bridges at rows 1 and 9.
+fn two_bridges() -> TestMap {
+    TestMap::rows(&[".....~~....."; 11])
+        .bridge("North", rect(4, 1, 4, 1))
+        .bridge("South", rect(4, 9, 4, 1))
+}
+
+#[test]
+fn the_field_routes_over_the_bridge() {
+    let map = load(TestMap::rows(&[".....~~....."; 7]).bridge("B", rect(4, 3, 4, 1)));
+    let f = field(&map, Cell { x: 1, y: 6 }, FOOT);
+    let route = path(&f, Cell { x: 10, y: 0 });
+    assert_eq!(*route.last().unwrap(), Cell { x: 1, y: 6 });
+    assert!(kinds(&map, &route).contains(&GroundKind::Bridge));
+    assert!(!kinds(&map, &route).contains(&GroundKind::Water));
+}
+
+#[test]
+fn with_two_bridges_the_field_takes_the_cheaper_one() {
+    let map = load(two_bridges());
+    let f = field(&map, Cell { x: 1, y: 2 }, FOOT);
+    let route = path(&f, Cell { x: 10, y: 2 });
+    assert!(route.iter().any(|c| c.y == 1 && c.x == 5), "{route:?}");
+    assert!(route.iter().all(|c| c.y < 5));
+}
+
+#[test]
+fn foot_takes_the_ford_and_vehicles_go_round_by_the_bridge() {
+    let rows = [".....~~....."; 11];
+    let mut rows: Vec<String> = rows.iter().map(|r| (*r).to_owned()).collect();
+    rows[5] = ".....ff.....".into();
+    let refs: Vec<&str> = rows.iter().map(String::as_str).collect();
+    let with_bridge = load(TestMap::rows(&refs).bridge("B", rect(4, 0, 4, 1)));
+    let (from, goal) = (Cell { x: 10, y: 5 }, Cell { x: 1, y: 5 });
+
+    let foot = path(&field(&with_bridge, goal, FOOT), from);
+    assert!(kinds(&with_bridge, &foot).contains(&GroundKind::Ford));
+    let vehicle = path(&field(&with_bridge, goal, VEHICLE), from);
+    assert!(!kinds(&with_bridge, &vehicle).contains(&GroundKind::Ford));
+    assert!(kinds(&with_bridge, &vehicle).contains(&GroundKind::Bridge));
+
+    let no_bridge = load(TestMap::rows(&refs));
+    let f = field(&no_bridge, goal, VEHICLE);
+    assert_eq!(f.direction(from), NO_ROUTE);
+    assert!(!f.has_route(from));
+}
+
+#[test]
+fn no_corner_cutting_between_two_diagonal_water_cells() {
+    let map = load(TestMap::rows(&[".~....", "~.....", "......"]).entry("E", at(9.0, 3.0)));
+    let f = field(&map, Cell { x: 1, y: 1 }, FOOT);
+    assert_eq!(f.direction(Cell { x: 0, y: 0 }), NO_ROUTE);
+}
+
+#[test]
+fn roads_attract_vehicles_and_forest_repels_them() {
+    let map = load(TestMap::rows(&[
+        "============",
+        "TTTTTTTTTTTT",
+        "TTTTTTTTTTTT",
+        "TTTTTTTTTTTT",
+    ]));
+    let (from, goal) = (Cell { x: 0, y: 3 }, Cell { x: 11, y: 3 });
+    let vehicle = kinds(&map, &path(&field(&map, goal, VEHICLE), from));
+    let roads = vehicle.iter().filter(|k| **k == GroundKind::Road).count();
+    assert!(roads >= 4, "{vehicle:?}");
+    // On foot the road isn't worth the detour.
+    let foot = kinds(&map, &path(&field(&map, goal, FOOT), from));
+    assert!(!foot.contains(&GroundKind::Road), "{foot:?}");
+}
+
+#[test]
+fn the_same_inputs_give_the_same_field() {
+    let map = load(two_bridges());
+    let a = field(&map, Cell { x: 1, y: 2 }, FOOT);
+    assert_eq!(a, field(&map, Cell { x: 1, y: 2 }, FOOT));
+    assert_ne!(
+        a.directions(),
+        field(&map, Cell { x: 1, y: 3 }, FOOT).directions()
+    );
+}
+
+#[test]
+fn after_a_bridge_is_blown_the_field_takes_the_other_one() {
+    let mut map = load(two_bridges());
+    let mut requests = EventQueue::default();
+    requests.push(Demolish {
+        target: DestructibleId(0),
+    });
+    demolish(
+        &mut map,
+        &requests,
+        &mut EventQueue::default(),
+        &mut EventQueue::default(),
+    );
+    let route = path(
+        &field(&map, Cell { x: 1, y: 2 }, FOOT),
+        Cell { x: 10, y: 2 },
+    );
+    assert!(route.iter().any(|c| c.y == 9), "{route:?}");
+}
+
+fn ordered_world(map: TestMap) -> World {
+    TestWorld::new()
+        .map(map)
+        .squad(
+            "soldier",
+            Side::Attacker,
+            SquadOrder::MoveTo { to: at(3.0, 5.0) },
+            &[at(21.0, 5.0)],
+        )
+        .squad(
+            "jeep",
+            Side::Attacker,
+            SquadOrder::MoveTo { to: at(3.0, 5.0) },
+            &[at(21.0, 9.0)],
+        )
+        .build()
+}
+
+fn update(w: &mut World, changes: &EventQueue<crate::core::events::MapChanged>) {
+    flow_fields::update(
+        &mut w.flow_fields,
+        &w.map,
+        &w.content,
+        &w.forces.squads,
+        changes,
+    );
+}
+
+#[test]
+fn the_cache_holds_the_fields_orders_need() {
+    let mut w = ordered_world(two_bridges());
+    assert_eq!(w.flow_fields.len(), 2);
+    assert_eq!(w.flow_fields.builds(), 2);
+    update(&mut w, &EventQueue::default());
+    assert_eq!(w.flow_fields.builds(), 2, "nothing changed");
+
+    let ids: Vec<_> = w.forces.squads.iter().map(|(id, _)| id).collect();
+    w.forces.squads.get_mut(ids[0]).unwrap().order = SquadOrder::Hold;
+    update(&mut w, &EventQueue::default());
+    assert_eq!(w.flow_fields.len(), 1);
+    assert_eq!(w.flow_fields.keys().next().unwrap().class, VEHICLE);
+}
+
+#[test]
+fn a_map_change_rebuilds_only_the_classes_it_affects() {
+    let map = two_bridges().building("House", rect(10, 5, 1, 1), 2);
+    let mut w = ordered_world(map);
+    let blow = |w: &mut World, target: u16| {
+        w.events.demolish.push(Demolish {
+            target: DestructibleId(target),
+        });
+        demolish(
+            &mut w.map,
+            &w.events.demolish,
+            &mut w.events.map_changed,
+            &mut w.events.out,
+        );
+        let changes = std::mem::take(&mut w.events.map_changed);
+        update(w, &changes);
+        w.events.demolish.clear();
+    };
+    // A house turned to rubble: foot can now cross it, vehicles still can't.
+    blow(&mut w, 2);
+    assert_eq!(w.flow_fields.builds(), 3);
+    // A blown bridge changes both.
+    blow(&mut w, 0);
+    assert_eq!(w.flow_fields.builds(), 5);
+    assert_eq!(w.flow_fields.stale_count(), 0);
+}
+
+#[test]
+fn stale_fields_are_rebuilt_a_few_per_tick_most_used_first() {
+    // Five squads to five goals, three of them to the first; then the bridge goes.
+    let goals = [at(3.0, 5.0), at(3.0, 7.0), at(3.0, 9.0), at(3.0, 11.0)];
+    let mut world = TestWorld::new().map(two_bridges());
+    for (i, &to) in goals.iter().chain([goals[0], goals[0]].iter()).enumerate() {
+        world = world.squad(
+            "soldier",
+            Side::Attacker,
+            SquadOrder::MoveTo { to },
+            &[at(21.0, 2.0 + f32::from(u8::try_from(i).unwrap()))],
+        );
+    }
+    let mut w = world.build();
+    assert_eq!((w.flow_fields.len(), w.flow_fields.builds()), (4, 4));
+    let first = *w
+        .flow_fields
+        .keys()
+        .find(|k| k.goal == Goal::Cell(Cell { x: 1, y: 2 }))
+        .unwrap();
+    let old = w.flow_fields.get(&first).unwrap().clone();
+
+    step(
+        &mut w,
+        &[crate::orders::Command::new(
+            crate::orders::Order::DebugDemolish {
+                target: DestructibleId(0),
+            },
+        )],
+    );
+    assert_eq!(w.flow_fields.stale_count(), 2);
+    assert_ne!(
+        *w.flow_fields.get(&first).unwrap(),
+        old,
+        "the most-used field goes first"
+    );
+    step(&mut w, &[]);
+    assert_eq!(w.flow_fields.stale_count(), 0);
+    assert_eq!(w.flow_fields.builds(), 8);
+}

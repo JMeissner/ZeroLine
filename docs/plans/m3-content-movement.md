@@ -18,7 +18,46 @@ M3 answers the second big question of the slice: **can thousands of soldiers mov
 
 There is still no combat, no fog, no health. Squads have no state machine yet (M5): they hold, or move to a point.
 
-## Status: not started
+## Status: done (2026-11-29)
+
+`npm run check` passes. Clippy (native and wasm32), rustfmt, eslint and depcruise are clean. Rust tests: 137 in `sim`, 5 River town scenarios, 27 in `harness`. Vitest: 52. Determinism: 1,001/1,001 hashes match for the river-crossing scenario (3,000 agents) with its command log (a move at tick 200, Town bridge at 400, Mill bridge at 800). The e2e test passes on web and Electron, including blowing Town bridge with the debug tool.
+
+Measured:
+
+| What | Result | Budget |
+|---|---|---|
+| Native tick, river-crossing after 600 ticks, 3,000 agents (`cargo bench`) | 0.55 ms | ≤ 5 ms |
+| Native snapshot packing (with squad statuses) | 89 µs | — |
+| Native flow field build across River town, foot / vehicle | 1.69 / 1.78 ms | — |
+| Native escape field build, per class | 0.62 ms | — |
+| Native tick that blows Town bridge (6 live fields) | 5.5 ms | — |
+| WASM tick (Node, determinism script) | 0.79 ms mean, 6.6–7.0 ms worst (the Town bridge tick) | ≤ 12 ms |
+| WASM tick that builds one new field (tick 200) | 3.8 ms, so a field is about 3 ms | field ≤ 3 ms |
+| River town scenario tests (debug build) | 1.5 s for all five | well under 1 s each |
+
+In the dev client at 4x, the attackers stream to the three bridges and the ford, squeeze across, and fan out into hex formations at their targets. By tick 5,000 every attacking squad shows "arrived". The columns queue at the bridges for a while, which is bridge throughput, not a stall.
+
+Where the implementation differs from the plan:
+- **Escape directions are per movement class, not per field** (`movement/escape.rs`). They depend only on the ground and the class, so one per class is enough, and holding squads on a blown bridge wade ashore too (Decision 10 tied them to a field, which a holding squad doesn't have). They prefer orthogonal steps, and a stranded agent may move to any cell no farther from land: with "strictly closer" only, a diagonal way out needed the move to hit the exact cell corner, and agents got stuck at a bridge's corner.
+- **Step costs are `round(cost × cellSize × 10)`, not × 100.** A smaller bucket ring made builds about 20 % faster; the diagonal ratio is still within 1 % of √2.
+- **Builds are faster than the plan's two-pass design.** A field records each cell's direction while it's integrated (toward the neighbour that last lowered its cost; ties go to the first found in bucket and `DIRECTIONS` order) instead of in a second pass, and runs on a grid padded with an impassable border, one byte of ground kind per cell. Together that took a build from 5.7 to 1.7 ms native.
+- **Stale fields are rebuilt two per tick, most-used first** (the plan's fallback). Before that, the Town bridge tick took 15 ms native. New orders still get their field at once. `FlowFields::stale_count` is there for tests.
+- **Formation slots** (`behavior/arrival.rs`, new). Squads ordered to the same cell share its flow field, but each gets its own slot: the first at the target, the rest on hex rings one squad width apart. Slots the class can't stand on, or can't reach in a straight line from the target, are skipped. A squad follows the field until it's inside the formation with a clear line to its slot, then walks straight there. Slots are derived from the orders each tick, never stored. Without them, 50 squads sent to one point crushed into a single-file line along the road they came in on, and only one ever arrived. A squad's own arrival radius is still `spacing × √squadSize / 2`, with spacing at least `2 × radius + gap` for wide bodies; `Arrived` means every soldier is within that radius plus one `spacing` of the slot.
+- **Separation strength is `max(separationStrength, unit speed)`.** At 2 m/s, a 6 m/s vehicle's pull toward its target beat separation and vehicles stacked on one spot.
+- **Steering aims `lookahead` cells ahead along the field** (Decision 11 only had the turn rate), and an agent moves along its heading, slower the further that is from where it wants to go. Content gained `steering.lookahead` (3) and `steering.wadeSpeed` (1.2 m/s, the speed of a stranded agent). The plan's "ford-or-water cost" for wading didn't exist for vehicles, and a cost made the wade from mid-bridge too slow for scenario test 4.
+- **Spawning floods breadth-first from `at`** over cells the class can enter (8-connected, no corner cutting, within 200 m) instead of a fixed spiral. A spiral could jump a river. Vehicles also claim the cells around them, so they don't spawn overlapping.
+- **The spatial hash stores each body's radius**, and its cell size is `max(2 × largest radius + gap, map cell size)`, so a tiny radius can't make the grid huge.
+- **`Map`'s destructibles and ground grid are private**, with accessors (`destructibles()`, `ground()`, `cell_at`, `ground_kind_at`, `cell_center`). Only `map::demolish` writes them.
+- **The snapshot can be read back in Rust** (`Snapshot::agents()`, `squads()`, `destroyed()`). The scenario tests use only the public API, so they read what the client reads. A squad record packs unit, side and status into one `info` word; a holding squad's target is its centroid.
+- **`SimHandle::step` takes a `CommandBatch`**, a transparent newtype that TypeScript sees as `Command[]`.
+- **`Sim` has a few helpers besides the API:** `tick()`, `agent_count()`, `map()`, `flow_field_count()`. `Sim` is `Clone`, for the demolish bench.
+- **Client:** `app/ToolHost.ts` holds the active tool and turns clicks into commands; the panel's tool buttons toggle. The store has `ToolChoice`, because `ui/` may not import `tools/`. `FakeSimClient.send` became the `SimClient` method, so its test helper is now `emit`.
+- **Scenario tests:** test 3 checks that no agent is ever in water after the first 10 s. Test 4 blows the bridge when the squad's centroid passes the bridge's middle. `run` stops once every squad has arrived or has no route and nobody is in the water.
+- **A flaky client test:** `connectSim.test.tsx` sometimes fails with "Invalid Chai property: toHaveTextContent", with identical files; a rerun passes. It isn't the fs module cache (disabling it didn't help) or a duplicate install. It also happened once in M2.
+- **Not checked by hand:**
+  - 60 fps in a headed browser; headless Chromium ran at 20–30 fps.
+  - Verification 8 (a broken `units.json` in the app). The sim's message for it is tested, and so is the client showing a sim error; the two weren't run together.
+  - Verifications 6 and 7 in the app. The ford rejection and the all-bridges-blown case are covered by sim tests, scenario test 5 and the client wiring tests.
 
 ---
 

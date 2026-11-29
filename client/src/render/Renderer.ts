@@ -1,6 +1,6 @@
 import { Application, Container, type Ticker } from 'pixi.js';
 import { decodeSectors, decodeTerrain } from '../bridge/mapGrid';
-import type { MapDef } from '../bridge/protocol';
+import type { Catalog, MapDef, SquadRef } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
 import { AgentLayer } from './AgentLayer';
 import {
@@ -17,6 +17,7 @@ import {
 import { attachCameraInput, type CameraInput } from './cameraInput';
 import type { Layer } from './Layer';
 import { alphaAt } from './interpolate';
+import { OverlayLayer } from './OverlayLayer';
 import { SectorLayer } from './SectorLayer';
 import { TerrainLayer } from './TerrainLayer';
 
@@ -34,8 +35,8 @@ type Shown = { bounds: Size; camera: Camera; layers: Layer[] };
 
 /**
  * The battlefield canvas. Owns the Pixi app and the camera; draws its layers in order
- * (terrain, sectors, agents) under the camera. Nothing is drawn before `showMap`, so a
- * map the sim rejected is never drawn.
+ * (terrain, sectors, agents, overlay) under the camera. Nothing is drawn before `showMap`,
+ * so a map the sim rejected is never drawn.
  */
 export class Renderer {
   private readonly world = new Container();
@@ -46,6 +47,7 @@ export class Renderer {
   private viewport: Size;
   /** The relative zoom last passed to `onZoom`. */
   private reportedZoom: number | undefined;
+  private selected: SquadRef | undefined;
 
   private constructor(
     private readonly app: Application,
@@ -70,8 +72,10 @@ export class Renderer {
     return new Renderer(app, options);
   }
 
-  /** Draws `map` (which the sim has accepted) and fits the view to it. */
-  showMap(map: MapDef): void {
+  /** Draws `map` (which the sim has accepted) and fits the view to it. The catalog sizes
+   * the agents. */
+  showMap(map: MapDef, catalog: Catalog): void {
+    this.agents.setCatalog(catalog);
     for (const layer of this.shown?.layers ?? []) {
       if (layer !== this.agents) layer.destroy();
     }
@@ -79,6 +83,7 @@ export class Renderer {
       new TerrainLayer(map, decodeTerrain(map)),
       new SectorLayer(map, decodeSectors(map)),
       this.agents,
+      new OverlayLayer(),
     ];
     this.world.removeChildren();
     this.world.addChild(...layers.map((l) => l.container));
@@ -93,7 +98,12 @@ export class Renderer {
     this.latest = { snapshot, tickMs, receivedAtMs: performance.now() };
   }
 
-  /** The world point (meters) under a canvas point (px), once a map is shown. For M6's tools. */
+  /** The squad the active tool has selected: highlighted, with its order drawn. */
+  setSelection(selected: SquadRef | undefined): void {
+    this.selected = selected;
+  }
+
+  /** The world point (meters) under a canvas point (px), once a map is shown. For the tools. */
   screenToWorld(p: Point): Point | undefined {
     return this.shown && screenToWorld(this.shown.camera, p, this.viewport);
   }
@@ -124,6 +134,7 @@ export class Renderer {
       snapshot: latest?.snapshot,
       alpha: latest ? alphaAt(performance.now(), latest.receivedAtMs, latest.tickMs) : 1,
       camera: shown.camera,
+      selected: this.selected,
     };
     for (const layer of shown.layers) layer.update(frame);
   }

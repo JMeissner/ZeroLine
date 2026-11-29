@@ -1,0 +1,28 @@
+{
+  "classes": [
+    {
+      "id": "foot",
+      "name": "On foot",
+      "cost": {
+        "open": 1, "road": 1, "forest": 1.4, "hill": 1.25, "ford": 2.5, "water": "impassable",
+        "bridge": 1, "rubble": 1.8, "building": "impassable"
+      }
+    },
+    {
+      "id": "vehicle",
+      "name": "Vehicle",
+      "cost": {
+        "open": 1, "road": 0.7, "forest": 3, "hill": 1.5, "ford": "impassable", "water": "impassable",
+        "bridge": 0.7, "rubble": "impassable", "building": "impassable"
+      }
+    }
+  ],
+  "steering": {
+    "turnRate": 4.0,
+    "separationGap": 0.3,
+    "separationStrength": 2.0,
+    "spacing": 1.6,
+    "lookahead": 3,
+    "wadeSpeed": 1.2
+  }
+}
