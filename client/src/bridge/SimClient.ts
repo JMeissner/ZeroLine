@@ -1,11 +1,19 @@
-import type { FromWorker } from './protocol';
+import type { Setup, SimStatus, Speed } from './protocol';
+import type { Snapshot } from './snapshot';
 
 export type Unsubscribe = () => void;
 
+/** What the simulation reports, with snapshots already decoded. */
+export type SimEvent =
+  | { kind: 'ready'; status: SimStatus; speed: Speed }
+  | { kind: 'snapshot'; snapshot: Snapshot; speed: Speed; tickMs: number; stepMs: number }
+  | { kind: 'error'; message: string };
+
 /** The client's only way to talk to the simulation. */
 export interface SimClient {
-  start(seed: bigint): void;
-  onMessage(listener: (message: FromWorker) => void): Unsubscribe;
+  start(setup: Setup, seed: bigint): void;
+  setSpeed(speed: Speed): void;
+  onMessage(listener: (event: SimEvent) => void): Unsubscribe;
   dispose(): void;
 }
 

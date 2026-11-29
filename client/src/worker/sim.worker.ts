@@ -1,28 +1,89 @@
-// Sim host. M0: load sim.wasm, step a fixed number of ticks, report the status.
-// M1 replaces this with the fixed 20 Hz tick loop and speed control.
-import init, { SimHandle } from '../generated/sim-wasm/sim_wasm';
-import type { FromWorker, ToWorker } from '../bridge/protocol';
+// Sim host: loads sim.wasm, runs the fixed-rate tick loop at the chosen speed, and posts
+// one snapshot per wake-up. The sim never learns the speed; it always steps 50 ms.
+import init, { SimHandle, snapshotLayout, ticksPerSecond } from '../generated/sim-wasm/sim_wasm';
+import type { FromWorker, Setup, Speed, ToWorker } from '../bridge/protocol';
+import { TickSchedule } from './tickSchedule';
 
-const WARMUP_TICKS = 100;
+/** Weight of the newest sample in the step-time average. */
+const STEP_MS_SMOOTHING = 0.1;
 
-function post(message: FromWorker): void {
-  self.postMessage(message);
+type Host =
+  | { kind: 'idle'; speed: Speed }
+  | { kind: 'running'; sim: SimHandle; schedule: TickSchedule; timer: ReturnType<typeof setTimeout>; stepMs: number }
+  | { kind: 'failed' };
+
+let host: Host = { kind: 'idle', speed: 1 };
+
+function post(message: FromWorker, transfer: Transferable[] = []): void {
+  self.postMessage(message, { transfer });
 }
 
-self.onmessage = async (event: MessageEvent<ToWorker>) => {
+function fail(error: unknown): void {
+  if (host.kind === 'running') {
+    clearTimeout(host.timer);
+    host.sim.free();
+  }
+  host = { kind: 'failed' };
+  post({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
+}
+
+async function start(setup: Setup, seed: bigint, speed: Speed): Promise<void> {
+  await init();
+  const sim = new SimHandle(setup, seed);
+  const schedule = new TickSchedule(performance.now(), ticksPerSecond(), speed);
+  host = { kind: 'running', sim, schedule, timer: setTimeout(wake, schedule.tickMs), stepMs: 0 };
+  post({ kind: 'ready', status: sim.status(), layout: snapshotLayout(), speed });
+  postSnapshot(host);
+}
+
+function wake(): void {
+  if (host.kind !== 'running') return;
+  try {
+    const ticks = host.schedule.take(performance.now());
+    for (let i = 0; i < ticks; i++) {
+      const before = performance.now();
+      host.sim.step();
+      const ms = performance.now() - before;
+      host.stepMs += (ms - host.stepMs) * STEP_MS_SMOOTHING;
+    }
+    if (ticks > 0) postSnapshot(host);
+    host.timer = setTimeout(wake, host.schedule.msUntilNext(performance.now()));
+  } catch (error) {
+    fail(error);
+  }
+}
+
+function postSnapshot(running: Extract<Host, { kind: 'running' }>): void {
+  const bytes = running.sim.snapshot();
+  const { speed, tickMs } = running.schedule;
+  post({ kind: 'snapshot', buffer: bytes.buffer as ArrayBuffer, speed, tickMs, stepMs: running.stepMs }, [bytes.buffer]);
+}
+
+function setSpeed(speed: Speed): void {
+  switch (host.kind) {
+    case 'idle':
+      host = { kind: 'idle', speed };
+      break;
+    case 'running':
+      host.schedule.setSpeed(speed, performance.now());
+      clearTimeout(host.timer);
+      // The next snapshot (at most one tick away) reports the new speed.
+      host.timer = setTimeout(wake, host.schedule.msUntilNext(performance.now()));
+      break;
+    case 'failed':
+      break;
+  }
+}
+
+self.onmessage = (event: MessageEvent<ToWorker>) => {
   const message = event.data;
   switch (message.kind) {
-    case 'init': {
-      try {
-        await init();
-        const sim = new SimHandle(message.seed);
-        for (let i = 0; i < WARMUP_TICKS; i++) sim.step();
-        post({ kind: 'ready', status: sim.status() });
-        sim.free();
-      } catch (error) {
-        post({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
-      }
+    case 'init':
+      if (host.kind !== 'idle') return;
+      start(message.setup, message.seed, host.speed).catch(fail);
       break;
-    }
+    case 'setSpeed':
+      setSpeed(message.speed);
+      break;
   }
 };

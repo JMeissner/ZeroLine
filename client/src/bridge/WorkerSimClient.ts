@@ -1,27 +1,62 @@
-import type { FromWorker, ToWorker } from './protocol';
-import { Listeners, type SimClient, type Unsubscribe } from './SimClient';
+import type { FromWorker, Setup, SnapshotLayout, Speed, ToWorker } from './protocol';
+import { Listeners, type SimClient, type SimEvent, type Unsubscribe } from './SimClient';
+import { decodeSnapshot } from './snapshot';
 
 /** Runs the simulation in a Web Worker. */
 export class WorkerSimClient implements SimClient {
   private readonly worker = new Worker(new URL('../worker/sim.worker.ts', import.meta.url), { type: 'module' });
-  private readonly listeners = new Listeners<FromWorker>();
+  private readonly listeners = new Listeners<SimEvent>();
+  private layout: SnapshotLayout | undefined;
 
   constructor() {
-    this.worker.onmessage = (event: MessageEvent<FromWorker>) => this.listeners.emit(event.data);
+    this.worker.onmessage = (event: MessageEvent<FromWorker>) => this.receive(event.data);
     this.worker.onerror = (event) => this.listeners.emit({ kind: 'error', message: event.message || 'worker failed' });
   }
 
-  start(seed: bigint): void {
-    const message: ToWorker = { kind: 'init', seed };
-    this.worker.postMessage(message);
+  start(setup: Setup, seed: bigint): void {
+    this.post({ kind: 'init', setup, seed });
   }
 
-  onMessage(listener: (message: FromWorker) => void): Unsubscribe {
+  setSpeed(speed: Speed): void {
+    this.post({ kind: 'setSpeed', speed });
+  }
+
+  onMessage(listener: (event: SimEvent) => void): Unsubscribe {
     return this.listeners.add(listener);
   }
 
   dispose(): void {
     this.listeners.clear();
     this.worker.terminate();
+  }
+
+  private post(message: ToWorker): void {
+    this.worker.postMessage(message);
+  }
+
+  private receive(message: FromWorker): void {
+    switch (message.kind) {
+      case 'ready':
+        this.layout = message.layout;
+        this.listeners.emit({ kind: 'ready', status: message.status, speed: message.speed });
+        break;
+      case 'snapshot': {
+        if (!this.layout) {
+          this.listeners.emit({ kind: 'error', message: 'snapshot arrived before ready' });
+          return;
+        }
+        try {
+          const snapshot = decodeSnapshot(message.buffer, this.layout);
+          const { speed, tickMs, stepMs } = message;
+          this.listeners.emit({ kind: 'snapshot', snapshot, speed, tickMs, stepMs });
+        } catch (error) {
+          this.listeners.emit({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
+        }
+        break;
+      }
+      case 'error':
+        this.listeners.emit(message);
+        break;
+    }
   }
 }

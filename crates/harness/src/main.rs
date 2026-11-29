@@ -1,7 +1,8 @@
 use std::io::{BufWriter, Write};
+use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
-use sim::Sim;
+use sim::{Setup, Sim};
 
 #[derive(Parser)]
 #[command(name = "harness", about = "ZeroLine headless tools")]
@@ -12,8 +13,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Step a simulation and print its state hash after every tick (one hex value per line).
+    /// Print the state hash at tick 0 and after every tick (one hex value per line).
     Hash {
+        /// Setup JSON, for example content/debug/wander.json.
+        #[arg(long)]
+        setup: PathBuf,
         #[arg(long)]
         seed: u64,
         #[arg(long)]
@@ -21,18 +25,25 @@ enum Command {
     },
 }
 
-fn main() -> std::io::Result<()> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     match Cli::parse().command {
-        Command::Hash { seed, ticks } => print_hashes(seed, ticks),
+        Command::Hash { setup, seed, ticks } => print_hashes(&load_setup(&setup)?, seed, ticks),
     }
 }
 
-fn print_hashes(seed: u64, ticks: u32) -> std::io::Result<()> {
+fn load_setup(path: &Path) -> Result<Setup, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn print_hashes(setup: &Setup, seed: u64, ticks: u32) -> Result<(), Box<dyn std::error::Error>> {
     let mut out = BufWriter::new(std::io::stdout().lock());
-    let mut sim = Sim::new(seed);
+    let mut sim = Sim::new(setup, seed)?;
+    writeln!(out, "{:016x}", sim.state_hash())?;
     for _ in 0..ticks {
         sim.step();
         writeln!(out, "{:016x}", sim.state_hash())?;
     }
-    out.flush()
+    out.flush()?;
+    Ok(())
 }

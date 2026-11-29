@@ -1,0 +1,56 @@
+// How many simulation ticks are due at a given real time. Pure: no timers, no wasm.
+import type { Speed } from '../bridge/protocol';
+
+/** The most ticks run in one wake-up. Beyond that the game slows instead of fast-forwarding. */
+export const MAX_CATCH_UP = 8;
+
+export class TickSchedule {
+  private anchorMs: number;
+  /** Ticks run before the anchor. */
+  private anchorTicks = 0;
+  private ticksRun = 0;
+
+  constructor(
+    nowMs: number,
+    private readonly ticksPerSecond: number,
+    private currentSpeed: Speed = 1,
+  ) {
+    this.anchorMs = nowMs;
+  }
+
+  get speed(): Speed {
+    return this.currentSpeed;
+  }
+
+  /** Real time between ticks at the current speed. */
+  get tickMs(): number {
+    return 1000 / (this.ticksPerSecond * this.currentSpeed);
+  }
+
+  /** Changes speed from `nowMs` on, without jumping the tick count. */
+  setSpeed(speed: Speed, nowMs: number): void {
+    this.currentSpeed = speed;
+    this.reanchor(nowMs);
+  }
+
+  /** Returns how many ticks to run now, and counts them as run. */
+  take(nowMs: number): number {
+    const due = this.anchorTicks + Math.floor((nowMs - this.anchorMs) / this.tickMs) - this.ticksRun;
+    if (due <= 0) return 0;
+    const ticks = Math.min(due, MAX_CATCH_UP);
+    this.ticksRun += ticks;
+    if (due > MAX_CATCH_UP) this.reanchor(nowMs);
+    return ticks;
+  }
+
+  /** Real time until the next tick is due. */
+  msUntilNext(nowMs: number): number {
+    const nextAt = this.anchorMs + (this.ticksRun - this.anchorTicks + 1) * this.tickMs;
+    return Math.max(0, nextAt - nowMs);
+  }
+
+  private reanchor(nowMs: number): void {
+    this.anchorMs = nowMs;
+    this.anchorTicks = this.ticksRun;
+  }
+}

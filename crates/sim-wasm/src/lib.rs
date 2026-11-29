@@ -1,7 +1,7 @@
 //! The WASM boundary. Conversions only; no logic.
 
 use serde::Serialize;
-use sim::Sim;
+use sim::{Setup, Sim, SnapshotLayout};
 use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
 
@@ -10,6 +10,7 @@ use wasm_bindgen::prelude::*;
 #[serde(rename_all = "camelCase")]
 pub struct SimStatus {
     pub tick: u32,
+    pub agent_count: u32,
     /// `state_hash` as 16 lowercase hex digits.
     pub state_hash: String,
 }
@@ -19,9 +20,11 @@ pub struct SimHandle(Sim);
 
 #[wasm_bindgen]
 impl SimHandle {
+    /// Fails with the setup error's message (for example `setup.bounds.width: …`).
     #[wasm_bindgen(constructor)]
-    pub fn new(seed: u64) -> SimHandle {
-        SimHandle(Sim::new(seed))
+    pub fn new(setup: &Ts<Setup>, seed: u64) -> Result<SimHandle, JsError> {
+        let setup = setup.to_rust()?;
+        Ok(SimHandle(Sim::new(&setup, seed)?))
     }
 
     pub fn step(&mut self) {
@@ -36,8 +39,27 @@ impl SimHandle {
     pub fn status(&self) -> Result<Ts<SimStatus>, JsError> {
         let status = SimStatus {
             tick: self.0.tick().0,
+            agent_count: u32::try_from(self.0.agent_count())?,
             state_hash: format!("{:016x}", self.0.state_hash()),
         };
         Ok(status.into_ts()?)
     }
+
+    /// The packed snapshot (layout: `snapshotLayout()`), copied into a fresh `Uint8Array`
+    /// that the worker can transfer to the main thread.
+    pub fn snapshot(&self) -> Vec<u8> {
+        self.0.snapshot().into_bytes()
+    }
+}
+
+/// Where each field sits in a packed snapshot. The client's only source for the layout.
+#[wasm_bindgen(js_name = snapshotLayout)]
+pub fn snapshot_layout() -> Result<Ts<SnapshotLayout>, JsError> {
+    Ok(SnapshotLayout::CURRENT.into_ts()?)
+}
+
+/// Simulation ticks per second of game time (20). The worker multiplies it by the speed.
+#[wasm_bindgen(js_name = ticksPerSecond)]
+pub fn ticks_per_second() -> u32 {
+    sim::core::clock::TICKS_PER_SECOND
 }

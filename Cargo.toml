@@ -14,6 +14,11 @@ wasm-bindgen = "=0.2.130"
 serde = { version = "1.0.229", features = ["derive"] }
 tsify = { version = "0.5.8", default-features = false, features = ["js"] }
 clap = { version = "4.6.10", features = ["derive"] }
+libm = "0.2.16"
+slotmap = "1.1.1"
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
+proptest = "1.12.0"
+criterion = "0.8.2"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -24,6 +29,7 @@ module_name_repetitions = "allow"
 must_use_candidate = "allow"
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
+mod_module_files = "warn"
 
 [profile.release]
 opt-level = 3

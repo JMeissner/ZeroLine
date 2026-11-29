@@ -10,7 +10,7 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-sim.workspace = true
+sim = { workspace = true, features = ["ts"] }
 wasm-bindgen.workspace = true
 serde.workspace = true
 tsify.workspace = true

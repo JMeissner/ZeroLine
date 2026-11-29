@@ -1,21 +1,33 @@
 import { type SimView, useViewModel } from '../state/store';
 
+/** Debug readout. The real HUD comes with prep (M6) and abilities (M9). */
 export function SimStatusBadge() {
   const sim = useViewModel((vm) => vm.sim);
+  const fps = useViewModel((vm) => vm.fps);
 
   return (
-    <div className="sim-status" data-testid="sim-status" data-state={sim.kind}>
-      {label(sim)}
+    <div
+      className="sim-status"
+      data-testid="sim-status"
+      data-state={sim.kind}
+      data-tick={sim.kind === 'running' ? sim.tick : undefined}
+    >
+      {label(sim, fps)}
     </div>
   );
 }
 
-function label(sim: SimView): string {
+function label(sim: SimView, fps: number): string {
   switch (sim.kind) {
     case 'loading':
       return 'sim.wasm · loading…';
-    case 'ready':
-      return `sim.wasm · tick ${sim.status.tick} · 0x${sim.status.stateHash}`;
+    case 'running':
+      return [
+        `tick ${sim.tick}`,
+        `${sim.agentCount} agents`,
+        `${Math.round(fps)} fps`,
+        `step ${sim.stepMs.toFixed(2)} ms`,
+      ].join(' · ');
     case 'failed':
       return `sim.wasm · failed: ${sim.message}`;
   }

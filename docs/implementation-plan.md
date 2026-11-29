@@ -42,6 +42,7 @@ Set up the Rust workspace (`sim`, `sim-wasm`, `harness`), the client (Vite, Reac
 ### M1: Simulation core and dots on screen
 Build the core building blocks (IDs, math, rng, clock, events, grid, spatial hash), plus `World`, `pipeline`, the `Sim` API, snapshot packing, the worker tick loop, speed control, and an agent layer that interpolates between snapshots.
 **Done when:** 3,000 dots wander at 60 FPS in the browser, speed control works, and the native-vs-WASM determinism test passes.
+**Plan:** [plans/m1-sim-core.md](plans/m1-sim-core.md)
 
 ### M2: Map import and terrain
 Build the Tiled importer (`harness import-map`) with validation, `MapDef`, the terrain grid, the sector graph, destructibles, the terrain layer, and the camera (pan/zoom). Make a blockout of *River town*.

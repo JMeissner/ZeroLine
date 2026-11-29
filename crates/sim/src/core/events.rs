@@ -1,0 +1,79 @@
+//! Typed event queues: one system pushes, later systems in the pipeline read,
+//! and the queue is cleared at the end of the tick. Not callbacks: nothing runs
+//! "somewhere else" when an event is pushed.
+
+#[derive(Clone, Debug)]
+pub struct EventQueue<T> {
+    items: Vec<T>,
+}
+
+impl<T> Default for EventQueue<T> {
+    fn default() -> Self {
+        EventQueue { items: Vec::new() }
+    }
+}
+
+impl<T> EventQueue<T> {
+    pub fn push(&mut self, event: T) {
+        self.items.push(event);
+    }
+
+    /// The events in the order they were pushed.
+    pub fn iter(&self) -> std::slice::Iter<'_, T> {
+        self.items.iter()
+    }
+
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    /// Removes and returns all events, in push order.
+    pub fn drain(&mut self) -> std::vec::Drain<'_, T> {
+        self.items.drain(..)
+    }
+
+    /// Empties the queue but keeps its memory for the next tick.
+    pub fn clear(&mut self) {
+        self.items.clear();
+    }
+}
+
+impl<'a, T> IntoIterator for &'a EventQueue<T> {
+    type Item = &'a T;
+    type IntoIter = std::slice::Iter<'a, T>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_push_order() {
+        let mut q = EventQueue::default();
+        q.push(3);
+        q.push(1);
+        q.push(2);
+        assert_eq!(q.iter().copied().collect::<Vec<_>>(), [3, 1, 2]);
+        assert_eq!(q.len(), 3);
+    }
+
+    #[test]
+    fn drain_and_clear_empty_it() {
+        let mut q = EventQueue::default();
+        q.push("a");
+        q.push("b");
+        assert_eq!(q.drain().collect::<Vec<_>>(), ["a", "b"]);
+        assert!(q.is_empty());
+        q.push("c");
+        q.clear();
+        assert!(q.is_empty());
+    }
+}

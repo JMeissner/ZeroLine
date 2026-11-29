@@ -1,17 +1,22 @@
-import type { FromWorker } from './protocol';
-import { Listeners, type SimClient, type Unsubscribe } from './SimClient';
+import type { Setup, Speed } from './protocol';
+import { Listeners, type SimClient, type SimEvent, type Unsubscribe } from './SimClient';
 
 /** A SimClient for tests: records what it was asked and replies only when told to. */
 export class FakeSimClient implements SimClient {
-  readonly started: bigint[] = [];
+  readonly started: { setup: Setup; seed: bigint }[] = [];
+  readonly speeds: Speed[] = [];
   disposed = false;
-  private readonly listeners = new Listeners<FromWorker>();
+  private readonly listeners = new Listeners<SimEvent>();
 
-  start(seed: bigint): void {
-    this.started.push(seed);
+  start(setup: Setup, seed: bigint): void {
+    this.started.push({ setup, seed });
   }
 
-  onMessage(listener: (message: FromWorker) => void): Unsubscribe {
+  setSpeed(speed: Speed): void {
+    this.speeds.push(speed);
+  }
+
+  onMessage(listener: (event: SimEvent) => void): Unsubscribe {
     return this.listeners.add(listener);
   }
 
@@ -20,8 +25,8 @@ export class FakeSimClient implements SimClient {
     this.listeners.clear();
   }
 
-  /** Test helper: deliver a message as if the worker had sent it. */
-  send(message: FromWorker): void {
-    this.listeners.emit(message);
+  /** Test helper: deliver an event as if the worker had sent it. */
+  send(event: SimEvent): void {
+    this.listeners.emit(event);
   }
 }

@@ -207,7 +207,9 @@ crates/sim/src/
   output/           snapshot packing, presentation events
 ```
 
-Each module exposes **data types** and **system functions** through its `mod.rs`. Internal helpers stay private. A module should be small enough to understand by itself. As a guideline, split a file when it goes past about 400 lines.
+Each module exposes **data types** and **system functions** through its module file. Internal helpers stay private. A module should be small enough to understand by itself. As a guideline, split a file when it goes past about 400 lines.
+
+**File layout:** a module starts as a single file, `movement.rs`. When it's split, its submodules go in a directory beside it (`movement.rs` plus `movement/flow_fields.rs`, …), and `movement.rs` declares them and re-exports the public API. There are no `mod.rs` files, which keeps every file name unique in editor tabs and search results. Clippy's `mod_module_files` lint enforces this. The trailing `/` in the tree above marks a module, not necessarily a directory.
 
 ### 4.2 Stores and identity
 
