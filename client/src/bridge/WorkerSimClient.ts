@@ -1,4 +1,4 @@
-import type { Command, ContentDef, FromWorker, MapDef, Setup, SnapshotLayout, Speed, ToWorker } from './protocol';
+import type { Command, ContentDef, FromWorker, MapDef, Setup, SnapshotLayout, Speed, ToWorker, View } from './protocol';
 import { Listeners, type SimClient, type SimEvent, type Unsubscribe } from './SimClient';
 import { decodeSnapshot } from './snapshot';
 
@@ -19,6 +19,10 @@ export class WorkerSimClient implements SimClient {
 
   setSpeed(speed: Speed): void {
     this.post({ kind: 'setSpeed', speed });
+  }
+
+  setView(view: View): void {
+    this.post({ kind: 'setView', view });
   }
 
   send(commands: Command[]): void {
@@ -51,8 +55,8 @@ export class WorkerSimClient implements SimClient {
         }
         try {
           const snapshot = decodeSnapshot(message.buffer, this.layout);
-          const { speed, tickMs, stepMs, events } = message;
-          this.listeners.emit({ kind: 'snapshot', snapshot, speed, tickMs, stepMs, events });
+          const { speed, tickMs, stepMs, agents, events } = message;
+          this.listeners.emit({ kind: 'snapshot', snapshot, speed, tickMs, stepMs, agents, events });
         } catch (error) {
           this.listeners.emit({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
         }

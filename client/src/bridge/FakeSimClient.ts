@@ -1,10 +1,11 @@
-import type { Command, ContentDef, MapDef, Setup, Speed } from './protocol';
+import type { Command, ContentDef, MapDef, Setup, Speed, View } from './protocol';
 import { Listeners, type SimClient, type SimEvent, type Unsubscribe } from './SimClient';
 
 /** A SimClient for tests: records what it was asked and replies only when told to. */
 export class FakeSimClient implements SimClient {
   readonly started: { content: ContentDef; map: MapDef; setup: Setup; seed: bigint }[] = [];
   readonly speeds: Speed[] = [];
+  readonly views: View[] = [];
   readonly sent: Command[] = [];
   disposed = false;
   private readonly listeners = new Listeners<SimEvent>();
@@ -15,6 +16,10 @@ export class FakeSimClient implements SimClient {
 
   setSpeed(speed: Speed): void {
     this.speeds.push(speed);
+  }
+
+  setView(view: View): void {
+    this.views.push(view);
   }
 
   send(commands: Command[]): void {

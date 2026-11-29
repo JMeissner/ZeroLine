@@ -1,8 +1,20 @@
 // Sim host: loads sim.wasm, runs the fixed-rate tick loop at the chosen speed, and posts
-// one snapshot per wake-up. The sim never learns the speed; it always steps 50 ms.
-// Commands that arrive between wake-ups go into the first step of the next one.
+// one snapshot per wake-up, for the chosen view. The sim never learns the speed; it always
+// steps 50 ms. Commands that arrive between wake-ups go into the first step of the next
+// one; each step's events go out stamped with its tick.
 import init, { SimHandle, snapshotLayout, ticksPerSecond } from '../generated/sim-wasm/sim_wasm';
-import type { Command, ContentDef, FromWorker, MapDef, PresentationEvent, Setup, Speed, ToWorker } from '../bridge/protocol';
+import {
+  type Command,
+  type ContentDef,
+  DEFAULT_VIEW,
+  type FromWorker,
+  type MapDef,
+  type Setup,
+  type Speed,
+  type TickEvents,
+  type ToWorker,
+  type View,
+} from '../bridge/protocol';
 import { TickSchedule } from './tickSchedule';
 
 /** Weight of the newest sample in the step-time average. */
@@ -14,15 +26,19 @@ type Running = {
   schedule: TickSchedule;
   timer: ReturnType<typeof setTimeout>;
   stepMs: number;
+  /** The tick the next step starts at. */
+  tick: number;
   /** Commands waiting for the next step. */
   queued: Command[];
   /** Events of the steps since the last snapshot. */
-  events: PresentationEvent[];
+  events: TickEvents[];
 };
 
 type Host = { kind: 'idle'; speed: Speed } | Running | { kind: 'failed' };
 
 let host: Host = { kind: 'idle', speed: 1 };
+/** The picture the snapshots show; the client's choice, kept across start-up. */
+let view: View = DEFAULT_VIEW;
 
 function post(message: FromWorker, transfer: Transferable[] = []): void {
   self.postMessage(message, { transfer });
@@ -42,8 +58,18 @@ async function start(content: ContentDef, map: MapDef, setup: Setup, seed: bigin
   // Throws with the sim's problems, one per line, if it rejects the content, map or setup.
   const sim = new SimHandle(content, map, setup, seed);
   const schedule = new TickSchedule(performance.now(), ticksPerSecond(), speed);
-  host = { kind: 'running', sim, schedule, timer: setTimeout(wake, schedule.tickMs), stepMs: 0, queued: [], events: [] };
-  post({ kind: 'ready', status: sim.status(), layout: snapshotLayout(), speed, catalog: sim.catalog() });
+  const status = sim.status();
+  host = {
+    kind: 'running',
+    sim,
+    schedule,
+    timer: setTimeout(wake, schedule.tickMs),
+    stepMs: 0,
+    tick: status.tick,
+    queued: [],
+    events: [],
+  };
+  post({ kind: 'ready', status, layout: snapshotLayout(), speed, catalog: sim.catalog() });
   postSnapshot(host);
 }
 
@@ -58,7 +84,8 @@ function wake(): void {
       const output = host.sim.step(commands);
       const ms = performance.now() - before;
       host.stepMs += (ms - host.stepMs) * STEP_MS_SMOOTHING;
-      host.events.push(...output.events);
+      if (output.events.length > 0) host.events.push({ tick: host.tick, events: output.events });
+      host.tick += 1;
     }
     if (ticks > 0) postSnapshot(host);
     host.timer = setTimeout(wake, host.schedule.msUntilNext(performance.now()));
@@ -68,11 +95,15 @@ function wake(): void {
 }
 
 function postSnapshot(running: Running): void {
-  const bytes = running.sim.snapshot();
+  const bytes = running.sim.snapshot(view);
   const { speed, tickMs } = running.schedule;
   const events = running.events;
   running.events = [];
-  post({ kind: 'snapshot', buffer: bytes.buffer as ArrayBuffer, speed, tickMs, stepMs: running.stepMs, events }, [bytes.buffer]);
+  const agents = running.sim.agentCount();
+  post(
+    { kind: 'snapshot', buffer: bytes.buffer as ArrayBuffer, speed, tickMs, stepMs: running.stepMs, agents, events },
+    [bytes.buffer],
+  );
 }
 
 function setSpeed(speed: Speed): void {
@@ -100,6 +131,10 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
       break;
     case 'setSpeed':
       setSpeed(message.speed);
+      break;
+    case 'setView':
+      // The next snapshot (at most one tick away) shows it.
+      view = message.view;
       break;
     case 'commands':
       if (host.kind === 'running') host.queued.push(...message.commands);

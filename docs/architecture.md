@@ -124,7 +124,9 @@ impl Sim {
 
 Everything else is private. The client, the harness and future netcode all use these functions.
 
-**As built (M3):** `Sim::new(&ContentDef, &MapDef, &Setup, seed)` checks the content, the map and the setup in that order (`SetupError::{Content, Map, Setup}`, one problem per line). `step(&[Command]) -> TickOutput` returns the tick's `PresentationEvent`s. `snapshot()` has no viewer yet (fog arrives in M4); `Setup` becomes `MissionSetup` in M6.
+**As built (M3):** `Sim::new(&ContentDef, &MapDef, &Setup, seed)` checks the content, the map and the setup in that order (`SetupError::{Content, Map, Setup}`, one problem per line). `step(&[Command]) -> TickOutput` returns the tick's `PresentationEvent`s. `Setup` becomes `MissionSetup` in M6.
+
+**As built (M4):** `snapshot(&self, view: View)`, with `View::Side { side } | View::All`. Players are mapped to sides only in M6 (with the mission), so until then the view names a side; `View::All` (no fog) is for debug, the harness and tests. `catalog()` also lists the weapons and the sight grid's size.
 
 ---
 
@@ -229,11 +231,14 @@ Each module exposes **data types** and **system functions** through its module f
 | State | Owner (only writer) | Others change it via |
 |---|---|---|
 | Agent position | `movement` | — |
-| Agent health, death | `forces::apply_hits` | `Hit` events (from `combat`, `abilities`) |
+| Agent health, suppression, death | `forces::apply_hits` (and `forces::despawn_dead`, which removes the dead) | `Hit` events (from `combat::fire` and `combat::explode`; a miss is a 0-damage hit that still suppresses) |
+| Aim (per agent) and candidate targets (per squad) | `combat` | — |
+| Fog per side | `vision` | squads' eyes; the sight grid is patched on `MapChanged` |
 | Morale / routing | `morale` | reads `Hit`, `Death` events |
 | Squad state | `behavior` | reads orders, vision, territory |
 | Squad orders | `orders` | `Command`s only |
 | Flow fields (derived cache) | `movement::flow_fields` | rebuilt from orders and `MapChanged` |
+| Rosters, spatial hash (derived) | rebuilt at the end of every tick | — |
 | Sector ownership, momentum | `territory` | — |
 | Budget, command points | `economy` | `orders` spends through `economy`'s API |
 | Map destructibles, ground grid | `map::demolish` | `Demolish` events (debug command now; abilities, engineers later); emits `MapChanged` |
@@ -351,6 +356,10 @@ struct ProbeAndExploit { /* … */ }
 - **One grid is the backbone.** The base terrain is a `Grid<Terrain>` (roughly 2 m per cell). Buildings and bridges are destructibles that *override* cells: the ground grid (`Ground = Terrain | Bridge | Building | Rubble`) is derived from the terrain and the destructibles' state, so blowing a bridge rebuilds the affected cells and emits `MapChanged`. Movement cost, line-of-sight blocking and cover are derived from `Ground`, not stored.
 - **Sectors** are authored with the map and stored as a grid of sector IDs. Their adjacency is derived from that grid at load (cells touching along an edge). They drive territory, rally points, and the AI's reasoning.
 - **Vision:** line of sight is checked on the grid with a cell-walking ray. The fog grid for each side is refreshed at a lower rate (for example 5 Hz) to save time.
+- **As built (M4):** two resolutions, one rule (the content's `blocksSight`: forest and intact buildings).
+  - *Fog* lives on a sight grid at twice the map's cell size (4 m); a sight cell blocks if 2 of its 4 ground cells do. Each squad looks from one eye (the member nearest its centroid) out to its unit's sight (more on a hill), by symmetric shadowcasting with integer slopes. Squads cast over 4 ticks into a side's `next` grid, which then replaces `current`, so visibility lags by at most 200 ms. Eyes in the same sight cell with the same reach cast once. The fog is state and is hashed.
+  - *Line of fire* between two soldiers: Bresenham between their 2 m cells, end cells excluded, walked from the lower cell index, so it's symmetric. A soldier at a wood's edge sees out and is seen; one cell deeper he's hidden.
+  - *Combat:* squads rank up to three enemy squads they can hurt, see and reach every 0.5 s; soldiers aim at a visible member in their own range and line of fire. See docs/plans/m4-vision-combat.md.
 - **Flow fields** are cached per *(goal, movement class)* and rebuilt only when `MapChanged` touches them. Steering and separation use the spatial hash.
 
 ### 4.9 Map authoring: Tiled + importer
@@ -392,6 +401,7 @@ These are enforced by code review, a small `clippy` configuration, and the deter
 - **Transport:** the worker copies the snapshot into an `ArrayBuffer` and *transfers* it to the main thread (no copy on the receiving side). This doesn't need `SharedArrayBuffer`, so it doesn't need COOP/COEP server headers, and it works on any host, including itch.io.
 - **Rejected commands** come back as `CommandRejected { reason, command }` events, which the UI shows as feedback. They never fail silently.
 - **As built (M3):** `Command { player: PlayerId, order: Order }`, with `Order` tagged by `kind` (`debugMoveSquad`, `debugDemolish`). The client names a squad by `SquadRef { index, version }` (its slotmap key split into two `u32`s, so no `bigint`); a stale or invented ref is rejected. `step` returns `TickOutput { events }`; the worker passes the commands it got between wake-ups to the next step and sends the events of all its steps with the snapshot. The snapshot (v2) has sections for agents, squads (ref, unit, side, status, centroid, target) and destructibles; `SnapshotLayout` is nested (`header`, `agent`, `squad`, `destructible`).
+- **As built (M4):** the snapshot (v3) is packed for a `View`: the viewer's own agents and the enemies its side sees, enemy squads only with a visible member (status `unknown`, no target), and a fog section (one bit per sight cell). The client picks the view with a `setView` message to the worker (not a `Command`: it isn't game state). New events: `shot` (sent even from hidden shooters: muzzle flashes are seen and heard), `killed`, `explosion`, `squadDestroyed`. The worker stamps each step's events with its tick (`{ tick, events }[]`), and reports the total agent count with each snapshot.
 - **Snapshots are fog-filtered per viewer.** The client never receives enemies it shouldn't see.
 - **Debug channel (dev builds only):** flow fields, line-of-sight rays, sector scores and AI utility values, for overlay rendering. This is essential for tuning AI legibility.
 

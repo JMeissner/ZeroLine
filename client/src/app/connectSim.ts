@@ -1,19 +1,23 @@
-import type { Catalog, MapDef, PresentationEvent } from '../bridge/protocol';
+import type { Catalog, MapDef, PresentationEvent, SquadRef, TickEvents } from '../bridge/protocol';
 import type { SimClient, SimEvent, Unsubscribe } from '../bridge/SimClient';
-import type { Snapshot, SquadView } from '../bridge/snapshot';
-import { NO_SQUADS, type SquadCounts, type ViewModel } from '../state/store';
+import { Side, type Snapshot, type SquadView, sideOf } from '../bridge/snapshot';
+import { type BattleView, NO_SQUADS, type PerSide, type SquadCounts, type ViewModel } from '../state/store';
 
 /** How many events the panel lists. */
 export const EVENT_LOG_LENGTH = 5;
+/** The simulation's fixed rate (architecture §2.2): a game second, for the shot rate. */
+const TICKS_PER_SECOND = 20;
 
-/** Where the map and snapshots go to be drawn (the renderer, or a fake in tests). */
+/** Where the map, snapshots and events go to be drawn (the renderer, or a fake in tests). */
 export type Battlefield = {
   showMap(map: MapDef, catalog: Catalog): void;
   setSnapshot(snapshot: Snapshot, tickMs: number): void;
+  /** The events of the steps behind a snapshot at `tick` (tracers, blasts, deaths). */
+  addEvents(events: readonly TickEvents[], tick: number, tickMs: number): void;
 };
 
 /** The store setters this wiring uses. */
-export type SimSink = Pick<ViewModel, 'setSim' | 'setSquads' | 'setEvents'>;
+export type SimSink = Pick<ViewModel, 'setSim' | 'setSquads' | 'setBattle' | 'setEvents'>;
 
 /** Called with every snapshot, once the catalog is known (the tools use it). */
 export type SnapshotListener = (snapshot: Snapshot, catalog: Catalog) => void;
@@ -32,6 +36,9 @@ export function connectSim(
   const mapName = map.name;
   let catalog: Catalog | undefined;
   let log: string[] = [];
+  const tally = new BattleTally();
+  /** The unit of every squad seen so far, by ref, to name the destroyed ones. */
+  const units = new Map<string, number>();
   return client.onMessage((event: SimEvent) => {
     switch (event.kind) {
       case 'ready':
@@ -46,28 +53,42 @@ export function connectSim(
           stepMs: 0,
         });
         break;
-      case 'snapshot':
-        battlefield.setSnapshot(event.snapshot, event.tickMs);
+      case 'snapshot': {
+        const { snapshot } = event;
+        battlefield.setSnapshot(snapshot, event.tickMs);
+        battlefield.addEvents(event.events, snapshot.tick, event.tickMs);
         view.setSim({
           kind: 'running',
           mapName,
-          tick: event.snapshot.tick,
-          agentCount: event.snapshot.agentCount,
+          tick: snapshot.tick,
+          agentCount: event.agents,
           speed: event.speed,
           stepMs: event.stepMs,
         });
-        view.setSquads(countSquads(event.snapshot.squads));
-        if (event.events.length > 0) {
-          log = [...log, ...event.events.map((e) => eventText(e, map))].slice(-EVENT_LOG_LENGTH);
+        view.setSquads(countSquads(snapshot.squads));
+        view.setBattle(tally.add(snapshot, event.events));
+        const name = (squad: SquadRef) => {
+          const unit = units.get(refKey(squad));
+          return (unit !== undefined && catalog?.units[unit]?.name) || 'Squad';
+        };
+        const lines = event.events.flatMap((t) => t.events).flatMap((e) => eventText(e, map, name) ?? []);
+        for (const squad of snapshot.squads) units.set(refKey(squad.ref), squad.unit);
+        if (lines.length > 0) {
+          log = [...log, ...lines].slice(-EVENT_LOG_LENGTH);
           view.setEvents(log);
         }
-        if (catalog) onSnapshot?.(event.snapshot, catalog);
+        if (catalog) onSnapshot?.(snapshot, catalog);
         break;
+      }
       case 'error':
         view.setSim({ kind: 'failed', message: event.message });
         break;
     }
   });
+}
+
+function refKey(ref: SquadRef): string {
+  return `${ref.index}:${ref.version}`;
 }
 
 export function countSquads(squads: readonly SquadView[]): SquadCounts {
@@ -76,12 +97,60 @@ export function countSquads(squads: readonly SquadView[]): SquadCounts {
   return counts;
 }
 
-/** One line for the panel's event log. */
-export function eventText(event: PresentationEvent, map: MapDef): string {
+/** Kills so far, and shots over the last game second, from the events; agents per side
+ * from the snapshot. */
+export class BattleTally {
+  private killed: [number, number] = [0, 0];
+  /** Shots per tick, for the last game second. */
+  private shots: { tick: number; count: number }[] = [];
+
+  add(snapshot: Snapshot, events: readonly TickEvents[]): BattleView {
+    for (const { tick, events: list } of events) {
+      let count = 0;
+      for (const e of list) {
+        if (e.kind === 'shot') count += 1;
+        else if (e.kind === 'killed') this.killed[sideIndex(e.side)] += 1;
+      }
+      if (count > 0) this.shots.push({ tick, count });
+    }
+    this.shots = this.shots.filter((s) => s.tick > snapshot.tick - 1 - TICKS_PER_SECOND);
+    return {
+      seen: seenPerSide(snapshot),
+      killed: [this.killed[0], this.killed[1]],
+      shotsPerSecond: this.shots.reduce((sum, s) => sum + s.count, 0),
+    };
+  }
+}
+
+function sideIndex(side: 'defender' | 'attacker'): 0 | 1 {
+  return side === 'defender' ? 0 : 1;
+}
+
+function seenPerSide(snapshot: Snapshot): PerSide {
+  const seen: [number, number] = [0, 0];
+  const { words, fields } = snapshot;
+  for (let i = 0; i < snapshot.agentCount; i++) {
+    seen[sideOf(words[i * fields.stride + fields.style] ?? 0) === Side.Attacker ? 1 : 0] += 1;
+  }
+  return seen;
+}
+
+/** One line for the panel's event log, or none for the frequent combat events. */
+export function eventText(
+  event: PresentationEvent,
+  map: MapDef,
+  squadName: (squad: SquadRef) => string,
+): string | undefined {
   switch (event.kind) {
     case 'demolished':
       return `${map.destructibles[event.target]?.name ?? `Destructible ${event.target}`} destroyed`;
     case 'commandRejected':
       return `Rejected: ${event.reason}`;
+    case 'squadDestroyed':
+      return `${squadName(event.squad)} destroyed`;
+    case 'shot':
+    case 'killed':
+    case 'explosion':
+      return undefined;
   }
 }

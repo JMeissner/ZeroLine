@@ -1,5 +1,7 @@
 //! Tests of the public `Sim` API.
 
+mod matchups;
+
 use super::*;
 use crate::core::ids::DestructibleId;
 use crate::core::math::vec2;
@@ -52,7 +54,7 @@ fn step_advances_the_clock() {
 fn spawns_the_setup() {
     let sim = sim(1);
     assert_eq!(sim.agent_count(), 24);
-    assert_eq!(sim.snapshot().squads().count(), 3);
+    assert_eq!(sim.snapshot(View::All).squads().count(), 3);
     assert_eq!(sim.flow_field_count(), 1);
 }
 
@@ -125,11 +127,23 @@ fn commands_report_back_and_events_are_cleared_every_tick() {
             },
             PresentationEvent::Demolished {
                 target: DestructibleId(0)
+            },
+            // The blast: the bridge's 4 × 2 cells (8 × 4 m) plus the margin.
+            PresentationEvent::Explosion {
+                at: vec2(32.0, 20.0),
+                radius: vec2(8.0, 4.0).length() * 0.5 + 2.0
             }
         ]
     );
-    assert_eq!(sim.step(&[]), TickOutput::default());
-    assert_eq!(sim.snapshot().destroyed(), [true]);
+    let quiet = sim.step(&[]);
+    assert!(
+        quiet
+            .events
+            .iter()
+            .all(|e| matches!(e, PresentationEvent::Shot { .. })),
+        "{quiet:?}"
+    );
+    assert_eq!(sim.snapshot(View::All).destroyed(), [true]);
 }
 
 #[test]
@@ -145,7 +159,7 @@ fn a_move_command_changes_the_order_and_the_squad_moves() {
     for _ in 0..400 {
         sim.step(&[]);
     }
-    let snapshot = sim.snapshot();
+    let snapshot = sim.snapshot(View::All);
     let record = snapshot.squads().find(|s| s.squad == mg).unwrap();
     assert_eq!(record.target, to);
     assert_eq!(record.status, behavior::SquadStatus::Arrived);

@@ -4,7 +4,7 @@
 use crate::orders::Command;
 use crate::output::TickOutput;
 use crate::world::World;
-use crate::{behavior, map, movement, orders, output};
+use crate::{behavior, combat, forces, map, movement, orders, output, vision};
 
 pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     orders::apply(
@@ -14,11 +14,23 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &mut w.forces.squads,
         &mut w.events,
     );
+    // Before vision, so a building blown this tick stops blocking sight this tick.
     map::demolish(
         &mut w.map,
+        &w.content,
         &w.events.demolish,
         &mut w.events.map_changed,
+        &mut w.events.explosions,
         &mut w.events.out,
+    );
+    vision::update(
+        &mut w.vision,
+        &w.map,
+        &w.forces.squads,
+        &w.rosters,
+        &w.content,
+        &w.events.map_changed,
+        w.clock,
     );
     movement::flow_fields::update(
         &mut w.flow_fields,
@@ -34,6 +46,32 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.map,
         &w.content,
     );
+    // Fire and blasts read the positions from the start of the tick, like the spatial hash.
+    combat::fire(
+        &mut w.combat,
+        &w.forces,
+        &w.rosters,
+        &w.map,
+        &w.vision,
+        &w.content,
+        w.clock,
+        &mut w.rng,
+        &mut w.events.hits,
+        &mut w.events.out,
+    );
+    combat::explode(
+        &w.spatial,
+        &w.events.explosions,
+        &mut w.events.hits,
+        &mut w.events.out,
+    );
+    forces::apply_hits(
+        &mut w.forces.agents,
+        &w.content,
+        &w.events.hits,
+        &mut w.events.deaths,
+    );
+    forces::despawn_dead(&mut w.forces, &w.events.deaths, &mut w.events.out);
     movement::move_agents(
         &mut w.forces.agents,
         &w.forces.squads,
@@ -44,6 +82,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     );
 
     w.spatial.rebuild(w.forces.bodies(&w.content));
+    w.rosters.rebuild(&w.forces.agents);
     w.clock = w.clock.next();
     output::collect(&mut w.events)
 }

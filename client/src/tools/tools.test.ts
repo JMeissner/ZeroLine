@@ -8,7 +8,16 @@ import type { ToolContext } from './Tool';
 
 function squad(index: number, x: number, y: number): SquadView {
   const at = { x, y };
-  return { ref: { index, version: 1 }, side: Side.Attacker, unit: 0, centroid: at, status: 'holding', target: at };
+  return {
+    ref: { index, version: 1 },
+    side: Side.Attacker,
+    unit: 0,
+    centroid: at,
+    status: 'holding',
+    target: at,
+    alive: 4,
+    suppression: 0,
+  };
 }
 
 const BRIDGE: DestructibleDef = { kind: 'bridge', name: 'Town bridge', area: { x: 10, y: 5, width: 4, height: 2 }, hp: 100 };
@@ -19,7 +28,7 @@ const CONTEXT: ToolContext = {
   destructibles: [BRIDGE, HOUSE],
   destroyed: [false, false],
   cellSize: 2,
-  catalog: { units: [], movementClasses: [] },
+  catalog: { units: [], weapons: [], movementClasses: [], sightGrid: { width: 1, height: 1, cellSize: 4 } },
 };
 
 describe('hitTest', () => {
@@ -38,6 +47,16 @@ describe('hitTest', () => {
 });
 
 describe('MoveSquadTool', () => {
+  it('drops a selection that is no longer in the picture', () => {
+    const tool = new MoveSquadTool();
+    tool.onPointerDown({ x: 10, y: 10 }, CONTEXT);
+    expect(tool.preview().selected?.index).toBe(1);
+    tool.update(CONTEXT);
+    expect(tool.preview().selected?.index).toBe(1);
+    tool.update({ ...CONTEXT, squads: [squad(2, 30, 10)] });
+    expect(tool.preview().selected).toBeUndefined();
+  });
+
   it('selects a squad, then orders it to the next click', () => {
     const tool = new MoveSquadTool();
     expect(tool.onPointerDown({ x: 31, y: 11 }, CONTEXT)).toEqual([]);

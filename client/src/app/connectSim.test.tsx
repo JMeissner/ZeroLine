@@ -6,7 +6,8 @@ import type { Snapshot } from '../bridge/snapshot';
 import { Side } from '../bridge/snapshot';
 import { testMap } from '../bridge/testMaps';
 import { type TestSquad, testSnapshot } from '../bridge/testSnapshots';
-import { NO_SQUADS, useViewModel } from '../state/store';
+import { DEFAULT_VIEW, type TickEvents } from '../bridge/protocol';
+import { NO_BATTLE, NO_SQUADS, useViewModel } from '../state/store';
 import { App } from '../ui/App';
 import { type Battlefield, connectSim } from './connectSim';
 import { ToolHost } from './ToolHost';
@@ -18,18 +19,24 @@ const MAP: MapDef = {
   destructibles: [{ kind: 'bridge', name: 'Town bridge', area: { x: 1, y: 0, width: 5, height: 1 }, hp: 100 }],
 };
 const CATALOG: Catalog = {
-  units: [{ id: 'light_armor', name: 'Light armor', squadSize: 2, radius: 1.5, movement: 1 }],
+  units: [{ id: 'light_armor', name: 'Light armor', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0 }],
+  weapons: [{ id: 'autocannon', name: 'Autocannon', range: 140, look: 'shell' }],
   movementClasses: [
     { id: 'foot', name: 'On foot' },
     { id: 'vehicle', name: 'Vehicle' },
   ],
+  sightGrid: { width: 4, height: 1, cellSize: 4 },
 };
 const ARMOR: TestSquad = { ref: { index: 1, version: 1 }, side: Side.Attacker, unit: 0, status: 'moving', centroid: [12, 3], target: [2, 3] };
 
 class FakeBattlefield implements Battlefield {
   readonly maps: MapDef[] = [];
   readonly received: { snapshot: Snapshot; tickMs: number }[] = [];
+  readonly events: { events: readonly TickEvents[]; tick: number }[] = [];
   selected: SquadRef | undefined;
+  addEvents(events: readonly TickEvents[], tick: number): void {
+    this.events.push({ events, tick });
+  }
   showMap(map: MapDef): void {
     this.maps.push(map);
   }
@@ -47,18 +54,47 @@ describe('the client wiring', () => {
   let tools: ToolHost;
 
   beforeEach(() => {
-    useViewModel.setState({ sim: { kind: 'loading' }, fps: 0, zoom: 1, tool: { kind: 'idle' }, selection: undefined, squads: NO_SQUADS, events: [] });
+    useViewModel.setState({
+      sim: { kind: 'loading' },
+      fps: 0,
+      zoom: 1,
+      view: DEFAULT_VIEW,
+      tool: { kind: 'idle' },
+      selection: undefined,
+      squads: NO_SQUADS,
+      battle: NO_BATTLE,
+      events: [],
+    });
     sim = new FakeSimClient();
     battlefield = new FakeBattlefield();
     const view = useViewModel.getState();
     tools = new ToolHost(sim, MAP, view, battlefield);
     connectSim(sim, MAP, view, battlefield, (snapshot, catalog) => tools.update(snapshot, catalog));
-    render(<App onSpeed={(speed) => sim.setSpeed(speed)} onTool={(tool) => tools.choose(tool)} />);
+    render(
+      <App
+        onSpeed={(speed) => sim.setSpeed(speed)}
+        onTool={(tool) => tools.choose(tool)}
+        onView={(v) => {
+          sim.setView(v);
+          useViewModel.getState().setView(v);
+        }}
+      />,
+    );
   });
 
   const ready = () => act(() => sim.emit({ kind: 'ready', status: STATUS, speed: 1, catalog: CATALOG }));
-  const snapshot = (tick: number, events: PresentationEvent[] = []) =>
-    act(() => sim.emit({ kind: 'snapshot', snapshot: testSnapshot(tick, { squads: [ARMOR], destroyed: [false] }), speed: 1, tickMs: 50, stepMs: 0.3, events }));
+  const snapshot = (tick: number, events: PresentationEvent[] = [], squads = [ARMOR]) =>
+    act(() =>
+      sim.emit({
+        kind: 'snapshot',
+        snapshot: testSnapshot(tick, { squads, destroyed: [false] }),
+        speed: 1,
+        tickMs: 50,
+        stepMs: 0.3,
+        agents: 2,
+        events: events.length > 0 ? [{ tick: tick - 1, events }] : [],
+      }),
+    );
 
   it('shows loading until the simulation reports', () => {
     expect(screen.getByTestId('sim-status')).toHaveTextContent('loading');
@@ -87,11 +123,12 @@ describe('the client wiring', () => {
       { prev: [0, 0], pos: [1, 1], side: Side.Defender },
       { prev: [2, 2], pos: [3, 3], side: Side.Attacker },
     ]);
-    act(() => sim.emit({ kind: 'snapshot', snapshot: s, speed: 2, tickMs: 25, stepMs: 0.3, events: [] }));
+    act(() => sim.emit({ kind: 'snapshot', snapshot: s, speed: 2, tickMs: 25, stepMs: 0.3, agents: 3000, events: [] }));
 
     expect(battlefield.received).toEqual([{ snapshot: s, tickMs: 25 }]);
     const badge = screen.getByTestId('sim-status');
-    expect(badge).toHaveTextContent('tick 120 · 2 agents');
+    // All living agents, not only the two the view shows.
+    expect(badge).toHaveTextContent('tick 120 · 3000 agents');
     expect(badge).toHaveTextContent('step 0.30 ms');
     expect(badge).toHaveAttribute('data-tick', '120');
 
@@ -108,7 +145,7 @@ describe('the client wiring', () => {
     // Not pressed until the worker confirms it.
     expect(screen.getByRole('button', { name: '4x' })).toHaveAttribute('aria-pressed', 'false');
 
-    act(() => sim.emit({ kind: 'snapshot', snapshot: testSnapshot(1), speed: 4, tickMs: 12.5, stepMs: 0, events: [] }));
+    act(() => sim.emit({ kind: 'snapshot', snapshot: testSnapshot(1), speed: 4, tickMs: 12.5, stepMs: 0, agents: 0, events: [] }));
     expect(screen.getByRole('button', { name: '4x' })).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -127,6 +164,57 @@ describe('the client wiring', () => {
     expect(log).toHaveTextContent('Town bridge destroyed');
   });
 
+  it('names a destroyed squad in the log, and keeps shots and deaths out of it', () => {
+    ready();
+    snapshot(5);
+    snapshot(
+      6,
+      [
+        { kind: 'shot', from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, weapon: 0, side: 'defender', hit: true },
+        { kind: 'killed', at: { x: 1, y: 1 }, unit: 0, side: 'attacker' },
+        { kind: 'squadDestroyed', squad: ARMOR.ref },
+      ],
+      [],
+    );
+    const log = screen.getByTestId('events');
+    expect(log).toHaveTextContent('Light armor destroyed');
+    expect(log.querySelectorAll('li')).toHaveLength(1);
+    expect(battlefield.events.at(-1)?.tick).toBe(6);
+  });
+
+  it('counts kills per side and shots over the last game second', () => {
+    ready();
+    const shot = { kind: 'shot', from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, weapon: 0, side: 'attacker', hit: false } as const;
+    snapshot(10, [shot, shot, { kind: 'killed', at: { x: 1, y: 1 }, unit: 0, side: 'defender' }]);
+    const battle = screen.getByTestId('battle');
+    expect(battle).toHaveTextContent('defenders: 0 seen · 1 killed');
+    expect(battle).toHaveTextContent('shots/s 2');
+    snapshot(40, [shot]);
+    // The first two shots are more than a second old.
+    expect(battle).toHaveTextContent('shots/s 1');
+    expect(battle).toHaveAttribute('data-killed-defenders', '1');
+  });
+
+  it('switches the view', () => {
+    ready();
+    expect(screen.getByRole('button', { name: 'Defender' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(sim.views).toEqual([{ kind: 'all' }]);
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Defender' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('drops the selection when the squad disappears', () => {
+    ready();
+    snapshot(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+    act(() => tools.pointerDown({ x: 11, y: 4 }));
+    expect(battlefield.selected).toEqual(ARMOR.ref);
+    snapshot(2, [], []);
+    expect(battlefield.selected).toBeUndefined();
+    expect(screen.getByTestId('selection')).toHaveTextContent('click a squad');
+  });
+
   it('selects a squad with the move tool and sends its order', () => {
     ready();
     snapshot(1);
@@ -134,7 +222,7 @@ describe('the client wiring', () => {
     expect(screen.getByRole('button', { name: 'Move' })).toHaveAttribute('aria-pressed', 'true');
 
     act(() => tools.pointerDown({ x: 11, y: 4 }));
-    expect(screen.getByTestId('selection')).toHaveTextContent('Light armor · attacker · moving');
+    expect(screen.getByTestId('selection')).toHaveTextContent('Light armor · attacker · moving · 1/2 · suppression 0.0');
     expect(battlefield.selected).toEqual(ARMOR.ref);
 
     act(() => tools.pointerDown({ x: 30, y: 30 }));

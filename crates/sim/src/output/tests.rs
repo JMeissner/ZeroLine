@@ -31,6 +31,10 @@ fn world() -> World {
 }
 
 fn snapshot(w: &World) -> Snapshot {
+    snapshot_for(w, View::All)
+}
+
+fn snapshot_for(w: &World, view: View) -> Snapshot {
     let s = summarize(
         &w.forces.agents,
         &w.forces.squads,
@@ -38,7 +42,7 @@ fn snapshot(w: &World) -> Snapshot {
         &w.map,
         &w.content,
     );
-    pack(Tick(7), &w.forces, &s, &w.map)
+    pack(Tick(7), &w.forces, &s, &w.map, &w.vision, view)
 }
 
 #[test]
@@ -48,17 +52,18 @@ fn packs_the_documented_bytes() {
     let w = |v: u32| v.to_le_bytes().to_vec();
     let f = |v: f32| v.to_le_bytes().to_vec();
     let expected: Vec<u8> = [
-        // header: version 2, tick 7, 3 agents, 2 squads, 1 destructible
-        w(2), w(7), w(3), w(2), w(1),
+        // header: version 3, tick 7, 3 agents, 2 squads, 1 destructible, view all, no fog
+        w(3), w(7), w(3), w(2), w(1), w(255), w(0),
         // agent 0: prev (1, 2), pos (1.5, 2.5), attacker, squad slot 1
         f(1.0), f(2.0), f(1.5), f(2.5), w(1 | (1 << 16)),
         // agents 1 and 2: defenders in squad slot 2
         f(-1.0), f(0.25), f(-1.0), f(0.25), w(2 << 16),
         f(1.0), f(0.25), f(1.0), f(0.25), w(2 << 16),
-        // squad 1: ref (1, 1), unit 0, attacker, moving; centroid (1.5, 2.5), target (20, 10)
-        w(1), w(1), w((1 << 16) | (1 << 24)), f(1.5), f(2.5), f(20.0), f(10.0),
-        // squad 2: ref (2, 1), unit 1, defender, holding; target = centroid (0, 0.25)
-        w(2), w(1), w(1), f(0.0), f(0.25), f(0.0), f(0.25),
+        // squad 1: ref (1, 1), unit 0, attacker, moving, 1 alive and calm;
+        // centroid (1.5, 2.5), target (20, 10)
+        w(1), w(1), w((1 << 16) | (1 << 24)), w(1), f(1.5), f(2.5), f(20.0), f(10.0),
+        // squad 2: ref (2, 1), unit 1, defender, holding, 2 alive; target = centroid (0, 0.25)
+        w(2), w(1), w(1), w(2), f(0.0), f(0.25), f(0.0), f(0.25),
         // the bridge, intact
         w(0),
     ]
@@ -93,6 +98,101 @@ fn layout_matches_what_pack_writes() {
     assert_eq!(squads[0].status, SquadStatus::Moving);
     assert_eq!(squads[1].unit, 1);
     assert_eq!(s.destroyed(), [false]);
+    assert_eq!(squads[1].alive, 2);
+    assert_eq!(s.view(), View::All);
+    assert_eq!(s.fog(), Vec::<u32>::new());
+}
+
+/// A defender looks east along a strip; a wall of forest hides the far end.
+fn fogged() -> World {
+    let map = TestMap::rows(&["..........TTTT..........", "..........TTTT.........."]);
+    TestWorld::new()
+        .map(map)
+        .squad("soldier", Side::Defender, SquadOrder::Hold, &[at(3.0, 2.0)])
+        // Seen: in the open, in front of the wood.
+        .squad(
+            "soldier",
+            Side::Attacker,
+            SquadOrder::Hold,
+            &[at(15.0, 2.0)],
+        )
+        // Half seen: one soldier in front of the wood, one behind it.
+        .squad(
+            "soldier",
+            Side::Attacker,
+            SquadOrder::MoveTo { to: at(40.0, 2.0) },
+            &[at(17.0, 1.0), at(40.0, 2.0)],
+        )
+        // Hidden: behind the wood.
+        .squad(
+            "soldier",
+            Side::Attacker,
+            SquadOrder::Hold,
+            &[at(44.0, 2.0)],
+        )
+        .build()
+}
+
+#[test]
+fn a_side_sees_its_own_and_the_enemies_in_its_fog() {
+    let w = fogged();
+    let s = snapshot_for(&w, View::of(Side::Defender));
+    assert_eq!(s.view(), View::of(Side::Defender));
+    let agents: Vec<AgentRecord> = s.agents().collect();
+    let positions: Vec<_> = agents.iter().map(|a| a.pos).collect();
+    assert_eq!(positions, [at(3.0, 2.0), at(15.0, 2.0), at(17.0, 1.0)]);
+    let squads: Vec<SquadRecord> = s.squads().collect();
+    assert_eq!(squads.len(), 3);
+    assert_eq!(squads[0].status, SquadStatus::Holding);
+    // The half-seen enemy squad: one soldier, its own centroid, no orders.
+    assert_eq!(squads[2].status, SquadStatus::Unknown);
+    assert_eq!(squads[2].alive, 1);
+    assert_eq!(squads[2].centroid, at(17.0, 1.0));
+    assert_eq!(squads[2].target, at(17.0, 1.0));
+    assert_eq!(
+        s.fog().len(),
+        w.vision.fog(Side::Defender).current.words().len()
+    );
+
+    // The attackers see the defender (it's in the open), and all of their own.
+    let s = snapshot_for(&w, View::of(Side::Attacker));
+    assert_eq!(s.agents().count(), 5);
+}
+
+#[test]
+fn views_serialize_tagged_by_kind() {
+    assert_eq!(
+        serde_json::to_string(&View::of(Side::Attacker)).unwrap(),
+        r#"{"kind":"side","side":"attacker"}"#
+    );
+    assert_eq!(
+        serde_json::to_string(&View::All).unwrap(),
+        r#"{"kind":"all"}"#
+    );
+}
+
+#[test]
+fn combat_events_serialize_to_tagged_json() {
+    let shot = PresentationEvent::Shot {
+        from: at(1.0, 2.0),
+        to: at(3.0, 4.0),
+        weapon: 3,
+        side: Side::Defender,
+        hit: true,
+    };
+    assert_eq!(
+        serde_json::to_string(&shot).unwrap(),
+        r#"{"kind":"shot","from":{"x":1.0,"y":2.0},"to":{"x":3.0,"y":4.0},"weapon":3,"side":"defender","hit":true}"#
+    );
+    let killed = PresentationEvent::Killed {
+        at: at(1.0, 2.0),
+        unit: 5,
+        side: Side::Attacker,
+    };
+    assert_eq!(
+        serde_json::to_string(&killed).unwrap(),
+        r#"{"kind":"killed","at":{"x":1.0,"y":2.0},"unit":5,"side":"attacker"}"#
+    );
 }
 
 #[test]
@@ -141,7 +241,13 @@ fn derived_stores_are_not_hashed() {
     w.spatial.rebuild(std::iter::empty());
     w.flow_fields = crate::movement::FlowFields::new(&w.content, &w.map);
     assert_eq!(before, state_hash(&w));
+    w.rosters = crate::forces::Rosters::default();
+    assert_eq!(before, state_hash(&w));
     let first = w.forces.squads.iter().next().map(|(id, _)| id).unwrap();
     w.forces.squads.get_mut(first).unwrap().order = SquadOrder::Hold;
     assert_ne!(before, state_hash(&w));
+    let changed = state_hash(&w);
+    let (_, a) = w.forces.agents.iter_mut().next().unwrap();
+    a.suppression = 0.5;
+    assert_ne!(changed, state_hash(&w));
 }

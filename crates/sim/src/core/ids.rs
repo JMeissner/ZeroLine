@@ -29,6 +29,10 @@ pub struct DestructibleId(pub u16);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct UnitDefId(pub u16);
 
+/// A weapon: an index into `Content`'s weapons, in `weapons.json` order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct WeaponDefId(pub u16);
+
 /// A movement class: an index into `Content`'s classes, in `movement.json` order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MovementClassId(pub u8);
@@ -46,6 +50,12 @@ impl DestructibleId {
 }
 
 impl UnitDefId {
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
+
+impl WeaponDefId {
     pub fn index(self) -> usize {
         usize::from(self.0)
     }

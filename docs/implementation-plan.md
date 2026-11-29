@@ -57,6 +57,7 @@ Load and validate content (unit definitions first). Add squads, movement classes
 ### M4: Vision and combat
 Add line of sight on the grid, fog per side, target selection, fire resolution, suppression, hits and deaths. Render tracers, impacts and the fog layer.
 **Done when:** two forces placed by a test setup fight across the river. Results look plausible and are deterministic. Buildings and forest block sight. Scenario tests cover basic matchups (for example MG vs. rifle squad).
+**Plan:** [plans/m4-vision-combat.md](plans/m4-vision-combat.md)
 
 ### M5: Squad behavior and morale
 Build the squad state machine (hold, advance, in contact, assault, fall back, routed), agent tactics (cover, firing, fleeing), morale with breaking and routing cascades, and garrisoning buildings. Suppressed and routing dots get distinct visuals.

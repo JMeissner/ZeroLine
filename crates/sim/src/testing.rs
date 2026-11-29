@@ -1,6 +1,6 @@
 //! Test helpers: `TestMap`, `TestContent` and `TestWorld` builders, grown by each milestone.
 
-use crate::content::{Content, ContentDef, MovementDef, UnitDef};
+use crate::content::{CombatDef, Content, ContentDef, MovementDef, UnitDef, WeaponDef};
 use crate::core::events::EventQueue;
 use crate::core::math::{Scalar, Vec2, vec2};
 use crate::forces::{Agent, Side, Squad, SquadOrder};
@@ -27,18 +27,29 @@ pub fn rect(x: u32, y: u32, width: u32, height: u32) -> CellArea {
     }
 }
 
-/// The shipped content (`content/units.json` + `content/movement.json`), as read.
+/// The shipped content (`content/{units,weapons,movement,combat}.json`), as read.
 pub fn shipped_content_def() -> ContentDef {
     ContentDef {
         units: serde_json::from_str(include_str!("../../../content/units.json"))
             .expect("units.json parses"),
+        weapons: shipped_weapons(),
         movement: shipped_movement(),
+        combat: shipped_combat(),
     }
 }
 
 fn shipped_movement() -> MovementDef {
     serde_json::from_str(include_str!("../../../content/movement.json"))
         .expect("movement.json parses")
+}
+
+fn shipped_weapons() -> Vec<WeaponDef> {
+    serde_json::from_str(include_str!("../../../content/weapons.json"))
+        .expect("weapons.json parses")
+}
+
+fn shipped_combat() -> CombatDef {
+    serde_json::from_str(include_str!("../../../content/combat.json")).expect("combat.json parses")
 }
 
 /// The shipped content, loaded.
@@ -63,10 +74,11 @@ pub fn group(unit: &str, at: Vec2, count: u32) -> SquadGroup {
     }
 }
 
-/// Builds a `ContentDef` with the shipped movement classes (`foot`, `vehicle`) and the
-/// units given: `TestContent::new().unit("soldier", "foot").build()`. Units have 4 soldiers
-/// at 2 m/s with a 0.4 m radius; tests change what they need on the built def. Without any
-/// `unit`, there's one, `soldier`.
+/// Builds a `ContentDef` with the shipped movement classes (`foot`, `vehicle`), weapons and
+/// combat rules, and the units given: `TestContent::new().unit("soldier", "foot").build()`.
+/// Units have 4 soldiers at 2 m/s with a 0.4 m radius, 100 health, no armor, 140 m sight and
+/// a rifle; tests change what they need on the built def. Without any `unit`, there's one,
+/// `soldier`.
 pub struct TestContent {
     units: Vec<UnitDef>,
 }
@@ -88,6 +100,10 @@ impl TestContent {
             speed: 2.0,
             movement: movement.into(),
             radius: 0.4,
+            health: 100.0,
+            armor: 0,
+            sight: 140.0,
+            weapon: "rifle".into(),
         });
         self
     }
@@ -100,7 +116,9 @@ impl TestContent {
         };
         ContentDef {
             units,
+            weapons: shipped_weapons(),
             movement: shipped_movement(),
+            combat: shipped_combat(),
         }
     }
 }
@@ -273,6 +291,19 @@ impl TestWorld {
         }
     }
 
+    /// With the shipped content (`rifle_squad`, `mg_team`, …) instead of the test units.
+    pub fn shipped() -> TestWorld {
+        TestWorld {
+            content: shipped_content_def(),
+            ..TestWorld::new()
+        }
+    }
+
+    pub fn seed(mut self, seed: u64) -> TestWorld {
+        self.seed = seed;
+        self
+    }
+
     pub fn map(mut self, map: TestMap) -> TestWorld {
         self.map = map;
         self
@@ -304,8 +335,9 @@ impl TestWorld {
         for (unit, side, order, agents) in self.squads {
             let unit = w.content.unit_id(&unit).expect("a test unit");
             let squad = w.forces.squads.spawn(Squad { unit, side, order });
+            let health = w.content.unit(unit).health;
             for pos in agents {
-                w.forces.agents.spawn(Agent::new(squad, pos, 0.0));
+                w.forces.agents.spawn(Agent::new(squad, pos, 0.0, health));
             }
         }
         flow_fields::update(
@@ -316,6 +348,14 @@ impl TestWorld {
             &EventQueue::default(),
         );
         w.spatial.rebuild(w.forces.bodies(&w.content));
+        w.rosters.rebuild(&w.forces.agents);
+        crate::vision::init(
+            &mut w.vision,
+            &w.map,
+            &w.forces.squads,
+            &w.rosters,
+            &w.content,
+        );
         w
     }
 }

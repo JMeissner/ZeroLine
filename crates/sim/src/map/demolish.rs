@@ -1,18 +1,26 @@
 //! Demolition: the only writer of destructible state.
 
-use crate::core::events::{Demolish, EventQueue, MapChanged};
+use crate::content::Content;
+use crate::core::events::{Demolish, EventQueue, Explosion, MapChanged};
+use crate::core::grid::CellRect;
+use crate::core::math::{Scalar, vec2};
 use crate::map::{DestructibleState, Map};
 use crate::output::PresentationEvent;
 
 /// Destroys each requested bridge or building, in request order, and re-derives the ground.
-/// Each one emits `MapChanged` (its area) and `Demolished`. A request for something already
-/// destroyed does nothing; `orders::apply` rejects those before they get here.
+/// Each one emits `MapChanged` (its area), an `Explosion` that covers its area plus the
+/// content's margin (`combat::explode` turns it into hits), and `Demolished`. A request for
+/// something already destroyed does nothing; `orders::apply` rejects those before they get
+/// here.
 pub fn demolish(
     map: &mut Map,
+    content: &Content,
     requests: &EventQueue<Demolish>,
     changes: &mut EventQueue<MapChanged>,
+    explosions: &mut EventQueue<Explosion>,
     out: &mut EventQueue<PresentationEvent>,
 ) {
+    let blast = content.combat().demolition;
     for &Demolish { target } in requests {
         let Some(d) = map.find_destructible(target) else {
             continue;
@@ -23,8 +31,23 @@ pub fn demolish(
         let area = d.area;
         map.destroy(target);
         changes.push(MapChanged { area });
+        let (at, radius) = circle(area, map.cell_size());
+        explosions.push(Explosion {
+            at,
+            radius: radius + blast.margin,
+            damage: blast.damage,
+            suppression: blast.suppression,
+        });
         out.push(PresentationEvent::Demolished { target });
     }
+}
+
+/// The center of a cell rectangle and the radius that covers it, m.
+#[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+fn circle(area: CellRect, cell_size: Scalar) -> (crate::core::math::Vec2, Scalar) {
+    let min = vec2(area.min.x as Scalar, area.min.y as Scalar) * cell_size;
+    let max = vec2((area.max.x + 1) as Scalar, (area.max.y + 1) as Scalar) * cell_size;
+    ((min + max) * 0.5, (max - min).length() * 0.5)
 }
 
 #[cfg(test)]
@@ -33,7 +56,7 @@ mod tests {
     use crate::core::grid::Cell;
     use crate::core::ids::DestructibleId;
     use crate::map::{Ground, Terrain};
-    use crate::testing::{TestMap, rect};
+    use crate::testing::{TestMap, rect, shipped_content};
 
     /// `B1` spans the river at row 1, `B2` at row 3; a house stands on the east bank.
     fn map() -> Map {
@@ -46,6 +69,14 @@ mod tests {
     }
 
     fn run(map: &mut Map, targets: &[u16]) -> (Vec<MapChanged>, Vec<PresentationEvent>) {
+        let (changes, _, out) = run_all(map, targets);
+        (changes, out)
+    }
+
+    fn run_all(
+        map: &mut Map,
+        targets: &[u16],
+    ) -> (Vec<MapChanged>, Vec<Explosion>, Vec<PresentationEvent>) {
         let mut requests = EventQueue::default();
         for &t in targets {
             requests.push(Demolish {
@@ -53,9 +84,35 @@ mod tests {
             });
         }
         let mut changes = EventQueue::default();
+        let mut explosions = EventQueue::default();
         let mut out = EventQueue::default();
-        demolish(map, &requests, &mut changes, &mut out);
-        (changes.drain().collect(), out.drain().collect())
+        demolish(
+            map,
+            &shipped_content(),
+            &requests,
+            &mut changes,
+            &mut explosions,
+            &mut out,
+        );
+        (
+            changes.drain().collect(),
+            explosions.drain().collect(),
+            out.drain().collect(),
+        )
+    }
+
+    #[test]
+    fn a_demolition_is_a_blast_over_its_area() {
+        let mut map = map();
+        let (_, explosions, _) = run_all(&mut map, &[0]);
+        // B1 covers cells (1..=4, 1): 8 × 2 m, centered at (6, 3).
+        let blast = shipped_content().combat().demolition;
+        assert_eq!(explosions.len(), 1);
+        let e = explosions[0];
+        assert_eq!(e.at, vec2(6.0, 3.0));
+        let half_diagonal = vec2(8.0, 2.0).length() * 0.5;
+        assert!((e.radius - (half_diagonal + blast.margin)).abs() < 1e-5);
+        assert!((e.damage - blast.damage).abs() < 1e-6);
     }
 
     #[test]

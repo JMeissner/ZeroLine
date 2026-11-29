@@ -1,7 +1,7 @@
 //! The WASM boundary. Conversions only; no logic.
 
 use serde::{Deserialize, Serialize};
-use sim::{Catalog, Command, ContentDef, MapDef, Setup, Sim, SnapshotLayout, TickOutput};
+use sim::{Catalog, Command, ContentDef, MapDef, Setup, Sim, SnapshotLayout, TickOutput, View};
 use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
 
@@ -51,6 +51,13 @@ impl SimHandle {
         Ok(self.0.catalog().into_ts()?)
     }
 
+    /// Living agents of both sides (a snapshot holds only what its view sees). Cheap, unlike
+    /// `status`, which hashes the whole state.
+    #[wasm_bindgen(js_name = agentCount)]
+    pub fn agent_count(&self) -> Result<u32, JsError> {
+        Ok(u32::try_from(self.0.agent_count())?)
+    }
+
     #[wasm_bindgen(js_name = stateHash)]
     pub fn state_hash(&self) -> u64 {
         self.0.state_hash()
@@ -65,10 +72,10 @@ impl SimHandle {
         Ok(status.into_ts()?)
     }
 
-    /// The packed snapshot (layout: `snapshotLayout()`), copied into a fresh `Uint8Array`
-    /// that the worker can transfer to the main thread.
-    pub fn snapshot(&self) -> Vec<u8> {
-        self.0.snapshot().into_bytes()
+    /// The packed snapshot for `view` (layout: `snapshotLayout()`), fog-filtered, copied
+    /// into a fresh `Uint8Array` that the worker can transfer to the main thread.
+    pub fn snapshot(&self, view: &Ts<View>) -> Result<Vec<u8>, JsError> {
+        Ok(self.0.snapshot(view.to_rust()?).into_bytes())
     }
 }
 

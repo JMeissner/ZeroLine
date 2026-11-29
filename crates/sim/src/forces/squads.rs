@@ -69,6 +69,10 @@ impl Squads {
         self.store.insert(squad)
     }
 
+    pub fn remove(&mut self, id: SquadId) -> Option<Squad> {
+        self.store.remove(id)
+    }
+
     pub fn get(&self, id: SquadId) -> Option<&Squad> {
         self.store.get(id)
     }

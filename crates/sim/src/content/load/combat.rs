@@ -1,0 +1,89 @@
+//! Checks of weapons (`weapons.json`) and the combat rules (`combat.json`).
+
+use crate::content::Weapon;
+use crate::content::defs::{CombatDef, WeaponDef};
+use crate::content::load::{ContentProblem, ContentSubject, Report};
+use crate::core::clock::{Duration, TICK_SECONDS};
+use crate::core::math::Scalar;
+use crate::map::GroundKind;
+
+const RANGE: (Scalar, Scalar) = (1.0, 500.0);
+const PENETRATION: (u32, u32) = (0, 3);
+const UNIT: (Scalar, Scalar) = (0.0, 1.0);
+const COVER: (Scalar, Scalar) = (-1.0, 0.9);
+const HILL: (Scalar, Scalar) = (1.0, 2.0);
+const RECOVERY: (Scalar, Scalar) = (0.0, 10.0);
+const FIRE_RATE: (Scalar, Scalar) = (0.0, 10.0);
+const MARGIN: (Scalar, Scalar) = (0.0, 50.0);
+
+pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) -> Vec<Weapon> {
+    let mut seen: Vec<&str> = Vec::new();
+    for w in defs {
+        let mut r = Report {
+            problems: &mut *problems,
+            subject: ContentSubject::Weapon(w.id.clone()),
+        };
+        r.id(&w.id, &seen);
+        r.name(&w.name);
+        r.between("range", w.range, RANGE);
+        if !(w.interval.is_finite() && w.interval >= TICK_SECONDS) {
+            r.push(format!(
+                "interval must be at least one tick ({TICK_SECONDS} s), got {}",
+                w.interval
+            ));
+        }
+        r.non_negative("aim", w.aim);
+        r.between("accuracy near", w.accuracy.near, UNIT);
+        r.between("accuracy far", w.accuracy.far, UNIT);
+        if w.accuracy.far > w.accuracy.near {
+            r.push(format!(
+                "accuracy far ({}) is above near ({})",
+                w.accuracy.far, w.accuracy.near
+            ));
+        }
+        r.positive("damage", w.damage);
+        r.between_u32("penetration", u32::from(w.penetration), PENETRATION);
+        r.between("suppression", w.suppression, UNIT);
+        seen.push(&w.id);
+    }
+    defs.iter()
+        .map(|w| Weapon {
+            id: w.id.clone(),
+            name: w.name.clone(),
+            range: w.range,
+            interval: Duration(Duration::from_seconds(w.interval).0.max(1)),
+            aim: Duration::from_seconds(w.aim),
+            accuracy: w.accuracy,
+            damage: w.damage,
+            penetration: w.penetration,
+            suppression: w.suppression,
+            prefers: w.prefers,
+            look: w.look,
+        })
+        .collect()
+}
+
+pub(super) fn combat(c: &CombatDef, problems: &mut Vec<ContentProblem>) {
+    let mut r = Report {
+        problems,
+        subject: ContentSubject::Combat,
+    };
+    for kind in GroundKind::ALL {
+        r.between(
+            &format!("cover of {}", kind.name()),
+            c.cover.get(kind),
+            COVER,
+        );
+    }
+    r.between("hill sight", c.hill.sight, HILL);
+    r.between("hill range", c.hill.range, HILL);
+    r.between("suppression recovery", c.suppression.recovery, RECOVERY);
+    r.between("suppression accuracy", c.suppression.accuracy, UNIT);
+    r.between("suppression fireRate", c.suppression.fire_rate, FIRE_RATE);
+    r.between("suppression speed", c.suppression.speed, UNIT);
+    r.between("movingAccuracy", c.moving_accuracy, UNIT);
+    r.positive("scanInterval", c.scan_interval);
+    r.non_negative("demolition damage", c.demolition.damage);
+    r.between("demolition suppression", c.demolition.suppression, UNIT);
+    r.between("demolition margin", c.demolition.margin, MARGIN);
+}

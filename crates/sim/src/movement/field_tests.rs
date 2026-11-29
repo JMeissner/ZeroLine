@@ -132,7 +132,9 @@ fn after_a_bridge_is_blown_the_field_takes_the_other_one() {
     });
     demolish(
         &mut map,
+        &crate::testing::shipped_content(),
         &requests,
+        &mut EventQueue::default(),
         &mut EventQueue::default(),
         &mut EventQueue::default(),
     );
@@ -196,8 +198,10 @@ fn a_map_change_rebuilds_only_the_classes_it_affects() {
         });
         demolish(
             &mut w.map,
+            &w.content,
             &w.events.demolish,
             &mut w.events.map_changed,
+            &mut w.events.explosions,
             &mut w.events.out,
         );
         let changes = std::mem::take(&mut w.events.map_changed);

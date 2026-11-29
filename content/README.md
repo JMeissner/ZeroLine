@@ -4,18 +4,22 @@ Game data, read by the simulation. Every file is validated when a simulation sta
 
 ```
 unit "light_armor": speed must be positive, got 0
+weapon "smg": accuracy far (0.5) is above near (0.4)
 movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 ```
 
 | File | Holds |
 |---|---|
-| `units.json` | The unit definitions: a list of `{ id, name, squadSize, speed, movement, radius }` |
+| `units.json` | The unit definitions: a list of `{ id, name, squadSize, speed, movement, radius, health, armor, sight, weapon }` |
+| `weapons.json` | The weapons units carry: range, rate, accuracy, damage, penetration, suppression |
 | `movement.json` | Movement classes (a cost per kind of ground) and steering tuning |
+| `combat.json` | How seeing and fighting work: what blocks sight, cover per ground, hills, suppression, blasts |
 | `maps/*.json` | Maps, written by `harness import-map` from `maps-src/` (see `maps-src/README.md`). Don't edit by hand |
-| `debug/river-crossing.json` | The M3 demo scenario: squad groups on River town, 3,000 agents |
+| `debug/river-crossing.json` | The demo scenario: squad groups on River town, 3,000 agents; with M4 they fight |
+| `debug/river-battle.json` | A smaller battle at Town bridge (74 defenders, 162 attackers), for tests and `harness battle` |
 | `debug/river-crossing.commands.json` | Its command log: a move at tick 200, Town bridge blown at 400, Mill bridge at 800 |
 
-The simulation reads `units.json` and `movement.json` together as one `ContentDef` (`{ units, movement }`). Tools assemble it from the two files: the client in `client/src/app/start.ts`, the harness from `--content <dir>`, the determinism script in `scripts/determinism.mjs`.
+The simulation reads the four files together as one `ContentDef` (`{ units, weapons, movement, combat }`). Tools assemble it from the files: the client in `client/src/app/start.ts`, the harness from `--content <dir>`, the determinism script in `scripts/determinism.mjs`.
 
 ## Ids
 
@@ -30,8 +34,43 @@ Entries are named by `id`: `snake_case`, unique within the file. Other files ref
 | `speed` | Speed on open ground, m/s | > 0 |
 | `movement` | A movement class `id` | must exist |
 | `radius` | Body radius, m: how much room it takes (separation, drawing) | 0.1–5 |
+| `health` | Hit points of one soldier (or vehicle) | > 0 |
+| `armor` | 0 soft (infantry), 1 light armor. Only weapons with `penetration ≥ armor` hurt it | 0–3 |
+| `sight` | How far the squad sees, m | 1–500 |
+| `weapon` | A weapon `id`; every soldier of the squad carries it. Its range must not exceed `sight` | must exist |
 
-Units don't have a side; a setup says which side each squad fights on. Weapons and health arrive in M4.
+Units don't have a side; a setup says which side each squad fights on.
+
+## Weapons (`weapons.json`)
+
+| Field | Meaning | Range |
+|---|---|---|
+| `id`, `name` | How content and the UI name it | non-empty |
+| `range` | The farthest it hits, m | 1–500 |
+| `interval` | Seconds between shots | ≥ 0.05 (one tick) |
+| `aim` | Seconds before the first shot at a new target | ≥ 0 |
+| `accuracy` | `{ near, far }`: hit chance at point blank and at full range, linear in between | 0–1, near ≥ far |
+| `damage` | Damage of one hit | > 0 |
+| `penetration` | The heaviest armor it hurts. A weapon never targets what it can't hurt | 0–3 |
+| `suppression` | What one shot adds to its target's suppression, hit or miss | 0–1 |
+| `prefers` | `infantry` or `armor`: what it picks first (a squad of the other kind counts as twice as far) | |
+| `look` | `bullet`, `rocket` or `shell`: how the client draws its shots | |
+
+**Hit chance** = `lerp(near, far, distance / range) × (1 − cover of the target's ground) × (1 − suppression.accuracy × shooter's suppression) × movingAccuracy if the shooter moves`, at most 0.95. The time between shots grows with the shooter's suppression (`× (1 + suppression.fireRate × s)`) and varies by ±15 %, so volleys don't line up.
+
+## Combat rules (`combat.json`)
+
+| Field | Meaning |
+|---|---|
+| `blocksSight` | Per kind of ground: `true` where nobody sees (or shoots) through. Forest and buildings in the slice. A soldier at the edge of a wood sees out and is seen; one cell deeper, he's hidden |
+| `cover` | Per kind of ground: how much harder a soldier standing there is to hit (0.4 = 40 % fewer hits). Negative is exposed: a soldier in a ford is easier to hit. −1–0.9 |
+| `hill` | `{ sight, range }`: factors for a squad looking from, or a soldier firing from, a hill. 1–2 |
+| `suppression` | `{ recovery, accuracy, fireRate, speed }`: recovery per second, and what a suppression of 1 does to hit chance, time between shots and speed |
+| `movingAccuracy` | Hit chance factor while moving, 0–1 |
+| `scanInterval` | Seconds between a squad's searches for target squads |
+| `demolition` | `{ damage, suppression, margin }`: the blast of a blown bridge or building, which hits everyone within its area plus `margin` m |
+
+Suppression is a number per soldier, 0–1. Statuses like "pinned" are derived from it (M5).
 
 ## Movement classes and ground costs (`movement.json`)
 

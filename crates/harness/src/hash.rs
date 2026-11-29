@@ -13,11 +13,14 @@ pub fn load_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
     serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// The content, assembled from `units.json` and `movement.json` in `dir`.
+/// The content, assembled from `units.json`, `weapons.json`, `movement.json` and
+/// `combat.json` in `dir`.
 pub fn load_content(dir: &Path) -> Result<ContentDef, String> {
     Ok(ContentDef {
         units: load_json(&dir.join("units.json"))?,
+        weapons: load_json(&dir.join("weapons.json"))?,
         movement: load_json(&dir.join("movement.json"))?,
+        combat: load_json(&dir.join("combat.json"))?,
     })
 }
 

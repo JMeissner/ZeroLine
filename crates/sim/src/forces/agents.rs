@@ -16,17 +16,29 @@ pub struct Agent {
     pub heading: Scalar,
     /// The velocity behavior asks for (m/s). Movement adds separation and moves the agent.
     pub desired: Vec2,
+    /// Hit points left. Written only by `forces::apply_hits`; at zero the agent is removed.
+    pub health: Scalar,
+    /// 0–1: how much incoming fire has rattled it. Written only by `forces::apply_hits`.
+    /// Statuses like "pinned" are derived from it, never stored.
+    pub suppression: Scalar,
 }
 
 impl Agent {
-    pub fn new(squad: SquadId, pos: Vec2, heading: Scalar) -> Agent {
+    pub fn new(squad: SquadId, pos: Vec2, heading: Scalar, health: Scalar) -> Agent {
         Agent {
             squad,
             prev_pos: pos,
             pos,
             heading,
             desired: Vec2::ZERO,
+            health,
+            suppression: 0.0,
         }
+    }
+
+    /// Whether it's moving under its own power (behavior wants a velocity).
+    pub fn moving(&self) -> bool {
+        self.desired.length_squared() > 0.01
     }
 }
 
@@ -46,6 +58,10 @@ impl Agents {
 
     pub fn get(&self, id: AgentId) -> Option<&Agent> {
         self.store.get(id)
+    }
+
+    pub fn get_mut(&mut self, id: AgentId) -> Option<&mut Agent> {
+        self.store.get_mut(id)
     }
 
     pub fn len(&self) -> usize {
@@ -81,9 +97,9 @@ mod tests {
     fn removed_ids_stay_dead() {
         let squad = SquadId::null();
         let mut agents = Agents::default();
-        let a = agents.spawn(Agent::new(squad, Vec2::ZERO, 0.0));
+        let a = agents.spawn(Agent::new(squad, Vec2::ZERO, 0.0, 100.0));
         agents.remove(a);
-        let b = agents.spawn(Agent::new(squad, Vec2::ZERO, 1.0));
+        let b = agents.spawn(Agent::new(squad, Vec2::ZERO, 1.0, 100.0));
         assert!(agents.get(a).is_none());
         assert_eq!(agents.get(b).map(|x| x.heading), Some(1.0));
     }

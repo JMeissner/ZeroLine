@@ -7,14 +7,17 @@ const AGENTS = 3000;
 const SAMPLE_MS = 1500;
 /** 4x should run 4 times as many ticks; loose, so slow headless timers don't make it flaky. */
 const MIN_SPEEDUP = 2.5;
+/** At 4x the armies meet within about 10 s; generous for slow headless runs. */
+const KILLS_WITHIN_MS = 45_000;
 
 type Area = { x: number; y: number; width: number; height: number };
 type RiverTown = { cellSize: number; width: number; height: number; destructibles: { name: string; area: Area }[] };
 const RIVER_TOWN = JSON.parse(readFileSync(new URL('../content/maps/river-town.json', import.meta.url), 'utf8')) as RiverTown;
 
-/** The M3 game screen: River town with 3,000 dots in squads that move, a running tick, speed
- * control, a camera that zooms with the wheel and fits the map again on Home, and a debug
- * tool that blows up a bridge. */
+/** The M4 game screen: River town with 3,000 dots in squads that move and fight, the
+ * defender's fog (the `All` view shows everyone), a running tick, speed control, a camera
+ * that zooms with the wheel and fits the map again on Home, and a debug tool that blows up
+ * a bridge. */
 export async function expectGameScreen(page: Page): Promise<void> {
   const badge = page.getByTestId('sim-status');
   await expect(badge).toHaveAttribute('data-state', 'running');
@@ -22,6 +25,13 @@ export async function expectGameScreen(page: Page): Promise<void> {
   await expect(badge).toContainText(`${AGENTS} agents`);
   const canvas = page.locator('#battlefield canvas');
   await expect(canvas).toBeVisible();
+
+  // The defender's view hides the attackers it doesn't see; `All` shows everyone.
+  await expect(page.getByRole('button', { name: 'Defender' })).toHaveAttribute('aria-pressed', 'true');
+  const fogged = await seenAgents(page);
+  expect(fogged).toBeLessThan(AGENTS);
+  await page.getByRole('button', { name: 'All' }).click();
+  await expect.poll(() => seenAgents(page)).toBeGreaterThan(fogged);
 
   await expect.poll(() => movingSquads(page)).toBeGreaterThan(0);
 
@@ -34,6 +44,12 @@ export async function expectGameScreen(page: Page): Promise<void> {
   const at4x = await ticksPerSecond(page);
 
   expect(at4x).toBeGreaterThan(at1x * MIN_SPEEDUP);
+
+  // The armies meet: both sides lose soldiers.
+  const battle = page.getByTestId('battle');
+  await expect.poll(() => killed(page, 'defenders'), { timeout: KILLS_WITHIN_MS }).toBeGreaterThan(0);
+  await expect.poll(() => killed(page, 'attackers'), { timeout: KILLS_WITHIN_MS }).toBeGreaterThan(0);
+  await expect(battle).toContainText('killed');
 
   await expectCamera(page);
   await expectDemolish(page);
@@ -77,6 +93,14 @@ async function expectDemolish(page: Page): Promise<void> {
     box.y + box.height / 2 + (middle.y - size.height / 2) * zoom,
   );
   await expect(page.getByTestId('events')).toContainText('Town bridge destroyed');
+}
+
+async function seenAgents(page: Page): Promise<number> {
+  return Number(await page.getByTestId('battle').getAttribute('data-seen'));
+}
+
+async function killed(page: Page, side: 'defenders' | 'attackers'): Promise<number> {
+  return Number(await page.getByTestId('battle').getAttribute(`data-killed-${side}`));
 }
 
 async function movingSquads(page: Page): Promise<number> {

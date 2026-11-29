@@ -1,11 +1,12 @@
 //! ZeroLine simulation core: pure and deterministic. No I/O, no time, no rendering.
 //!
 //! The public API is `Sim::new`, `step`, `catalog`, `snapshot` and `state_hash`. Commands
-//! are the only input; snapshots and presentation events the only output. `snapshot` takes
-//! no viewer yet (fog arrives in M4). See docs/architecture.md §2.4 and
-//! docs/plans/m3-content-movement.md.
+//! are the only input; snapshots and presentation events the only output. A snapshot is
+//! fog-filtered for a `View`. See docs/architecture.md §2.4 and
+//! docs/plans/m4-vision-combat.md.
 
 pub mod behavior;
+pub mod combat;
 pub mod content;
 pub mod core;
 pub mod forces;
@@ -17,13 +18,14 @@ mod pipeline;
 pub mod setup;
 #[cfg(test)]
 mod testing;
+pub mod vision;
 mod world;
 
 pub use crate::content::{Catalog, ContentDef};
 pub use crate::core::clock::Tick;
 pub use crate::map::MapDef;
 pub use crate::orders::{Command, Order, PlayerId, ScheduledCommand};
-pub use crate::output::{PresentationEvent, Snapshot, SnapshotLayout, TickOutput};
+pub use crate::output::{PresentationEvent, Snapshot, SnapshotLayout, TickOutput, View};
 pub use crate::setup::{Setup, SetupError};
 
 use crate::core::events::EventQueue;
@@ -57,6 +59,14 @@ impl Sim {
             &EventQueue::default(),
         );
         w.spatial.rebuild(w.forces.bodies(&w.content));
+        w.rosters.rebuild(&w.forces.agents);
+        vision::init(
+            &mut w.vision,
+            &w.map,
+            &w.forces.squads,
+            &w.rosters,
+            &w.content,
+        );
         Ok(Sim { world: w })
     }
 
@@ -65,12 +75,13 @@ impl Sim {
         pipeline::step(&mut self.world, commands)
     }
 
-    /// Display data for the client: unit names, sizes, movement classes.
+    /// Display data for the client: units, weapons, movement classes, the sight grid.
     pub fn catalog(&self) -> Catalog {
-        Catalog::new(&self.world.content)
+        Catalog::new(&self.world.content, self.world.vision.info())
     }
 
-    pub fn snapshot(&self) -> Snapshot {
+    /// The world as `view` may see it.
+    pub fn snapshot(&self, view: View) -> Snapshot {
         let w = &self.world;
         let summaries = behavior::summarize(
             &w.forces.agents,
@@ -79,7 +90,7 @@ impl Sim {
             &w.map,
             &w.content,
         );
-        output::pack(w.clock, &w.forces, &summaries, &w.map)
+        output::pack(w.clock, &w.forces, &summaries, &w.map, &w.vision, view)
     }
 
     /// Hash of the full simulation state, for native-vs-WASM determinism checks.
@@ -97,6 +108,16 @@ impl Sim {
 
     pub fn map(&self) -> &map::Map {
         &self.world.map
+    }
+
+    /// The forces, read-only (for the bench).
+    pub fn forces(&self) -> &forces::Forces {
+        &self.world.forces
+    }
+
+    /// The loaded content (the harness and tests read weapon ranges from it).
+    pub fn content(&self) -> &content::Content {
+        &self.world.content
     }
 
     /// How many flow fields are cached (for the bench and tests).

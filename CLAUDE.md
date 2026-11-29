@@ -78,6 +78,13 @@ cargo run -p harness --release -- hash --content content --map content/maps/rive
   --seed 42 --ticks 1000
 ```
 
+`harness battle` runs one setup over many seeds and prints who won (the tuning loop for combat content):
+
+```
+cargo run -p harness --release -- battle --content content --map content/maps/river-town.json \
+  --setup content/debug/river-battle.json --seeds 1..20 --seconds 300
+```
+
 ## Working agreements
 
 - Tests come with the system. Each simulation system gets unit tests with a small `TestWorld`.

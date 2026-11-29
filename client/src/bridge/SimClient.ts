@@ -1,4 +1,4 @@
-import type { Catalog, Command, ContentDef, MapDef, PresentationEvent, Setup, SimStatus, Speed } from './protocol';
+import type { Catalog, Command, ContentDef, MapDef, Setup, SimStatus, Speed, TickEvents, View } from './protocol';
 import type { Snapshot } from './snapshot';
 
 export type Unsubscribe = () => void;
@@ -6,13 +6,24 @@ export type Unsubscribe = () => void;
 /** What the simulation reports, with snapshots already decoded. */
 export type SimEvent =
   | { kind: 'ready'; status: SimStatus; speed: Speed; catalog: Catalog }
-  | { kind: 'snapshot'; snapshot: Snapshot; speed: Speed; tickMs: number; stepMs: number; events: PresentationEvent[] }
+  | {
+      kind: 'snapshot';
+      snapshot: Snapshot;
+      speed: Speed;
+      tickMs: number;
+      stepMs: number;
+      /** Living agents of both sides. */
+      agents: number;
+      events: TickEvents[];
+    }
   | { kind: 'error'; message: string };
 
 /** The client's only way to talk to the simulation. */
 export interface SimClient {
   start(content: ContentDef, map: MapDef, setup: Setup, seed: bigint): void;
   setSpeed(speed: Speed): void;
+  /** Which side's picture the next snapshots show. */
+  setView(view: View): void;
   /** Queues commands for the next tick. */
   send(commands: Command[]): void;
   onMessage(listener: (event: SimEvent) => void): Unsubscribe;

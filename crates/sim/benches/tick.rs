@@ -3,7 +3,12 @@
 //!
 //! - `tick/river-crossing/3000`: a normal tick after 600 ticks of the demo scenario and its
 //!   command log, when the columns are at the crossings and dense.
-//! - `tick/snapshot/3000`: packing the snapshot (squad statuses included).
+//! - `tick/contact/<agents>`: a tick at the moment of the most shots in the first 2,000.
+//! - `tick/snapshot/<agents>`, `tick/snapshot-fogged/<agents>`: packing the snapshot, for
+//!   everyone and for the defender (fog-filtered).
+//! - `vision/refresh/<squads>`: casting every squad's eye once (a full refresh; a normal
+//!   tick casts a quarter), at the contact tick.
+//! - `combat/fire/<agents>`: one tick of aiming and firing at the contact tick.
 //! - `flow_field/build/<class>`: one field across River town; `flow_field/escape/<class>`
 //!   the class's escape field.
 //! - `demolish/rebuild`: the tick that blows Town bridge, with every scenario field live.
@@ -11,14 +16,20 @@
 use std::hint::black_box;
 
 use criterion::{BatchSize, BenchmarkId, Criterion, criterion_group, criterion_main};
+use sim::combat::Combat;
 use sim::content::Content;
+use sim::core::clock::Tick;
+use sim::core::events::EventQueue;
 use sim::core::grid::Cell;
+use sim::core::rng::Rng;
+use sim::forces::{Rosters, Side};
 use sim::map::Map;
 use sim::movement::costs::StepCosts;
 use sim::movement::escape::Escape;
 use sim::movement::flow_field::FlowField;
 use sim::orders::due;
-use sim::{ContentDef, MapDef, ScheduledCommand, Setup, Sim};
+use sim::vision::Vision;
+use sim::{ContentDef, MapDef, PresentationEvent, ScheduledCommand, Setup, Sim, View};
 
 const WARMUP_TICKS: u32 = 600;
 /// The demo log blows Town bridge in the step that starts at this tick.
@@ -27,7 +38,9 @@ const TOWN_BRIDGE_TICK: u32 = 400;
 fn content() -> ContentDef {
     ContentDef {
         units: serde_json::from_str(include_str!("../../../content/units.json")).unwrap(),
+        weapons: serde_json::from_str(include_str!("../../../content/weapons.json")).unwrap(),
         movement: serde_json::from_str(include_str!("../../../content/movement.json")).unwrap(),
+        combat: serde_json::from_str(include_str!("../../../content/combat.json")).unwrap(),
     }
 }
 
@@ -44,6 +57,27 @@ fn log() -> Vec<ScheduledCommand> {
         "../../../content/debug/river-crossing.commands.json"
     ))
     .unwrap()
+}
+
+/// The tick of the first 2,000 whose step fires the most shots.
+fn contact_tick() -> u32 {
+    let log = log();
+    let mut sim = Sim::new(&content(), &river_town(), &setup(), 42).expect("valid setup");
+    let mut best = (0, 0);
+    while sim.tick().0 < 2_000 {
+        let tick = sim.tick().0;
+        let out = sim.step(&due(&log, tick));
+        let shots = out
+            .events
+            .iter()
+            .filter(|e| matches!(e, PresentationEvent::Shot { .. }))
+            .count();
+        if shots > best.1 {
+            best = (tick, shots);
+        }
+    }
+    eprintln!("contact: tick {} with {} shots", best.0, best.1);
+    best.0
 }
 
 /// The demo, run (with its command log) until the step that starts at `until`.
@@ -68,8 +102,69 @@ fn tick(c: &mut Criterion) {
             b.iter(|| black_box(sim.step(&[])));
         },
     );
+    group.finish();
+
+    let contact = demo(contact_tick());
+    let agents = contact.agent_count();
+    let mut group = c.benchmark_group("tick");
+    group.bench_function(BenchmarkId::new("contact", agents), |b| {
+        b.iter_batched_ref(
+            || contact.clone(),
+            |sim| black_box(sim.step(&[])),
+            BatchSize::LargeInput,
+        );
+    });
     group.bench_with_input(BenchmarkId::new("snapshot", agents), &agents, |b, _| {
-        b.iter(|| black_box(sim.snapshot()));
+        b.iter(|| black_box(contact.snapshot(View::All)));
+    });
+    group.bench_with_input(
+        BenchmarkId::new("snapshot-fogged", agents),
+        &agents,
+        |b, _| {
+            b.iter(|| black_box(contact.snapshot(View::of(Side::Defender))));
+        },
+    );
+    group.finish();
+
+    let content = Content::load(&content()).unwrap();
+    let map = contact.map();
+    let forces = contact.forces();
+    let mut rosters = Rosters::default();
+    rosters.rebuild(&forces.agents);
+    let mut vision = Vision::new(map, &content);
+    sim::vision::init(&mut vision, map, &forces.squads, &rosters, &content);
+    let mut group = c.benchmark_group("vision");
+    group.bench_function(BenchmarkId::new("refresh", forces.squads.len()), |b| {
+        b.iter(|| {
+            sim::vision::init(&mut vision, map, &forces.squads, &rosters, &content);
+        });
+    });
+    group.finish();
+
+    let mut group = c.benchmark_group("combat");
+    group.bench_function(BenchmarkId::new("fire", agents), |b| {
+        let mut combat = Combat::default();
+        let mut rng = Rng::new(1, 1);
+        let mut tick = 0;
+        let mut hits = EventQueue::default();
+        let mut out = EventQueue::default();
+        b.iter(|| {
+            sim::combat::fire(
+                &mut combat,
+                forces,
+                &rosters,
+                map,
+                &vision,
+                &content,
+                Tick(tick),
+                &mut rng,
+                &mut hits,
+                &mut out,
+            );
+            tick += 1;
+            hits.clear();
+            out.clear();
+        });
     });
     group.finish();
 }

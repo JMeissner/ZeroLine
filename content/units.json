@@ -1,8 +1,14 @@
 [
-  { "id": "rifle_squad", "name": "Rifle squad", "squadSize": 10, "speed": 1.4, "movement": "foot", "radius": 0.4 },
-  { "id": "mg_team", "name": "MG team", "squadSize": 4, "speed": 1.2, "movement": "foot", "radius": 0.4 },
-  { "id": "at_team", "name": "AT team", "squadSize": 3, "speed": 1.3, "movement": "foot", "radius": 0.4 },
-  { "id": "engineers", "name": "Engineers", "squadSize": 6, "speed": 1.3, "movement": "foot", "radius": 0.4 },
-  { "id": "assault_squad", "name": "Assault squad", "squadSize": 10, "speed": 1.7, "movement": "foot", "radius": 0.4 },
-  { "id": "light_armor", "name": "Light armor", "squadSize": 2, "speed": 6.0, "movement": "vehicle", "radius": 1.5 }
+  { "id": "rifle_squad", "name": "Rifle squad", "squadSize": 10, "speed": 1.4, "movement": "foot", "radius": 0.4,
+    "health": 100, "armor": 0, "sight": 140, "weapon": "rifle" },
+  { "id": "mg_team", "name": "MG team", "squadSize": 4, "speed": 1.2, "movement": "foot", "radius": 0.4,
+    "health": 100, "armor": 0, "sight": 150, "weapon": "mg" },
+  { "id": "at_team", "name": "AT team", "squadSize": 3, "speed": 1.3, "movement": "foot", "radius": 0.4,
+    "health": 100, "armor": 0, "sight": 130, "weapon": "at_launcher" },
+  { "id": "engineers", "name": "Engineers", "squadSize": 6, "speed": 1.3, "movement": "foot", "radius": 0.4,
+    "health": 100, "armor": 0, "sight": 120, "weapon": "carbine" },
+  { "id": "assault_squad", "name": "Assault squad", "squadSize": 10, "speed": 1.7, "movement": "foot", "radius": 0.4,
+    "health": 100, "armor": 0, "sight": 120, "weapon": "smg" },
+  { "id": "light_armor", "name": "Light armor", "squadSize": 2, "speed": 6.0, "movement": "vehicle", "radius": 1.5,
+    "health": 400, "armor": 1, "sight": 150, "weapon": "autocannon" }
 ]

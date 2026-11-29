@@ -59,7 +59,9 @@ pub fn spawn_groups(
                 }
                 let jitter = vec2(rng.range_f32(-0.25, 0.25), rng.range_f32(-0.25, 0.25));
                 let pos = map.cell_center(cell) + jitter * cell_size;
-                forces.agents.spawn(Agent::new(squad, pos, rng.angle()));
+                forces
+                    .agents
+                    .spawn(Agent::new(squad, pos, rng.angle(), unit.health));
             }
         }
     }

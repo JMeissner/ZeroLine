@@ -175,7 +175,7 @@ proptest! {
         let soldiers = w.forces.squads.spawn(crate::forces::Squad { unit: w.content.unit_id("soldier").unwrap(), side: Side::Attacker, order: SquadOrder::Hold });
         let jeeps = w.forces.squads.spawn(crate::forces::Squad { unit: w.content.unit_id("jeep").unwrap(), side: Side::Defender, order: SquadOrder::Hold });
         for &(x, y, vx, vy, jeep) in &starts {
-            let mut agent = Agent::new(if jeep { jeeps } else { soldiers }, at(x, y), 0.0);
+            let mut agent = Agent::new(if jeep { jeeps } else { soldiers }, at(x, y), 0.0, 100.0);
             agent.desired = vec2(vx, vy);
             w.forces.agents.spawn(agent);
         }

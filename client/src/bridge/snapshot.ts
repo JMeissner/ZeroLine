@@ -1,6 +1,9 @@
 // Decodes packed snapshots. The layout comes from sim.wasm (`snapshotLayout()`, sent in the
-// worker's `ready` message); nothing here repeats it. Agents are read through typed-array
-// views without copying; the few hundred squads are decoded into objects.
+// worker's `ready` message); nothing here repeats it. Agents and fog are read through
+// typed-array views without copying; the few hundred squads are decoded into objects.
+//
+// A snapshot is fog-filtered for its view: the viewer's own agents and the enemies it sees.
+// An enemy squad has a record only while a member is visible, with status `unknown`.
 import type { SnapshotLayout, SquadRef, Vec2 } from './protocol';
 
 /** Offsets in 4-byte words, relative to one agent record. */
@@ -19,7 +22,21 @@ export type Side = (typeof Side)[keyof typeof Side];
 
 /** Squad statuses, in the order of their codes in bits 24–31 of a squad's info. */
 export const SQUAD_STATUSES = ['holding', 'moving', 'arrived', 'noRoute'] as const;
-export type SquadStatus = (typeof SQUAD_STATUSES)[number];
+/** The code of an enemy squad's status: its orders aren't known. */
+export const UNKNOWN_STATUS = 0xff;
+export type SquadStatus = (typeof SQUAD_STATUSES)[number] | 'unknown';
+
+export function statusOf(code: number): SquadStatus {
+  return code === UNKNOWN_STATUS ? 'unknown' : (SQUAD_STATUSES[code] ?? 'holding');
+}
+
+export function statusCode(status: SquadStatus): number {
+  return status === 'unknown' ? UNKNOWN_STATUS : SQUAD_STATUSES.indexOf(status);
+}
+
+/** Whose picture a snapshot is: a side's, or everyone's (no fog). */
+export type Viewer = Side | 'all';
+const ALL_VIEWER = 255;
 
 export type SquadView = {
   ref: SquadRef;
@@ -28,8 +45,12 @@ export type SquadView = {
   unit: number;
   centroid: Vec2;
   status: SquadStatus;
-  /** Where it was ordered to; its centroid while holding. */
+  /** Where it was ordered to; its centroid while holding (and for an enemy squad). */
   target: Vec2;
+  /** Living soldiers (for an enemy squad: the visible ones). */
+  alive: number;
+  /** Their mean suppression, 0–1. */
+  suppression: number;
 };
 
 /** One tick's view of the battlefield. `floats` and `words` share one buffer. */
@@ -44,7 +65,17 @@ export type Snapshot = {
   squads: SquadView[];
   /** Per destructible, in map order: whether it's destroyed. */
   destroyed: boolean[];
+  viewer: Viewer;
+  /** One bit per sight cell, row by row (bit `i % 32` of word `i / 32`): the viewer sees
+   * it. Empty for the `all` view. */
+  fog: Uint32Array;
 };
+
+/** Whether the viewer sees sight cell `(x, y)` of a grid `width` cells wide. */
+export function fogVisible(fog: Uint32Array, width: number, x: number, y: number): boolean {
+  const i = y * width + x;
+  return ((fog[i >>> 5] ?? 0) & (1 << (i & 31))) !== 0;
+}
 
 export function sideOf(style: number): Side {
   return (style & 0xff) as Side;
@@ -62,7 +93,7 @@ export function sameSquad(a: SquadRef | undefined, b: SquadRef | undefined): boo
 const WORD = 4;
 
 export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Snapshot {
-  const { header, agent, squad, destructible } = layout;
+  const { header, agent, squad, destructible, fog } = layout;
   if (buffer.byteLength < header.bytes) throw new Error(`snapshot too short: ${buffer.byteLength} bytes`);
   const view = new DataView(buffer);
   const word = (at: number) => view.getUint32(at, true);
@@ -76,14 +107,17 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   const agentCount = word(header.agentCount);
   const squadCount = word(header.squadCount);
   const destructibleCount = word(header.destructibleCount);
+  const viewerCode = word(header.viewer);
+  const fogWords = word(header.fogWords);
 
   const squadsAt = header.bytes + agentCount * agent.stride;
   const destructiblesAt = squadsAt + squadCount * squad.stride;
-  const expected = destructiblesAt + destructibleCount * destructible.stride;
+  const fogAt = destructiblesAt + destructibleCount * destructible.stride;
+  const expected = fogAt + fogWords * fog.stride;
   if (buffer.byteLength !== expected) {
     throw new Error(
       `snapshot is ${buffer.byteLength} bytes, expected ${expected} for ${agentCount} agents, ` +
-        `${squadCount} squads and ${destructibleCount} destructibles`,
+        `${squadCount} squads, ${destructibleCount} destructibles and ${fogWords} fog words`,
     );
   }
 
@@ -91,13 +125,16 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   for (let i = 0; i < squadCount; i++) {
     const at = squadsAt + i * squad.stride;
     const info = word(at + squad.info);
+    const strength = word(at + squad.strength);
     squads.push({
       ref: { index: word(at + squad.index), version: word(at + squad.version) },
       unit: info & 0xffff,
       side: ((info >>> 16) & 0xff) as Side,
-      status: SQUAD_STATUSES[info >>> 24] ?? 'holding',
+      status: statusOf(info >>> 24),
       centroid: { x: float(at + squad.centroidX), y: float(at + squad.centroidY) },
       target: { x: float(at + squad.targetX), y: float(at + squad.targetY) },
+      alive: strength & 0xffff,
+      suppression: ((strength >>> 16) & 0xff) / 255,
     });
   }
   const destroyed: boolean[] = [];
@@ -121,5 +158,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
     },
     squads,
     destroyed,
+    viewer: viewerCode === ALL_VIEWER ? 'all' : (viewerCode as Side),
+    fog: new Uint32Array(buffer, fogAt, fogWords),
   };
 }

@@ -2,9 +2,11 @@
 // clicks → tools → commands.
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import combat from '../../../content/combat.json';
 import riverCrossing from '../../../content/debug/river-crossing.json';
 import movement from '../../../content/movement.json';
 import units from '../../../content/units.json';
+import weapons from '../../../content/weapons.json';
 import type { ContentDef, MapDef, Setup } from '../bridge/protocol';
 import { WorkerSimClient } from '../bridge/WorkerSimClient';
 import { Renderer } from '../render/Renderer';
@@ -16,7 +18,7 @@ import { ToolHost } from './ToolHost';
 const SEED = 42n;
 /** Casts, not checks: TS widens JSON strings, so `"impassable"` or `"attacker"` can't be
  * matched against their unions at compile time. The sim validates everything it gets. */
-const CONTENT = { units, movement } as ContentDef;
+const CONTENT = { units, weapons, movement, combat } as ContentDef;
 const SETUP = riverCrossing as Setup;
 /** How often the frame rate is copied into the store. */
 const FPS_SAMPLE_MS = 500;
@@ -33,6 +35,10 @@ export async function start(): Promise<void> {
     createElement(App, {
       onSpeed: (speed) => sim.setSpeed(speed),
       onTool: (tool) => tools.host?.choose(tool),
+      onView: (view) => {
+        sim.setView(view);
+        useViewModel.getState().setView(view);
+      },
     }),
   );
 

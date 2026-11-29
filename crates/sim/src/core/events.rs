@@ -6,7 +6,8 @@
 //! client is told) are in `output::events`.
 
 use crate::core::grid::CellRect;
-use crate::core::ids::DestructibleId;
+use crate::core::ids::{AgentId, DestructibleId, SquadId};
+use crate::core::math::{Scalar, Vec2};
 
 /// A request to destroy a bridge or building. Applied by `map::demolish`, the only writer
 /// of destructible state.
@@ -20,6 +21,43 @@ pub struct Demolish {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MapChanged {
     pub area: CellRect,
+}
+
+/// Something hit an agent. A miss that passes close is a hit for 0 damage: it still
+/// suppresses. Applied by `forces::apply_hits`, the only writer of health and suppression.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hit {
+    pub target: AgentId,
+    pub source: HitSource,
+    pub damage: Scalar,
+    pub suppression: Scalar,
+}
+
+/// What caused a hit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HitSource {
+    /// A shot from this agent.
+    Agent(AgentId),
+    Explosion,
+}
+
+/// An agent's health reached zero this tick. `forces::despawn_dead` removes it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Death {
+    pub agent: AgentId,
+    pub squad: SquadId,
+    pub at: Vec2,
+    pub source: HitSource,
+}
+
+/// A blast: every agent within `radius` of `at` takes one hit. `combat::explode` turns it
+/// into `Hit`s.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Explosion {
+    pub at: Vec2,
+    pub radius: Scalar,
+    pub damage: Scalar,
+    pub suppression: Scalar,
 }
 
 #[derive(Clone, Debug)]

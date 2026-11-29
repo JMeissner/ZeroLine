@@ -3,6 +3,8 @@
 use serde::Serialize;
 
 use crate::core::ids::DestructibleId;
+use crate::core::math::{Scalar, Vec2};
+use crate::forces::{Side, SquadRef};
 use crate::orders::Command;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -13,4 +15,20 @@ pub enum PresentationEvent {
     CommandRejected { reason: String, command: Command },
     /// A bridge or building was destroyed.
     Demolished { target: DestructibleId },
+    /// A soldier of `side` fired at the soldier at `to`. Sent whether or not the viewer
+    /// sees the shooter: muzzle flashes are seen and heard.
+    Shot {
+        from: Vec2,
+        to: Vec2,
+        /// Index into the catalog's weapons.
+        weapon: u16,
+        side: Side,
+        hit: bool,
+    },
+    /// A soldier of `side` (`unit` is an index into the catalog's units) died at `at`.
+    Killed { at: Vec2, unit: u16, side: Side },
+    /// A blast of `radius` m at `at`.
+    Explosion { at: Vec2, radius: Scalar },
+    /// A squad's last soldier died.
+    SquadDestroyed { squad: SquadRef },
 }

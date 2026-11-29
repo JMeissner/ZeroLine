@@ -1,15 +1,17 @@
 //! `World`: the stores, and nothing else. No logic lives here; systems are free functions
 //! that take only the stores they need (see `pipeline.rs`).
 
+use crate::combat::Combat;
 use crate::content::Content;
 use crate::core::clock::Tick;
-use crate::core::events::{Demolish, EventQueue, MapChanged};
+use crate::core::events::{Death, Demolish, EventQueue, Explosion, Hit, MapChanged};
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
-use crate::forces::Forces;
+use crate::forces::{Forces, Rosters};
 use crate::map::Map;
 use crate::movement::FlowFields;
 use crate::output::PresentationEvent;
+use crate::vision::Vision;
 
 /// The rng stream for the simulation. Fixed, so the seed alone picks the sequence.
 const RNG_STREAM: u64 = 0x5a45_524f; // "ZERO"
@@ -21,6 +23,12 @@ pub struct World {
     pub content: Content,
     pub map: Map,
     pub forces: Forces,
+    /// The fog per side. Written only by `vision`.
+    pub vision: Vision,
+    /// Aims and candidate targets. Written only by `combat`.
+    pub combat: Combat,
+    /// Derived from the agents; rebuilt at the end of every tick.
+    pub rosters: Rosters,
     /// Derived from the map and the squads' orders; kept up to date by `flow_fields::update`.
     pub flow_fields: FlowFields,
     /// Derived from the agents; rebuilt at the end of every tick.
@@ -33,6 +41,9 @@ pub struct World {
 pub struct Events {
     pub demolish: EventQueue<Demolish>,
     pub map_changed: EventQueue<MapChanged>,
+    pub explosions: EventQueue<Explosion>,
+    pub hits: EventQueue<Hit>,
+    pub deaths: EventQueue<Death>,
     /// What the client is told.
     pub out: EventQueue<PresentationEvent>,
 }
@@ -45,12 +56,16 @@ impl World {
         let reach = 2.0 * content.max_radius() + content.steering().separation_gap;
         let spatial = SpatialHash::new(map.bounds(), reach.max(map.cell_size()));
         let flow_fields = FlowFields::new(&content, &map);
+        let vision = Vision::new(&map, &content);
         World {
             clock: Tick::default(),
             rng: Rng::new(seed, RNG_STREAM),
             content,
             map,
             forces: Forces::default(),
+            vision,
+            combat: Combat::default(),
+            rosters: Rosters::default(),
             flow_fields,
             spatial,
             events: Events::default(),

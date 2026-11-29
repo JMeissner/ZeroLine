@@ -14,6 +14,8 @@ export class DemolishTool implements Tool {
 
   onKey(): void {}
 
+  update(): void {}
+
   preview(): ToolPreview {
     return { selected: undefined };
   }

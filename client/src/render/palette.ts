@@ -28,3 +28,16 @@ export const SELECTED_TINT = [0xe6f4ff, 0xfff0c2] as const;
 /** The selected squad's ring, and the line to its order's target. */
 export const SELECTION = 0xfff0c2;
 export const ORDER_LINE = 0xffe08a;
+/** Hidden ground in the fog: a dark veil (color, opacity). */
+export const FOG = 0x0c1014;
+export const FOG_ALPHA = 0.42;
+/** Tracers by the shooter's side (defender, attacker). */
+export const TRACER_TINT = [0xd8f0ff, 0xffd2a0] as const;
+/** A hit's flash, a miss's puff, a blast's ring, a dead soldier's mark. */
+export const HIT_FLASH = 0xfff6d0;
+export const MISS_PUFF = 0xb8b2a2;
+export const BLAST = 0xffb04a;
+export const DEATH_MARK = 0x1a1612;
+/** The selected squad's sight and weapon range circles. */
+export const SIGHT_RING = 0x9fd0ff;
+export const RANGE_RING = 0xffb877;

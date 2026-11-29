@@ -1,6 +1,7 @@
 //! M3's done criterion, in code: squads of different movement classes path across River
 //! town through its bridges and the ford, and reroute after a bridge is blown. Shipped
-//! content and map, small setups, a fixed seed; only the public API.
+//! content (with harmless blasts) and map, small setups of one side, a fixed seed; only the
+//! public API.
 
 use sim::behavior::SquadStatus;
 use sim::core::ids::DestructibleId;
@@ -9,16 +10,24 @@ use sim::forces::{Side, SquadOrder};
 use sim::map::{GroundKind, Map};
 use sim::output::SquadRecord;
 use sim::setup::SquadGroup;
-use sim::{Command, ContentDef, MapDef, Order, Setup, Sim};
+use sim::{Command, ContentDef, MapDef, Order, Setup, Sim, View};
 
 const SEED: u64 = 42;
 const TICKS_PER_SECOND: u32 = 20;
 
+/// The shipped content, with harmless demolitions: these scenarios are about movement
+/// (rerouting, wading ashore), and a blast would kill the squads they watch. The blast
+/// itself is tested in `river_battle.rs`.
 fn content() -> ContentDef {
-    ContentDef {
+    let mut content = ContentDef {
         units: serde_json::from_str(include_str!("../../../content/units.json")).unwrap(),
+        weapons: serde_json::from_str(include_str!("../../../content/weapons.json")).unwrap(),
         movement: serde_json::from_str(include_str!("../../../content/movement.json")).unwrap(),
-    }
+        combat: serde_json::from_str(include_str!("../../../content/combat.json")).unwrap(),
+    };
+    content.combat.demolition.damage = 0.0;
+    content.combat.demolition.suppression = 0.0;
+    content
 }
 
 fn river_town() -> MapDef {
@@ -53,11 +62,11 @@ fn blow(target: DestructibleId) -> Command {
 }
 
 fn squads(sim: &Sim) -> Vec<SquadRecord> {
-    sim.snapshot().squads().collect()
+    sim.snapshot(View::All).squads().collect()
 }
 
 fn positions(sim: &Sim) -> Vec<Vec2> {
-    sim.snapshot().agents().map(|a| a.pos).collect()
+    sim.snapshot(View::All).agents().map(|a| a.pos).collect()
 }
 
 /// Steps until every squad has arrived or has no route (and nobody is in the water), or
@@ -69,9 +78,11 @@ fn run(sim: &mut Sim, seconds: u32, mut each: impl FnMut(&Sim) -> Vec<Command>) 
     for _ in 0..seconds * TICKS_PER_SECOND {
         let out = sim.step(&commands);
         assert!(
-            out.events
-                .iter()
-                .all(|e| matches!(e, sim::PresentationEvent::Demolished { .. })),
+            out.events.iter().all(|e| matches!(
+                e,
+                sim::PresentationEvent::Demolished { .. }
+                    | sim::PresentationEvent::Explosion { .. }
+            )),
             "{:?}",
             out.events
         );

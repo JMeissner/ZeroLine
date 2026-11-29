@@ -1,0 +1,116 @@
+// Short-lived battlefield effects from presentation events: tracers, impacts, blasts and
+// death marks. Pure (no Pixi), so timing and caps are testable; EffectLayer draws them.
+import type { Look, TickEvents, Vec2 } from '../bridge/protocol';
+
+/** How long a tracer flies, by the weapon's look, ms. */
+export const FLIGHT_MS: Record<Look, number> = { bullet: 150, shell: 220, rocket: 450 };
+/** How long a hit's flash or a miss's puff shows after the tracer lands, ms. */
+export const IMPACT_MS = 250;
+export const BLAST_MS = 600;
+export const MARK_MS = 30_000;
+/** At most this many tracers and marks live at once; the oldest go first. */
+export const MAX_TRACERS = 800;
+export const MAX_MARKS = 500;
+export const MAX_BLASTS = 32;
+
+export type Tracer = {
+  from: Vec2;
+  to: Vec2;
+  /** Where the impact shows: the target on a hit, a spot 1–3 m off it on a miss. */
+  impact: Vec2;
+  side: 0 | 1;
+  look: Look;
+  hit: boolean;
+  startMs: number;
+};
+
+export type Blast = { at: Vec2; radius: number; startMs: number };
+export type Mark = { at: Vec2; startMs: number };
+
+/** Random numbers in [0, 1): the client's own, not the simulation's. */
+export type Random = () => number;
+
+export class Effects {
+  readonly tracers: Tracer[] = [];
+  readonly blasts: Blast[] = [];
+  readonly marks: Mark[] = [];
+
+  constructor(
+    private readonly looks: readonly Look[],
+    private readonly random: Random = Math.random,
+  ) {}
+
+  /**
+   * Adds the effects of the steps behind a snapshot at `tick`, received at `nowMs`. Each
+   * starts at its own step's time: the newest step's now, an older one `tickMs` earlier per
+   * tick, so several steps in one snapshot don't fire at once.
+   */
+  add(events: readonly TickEvents[], tick: number, tickMs: number, nowMs: number): void {
+    for (const step of events) {
+      const startMs = nowMs - (tick - 1 - step.tick) * tickMs;
+      for (const e of step.events) {
+        switch (e.kind) {
+          case 'shot':
+            this.tracers.push({
+              from: e.from,
+              to: e.to,
+              impact: e.hit ? e.to : this.near(e.to),
+              side: e.side === 'defender' ? 0 : 1,
+              look: this.looks[e.weapon] ?? 'bullet',
+              hit: e.hit,
+              startMs,
+            });
+            break;
+          case 'explosion':
+            this.blasts.push({ at: e.at, radius: e.radius, startMs });
+            break;
+          case 'killed':
+            this.marks.push({ at: e.at, startMs });
+            break;
+          default:
+            break;
+        }
+      }
+    }
+    trim(this.tracers, MAX_TRACERS);
+    trim(this.blasts, MAX_BLASTS);
+    trim(this.marks, MAX_MARKS);
+  }
+
+  /** Drops what has finished by `nowMs`. */
+  expire(nowMs: number): void {
+    drop(this.tracers, (t) => nowMs - t.startMs > FLIGHT_MS[t.look] + IMPACT_MS);
+    drop(this.blasts, (b) => nowMs - b.startMs > BLAST_MS);
+    drop(this.marks, (m) => nowMs - m.startMs > MARK_MS);
+  }
+
+  private near(p: Vec2): Vec2 {
+    const angle = this.random() * Math.PI * 2;
+    const distance = 1 + this.random() * 2;
+    return { x: p.x + Math.cos(angle) * distance, y: p.y + Math.sin(angle) * distance };
+  }
+}
+
+/** Keeps the newest `max`. */
+function trim<T>(list: T[], max: number): void {
+  if (list.length > max) list.splice(0, list.length - max);
+}
+
+/** Removes the leading items that are done (items are in start order, roughly). */
+function drop<T>(list: T[], done: (item: T) => boolean): void {
+  let n = 0;
+  while (n < list.length && done(list[n] as T)) n++;
+  if (n > 0) list.splice(0, n);
+}
+
+/** A tracer's head and tail at `nowMs`, or undefined once it has landed. */
+export function tracerSegment(t: Tracer, nowMs: number, lengthM: number): { head: Vec2; tail: Vec2 } | undefined {
+  const progress = (nowMs - t.startMs) / FLIGHT_MS[t.look];
+  if (progress < 0 || progress >= 1) return undefined;
+  const dx = t.to.x - t.from.x;
+  const dy = t.to.y - t.from.y;
+  const distance = Math.hypot(dx, dy) || 1;
+  const head = { x: t.from.x + dx * progress, y: t.from.y + dy * progress };
+  const back = Math.min(lengthM, distance * progress) / distance;
+  return { head, tail: { x: head.x - dx * back, y: head.y - dy * back } };
+}

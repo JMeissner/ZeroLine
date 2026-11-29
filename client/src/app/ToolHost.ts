@@ -21,6 +21,7 @@ export class ToolHost {
   private active: Tool | undefined;
   private latest: { snapshot: Snapshot; catalog: Catalog } | undefined;
   private shownSelection: SelectionView | undefined;
+  private shownTool: ToolState | undefined;
 
   constructor(
     private readonly sim: Pick<SimClient, 'send'>,
@@ -48,10 +49,12 @@ export class ToolHost {
     this.refresh();
   }
 
-  /** A new snapshot: the selected squad's status may have changed. */
+  /** A new snapshot: the selected squad's status may have changed, or it may be gone. */
   update(snapshot: Snapshot, catalog: Catalog): void {
     this.latest = { snapshot, catalog };
-    this.refreshSelection();
+    const context = this.context();
+    if (context) this.active?.update(context);
+    this.refresh();
   }
 
   private context(): ToolContext | undefined {
@@ -67,7 +70,11 @@ export class ToolHost {
   }
 
   private refresh(): void {
-    this.view.setTool(this.state());
+    const state = this.state();
+    if (!sameTool(state, this.shownTool)) {
+      this.shownTool = state;
+      this.view.setTool(state);
+    }
     this.refreshSelection();
   }
 
@@ -89,7 +96,13 @@ export class ToolHost {
     const shown = this.shownSelection;
     const same =
       shown === next ||
-      (shown !== undefined && next !== undefined && shown.unit === next.unit && shown.side === next.side && shown.status === next.status);
+      (shown !== undefined &&
+        next !== undefined &&
+        shown.unit === next.unit &&
+        shown.side === next.side &&
+        shown.status === next.status &&
+        shown.alive === next.alive &&
+        shown.suppression === next.suppression);
     if (same) return;
     this.shownSelection = next;
     this.view.setSelection(next);
@@ -100,10 +113,20 @@ export class ToolHost {
     const { snapshot, catalog } = this.latest;
     const squad = snapshot.squads.find((s) => sameSquad(s.ref, selected));
     if (!squad) return undefined;
+    const unit = catalog.units[squad.unit];
     return {
-      unit: catalog.units[squad.unit]?.name ?? `unit ${squad.unit}`,
+      unit: unit?.name ?? `unit ${squad.unit}`,
       side: squad.side === Side.Attacker ? 'attacker' : 'defender',
       status: squad.status,
+      alive: squad.alive,
+      size: unit?.squadSize ?? squad.alive,
+      // Tenths: the panel shows one decimal, and the store changes only when it does.
+      suppression: Math.round(squad.suppression * 10) / 10,
     };
   }
+}
+
+function sameTool(a: ToolState, b: ToolState | undefined): boolean {
+  if (!b || a.kind !== b.kind) return false;
+  return a.kind !== 'move' || b.kind !== 'move' || a.selected === b.selected || sameSquad(a.selected, b.selected);
 }

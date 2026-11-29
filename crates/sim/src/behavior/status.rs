@@ -20,14 +20,17 @@ pub enum SquadStatus {
     Arrived = 2,
     /// Moving, but no soldier stands where the target can be reached from.
     NoRoute = 3,
+    /// An enemy squad in a fog-filtered snapshot: its orders aren't known.
+    Unknown = 0xff,
 }
 
 impl SquadStatus {
-    pub const ALL: [SquadStatus; 4] = [
+    pub const ALL: [SquadStatus; 5] = [
         SquadStatus::Holding,
         SquadStatus::Moving,
         SquadStatus::Arrived,
         SquadStatus::NoRoute,
+        SquadStatus::Unknown,
     ];
 
     pub fn from_code(code: u8) -> Option<SquadStatus> {

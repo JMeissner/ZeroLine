@@ -111,7 +111,7 @@ mod tests {
             .drain()
             .map(|e| match e {
                 PresentationEvent::CommandRejected { reason, .. } => reason,
-                other @ PresentationEvent::Demolished { .. } => panic!("unexpected {other:?}"),
+                other => panic!("unexpected {other:?}"),
             })
             .collect()
     }

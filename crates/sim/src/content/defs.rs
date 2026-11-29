@@ -1,4 +1,5 @@
-//! The content file formats (`content/units.json`, `content/movement.json`), as read.
+//! The content file formats (`content/units.json`, `weapons.json`, `movement.json`,
+//! `combat.json`), as read.
 //!
 //! JSON refers to other definitions by string `id`. `Content::load` validates all of it and
 //! turns the ids into index newtypes; nothing here has logic.
@@ -9,17 +10,19 @@ use crate::core::math::Scalar;
 use crate::map::GroundKind;
 
 /// Everything the simulation reads from `content/`. The harness, the determinism script and
-/// the client each assemble it from the files: `{ units: units.json, movement: movement.json }`.
+/// the client each assemble it from the files:
+/// `{ units: units.json, weapons: weapons.json, movement: movement.json, combat: combat.json }`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct ContentDef {
     pub units: Vec<UnitDef>,
+    pub weapons: Vec<WeaponDef>,
     pub movement: MovementDef,
+    pub combat: CombatDef,
 }
 
-/// One kind of squad. Side-neutral: the setup says which side a squad is on. M4 adds
-/// weapons and health.
+/// One kind of squad. Side-neutral: the setup says which side a squad is on.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
@@ -34,6 +37,14 @@ pub struct UnitDef {
     pub movement: String,
     /// Body radius, m. Used for separation and drawing.
     pub radius: Scalar,
+    /// Hit points of one soldier (or vehicle).
+    pub health: Scalar,
+    /// 0 soft (infantry), 1 light armor. A weapon hurts it only with `penetration ≥ armor`.
+    pub armor: u8,
+    /// How far the squad sees, m.
+    pub sight: Scalar,
+    /// A weapon `id`. Every soldier of the squad carries it.
+    pub weapon: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -53,25 +64,29 @@ pub struct MovementClassDef {
     pub cost: GroundCosts,
 }
 
-/// A cost per kind of ground. One field per kind, not a map, so a missing kind is a parse
+/// One value per kind of ground. One field per kind, not a map, so a missing kind is a parse
 /// error and the TypeScript type is a plain object.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
-pub struct GroundCosts {
-    pub open: Cost,
-    pub road: Cost,
-    pub forest: Cost,
-    pub water: Cost,
-    pub ford: Cost,
-    pub hill: Cost,
-    pub bridge: Cost,
-    pub rubble: Cost,
-    pub building: Cost,
+pub struct PerGround<T> {
+    pub open: T,
+    pub road: T,
+    pub forest: T,
+    pub water: T,
+    pub ford: T,
+    pub hill: T,
+    pub bridge: T,
+    pub rubble: T,
+    pub building: T,
 }
 
-impl GroundCosts {
-    pub fn get(&self, kind: GroundKind) -> Cost {
+/// A movement cost per kind of ground.
+#[cfg_attr(feature = "ts", tsify::declare)]
+pub type GroundCosts = PerGround<Cost>;
+
+impl<T: Copy> PerGround<T> {
+    pub fn get(&self, kind: GroundKind) -> T {
         match kind {
             GroundKind::Open => self.open,
             GroundKind::Road => self.road,
@@ -134,6 +149,116 @@ pub struct SteeringDef {
     /// Speed of an agent stranded on ground its class can't enter (wading ashore from a
     /// blown bridge), m/s. Never faster than the unit's own speed.
     pub wade_speed: Scalar,
+}
+
+/// A weapon. Units refer to it by `id`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct WeaponDef {
+    pub id: String,
+    pub name: String,
+    /// The farthest it can hit, m.
+    pub range: Scalar,
+    /// Seconds between shots.
+    pub interval: Scalar,
+    /// Seconds before the first shot at a new target.
+    pub aim: Scalar,
+    pub accuracy: Accuracy,
+    /// Damage of one hit.
+    pub damage: Scalar,
+    /// The heaviest armor it hurts (see `UnitDef::armor`).
+    pub penetration: u8,
+    /// Suppression one shot adds to its target, hit or miss (0–1).
+    pub suppression: Scalar,
+    /// What it picks first when it has a choice.
+    pub prefers: Prefers,
+    /// How the client draws its shots. The simulation doesn't read it.
+    pub look: Look,
+}
+
+/// Hit chance at point-blank range and at the weapon's full range; linear in between.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct Accuracy {
+    pub near: Scalar,
+    pub far: Scalar,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum Prefers {
+    /// Soft targets (armor 0).
+    Infantry,
+    /// Armored targets (armor > 0).
+    Armor,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum Look {
+    Bullet,
+    Rocket,
+    Shell,
+}
+
+/// How seeing and fighting work: the same for every unit (`content/combat.json`).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct CombatDef {
+    /// Ground nobody sees through (or shoots through).
+    pub blocks_sight: PerGround<bool>,
+    /// How much a soldier standing on it is harder to hit: 0.35 = 35 % fewer hits.
+    /// Negative is exposed (a ford).
+    pub cover: PerGround<Scalar>,
+    pub hill: HillDef,
+    pub suppression: SuppressionDef,
+    /// Hit chance factor for a soldier who fires while moving.
+    pub moving_accuracy: Scalar,
+    /// Seconds between a squad's searches for targets.
+    pub scan_interval: Scalar,
+    pub demolition: DemolitionDef,
+}
+
+/// Bonuses for standing on a hill.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct HillDef {
+    /// Sight factor.
+    pub sight: Scalar,
+    /// Weapon range factor.
+    pub range: Scalar,
+}
+
+/// What suppression (0–1) does to a soldier.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct SuppressionDef {
+    /// How fast it wears off, per second.
+    pub recovery: Scalar,
+    /// Hit chance × (1 − accuracy × suppression).
+    pub accuracy: Scalar,
+    /// Time between shots × (1 + fireRate × suppression).
+    pub fire_rate: Scalar,
+    /// Speed × (1 − speed × suppression).
+    pub speed: Scalar,
+}
+
+/// The blast of a demolished bridge or building.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct DemolitionDef {
+    pub damage: Scalar,
+    pub suppression: Scalar,
+    /// How far beyond the destructible's area it reaches, m.
+    pub margin: Scalar,
 }
 
 #[cfg(test)]

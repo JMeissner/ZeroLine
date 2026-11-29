@@ -1,6 +1,6 @@
 import { Application, Container, type Ticker } from 'pixi.js';
 import { decodeSectors, decodeTerrain } from '../bridge/mapGrid';
-import type { Catalog, MapDef, SquadRef } from '../bridge/protocol';
+import type { Catalog, MapDef, SquadRef, TickEvents } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
 import { AgentLayer } from './AgentLayer';
 import {
@@ -15,6 +15,8 @@ import {
   zoomAt,
 } from './camera';
 import { attachCameraInput, type CameraInput } from './cameraInput';
+import { EffectLayer } from './EffectLayer';
+import { FogLayer } from './FogLayer';
 import type { Layer } from './Layer';
 import { alphaAt } from './interpolate';
 import { OverlayLayer } from './OverlayLayer';
@@ -31,12 +33,12 @@ export type RendererOptions = {
 type Latest = { snapshot: Snapshot; tickMs: number; receivedAtMs: number };
 
 /** The map and the view of it, once `showMap` was called. */
-type Shown = { bounds: Size; camera: Camera; layers: Layer[] };
+type Shown = { bounds: Size; camera: Camera; layers: Layer[]; effects: EffectLayer };
 
 /**
  * The battlefield canvas. Owns the Pixi app and the camera; draws its layers in order
- * (terrain, sectors, agents, overlay) under the camera. Nothing is drawn before `showMap`,
- * so a map the sim rejected is never drawn.
+ * (terrain, sectors, fog, agents, effects, overlay) under the camera. Nothing is drawn
+ * before `showMap`, so a map the sim rejected is never drawn.
  */
 export class Renderer {
   private readonly world = new Container();
@@ -79,16 +81,19 @@ export class Renderer {
     for (const layer of this.shown?.layers ?? []) {
       if (layer !== this.agents) layer.destroy();
     }
+    const effects = new EffectLayer(catalog);
     const layers = [
       new TerrainLayer(map, decodeTerrain(map)),
       new SectorLayer(map, decodeSectors(map)),
+      new FogLayer(catalog.sightGrid),
       this.agents,
-      new OverlayLayer(),
+      effects,
+      new OverlayLayer(catalog),
     ];
     this.world.removeChildren();
     this.world.addChild(...layers.map((l) => l.container));
     const bounds = { width: map.width * map.cellSize, height: map.height * map.cellSize };
-    this.shown = { bounds, camera: fit(this.viewport, bounds), layers };
+    this.shown = { bounds, camera: fit(this.viewport, bounds), layers, effects };
     this.world.visible = true;
     this.applyCamera();
   }
@@ -96,6 +101,11 @@ export class Renderer {
   /** The newest snapshot; it's drawn interpolated over the next `tickMs`. */
   setSnapshot(snapshot: Snapshot, tickMs: number): void {
     this.latest = { snapshot, tickMs, receivedAtMs: performance.now() };
+  }
+
+  /** The events of the steps behind the snapshot at `tick`: tracers, blasts, deaths. */
+  addEvents(events: readonly TickEvents[], tick: number, tickMs: number): void {
+    if (events.length > 0) this.shown?.effects.add(events, tick, tickMs);
   }
 
   /** The squad the active tool has selected: highlighted, with its order drawn. */

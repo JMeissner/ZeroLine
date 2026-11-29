@@ -1,3 +1,4 @@
+mod battle;
 mod hash;
 mod import_map;
 
@@ -17,7 +18,7 @@ struct Cli {
 enum Command {
     /// Print the state hash at tick 0 and after every tick (one hex value per line).
     Hash {
-        /// The content directory (with units.json and movement.json), for example content.
+        /// The content directory (units, weapons, movement and combat JSON), e.g. content.
         #[arg(long)]
         content: PathBuf,
         /// Map JSON, for example content/maps/river-town.json.
@@ -33,6 +34,24 @@ enum Command {
         seed: u64,
         #[arg(long)]
         ticks: u32,
+    },
+    /// Run one setup over many seeds and print who won (one line per seed, then a summary).
+    Battle {
+        /// The content directory (units, weapons, movement and combat JSON), e.g. content.
+        #[arg(long)]
+        content: PathBuf,
+        /// Map JSON, for example content/maps/river-town.json.
+        #[arg(long)]
+        map: PathBuf,
+        /// Setup JSON, for example content/debug/river-battle.json.
+        #[arg(long)]
+        setup: PathBuf,
+        /// A seed or an inclusive range, for example 1..50.
+        #[arg(long, default_value = "1..20", value_parser = battle::parse_seeds)]
+        seeds: std::ops::RangeInclusive<u64>,
+        /// Game seconds before a battle counts as a draw.
+        #[arg(long, default_value_t = 300)]
+        seconds: u32,
     },
     /// Convert Tiled maps (.tmj) into content/maps/<name>.json.
     ImportMap {
@@ -69,6 +88,19 @@ fn main() -> ExitCode {
                 }
             }
         }
+        Command::Battle {
+            content,
+            map,
+            setup,
+            seeds,
+            seconds,
+        } => match battle::run(&content, &map, &setup, seeds, seconds) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        },
         Command::ImportMap { path, out, check } => {
             if import_map::run(&path, out.as_deref(), check) {
                 ExitCode::SUCCESS

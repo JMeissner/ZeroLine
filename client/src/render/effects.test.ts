@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import type { PresentationEvent, TickEvents } from '../bridge/protocol';
+import { BLAST_MS, Effects, FLIGHT_MS, IMPACT_MS, MAX_TRACERS, tracerSegment } from './effects';
+
+const shot = (hit: boolean, weapon = 0): PresentationEvent => ({
+  kind: 'shot',
+  from: { x: 0, y: 0 },
+  to: { x: 100, y: 0 },
+  weapon,
+  side: 'attacker',
+  hit,
+});
+
+const effects = () => new Effects(['bullet', 'rocket'], () => 0.5);
+
+describe('Effects', () => {
+  it('starts each step at its own time', () => {
+    const e = effects();
+    const steps: TickEvents[] = [
+      { tick: 8, events: [shot(true)] },
+      { tick: 9, events: [shot(false, 1)] },
+    ];
+    // The snapshot is at tick 10: its newest step started at tick 9.
+    e.add(steps, 10, 50, 1000);
+    expect(e.tracers.map((t) => t.startMs)).toEqual([950, 1000]);
+    expect(e.tracers.map((t) => t.look)).toEqual(['bullet', 'rocket']);
+    expect(e.tracers[1]?.side).toBe(1);
+  });
+
+  it('lands a hit on the target and a miss a little off it', () => {
+    const e = effects();
+    e.add([{ tick: 0, events: [shot(true), shot(false)] }], 1, 50, 0);
+    expect(e.tracers[0]?.impact).toEqual({ x: 100, y: 0 });
+    const miss = e.tracers[1]?.impact ?? { x: 0, y: 0 };
+    const off = Math.hypot(miss.x - 100, miss.y);
+    expect(off).toBeGreaterThanOrEqual(1);
+    expect(off).toBeLessThanOrEqual(3);
+  });
+
+  it('keeps blasts and marks, and drops what has finished', () => {
+    const e = effects();
+    const events: PresentationEvent[] = [
+      shot(true),
+      { kind: 'explosion', at: { x: 1, y: 2 }, radius: 10 },
+      { kind: 'killed', at: { x: 3, y: 4 }, unit: 0, side: 'defender' },
+    ];
+    e.add([{ tick: 0, events }], 1, 50, 0);
+    expect([e.tracers.length, e.blasts.length, e.marks.length]).toEqual([1, 1, 1]);
+    e.expire(FLIGHT_MS.bullet + IMPACT_MS + 1);
+    expect([e.tracers.length, e.blasts.length, e.marks.length]).toEqual([0, 1, 1]);
+    e.expire(BLAST_MS + 1);
+    expect([e.tracers.length, e.blasts.length, e.marks.length]).toEqual([0, 0, 1]);
+  });
+
+  it('caps the live tracers, dropping the oldest', () => {
+    const e = effects();
+    const many = Array.from({ length: MAX_TRACERS + 5 }, (_, i) => ({ tick: i, events: [shot(true)] }));
+    e.add(many, MAX_TRACERS + 5, 1, 10_000);
+    expect(e.tracers.length).toBe(MAX_TRACERS);
+    expect(e.tracers[0]?.startMs).toBe(10_000 - (MAX_TRACERS - 1));
+  });
+});
+
+describe('tracerSegment', () => {
+  it('flies from the shooter to the target, a few meters long', () => {
+    const e = effects();
+    e.add([{ tick: 0, events: [shot(true)] }], 1, 50, 0);
+    const t = e.tracers[0];
+    if (!t) throw new Error('no tracer');
+    const half = tracerSegment(t, FLIGHT_MS.bullet / 2, 6);
+    expect(half?.head).toEqual({ x: 50, y: 0 });
+    expect(half?.tail).toEqual({ x: 44, y: 0 });
+    // Just fired: the tail doesn't reach back past the shooter.
+    expect(tracerSegment(t, 1, 6)?.tail.x).toBeGreaterThanOrEqual(0);
+    expect(tracerSegment(t, FLIGHT_MS.bullet, 6)).toBeUndefined();
+  });
+});

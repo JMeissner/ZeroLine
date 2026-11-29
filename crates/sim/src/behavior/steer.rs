@@ -72,9 +72,12 @@ pub fn steer(
     }
 
     let ahead = steering.lookahead;
+    let slowed = content.combat().suppression.speed;
     for (_, agent) in agents.iter_mut() {
         let plan = &plans[agent.squad];
         let want = wanted(agent.pos, plan, map, ahead, steering.wade_speed);
+        // Suppression slows a soldier down.
+        let want = want * (1.0 - slowed * agent.suppression);
         turn(agent, want, max_turn);
     }
 }

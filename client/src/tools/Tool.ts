@@ -24,5 +24,7 @@ export interface Tool {
   onPointerDown(at: Vec2, context: ToolContext): Command[];
   /** A key press (`KeyboardEvent.key`). */
   onKey(key: string): void;
+  /** A new picture of the battlefield (a selected squad may be gone, or out of sight). */
+  update(context: ToolContext): void;
   preview(): ToolPreview;
 }

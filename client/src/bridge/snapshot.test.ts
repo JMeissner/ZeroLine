@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SnapshotLayout } from './protocol';
-import { decodeSnapshot, Side, sideOf, squadSlotOf } from './snapshot';
+import { decodeSnapshot, fogVisible, Side, sideOf, squadSlotOf } from './snapshot';
 import { packSnapshot, TEST_LAYOUT } from './testSnapshots';
 
 describe('decodeSnapshot', () => {
@@ -27,8 +27,17 @@ describe('decodeSnapshot', () => {
     const buffer = packSnapshot(3, {
       agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Attacker, squadSlot: 1 }],
       squads: [
-        { ref: { index: 1, version: 1 }, side: Side.Attacker, unit: 5, status: 'noRoute', centroid: [10, 20], target: [30, 40] },
-        { ref: { index: 2, version: 3 }, side: Side.Defender, unit: 0, status: 'holding', centroid: [1, 2] },
+        {
+          ref: { index: 1, version: 1 },
+          side: Side.Attacker,
+          unit: 5,
+          status: 'noRoute',
+          centroid: [10, 20],
+          target: [30, 40],
+          alive: 7,
+          suppression: 0.4,
+        },
+        { ref: { index: 2, version: 3 }, side: Side.Defender, unit: 0, status: 'unknown', centroid: [1, 2] },
       ],
       destroyed: [false, true],
     });
@@ -36,10 +45,42 @@ describe('decodeSnapshot', () => {
     const s = decodeSnapshot(buffer, TEST_LAYOUT);
 
     expect(s.squads).toEqual([
-      { ref: { index: 1, version: 1 }, side: Side.Attacker, unit: 5, status: 'noRoute', centroid: { x: 10, y: 20 }, target: { x: 30, y: 40 } },
-      { ref: { index: 2, version: 3 }, side: Side.Defender, unit: 0, status: 'holding', centroid: { x: 1, y: 2 }, target: { x: 1, y: 2 } },
+      {
+        ref: { index: 1, version: 1 },
+        side: Side.Attacker,
+        unit: 5,
+        status: 'noRoute',
+        centroid: { x: 10, y: 20 },
+        target: { x: 30, y: 40 },
+        alive: 7,
+        suppression: 102 / 255,
+      },
+      {
+        ref: { index: 2, version: 3 },
+        side: Side.Defender,
+        unit: 0,
+        status: 'unknown',
+        centroid: { x: 1, y: 2 },
+        target: { x: 1, y: 2 },
+        alive: 1,
+        suppression: 0,
+      },
     ]);
     expect(s.destroyed).toEqual([false, true]);
+    expect(s.viewer).toBe('all');
+    expect(s.fog).toHaveLength(0);
+  });
+
+  it('reads the viewer and its fog after the destructibles', () => {
+    // A 5 × 7 sight grid; the viewer sees cell (4, 6), number 34: bit 2 of word 1.
+    const buffer = packSnapshot(0, { viewer: Side.Attacker, fog: [0b1, 1 << 2], destroyed: [false] });
+    const s = decodeSnapshot(buffer, TEST_LAYOUT);
+    expect(s.viewer).toBe(Side.Attacker);
+    expect(Array.from(s.fog)).toEqual([1, 4]);
+    expect(s.fog.buffer).toBe(buffer);
+    expect(fogVisible(s.fog, 5, 0, 0)).toBe(true);
+    expect(fogVisible(s.fog, 5, 4, 6)).toBe(true);
+    expect(fogVisible(s.fog, 5, 3, 6)).toBe(false);
   });
 
   it('shares the buffer instead of copying it', () => {
@@ -50,12 +91,12 @@ describe('decodeSnapshot', () => {
   });
 
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 3 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 2.*version 3/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 4 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 3.*version 4/);
   });
 
   it('rejects a truncated snapshot', () => {
     const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 40);
-    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 44/);
+    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 52/);
   });
 });
