@@ -7,8 +7,11 @@
 //   morale, routs and cascades).
 // - river-town: the mission in prep with its shipped defense (deploys, zones, structures,
 //   the budget), then the assault under the enemy commander (Steamroller: its own rng, its
-//   picture, staging zones, pushes; its commands cross no boundary but are applied like
-//   the player's), mines going off and sectors changing hands.
+//   picture, staging zones, pushes, its artillery; its commands cross no boundary but are
+//   applied like the player's), mines going off and sectors changing hands, command points
+//   accruing on both sides.
+// - river-town with the abilities log: the same defense, then the player's barrage (scatter
+//   draws), drone (a reveal in the fog) and air strike in the assault.
 // - river-breach: no command log; North crossing falls and waves arrive at its rally point
 //   (territory, momentum, forward spawns).
 // Also reports the WASM step time, which includes passing the tick's events (shots) to JS.
@@ -32,6 +35,12 @@ const RUNS = [
   {
     mission: 'content/missions/river-town.json',
     commands: 'content/missions/river-town.defense.json',
+    ticks: 6000,
+    budget: false,
+  },
+  {
+    mission: 'content/missions/river-town.json',
+    commands: 'content/missions/river-town.abilities.json',
     ticks: 6000,
     budget: false,
   },
@@ -84,6 +93,7 @@ function content() {
     orders: read(`${CONTENT}/orders.json`),
     territory: read(`${CONTENT}/territory.json`),
     doctrines: read(`${CONTENT}/doctrines.json`),
+    abilities: read(`${CONTENT}/abilities.json`),
   };
 }
 
@@ -97,7 +107,7 @@ function wasmRun(wasm, run) {
   for (let tick = 0; tick < run.ticks; tick++) {
     const commands = log.filter((entry) => entry.tick === tick).map((entry) => entry.command);
     const start = performance.now();
-    const output = sim.step(commands);
+    const output = sim.step(commands, { kind: 'all' });
     stepMs.push(performance.now() - start);
     let shots = 0;
     for (const event of output.events) {

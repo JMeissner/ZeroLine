@@ -1,28 +1,32 @@
 //! Content: units, weapons, movement classes, combat and behavior rules, structures, order
-//! limits, the territory rules and the doctrines, validated once at load, read-only afterwards.
+//! limits, the territory rules, the doctrines and the abilities, validated once at load,
+//! read-only afterwards.
 //!
 //! `ContentDef` is the raw JSON. `Content::load` checks all of it (collecting every
 //! problem) and turns string ids into index newtypes assigned in file order.
 
+mod abilities;
 mod catalog;
 pub mod defs;
 mod doctrines;
 mod load;
 mod territory;
 
+pub use abilities::{Ability, Action, Beat, TargetShape, compile};
 pub use catalog::{
-    Catalog, CatalogClass, CatalogMission, CatalogStructure, CatalogUnit, CatalogWeapon,
-    SightGridInfo,
+    Catalog, CatalogAbility, CatalogClass, CatalogCommandPoints, CatalogMission,
+    CatalogSideAbilities, CatalogStructure, CatalogUnit, CatalogWeapon, SightGridInfo,
 };
+pub use defs::{AbilityDef, AbilityLook, ImpactPlace, StepDef, TargetDef};
 pub use defs::{
     Accuracy, BehaviorDef, BlastDef, BreakDef, CascadeDef, CombatDef, ContactDef, ContentDef, Cost,
     CoverSearchDef, DemolitionDef, FallBackDef, GroundCosts, HillDef, Impassable, Look, MoraleDef,
     MovementClassDef, MovementDef, OrdersDef, PerGround, Prefers, RoutDef, SteeringDef,
     StructureDef, StructureEffectDef, StructureSize, SuppressionDef, UnitDef, WeaponDef, ZoneDef,
 };
-pub use defs::{AttackDef, CommitDef, DoctrineDef, StagingDef, WeightsDef};
+pub use defs::{AttackDef, BombardDef, CommitDef, DoctrineDef, StagingDef, WeightsDef};
 pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
-pub use doctrines::DoctrineTuning;
+pub use doctrines::{Bombard, DoctrineTuning};
 pub use load::{ContentProblem, ContentSubject};
 pub use territory::TerritoryRules;
 
@@ -43,6 +47,7 @@ pub struct Content {
     orders: OrdersDef,
     territory: TerritoryRules,
     doctrines: Vec<DoctrineTuning>,
+    abilities: Vec<Ability>,
 }
 
 /// A validated unit definition.

@@ -1,16 +1,21 @@
 //! Packing a snapshot for one `View`: agents and squads in store order (only what the
 //! viewer may see), destructibles in map order, the viewer's zones and the structures it
-//! may see in store order, every sector in map order, then the viewer's fog. Visual states are derived here, never
-//! stored.
+//! may see in store order, every sector in map order, the viewer's abilities in mission
+//! order, every strike and the viewer's effects in store order, then the viewer's fog.
+//! Visual states are derived here, never stored.
 
 use slotmap::SecondaryMap;
 
+use crate::abilities::{Abilities, Effects};
+
+mod abilities;
 use crate::ai::{Intel, Reserve};
 use crate::behavior::{SquadStatus, SquadSummary, Stance, Stances, objective};
 use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::ids::SquadId;
 use crate::core::math::{Scalar, Vec2};
+use crate::economy::Economy;
 use crate::forces::{Agent, Forces, PerSide, Side, Squad, SquadRef};
 use crate::map::{CellArea, DestructibleState, Map, StructureRef};
 use crate::mission::{Mission, Phase, Waves};
@@ -39,6 +44,9 @@ pub struct Sources<'a> {
     pub waves: Waves,
     /// The enemy commander's plan, as the defender knows it.
     pub intel: Intel,
+    pub economy: &'a Economy,
+    pub abilities: &'a Abilities,
+    pub effects: &'a Effects,
 }
 
 /// What the viewer sees of one squad.
@@ -117,12 +125,22 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     word(&mut bytes, intel);
     float(&mut bytes, at.x);
     float(&mut bytes, at.y);
+    let counts = abilities::Counts::of(src, view);
+    for v in [
+        abilities::command_word(src, view),
+        counts.abilities,
+        counts.strikes,
+        counts.effects,
+    ] {
+        word(&mut bytes, v);
+    }
     let agents = agents(src, view, &mut bytes);
     let squads = squads(src, view, &agents.seen, &mut bytes);
     buildings(src.map, view, &agents.held, &mut bytes);
     let zone_count = zone_records(src, view, &mut bytes);
     let structure_count = structure_records(src, view, &mut bytes);
     sectors(src, &mut bytes);
+    abilities::sections(src, view, &mut bytes);
     for &w in fog {
         word(&mut bytes, w);
     }

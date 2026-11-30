@@ -8,6 +8,7 @@ import { SelectTool } from './SelectTool';
 import { DemolishTool } from './DemolishTool';
 import { destructibleAt, nearestSquad } from './hitTest';
 import { MoveSquadTool } from './MoveSquadTool';
+import { TargetAbilityTool } from './TargetAbilityTool';
 import type { ToolContext } from './Tool';
 
 function squad(index: number, x: number, y: number): SquadView {
@@ -37,8 +38,24 @@ const CATALOG: Catalog = {
   structures: [
     { id: 'sandbags', name: 'Sandbag position', cost: 20, width: 4, height: 1, effect: 'ground', on: ['open'] },
   ],
+  abilities: [
+    { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8 },
+    { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6 },
+  ],
   sightGrid: { width: 1, height: 1, cellSize: 4 },
-  mission: { player: 'defender', budget: 1000, deploy: [0], units: [0], structures: [0], waves: 0, waveInterval: 60 },
+  mission: {
+    player: 'defender',
+    budget: 1000,
+    deploy: [0],
+    units: [0],
+    structures: [0],
+    waves: 0,
+    waveInterval: 60,
+    abilities: {
+      defender: { use: [0, 1], commandPoints: { start: 3, every: 15, max: 10 } },
+      attacker: { use: [], commandPoints: { start: 0, every: 0, max: 0 } },
+    },
+  },
 };
 
 /** A 100 × 100 cell map of 2 m; the player deploys west of x = 50 cells (100 m). */
@@ -56,6 +73,11 @@ const CONTEXT: ToolContext = {
   phase: 'prep',
   budget: 1000,
   deployable: (x) => x < 50,
+  command: { points: 10, max: 10, progress: 0 },
+  abilities: [
+    { def: 0, readyInTicks: 0 },
+    { def: 1, readyInTicks: 0 },
+  ],
 };
 
 describe('hitTest', () => {
@@ -197,7 +219,7 @@ describe('BuildTool', () => {
       { player: 0, order: { kind: 'build', structure: 0, at: { x: 4, y: 5 }, turned: false } },
     ]);
     tool.onKey('r', PREP);
-    expect(tool.preview().shape?.area).toEqual({ x: 5, y: 4, width: 1, height: 4 });
+    expect(tool.preview().shape).toMatchObject({ area: { x: 5, y: 4, width: 1, height: 4 } });
     expect(tool.onPointerDown({ x: 11, y: 11 }, PREP)).toEqual([
       { player: 0, order: { kind: 'build', structure: 0, at: { x: 5, y: 4 }, turned: true } },
     ]);
@@ -261,5 +283,50 @@ describe('SelectTool', () => {
     click(tool, 60, 120);
     tool.onKey('Escape');
     expect(tool.preview().selection).toBeUndefined();
+  });
+});
+
+describe('TargetAbilityTool', () => {
+  const ASSAULT: ToolContext = { ...CONTEXT, phase: 'assault' };
+
+  it("follows the pointer with an area ability's circle; a click casts it there", () => {
+    const tool = new TargetAbilityTool(0);
+    tool.onPointerMove({ x: 40, y: 50 }, ASSAULT);
+    expect(tool.preview().shape).toEqual({ kind: 'circle', center: { x: 40, y: 50 }, radius: 25, hint: 'ok' });
+    expect(tool.onPointerDown({ x: 40, y: 50 }, ASSAULT)).toEqual([
+      { player: 0, order: { kind: 'useAbility', ability: 0, target: { kind: 'point', at: { x: 40, y: 50 } } } },
+    ]);
+  });
+
+  it("drags a line ability's corridor, its length the ability's, and casts on release", () => {
+    const tool = new TargetAbilityTool(1);
+    expect(tool.onPointerDown({ x: 20, y: 20 }, ASSAULT)).toEqual([]);
+    tool.onPointerMove({ x: 23, y: 24 }, ASSAULT);
+    expect(tool.preview().shape).toEqual({ kind: 'corridor', from: { x: 20, y: 20 }, to: { x: 80, y: 100 }, width: 10, hint: 'ok' });
+    expect(tool.onPointerUp({ x: 23, y: 24 }, ASSAULT)).toEqual([
+      {
+        player: 0,
+        order: { kind: 'useAbility', ability: 1, target: { kind: 'line', from: { x: 20, y: 20 }, toward: { x: 23, y: 24 } } },
+      },
+    ]);
+    expect(tool.preview().shape).toBeUndefined();
+  });
+
+  it('casts nothing for a line without a heading', () => {
+    const tool = new TargetAbilityTool(1);
+    tool.onPointerDown({ x: 20, y: 20 }, ASSAULT);
+    expect(tool.onPointerUp({ x: 20.2, y: 20 }, ASSAULT)).toEqual([]);
+  });
+
+  it('hints blocked when the points are short, while it cools down, and off the map', () => {
+    const tool = new TargetAbilityTool(0);
+    tool.onPointerMove({ x: 40, y: 50 }, { ...ASSAULT, command: { points: 2, max: 10, progress: 0 } });
+    expect(tool.preview().shape?.hint).toBe('blocked');
+    tool.onPointerMove({ x: 40, y: 50 }, { ...ASSAULT, abilities: [{ def: 0, readyInTicks: 20 }] });
+    expect(tool.preview().shape?.hint).toBe('blocked');
+    tool.onPointerMove({ x: 201, y: 50 }, ASSAULT);
+    expect(tool.preview().shape?.hint).toBe('blocked');
+    tool.onPointerMove({ x: 199, y: 50 }, ASSAULT);
+    expect(tool.preview().shape?.hint).toBe('ok');
   });
 });

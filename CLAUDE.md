@@ -88,7 +88,7 @@ cargo run -p harness --release -- battle --content content --map content/maps/ri
   --seeds 1..20 --seconds 600
 ```
 
-`--respond <file>` plays a defense that reads the enemy commander's reports (on each `Massing`, its reserve squads go to the named sector's zone); `--explain` prints the candidates' scores whenever the commander picks a new target. Each line ends with the reports as a timeline (`M Old town 0s · A 120s · R 190s …`):
+`--respond <file>` plays a defense that reads the enemy commander's reports (on each `Massing`, its reserve squads go to the named sector's zone); `--explain` prints the candidates' scores whenever the commander picks a new target; a respond file with `"barrage": "<ability id>"` also casts it at each `Massing`'s staging point; `--without-abilities <side>` drops a side's abilities from the mission. Each line ends with the command points spent and strikes per side (`CP D 12/4 · A 15/5`) and the reports as a timeline (`M Old town 0s · A 120s · R 190s …`):
 
 ```
 cargo run -p harness --release -- battle --content content --map content/maps/river-town.json \

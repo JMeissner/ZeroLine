@@ -15,6 +15,10 @@ slotmap::new_key_type! {
     pub struct ZoneId;
     /// A placed structure (`map::Structures`).
     pub struct StructureId;
+    /// An ability in flight (`abilities::Abilities`).
+    pub struct StrikeId;
+    /// A temporary condition on the battlefield (`abilities::Effects`).
+    pub struct EffectId;
 }
 
 /// A slotmap key split into two `u32`s (index, version), so it crosses to JS without a
@@ -69,6 +73,21 @@ pub struct UnitDefId(pub u16);
 #[serde(transparent)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct StructureDefId(pub u16);
+
+/// An ability: an index into `Content`'s abilities, in `abilities.json` order. Commands
+/// name abilities by it, as the catalog lists them.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct AbilityDefId(pub u16);
+
+impl AbilityDefId {
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
 
 /// A weapon: an index into `Content`'s weapons, in `weapons.json` order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]

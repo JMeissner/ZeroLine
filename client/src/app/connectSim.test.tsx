@@ -8,7 +8,7 @@ import { testMap } from '../bridge/testMaps';
 import { type TestSquad, type TestWorld, testSnapshot } from '../bridge/testSnapshots';
 import type { Marks } from '../render/Layer';
 import { DEFAULT_VIEW, type TickEvents } from '../bridge/protocol';
-import { NO_BATTLE, NO_SQUADS, useViewModel } from '../state/store';
+import { NO_BATTLE, NO_COMMAND_POINTS, NO_SQUADS, useViewModel } from '../state/store';
 import { App } from '../ui/App';
 import { type Battlefield, connectSim, eventText } from './connectSim';
 import { ToolHost } from './ToolHost';
@@ -30,8 +30,24 @@ const CATALOG: Catalog = {
     { id: 'vehicle', name: 'Vehicle' },
   ],
   structures: [{ id: 'sandbags', name: 'Sandbag position', cost: 20, width: 4, height: 1, effect: 'ground', on: ['open'] }],
+  abilities: [
+    { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8 },
+    { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6 },
+  ],
   sightGrid: { width: 4, height: 1, cellSize: 4 },
-  mission: { player: 'defender', budget: 2000, deploy: [0], units: [1, 0], structures: [0], waves: 4, waveInterval: 90 },
+  mission: {
+    player: 'defender',
+    budget: 2000,
+    deploy: [0],
+    units: [1, 0],
+    structures: [0],
+    waves: 4,
+    waveInterval: 90,
+    abilities: {
+      defender: { use: [0, 1], commandPoints: { start: 3, every: 15, max: 10 } },
+      attacker: { use: [0], commandPoints: { start: 0, every: 20, max: 6 } },
+    },
+  },
 };
 const ARMOR: TestSquad = { ref: { index: 1, version: 1 }, side: Side.Attacker, unit: 0, status: 'moving', centroid: [12, 3], target: [2, 3] };
 
@@ -78,6 +94,8 @@ describe('the client wiring', () => {
       news: undefined,
       intel: QUIET,
       radio: [],
+      command: NO_COMMAND_POINTS,
+      abilities: [],
     });
     sim = new FakeSimClient();
     battlefield = new FakeBattlefield();
@@ -192,7 +210,7 @@ describe('the client wiring', () => {
       [
         { kind: 'shot', from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, weapon: 0, side: 'defender', hit: true },
         { kind: 'killed', at: { x: 1, y: 1 }, unit: 0, side: 'attacker' },
-        { kind: 'squadDestroyed', squad: ARMOR.ref },
+        { kind: 'squadDestroyed', squad: ARMOR.ref, side: 'attacker' },
       ],
       [],
     );
@@ -411,6 +429,76 @@ describe('the client wiring', () => {
     expect(screen.getAllByRole('listitem')[2]).toHaveClass('older');
     // Not in the event log.
     expect(screen.getByTestId('events')).not.toHaveTextContent('Enemy');
+  });
+
+  it("puts the enemy's strikes on the radio line, not the player's own", () => {
+    ready();
+    snapshot(40, [
+      { kind: 'strikeCalled', side: 'attacker', ability: 0, at: { x: 3, y: 2 } },
+      { kind: 'strikeCalled', side: 'defender', ability: 1, at: { x: 3, y: 2 } },
+    ]);
+    const radio = screen.getAllByRole('listitem').map((li) => li.textContent);
+    expect(radio).toEqual(['00:01 Enemy artillery on Sector A']);
+  });
+
+  const assault = (tick: number, world: TestWorld = {}) =>
+    snapshot(tick, [], [], {
+      command: { points: 4, max: 10, progress: 0.5 },
+      abilities: [
+        { def: 0, readyInTicks: 0 },
+        { def: 1, readyInTicks: 245 },
+      ],
+      ...world,
+    });
+
+  it('shows the command points and the abilities in the assault: cost, cooldown, dimmed when too dear', () => {
+    ready();
+    snapshot(1, [], [], { phase: 'prep' });
+    expect(screen.queryByTestId('ability-bar')).toBeNull();
+    assault(2);
+    const bar = screen.getByTestId('ability-bar');
+    expect(bar).toHaveAttribute('data-points', '4');
+    expect(bar).toHaveTextContent('CP 4/10');
+    const barrage = screen.getByRole('button', { name: /Artillery barrage/ });
+    const air = screen.getByRole('button', { name: /Air strike/ });
+    expect(barrage).toHaveTextContent('1Artillery barrage3');
+    expect(barrage).not.toHaveClass('unaffordable');
+    expect(air).toHaveClass('unaffordable');
+    expect(air).toHaveClass('cooling');
+    expect(air).toHaveTextContent('0:13');
+  });
+
+  it('aims an ability: the hotkey picks it, a click casts it, and the tool goes back to selecting', () => {
+    ready();
+    assault(2);
+    act(() => tools.key('1'));
+    expect(screen.getByRole('button', { name: /Artillery barrage/ })).toHaveAttribute('aria-pressed', 'true');
+    act(() => tools.pointerMove({ x: 9, y: 2 }));
+    expect(battlefield.marks?.shape).toEqual({ kind: 'circle', center: { x: 9, y: 2 }, radius: 25, blocked: false });
+    act(() => tools.pointerDown({ x: 9, y: 2 }));
+    expect(sim.sent).toEqual([
+      { player: 0, order: { kind: 'useAbility', ability: 0, target: { kind: 'point', at: { x: 9, y: 2 } } } },
+    ]);
+    expect(useViewModel.getState().tool).toEqual({ kind: 'select' });
+    // Escape and a right click put it away without a cast.
+    act(() => tools.key('1'));
+    act(() => tools.key('Escape'));
+    expect(useViewModel.getState().tool).toEqual({ kind: 'select' });
+    act(() => tools.key('1'));
+    act(() => tools.rightClick());
+    expect(useViewModel.getState().tool).toEqual({ kind: 'select' });
+    // The bar's button picks it too; there's no ability 3.
+    fireEvent.click(screen.getByRole('button', { name: /Air strike/ }));
+    expect(useViewModel.getState().tool).toEqual({ kind: 'ability', ability: 1 });
+    act(() => tools.key('3'));
+    expect(useViewModel.getState().tool).toEqual({ kind: 'ability', ability: 1 });
+  });
+
+  it('ignores the ability hotkeys in prep', () => {
+    ready();
+    snapshot(1, [], [], { phase: 'prep' });
+    act(() => tools.key('1'));
+    expect(useViewModel.getState().tool).toEqual({ kind: 'select' });
   });
 
   it("logs a command of the commander's the sim rejected to the console, in dev", () => {

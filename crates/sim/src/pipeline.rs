@@ -5,7 +5,8 @@ use crate::orders::Command;
 use crate::output::TickOutput;
 use crate::world::World;
 use crate::{
-    ai, behavior, combat, forces, map, mission, morale, movement, orders, output, territory, vision,
+    abilities, ai, behavior, combat, economy, forces, map, mission, morale, movement, orders,
+    output, territory, vision,
 };
 
 #[allow(clippy::too_many_lines)] // one call per system, in order: the table of contents
@@ -22,6 +23,8 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             map: &w.map,
             mission: &w.mission,
             content: &w.content,
+            economy: &w.economy,
+            abilities: &w.abilities,
             phase: w.phase,
             waves: w.waves,
             clock: w.clock,
@@ -35,6 +38,9 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         map: &w.map,
         mission: &w.mission,
         phase: w.phase,
+        abilities: &w.abilities,
+        momentum: w.territory.momentum(),
+        clock: w.clock,
     };
     let mut writes = orders::Writes {
         squads: &mut w.forces.squads,
@@ -49,6 +55,20 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &mut w.phase,
         &w.events.start_assault,
         w.clock,
+        &mut w.events.out,
+    );
+    economy::accrue(&mut w.economy, &w.mission, w.phase);
+    // A strike cast this tick does its beats due at 0 now. Impacts are blasts for
+    // `combat::explode`; reveals are effects for `vision`.
+    abilities::run(
+        &mut w.abilities,
+        &mut w.effects,
+        &w.content,
+        w.territory.momentum(),
+        w.clock,
+        &w.events.cast,
+        &mut w.rng,
+        &mut w.events.explosions,
         &mut w.events.out,
     );
     // Last tick's territory: the momentum, and the forward sectors waves may arrive at.
@@ -106,6 +126,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.rosters,
         &w.behavior.stances,
         &w.content,
+        &w.effects,
         &w.events.map_changed,
         w.clock,
     );
@@ -221,5 +242,5 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     w.spatial.rebuild(w.forces.bodies(&w.content));
     w.rosters.rebuild(&w.forces.agents);
     w.clock = w.clock.next();
-    output::collect(&mut w.events)
+    output::collect(&mut w.events, &w.vision, &w.map, &w.mission)
 }

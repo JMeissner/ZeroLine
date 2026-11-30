@@ -15,6 +15,9 @@
 //! otherwise it waits in the staging zone. Reports are always true: every `Massing` is
 //! followed by `Attacking` on the same sector, no sooner than `staging.min`, or by a new
 //! `Massing` when the target is cut.
+//!
+//! While a push gathers or goes in, it **bombards** what it sees in the target (`bombard`,
+//! plan M9, Decision 10): the pre-bombardment, and fire on the defenders the push meets.
 
 use crate::ai::picture::Picture;
 use crate::ai::scoring::{self, Scores};
@@ -305,6 +308,11 @@ impl Doctrine for Steamroller {
         self.picture.update(view);
         self.push = self.next_push(view, rng, out);
         zones::standing_orders(self.push, self.tuning.staging_size, view, out);
+        if let (Some(target), Some(tuning)) = (self.target(), self.tuning.bombard)
+            && let Some(cast) = bombard::bombard(view, tuning, target)
+        {
+            out.commands.push(cast);
+        }
     }
 
     fn intel(&self) -> Intel {
@@ -338,6 +346,7 @@ fn assault(squad: SquadRef, to: Vec2) -> Command {
     Command::new(Order::Assault { squad, to })
 }
 
+mod bombard;
 mod zones;
 
 #[cfg(test)]

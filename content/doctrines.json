@@ -9,5 +9,6 @@
     "attack": { "max": 240 },
     "memory": 60,
     "tie": 0.1,
-    "weights": { "weakness": 0.3, "depth": 0.3, "reach": 0.3, "persistence": 0.6 } }
+    "weights": { "weakness": 0.3, "depth": 0.3, "reach": 0.3, "persistence": 0.6 },
+    "bombard": { "ability": "artillery_barrage", "min": 4, "clear": 1.5 } }
 ]

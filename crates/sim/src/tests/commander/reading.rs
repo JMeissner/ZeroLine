@@ -2,6 +2,8 @@
 //! budget, two defenses, per seed: (a) *spread*, the whole line split between the bridges;
 //! (b) *reads*, a thinner line at each bridge and a reserve behind them that the test sends
 //! to a zone in the sector each `Massing` names (the player's commands, nothing more).
+//! M9's test 9 adds (c) *shells*: (b), and the player's barrage on each `Massing`'s staging
+//! point whenever it's ready and affordable while the push gathers.
 
 use super::*;
 use crate::core::math::Scalar;
@@ -9,9 +11,18 @@ use crate::forces::SquadRef;
 use crate::orders::Place;
 use crate::zones::{Zone, ZoneRef};
 
+/// The three defenses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Defense {
+    Spread,
+    Reads,
+    /// Reads, and shells each gathering.
+    Shells,
+}
+
 /// The scenario's knobs; `reading_report` reads them from the environment, for tuning.
 #[derive(Clone, Debug)]
-struct Knobs {
+pub(crate) struct Knobs {
     /// Per wave: rifle squads and assault squads.
     rifles: u32,
     assault: u32,
@@ -41,7 +52,7 @@ impl Default for Knobs {
 impl Knobs {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     #[allow(clippy::cast_precision_loss)]
-    fn from_env() -> Knobs {
+    pub(crate) fn from_env() -> Knobs {
         let d = Knobs::default();
         let num = |name: &str, default: usize| {
             std::env::var(name)
@@ -85,25 +96,37 @@ impl Knobs {
         out
     }
 
-    fn world(&self, seed: u64, reads: bool) -> World {
+    fn world(&self, seed: u64, defense: Defense) -> World {
         let mut wave = vec![("rifle_squad", self.rifles)];
         if self.assault > 0 {
             wave.push(("assault_squad", self.assault));
         }
-        world(seed, &wave, self.waves, &self.defenders(reads))
+        let reads = defense != Defense::Spread;
+        let t = builder(seed, &wave, self.waves, &self.defenders(reads));
+        if reads {
+            // River town's defender: 3 points, one every 15 s, up to 10.
+            t.abilities(Side::Defender, &["artillery_barrage"], (3, 15.0, 10))
+        } else {
+            t
+        }
+        .build()
     }
 }
 
 /// How one battle went.
-struct Outcome {
+pub(crate) struct Outcome {
     /// The first west sector to fall, and when (s).
-    fell: Option<(SectorId, u32)>,
-    run: Run,
+    pub(crate) fell: Option<(SectorId, u32)>,
+    pub(crate) run: Run,
+    /// The ticks the player's barrages were cast at.
+    pub(crate) shelled: Vec<u32>,
 }
 
-/// Plays the battle; with `reads`, the reserve moves to the sector each `Massing` names.
-fn battle(seed: u64, reads: bool, k: &Knobs) -> Outcome {
-    let mut w = k.world(seed, reads);
+/// Plays the battle; unless `Spread`, the reserve moves to the sector each `Massing` names;
+/// with `Shells`, the barrage goes to the staging point while the push gathers.
+pub(crate) fn battle(seed: u64, defense: Defense, k: &Knobs) -> Outcome {
+    let reads = defense != Defense::Spread;
+    let mut w = k.world(seed, defense);
     let reserve: Vec<SquadRef> = w
         .forces
         .squads
@@ -126,7 +149,9 @@ fn battle(seed: u64, reads: bool, k: &Knobs) -> Outcome {
     let south = zone(&mut w, rect(84, 160, 3, 30));
     let mut run = Run::default();
     let mut fell = None;
+    let mut shelled = Vec::new();
     let mut commands = Vec::new();
+    let barrage = w.content.ability_id("artillery_barrage").expect("shipped");
     let detail = std::env::var("DETAIL").is_ok_and(|v| v == seed.to_string());
     for _ in 0..k.seconds * TICKS_PER_SECOND {
         if detail && w.clock.0.is_multiple_of(10 * TICKS_PER_SECOND) {
@@ -151,7 +176,24 @@ fn battle(seed: u64, reads: bool, k: &Knobs) -> Outcome {
                 w.commander.intel(),
             );
         }
+        if defense == Defense::Shells
+            && let crate::ai::Intel::Massing { at, .. } = w.commander.intel()
+            && w.abilities.ready_in(Side::Defender, barrage, w.clock).0 == 0
+            && w.economy.points(Side::Defender) >= w.content.ability(barrage).cost
+        {
+            shelled.push(w.clock.0);
+            commands.push(Command::new(Order::UseAbility {
+                ability: barrage,
+                target: crate::orders::Target::Point { at },
+            }));
+        }
         let events = tick(&mut w, &mut run, &commands);
+        assert!(
+            !events
+                .iter()
+                .any(|e| matches!(e, PresentationEvent::CommandRejected { .. })),
+            "{events:?}"
+        );
         commands.clear();
         for e in &events {
             if let PresentationEvent::Intel {
@@ -181,7 +223,7 @@ fn battle(seed: u64, reads: bool, k: &Knobs) -> Outcome {
             }
         }
     }
-    Outcome { fell, run }
+    Outcome { fell, run, shelled }
 }
 
 /// Prints both defenses per seed, for tuning (`DETAIL=<seed>` traces that seed's soldiers
@@ -194,7 +236,10 @@ fn reading_report() {
     println!("{k:?}");
     let (mut held_a, mut held_b) = (0, 0);
     for seed in 1..=SEEDS {
-        let (a, b) = (battle(seed, false, &k), battle(seed, true, &k));
+        let (a, b) = (
+            battle(seed, Defense::Spread, &k),
+            battle(seed, Defense::Reads, &k),
+        );
         let show = |o: &Outcome| {
             let pushes: Vec<String> = o
                 .run
@@ -216,7 +261,10 @@ fn a_defense_that_reads_the_doctrine_holds_more_often() {
     let k = Knobs::default();
     let (mut spread, mut reads) = (0, 0);
     for seed in 1..=SEEDS {
-        let (a, b) = (battle(seed, false, &k), battle(seed, true, &k));
+        let (a, b) = (
+            battle(seed, Defense::Spread, &k),
+            battle(seed, Defense::Reads, &k),
+        );
         assert!(a.run.rejected.is_empty() && b.run.rejected.is_empty());
         spread += usize::from(a.fell.is_none());
         reads += usize::from(b.fell.is_none());

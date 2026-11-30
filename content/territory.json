@@ -2,5 +2,5 @@
   "capture": { "seconds": 20, "soldiers": 4, "outnumber": 3, "decay": 0.05 },
   "establish": 60,
   "supply": { "supplied": 1.5, "cut": 0.5 },
-  "momentum": { "taken": 0.25, "retaken": 0.25, "decay": 0.002, "waveSpeedup": 1.0 }
+  "momentum": { "taken": 0.25, "retaken": 0.25, "decay": 0.002, "waveSpeedup": 1.0, "abilitySpeedup": 1.0 }
 }

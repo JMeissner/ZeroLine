@@ -14,7 +14,7 @@ pub use waves::{Waves, reinforce};
 use crate::core::clock::{Duration, Tick};
 use crate::core::events::{EventQueue, StartAssault};
 use crate::core::grid::{Cell, CellRect, Grid};
-use crate::core::ids::{DoctrineId, SectorId, StructureDefId, UnitDefId};
+use crate::core::ids::{AbilityDefId, DoctrineId, SectorId, StructureDefId, UnitDefId};
 use crate::core::math::Vec2;
 use crate::forces::{PerSide, Side, SquadOrder};
 use crate::output::PresentationEvent;
@@ -104,6 +104,25 @@ pub struct Mission {
     pub interval: Duration,
     /// Who commands the attacker.
     pub commander: CommanderKind,
+    /// What each side may call in during the assault, and its command point income.
+    pub abilities: PerSide<SideAbilities>,
+}
+
+/// One side's abilities, in the mission's order, and its income. A side without abilities
+/// has none and earns nothing (`max` 0).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SideAbilities {
+    pub uses: Vec<AbilityDefId>,
+    pub points: CommandPointRules,
+}
+
+/// A side has `start` points from the beginning and earns one more every `every` of the
+/// assault, up to `max`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CommandPointRules {
+    pub start: u32,
+    pub every: Duration,
+    pub max: u32,
 }
 
 /// Who commands the attacker: nobody (each wave group carries its own order), or the
@@ -131,6 +150,11 @@ impl Mission {
 
     pub fn sells_structure(&self, structure: StructureDefId) -> bool {
         self.structures.contains(&structure)
+    }
+
+    /// Whether `side` may use `ability`.
+    pub fn grants(&self, side: Side, ability: AbilityDefId) -> bool {
+        self.abilities.of(side).uses.contains(&ability)
     }
 }
 

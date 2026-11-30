@@ -1,0 +1,143 @@
+//! Checks of the abilities (`abilities.json`), and their compilation to timelines.
+
+use crate::content::abilities::{Ability, compile};
+use crate::content::defs::{AbilityDef, ImpactPlace, StepDef, TargetDef};
+use crate::content::load::{ContentProblem, ContentSubject, Report, is_snake_case};
+use crate::core::clock::Duration;
+use crate::core::math::Scalar;
+
+const COST: (u32, u32) = (0, 99);
+const COOLDOWN: (Scalar, Scalar) = (0.0, 600.0);
+const AREA_RADIUS: (Scalar, Scalar) = (1.0, 200.0);
+const LINE_LENGTH: (Scalar, Scalar) = (10.0, 400.0);
+const LINE_WIDTH: (Scalar, Scalar) = (1.0, 50.0);
+const DELAY: (Scalar, Scalar) = (0.0, 60.0);
+const COUNT: (u32, u32) = (1, 50);
+const INTERVAL: (Scalar, Scalar) = (0.05, 10.0);
+const IMPACT_RADIUS: (Scalar, Scalar) = (0.5, 50.0);
+const DAMAGE: (Scalar, Scalar) = (0.0, 1000.0);
+const UNIT: (Scalar, Scalar) = (0.0, 1.0);
+const REVEAL_RADIUS: (Scalar, Scalar) = (1.0, 200.0);
+const REVEAL_SECONDS: (Scalar, Scalar) = (1.0, 120.0);
+/// The longest a timeline may last, s.
+const LONGEST: Scalar = 120.0;
+
+pub(super) fn abilities(defs: &[AbilityDef], problems: &mut Vec<ContentProblem>) -> Vec<Ability> {
+    if defs.len() > usize::from(u16::MAX) {
+        problems.push(ContentProblem {
+            subject: ContentSubject::Content,
+            problem: "too many abilities".into(),
+        });
+    }
+    for (i, a) in defs.iter().enumerate() {
+        let mut at = Report {
+            problems: &mut *problems,
+            subject: ContentSubject::Abilities(i),
+        };
+        if a.id.is_empty() {
+            at.push("id is empty".into());
+        } else if !is_snake_case(&a.id) {
+            at.push(format!(
+                "id \"{}\" must be snake_case (a-z, 0-9 and _)",
+                a.id
+            ));
+        } else if defs[..i].iter().any(|o| o.id == a.id) {
+            at.push(format!("id \"{}\" is used twice", a.id));
+        }
+        let mut r = Report {
+            problems: &mut *problems,
+            subject: ContentSubject::Ability(a.id.clone()),
+        };
+        check(a, &mut r);
+    }
+    defs.iter()
+        .map(|a| Ability {
+            id: a.id.clone(),
+            name: a.name.clone(),
+            cost: a.cost,
+            cooldown: Duration::from_seconds(a.cooldown),
+            target: a.target,
+            look: a.look,
+            timeline: compile(&a.steps),
+        })
+        .collect()
+}
+
+fn check(a: &AbilityDef, r: &mut Report<'_>) {
+    r.name(&a.name);
+    r.between_u32("cost", a.cost, COST);
+    r.between("cooldown", a.cooldown, COOLDOWN);
+    let line = match a.target {
+        TargetDef::Area { radius } => {
+            r.between("radius", radius, AREA_RADIUS);
+            false
+        }
+        TargetDef::Line { length, width } => {
+            r.between("length", length, LINE_LENGTH);
+            r.between("width", width, LINE_WIDTH);
+            true
+        }
+    };
+    let before = r.problems.len();
+    let mut does = false;
+    for (i, step) in a.steps.iter().enumerate() {
+        let path = format!("steps[{i}]");
+        if let StepDef::Repeat {
+            count,
+            interval,
+            step: inner,
+        } = step
+        {
+            r.between_u32(&format!("{path}: count"), *count, COUNT);
+            r.between(&format!("{path}: interval"), *interval, INTERVAL);
+            if matches!(**inner, StepDef::Repeat { .. }) {
+                r.push(format!("{path}: a repeat can't hold a repeat"));
+            } else {
+                does |= primitive(inner, &format!("{path}.step"), line, r);
+            }
+        } else {
+            does |= primitive(step, &path, line, r);
+        }
+    }
+    if !does {
+        r.push("steps do nothing".into());
+    }
+    if r.problems.len() == before {
+        let lasts = compile(&a.steps).last().map_or(0.0, |b| b.at.seconds());
+        if lasts > LONGEST + 1e-3 {
+            r.push(format!("its steps last {lasts} s, more than {LONGEST}"));
+        }
+    }
+}
+
+/// Checks a step that isn't a repeat. Returns whether it does something (an impact or a
+/// reveal).
+fn primitive(step: &StepDef, path: &str, line: bool, r: &mut Report<'_>) -> bool {
+    let field = |name: &str| format!("{path}: {name}");
+    match *step {
+        StepDef::Delay { seconds } => {
+            r.between(&field("seconds"), seconds, DELAY);
+            false
+        }
+        StepDef::Impact {
+            place,
+            radius,
+            damage,
+            suppression,
+        } => {
+            r.between(&field("radius"), radius, IMPACT_RADIUS);
+            r.between(&field("damage"), damage, DAMAGE);
+            r.between(&field("suppression"), suppression, UNIT);
+            if place == ImpactPlace::Along && !line {
+                r.push(format!("{path}: \"along\" needs a line target"));
+            }
+            true
+        }
+        StepDef::Reveal { radius, seconds } => {
+            r.between(&field("radius"), radius, REVEAL_RADIUS);
+            r.between(&field("seconds"), seconds, REVEAL_SECONDS);
+            true
+        }
+        StepDef::Repeat { .. } => unreachable!("handled by the caller"),
+    }
+}

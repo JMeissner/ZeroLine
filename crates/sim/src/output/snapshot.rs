@@ -1,19 +1,22 @@
-//! The packed snapshot (v7). The layout is defined **only here**; the client reads it from
+//! The packed snapshot (v8). The layout is defined **only here**; the client reads it from
 //! `SnapshotLayout::CURRENT` (sent over by the worker), never from its own copy.
 //!
 //! Little-endian, every field 4-byte aligned, so the client can read it through typed-array
 //! views without copying. Sections follow each other: header, agents, squads,
-//! destructibles, zones, structures, sectors, fog.
+//! destructibles, zones, structures, sectors, abilities, strikes, effects, fog.
 //!
 //! | Section       | Record                                                             | Bytes |
 //! |---------------|--------------------------------------------------------------------|-------|
-//! | header        | version, tick, agent count, squad count, destructible count, viewer (0 defender, 1 attacker, 255 all), fog words, phase (0 prep, 1 assault), the viewer's budget (0 for `All` and a side without one), zone count, structure count, sector count, momentum × 255, waves arrived, waves in total, ticks to the next wave at the current momentum (`u32::MAX` when none is coming, or in prep) (u32); the intel (u32): kind bits 0–7 (0 quiet, 1 massing, 2 attacking), sector bits 8–23, armor bit 24, reserve committed bit 25; the intel's staging point x, y (f32) | 76 |
+//! | header        | version, tick, agent count, squad count, destructible count, viewer (0 defender, 1 attacker, 255 all), fog words, phase (0 prep, 1 assault), the viewer's budget (0 for `All` and a side without one), zone count, structure count, sector count, momentum × 255, waves arrived, waves in total, ticks to the next wave at the current momentum (`u32::MAX` when none is coming, or in prep) (u32); the intel (u32): kind bits 0–7 (0 quiet, 1 massing, 2 attacking), sector bits 8–23, armor bit 24, reserve committed bit 25; the intel's staging point x, y (f32); the viewer's command points (u32): points bits 0–7, max 8–15, progress toward the next × 255 16–23 (0 for `All`); ability count, strike count, effect count (u32) | 92 |
 //! | agent         | `prev_x`, `prev_y`, x, y (f32); style (u32): side bits 0–7, visual state 8–11 (0 steady, 1 suppressed, 2 pinned, 3 routing), seated bit 12, squad slot index 16–31 | 20 |
 //! | squad         | ref index, ref version (u32); info (u32): unit bits 0–15, side 16–23, status 24–31; strength (u32): alive bits 0–15, mean suppression × 255 bits 16–23, morale × 255 bits 24–31 (own squads; 0 for enemies); centroid x, y, target x, y (f32) | 32 |
 //! | destructible  | state (u32): destroyed bit 0, holder's side bits 8–15 (255 none), seated soldiers bits 16–31 | 4 |
 //! | zone          | ref index, ref version (u32); origin (u32): x bits 0–15, y 16–31; size (u32): width bits 0–15, height 16–31 (cells); squads holding it (u32) | 20 |
 //! | structure     | ref index, ref version (u32); info (u32): def bits 0–15, side 16–23; origin, size (as a zone's); mines left (u32) | 24 |
 //! | sector        | state (u32), in map order: holder bits 0–7, capture × 255 bits 8–15, contested bit 16, supplied bit 17, forward bit 18 | 4 |
+//! | ability       | the viewer's own, in mission order: def (u32); ticks until ready (u32, 0 when ready) | 8 |
+//! | strike        | every strike, in every view: info (u32): side bits 0–7, def 8–23; from x, y, to x, y (f32; a point has `to = from`, a line's end is computed); ticks to the first impact (u32, 0 once landing); ticks to the end (u32) | 28 |
+//! | effect        | the viewer's own: info (u32): kind bits 0–7 (1 reveal), side 8–15; x, y, radius (f32); ticks to the end (u32) | 20 |
 //! | fog           | one bit per sight cell, row by row (bit `i % 32` of word `i / 32`): the viewer sees it | 4 per word |
 //!
 //! The snapshot is **fog-filtered** for its `View`: it holds the viewer's own agents and the
@@ -35,12 +38,20 @@
 //! momentum and the wave clock. It says which sector the enemy is in, not where. So is the
 //! intel (plan M8, Decision 12): the enemy commander's plan as its radio reports tell it,
 //! the same in every view.
+//!
+//! Strikes are public (plan M9, Decision 9): every strike in flight is in every view from its
+//! cast to its last beat, so the enemy's barrage is telegraphed even into the fog. Effects
+//! (reveals) and abilities are the viewer's own; `View::All` has every effect and no
+//! abilities.
 
 mod pack;
 mod read;
 
 pub use pack::pack;
-pub use read::{AgentRecord, DestructibleRecord, SquadRecord, StructureRecord, ZoneRecord};
+pub use read::{
+    AbilityRecord, AgentRecord, CommandRecord, DestructibleRecord, EffectRecord, SquadRecord,
+    StrikeRecord, StructureRecord, ZoneRecord,
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -118,6 +129,9 @@ pub struct SnapshotLayout {
     pub zone: ZoneLayout,
     pub structure: StructureLayout,
     pub sector: SectorLayout,
+    pub ability: AbilityLayout,
+    pub strike: StrikeLayout,
+    pub effect: EffectLayout,
     pub fog: FogLayout,
 }
 
@@ -145,6 +159,10 @@ pub struct HeaderLayout {
     pub intel: u32,
     pub intel_x: u32,
     pub intel_y: u32,
+    pub command: u32,
+    pub ability_count: u32,
+    pub strike_count: u32,
+    pub effect_count: u32,
 }
 
 /// Offsets within one agent record.
@@ -221,6 +239,44 @@ pub struct SectorLayout {
     pub state: u32,
 }
 
+/// Offsets within one ability record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct AbilityLayout {
+    pub stride: u32,
+    pub def: u32,
+    pub ready: u32,
+}
+
+/// Offsets within one strike record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct StrikeLayout {
+    pub stride: u32,
+    pub info: u32,
+    pub from_x: u32,
+    pub from_y: u32,
+    pub to_x: u32,
+    pub to_y: u32,
+    pub first: u32,
+    pub end: u32,
+}
+
+/// Offsets within one effect record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct EffectLayout {
+    pub stride: u32,
+    pub info: u32,
+    pub x: u32,
+    pub y: u32,
+    pub radius: u32,
+    pub end: u32,
+}
+
 /// The fog section: `fogWords` words of `stride` bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -231,9 +287,9 @@ pub struct FogLayout {
 
 impl SnapshotLayout {
     pub const CURRENT: SnapshotLayout = SnapshotLayout {
-        version: 7,
+        version: 8,
         header: HeaderLayout {
-            bytes: 76,
+            bytes: 92,
             version: 0,
             tick: 4,
             agent_count: 8,
@@ -253,6 +309,10 @@ impl SnapshotLayout {
             intel: 64,
             intel_x: 68,
             intel_y: 72,
+            command: 76,
+            ability_count: 80,
+            strike_count: 84,
+            effect_count: 88,
         },
         agent: AgentLayout {
             stride: 20,
@@ -297,6 +357,29 @@ impl SnapshotLayout {
         sector: SectorLayout {
             stride: 4,
             state: 0,
+        },
+        ability: AbilityLayout {
+            stride: 8,
+            def: 0,
+            ready: 4,
+        },
+        strike: StrikeLayout {
+            stride: 28,
+            info: 0,
+            from_x: 4,
+            from_y: 8,
+            to_x: 12,
+            to_y: 16,
+            first: 20,
+            end: 24,
+        },
+        effect: EffectLayout {
+            stride: 20,
+            info: 0,
+            x: 4,
+            y: 8,
+            radius: 12,
+            end: 16,
         },
         fog: FogLayout { stride: 4 },
     };

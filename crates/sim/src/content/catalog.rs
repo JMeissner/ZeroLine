@@ -3,9 +3,9 @@
 
 use serde::Serialize;
 
-use crate::content::{Content, Look, StructureEffect};
+use crate::content::{AbilityLook, Content, Look, StructureEffect, TargetDef};
 use crate::core::math::Scalar;
-use crate::forces::Side;
+use crate::forces::{PerSide, Side};
 use crate::mission::{CommanderKind, Mission};
 
 /// Units, weapons, movement classes and structures in content order: a squad's `unit` in
@@ -19,6 +19,8 @@ pub struct Catalog {
     pub weapons: Vec<CatalogWeapon>,
     pub movement_classes: Vec<CatalogClass>,
     pub structures: Vec<CatalogStructure>,
+    /// In content order: a strike's `ability` is an index into it.
+    pub abilities: Vec<CatalogAbility>,
     /// The grid the snapshot's fog bits are on.
     pub sight_grid: SightGridInfo,
     pub mission: CatalogMission,
@@ -38,6 +40,43 @@ pub struct CatalogStructure {
     pub effect: String,
     /// The kinds of ground it may stand on (`"open"`, `"bridge"`, …).
     pub on: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct CatalogAbility {
+    pub id: String,
+    pub name: String,
+    /// Command points.
+    pub cost: u32,
+    /// s.
+    pub cooldown: Scalar,
+    pub target: TargetDef,
+    pub look: AbilityLook,
+    /// Seconds from the cast to the first impact (or reveal).
+    pub warning: Scalar,
+}
+
+/// One side's abilities and income in the mission.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct CatalogSideAbilities {
+    /// Indices into `abilities`, in the bar's order (hotkeys 1–9).
+    #[serde(rename = "use")]
+    pub uses: Vec<u16>,
+    pub command_points: CatalogCommandPoints,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct CatalogCommandPoints {
+    pub start: u32,
+    /// s per point (0: no income).
+    pub every: Scalar,
+    pub max: u32,
 }
 
 /// What the player may do in prep, and the attack that comes.
@@ -63,6 +102,8 @@ pub struct CatalogMission {
     /// are scripted.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub doctrine: Option<String>,
+    /// What each side may call in during the assault.
+    pub abilities: PerSide<CatalogSideAbilities>,
 }
 
 /// The size of the sight grid: one fog bit per cell, row by row.
@@ -168,6 +209,18 @@ impl Catalog {
                     on: s.allowed().map(|k| k.name().to_owned()).collect(),
                 })
                 .collect(),
+            abilities: content
+                .abilities()
+                .map(|(_, a)| CatalogAbility {
+                    id: a.id.clone(),
+                    name: a.name.clone(),
+                    cost: a.cost,
+                    cooldown: a.cooldown.seconds(),
+                    target: a.target,
+                    look: a.look,
+                    warning: a.warning().seconds(),
+                })
+                .collect(),
             sight_grid,
             mission: CatalogMission {
                 player: mission.player,
@@ -181,8 +234,24 @@ impl Catalog {
                     CommanderKind::Scripted => None,
                     CommanderKind::Doctrine(id) => Some(content.doctrine(id).name.clone()),
                 },
+                abilities: PerSide {
+                    defender: side_abilities(mission, Side::Defender),
+                    attacker: side_abilities(mission, Side::Attacker),
+                },
             },
         }
+    }
+}
+
+fn side_abilities(mission: &Mission, side: Side) -> CatalogSideAbilities {
+    let a = mission.abilities.of(side);
+    CatalogSideAbilities {
+        uses: a.uses.iter().map(|u| u.0).collect(),
+        command_points: CatalogCommandPoints {
+            start: a.points.start,
+            every: a.points.every.seconds(),
+            max: a.points.max,
+        },
     }
 }
 
@@ -226,6 +295,28 @@ mod tests {
         assert_eq!(json["mission"]["waves"], 0);
         assert_eq!(json["mission"]["waveInterval"], 60.0);
         assert_eq!(json["mission"]["doctrine"], serde_json::Value::Null);
+        assert_eq!(json["abilities"][0]["name"], "Artillery barrage");
+        assert_eq!(json["abilities"][0]["warning"], 8.0);
+        assert_eq!(json["abilities"][0]["target"]["kind"], "area");
+        assert_eq!(json["abilities"][2]["target"]["length"], 100.0);
+        assert_eq!(json["abilities"][1]["look"], "drone");
+        assert_eq!(
+            json["mission"]["abilities"]["defender"]["use"],
+            serde_json::json!([])
+        );
+        let w = crate::testing::TestWorld::shipped()
+            .abilities(
+                Side::Defender,
+                &["air_strike", "recon_drone"],
+                (3, 15.0, 10),
+            )
+            .build();
+        let json =
+            serde_json::to_value(Catalog::new(&shipped_content(), grid, &w.mission)).unwrap();
+        let d = &json["mission"]["abilities"]["defender"];
+        assert_eq!(d["use"], serde_json::json!([2, 1]));
+        assert_eq!(d["commandPoints"]["every"], 15.0);
+        assert_eq!(d["commandPoints"]["max"], 10);
         let w = crate::testing::TestWorld::shipped()
             .doctrine("steamroller")
             .build();

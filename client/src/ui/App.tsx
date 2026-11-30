@@ -1,5 +1,6 @@
 import type { Speed, View } from '../bridge/protocol';
 import type { ToolChoice } from '../state/store';
+import { AbilityBar } from './AbilityBar';
 import { AssaultBar } from './AssaultBar';
 import { DebugPanel } from './DebugPanel';
 import { PrepPanel } from './PrepPanel';
@@ -24,6 +25,7 @@ export function App({ onSpeed, onTool, onView, onStart }: AppProps) {
     <>
       <PrepPanel onTool={onTool} onStart={onStart} />
       <DebugPanel onTool={onTool} onView={onView} />
+      <AbilityBar onTool={onTool} />
       <div className="bottom-right">
         <div className="assault-stack">
           <AssaultBar />

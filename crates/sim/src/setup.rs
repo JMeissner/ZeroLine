@@ -1,14 +1,16 @@
 //! `MissionSetup`: what a simulation starts from, besides content, map and seed. It names
 //! the player's side, each side's home (where its shaken squads go when it holds no safe
-//! sector), who holds which sector at the start, the attack's waves and its doctrine; and it
-//! starts
+//! sector), who holds which sector at the start, the attack's waves and its doctrine, each
+//! side's abilities and command points; and it starts
 //! either straight in the assault (both sides placed: the debug and test battles,
 //! `content/debug/*.json`) or in prep (a budget, a deployment area and what's for sale:
 //! `content/missions/*.json`). `validate` turns it into the `Mission` the world keeps.
 
+mod abilities;
 mod attack;
 mod territory;
 
+pub use abilities::{AbilitiesDef, CommandPointsDef, MAX_ABILITIES, SideAbilitiesDef};
 pub use attack::{Attack, MAX_WAVES, WAVE_SIDE, WaveDef, WaveGroupDef};
 
 use crate::mission::CommanderKind;
@@ -46,6 +48,9 @@ pub struct MissionSetup {
     /// The attacker's waves; none by default.
     #[serde(default)]
     pub attack: Attack,
+    /// What each side may call in during the assault; none by default.
+    #[serde(default)]
+    pub abilities: AbilitiesDef,
     pub start: Start,
 }
 
@@ -148,6 +153,7 @@ impl MissionSetup {
             home,
             territory,
             attack: Attack::default(),
+            abilities: AbilitiesDef::default(),
             start: Start::Assault { squads },
         }
     }
@@ -197,6 +203,10 @@ impl MissionSetup {
                     waves: Vec::new(),
                     interval: Duration(0),
                     commander: CommanderKind::Scripted,
+                    abilities: crate::forces::PerSide {
+                        defender: crate::mission::SideAbilities::default(),
+                        attacker: crate::mission::SideAbilities::default(),
+                    },
                 };
                 (mission, groups)
             }
@@ -220,6 +230,7 @@ impl MissionSetup {
         mission.waves = attack.waves;
         mission.interval = attack.interval;
         mission.commander = attack.commander;
+        mission.abilities = abilities::abilities(&self.abilities, content)?;
         Ok((mission, groups))
     }
 }
@@ -292,6 +303,10 @@ fn prep_mission(
         waves: Vec::new(),
         interval: Duration(0),
         commander: CommanderKind::Scripted,
+        abilities: PerSide {
+            defender: crate::mission::SideAbilities::default(),
+            attacker: crate::mission::SideAbilities::default(),
+        },
     })
 }
 

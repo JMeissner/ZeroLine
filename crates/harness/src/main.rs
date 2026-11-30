@@ -59,6 +59,10 @@ enum Command {
         /// Print the candidates' scores whenever the commander picks a new target.
         #[arg(long)]
         explain: bool,
+        /// Drop a side's abilities from the mission (`defender` or `attacker`; repeatable),
+        /// to compare with and without.
+        #[arg(long = "without-abilities", value_parser = battle::parse_side)]
+        without_abilities: Vec<sim::forces::Side>,
         /// A seed or an inclusive range, for example 1..50.
         #[arg(long, default_value = "1..20", value_parser = battle::parse_seeds)]
         seeds: std::ops::RangeInclusive<u64>,
@@ -108,6 +112,7 @@ fn main() -> ExitCode {
             commands,
             respond,
             explain,
+            without_abilities,
             seeds,
             seconds,
         } => match battle::run(
@@ -117,6 +122,7 @@ fn main() -> ExitCode {
             commands.as_deref(),
             respond.as_deref(),
             explain,
+            &without_abilities,
             seeds,
             seconds,
         ) {

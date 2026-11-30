@@ -55,4 +55,6 @@ pub struct MomentumDef {
     pub decay: Scalar,
     /// The wave clock runs × (1 + momentum × this).
     pub wave_speedup: Scalar,
+    /// The attacker's ability cooldowns are ÷ (1 + momentum × this), fixed at the cast.
+    pub ability_speedup: Scalar,
 }

@@ -10,6 +10,7 @@ use crate::mission::{CommanderKind, Mission, Phase, Waves};
 use crate::territory::Rally;
 use crate::world::World;
 
+mod abilities;
 mod commander;
 use crate::zones::ZoneRef;
 
@@ -18,7 +19,8 @@ use crate::zones::ZoneRef;
 /// squad statuses, occupancy) are left out; everything they come from is in, and so are the
 /// fog, the aims, the squads' states and morale and the stances, which depend on earlier
 /// ticks; and the phase, the budget, the zones, the structures, each sector's control, the
-/// momentum and the wave clock, and the enemy commander (its rng, its push, its picture).
+/// momentum and the wave clock, and the enemy commander (its rng, its push, its picture);
+/// each side's command points, the strikes in flight, the cooldowns and the effects.
 /// Presence and crossable borders are derived and left out.
 /// The map, the content and the mission are in too, so the tick-0 hash catches a file that
 /// loads differently.
@@ -39,6 +41,7 @@ pub fn state_hash(w: &World) -> u64 {
         Waves::Done => h.u8(1),
     };
     commander::hash_commander(&mut h, &w.commander);
+    abilities::hash_state(&mut h, w);
     hash_squads(&mut h, w);
     for (id, a) in w.forces.agents.iter() {
         let squad = SquadRef::of(a.squad);
@@ -160,6 +163,7 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
     for (_, doctrine) in content.doctrines() {
         commander::hash_doctrine(h, doctrine);
     }
+    abilities::hash_defs(h, content);
 }
 
 fn hash_map(h: &mut Fnv1a, map: &Map) {
@@ -225,6 +229,7 @@ fn hash_mission(h: &mut Fnv1a, m: &Mission) {
         CommanderKind::Scripted => h.u8(0),
         CommanderKind::Doctrine(d) => h.u8(1).u8(d.0),
     };
+    abilities::hash_mission(h, m);
     for wave in &m.waves {
         h.u32(u32::try_from(wave.groups.len()).unwrap_or(u32::MAX));
         for g in &wave.groups {

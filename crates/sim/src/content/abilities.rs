@@ -1,0 +1,134 @@
+//! The validated abilities (`abilities.json`), compiled to timelines (plan M9, Decision 4).
+//!
+//! The steps are unrolled at load into beats sorted by time; a strike plays them by one
+//! index (`abilities::run`). A new primitive is one `StepDef` variant, one `Action` variant
+//! and one arm in `abilities::beat`.
+
+use crate::content::Content;
+use crate::content::defs::{AbilityLook, ImpactPlace, StepDef, TargetDef};
+use crate::core::clock::Duration;
+use crate::core::ids::AbilityDefId;
+use crate::core::math::Scalar;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ability {
+    pub id: String,
+    pub name: String,
+    pub cost: u32,
+    pub cooldown: Duration,
+    pub target: TargetShape,
+    pub look: AbilityLook,
+    /// Sorted by `at`; never empty.
+    pub timeline: Vec<Beat>,
+}
+
+/// The target's shape, as `TargetDef`.
+pub type TargetShape = TargetDef;
+
+impl Ability {
+    /// From the cast to the first beat (the warning the telegraph gives).
+    pub fn warning(&self) -> Duration {
+        self.timeline.first().map_or(Duration(0), |b| b.at)
+    }
+
+    /// From the cast to the last beat.
+    pub fn lasts(&self) -> Duration {
+        self.timeline.last().map_or(Duration(0), |b| b.at)
+    }
+
+    /// How far the target reaches from its point: an area's radius, half a line's length.
+    pub fn reach(&self) -> Scalar {
+        match self.target {
+            TargetDef::Area { radius } => radius,
+            TargetDef::Line { length, .. } => length / 2.0,
+        }
+    }
+}
+
+/// Something that happens `at` after the cast.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Beat {
+    pub at: Duration,
+    pub action: Action,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Action {
+    /// A blast: the `index`-th of `of` (for `along`).
+    Impact {
+        place: ImpactPlace,
+        index: u16,
+        of: u16,
+        radius: Scalar,
+        damage: Scalar,
+        suppression: Scalar,
+    },
+    /// The caster's side sees within `radius` of the target for `lasts`.
+    Reveal { radius: Scalar, lasts: Duration },
+}
+
+/// Unrolls `steps` into beats, sorted by time. The steps must be valid.
+pub fn compile(steps: &[StepDef]) -> Vec<Beat> {
+    let mut beats = Vec::new();
+    let mut at = Duration(0);
+    for step in steps {
+        match step {
+            StepDef::Delay { seconds } => at = at + Duration::from_seconds(*seconds),
+            StepDef::Repeat {
+                count,
+                interval,
+                step,
+            } => {
+                let interval = Duration::from_seconds(*interval);
+                let of = u16::try_from(*count).unwrap_or(u16::MAX);
+                for i in 0..of {
+                    let when = at + Duration(interval.0 * u32::from(i));
+                    beats.extend(action(step, i, of).map(|action| Beat { at: when, action }));
+                }
+                at = at + Duration(interval.0 * u32::from(of));
+            }
+            other => beats.extend(action(other, 0, 1).map(|action| Beat { at, action })),
+        }
+    }
+    beats.sort_by_key(|b| b.at);
+    beats
+}
+
+/// The action of an impact or a reveal step; `None` for the others.
+fn action(step: &StepDef, index: u16, of: u16) -> Option<Action> {
+    match *step {
+        StepDef::Impact {
+            place,
+            radius,
+            damage,
+            suppression,
+        } => Some(Action::Impact {
+            place,
+            index,
+            of,
+            radius,
+            damage,
+            suppression,
+        }),
+        StepDef::Reveal { radius, seconds } => Some(Action::Reveal {
+            radius,
+            lasts: Duration::from_seconds(seconds),
+        }),
+        StepDef::Delay { .. } | StepDef::Repeat { .. } => None,
+    }
+}
+
+impl Content {
+    pub fn ability(&self, id: AbilityDefId) -> &Ability {
+        &self.abilities[id.index()]
+    }
+
+    /// All abilities, in file order.
+    pub fn abilities(&self) -> impl Iterator<Item = (AbilityDefId, &Ability)> {
+        (0u16..).map(AbilityDefId).zip(&self.abilities)
+    }
+
+    pub fn ability_id(&self, id: &str) -> Option<AbilityDefId> {
+        self.abilities().find(|(_, a)| a.id == id).map(|(i, _)| i)
+    }
+}

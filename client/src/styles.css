@@ -276,6 +276,96 @@ body {
   color: #b9bfae;
 }
 
+/* The ability bar, bottom center in the assault: the command points, then one button per
+   ability (hotkey, name, cost, cooldown). */
+.ability-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 55%);
+  font: 13px system-ui, sans-serif;
+}
+
+.command-points {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 8px;
+  font: 600 13px ui-monospace, monospace;
+  color: #e6d28a;
+}
+
+.command-bar {
+  position: relative;
+  width: 56px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 15%);
+  overflow: hidden;
+}
+
+.command-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #e6d28a;
+}
+
+.ability-bar .ability {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 8%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ability-bar .ability:hover:not([aria-pressed='true']) {
+  background: rgb(255 255 255 / 16%);
+}
+
+.ability-bar .ability[aria-pressed='true'] {
+  background: #d8dccf;
+  color: #11140f;
+}
+
+.ability-bar .ability.unaffordable,
+.ability-bar .ability.cooling {
+  opacity: 0.45;
+}
+
+.ability-bar .hotkey {
+  padding: 0 4px;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 2px;
+  font: 11px ui-monospace, monospace;
+}
+
+.ability-bar .cost {
+  font-family: ui-monospace, monospace;
+  color: #e6d28a;
+}
+
+.ability-bar .ability[aria-pressed='true'] .cost {
+  color: #5a4a10;
+}
+
+.ability-bar .countdown {
+  font: 11px ui-monospace, monospace;
+  color: #b9bfae;
+}
+
 /* The attacker's momentum: a short bar in the attacker's color. */
 .momentum {
   display: flex;

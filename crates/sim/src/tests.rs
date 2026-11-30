@@ -1,5 +1,6 @@
 //! Tests of the public `Sim` API.
 
+mod abilities;
 mod behavior;
 mod commander;
 pub(crate) mod matchups;

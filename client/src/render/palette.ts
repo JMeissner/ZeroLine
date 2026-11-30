@@ -86,3 +86,8 @@ export const INTEL = SIDE_TINT[1];
 export const INTEL_ALPHA = 0.55;
 export const INTEL_FLASH_ALPHA = 0.4;
 export const INTEL_RESERVE = 0xffc2a8;
+/** Abilities in flight: the warning circle or corridor in the caster's side color (defender,
+ * attacker); its fill once landing; a reveal's thin circle. */
+export const STRIKE_TINT = SIDE_TINT;
+export const STRIKE_FILL_ALPHA = 0.12;
+export const REVEAL_ALPHA = 0.7;

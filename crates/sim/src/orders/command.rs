@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::core::grid::Cell;
-use crate::core::ids::{DestructibleId, StructureDefId, UnitDefId};
+use crate::core::ids::{AbilityDefId, DestructibleId, StructureDefId, UnitDefId};
 use crate::core::math::Vec2;
 use crate::forces::SquadRef;
 use crate::map::{CellArea, StructureRef};
@@ -69,6 +69,21 @@ pub enum Order {
     RemoveStructure { structure: StructureRef },
     /// End prep: the attack comes.
     StartAssault,
+    /// Call in an ability at `target`, for its command points. In the assault only.
+    UseAbility {
+        ability: AbilityDefId,
+        target: Target,
+    },
+}
+
+/// Where an ability is aimed: a point (an area ability) or a line (a start and a point it
+/// heads toward; the length is the ability's).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum Target {
+    Point { at: Vec2 },
+    Line { from: Vec2, toward: Vec2 },
 }
 
 /// Where a squad is sent.
@@ -187,6 +202,19 @@ mod tests {
                 structure: StructureDefId(0),
                 at: Cell { x: 3, y: 4 },
                 turned: true
+            }
+        );
+        let barrage: Order = serde_json::from_str(
+            r#"{ "kind": "useAbility", "ability": 0, "target": { "kind": "point", "at": { "x": 1, "y": 2 } } }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            barrage,
+            Order::UseAbility {
+                ability: AbilityDefId(0),
+                target: Target::Point {
+                    at: crate::core::math::vec2(1.0, 2.0)
+                }
             }
         );
         let start: Order = serde_json::from_str(r#"{ "kind": "startAssault" }"#).unwrap();

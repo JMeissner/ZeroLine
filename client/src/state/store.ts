@@ -24,14 +24,16 @@ export type ToolState =
   | { kind: 'deploy'; unit: number }
   | { kind: 'build'; structure: number; turned: boolean }
   | { kind: 'move'; selected: SquadRef | undefined }
-  | { kind: 'demolish' };
+  | { kind: 'demolish' }
+  | { kind: 'ability'; ability: number };
 /** What the panels can pick: a palette item, or a debug tool. Picking the active one again
  * puts it away. */
 export type ToolChoice =
   | { kind: 'deploy'; unit: number }
   | { kind: 'build'; structure: number }
   | { kind: 'move' }
-  | { kind: 'demolish' };
+  | { kind: 'demolish' }
+  | { kind: 'ability'; ability: number };
 
 /** Something for sale: an index into the catalog's units or structures. */
 export type PaletteItem = { index: number; name: string; cost: number };
@@ -86,6 +88,27 @@ export type SquadSelection = {
   suppression: number;
 };
 
+/** The viewer's command points, as the ability bar shows them. */
+export type CommandInfo = {
+  points: number;
+  max: number;
+  /** Toward the next point, 0–1. */
+  progress: number;
+};
+
+/** One button of the ability bar, in the mission's order (hotkey: its position + 1). */
+export type AbilityItem = {
+  /** Index into the catalog's abilities. */
+  index: number;
+  name: string;
+  /** Command points. */
+  cost: number;
+  /** Game seconds until it's ready (0: now). */
+  readySeconds: number;
+};
+
+export const NO_COMMAND_POINTS: CommandInfo = { points: 0, max: 0, progress: 0 };
+
 /** One of the enemy commander's radio reports, as the radio line shows it. */
 export type RadioReport = {
   /** Counts up with every report, so the newest can be told apart. */
@@ -134,8 +157,12 @@ export type ViewModel = {
   news: string | undefined;
   /** The enemy commander's plan, as its reports tell it (from the snapshot). */
   intel: IntelView;
-  /** Its last reports, newest first (at most `RADIO_LENGTH`). */
+  /** Its last reports and the enemy's strikes, newest first (at most `RADIO_LENGTH`). */
   radio: RadioReport[];
+  /** The viewer's command points. */
+  command: CommandInfo;
+  /** The viewer's abilities, in the mission's order. */
+  abilities: AbilityItem[];
   setSim: (sim: SimView) => void;
   setFps: (fps: number) => void;
   setZoom: (zoom: number) => void;
@@ -150,6 +177,8 @@ export type ViewModel = {
   setNews: (news: string | undefined) => void;
   setIntel: (intel: IntelView) => void;
   setRadio: (radio: RadioReport[]) => void;
+  setCommand: (command: CommandInfo) => void;
+  setAbilities: (abilities: AbilityItem[]) => void;
 };
 
 export const NO_SQUADS: SquadCounts = {
@@ -183,6 +212,8 @@ export const useViewModel = create<ViewModel>()((set) => ({
   news: undefined,
   intel: QUIET,
   radio: [],
+  command: NO_COMMAND_POINTS,
+  abilities: [],
   setSim: (sim) => set({ sim }),
   setFps: (fps) => set({ fps }),
   setZoom: (zoom) => set({ zoom }),
@@ -197,4 +228,6 @@ export const useViewModel = create<ViewModel>()((set) => ({
   setNews: (news) => set({ news }),
   setIntel: (intel) => set({ intel }),
   setRadio: (radio) => set({ radio }),
+  setCommand: (command) => set({ command }),
+  setAbilities: (abilities) => set({ abilities }),
 }));

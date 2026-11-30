@@ -1,4 +1,5 @@
 import { _electron as electron, test } from '@playwright/test';
+import { expectAbilities, expectEnemyArtillery } from './expectAbilities';
 import { expectBreach } from './expectBreach';
 import { expectCommander } from './expectCommander';
 import { expectGameScreen } from './expectGameScreen';
@@ -21,6 +22,19 @@ test('The enemy commander in Electron: the radio says where it masses, then the 
     const window = await app.firstWindow();
     await expectPrep(window);
     await expectCommander(window);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Abilities in Electron: the barrage costs its points and lands; the enemy shells too', async () => {
+  test.setTimeout(240_000);
+  const app = await electron.launch({ args: ['desktop'] });
+  try {
+    const window = await app.firstWindow();
+    await expectPrep(window, { lines: true });
+    await expectAbilities(window);
+    await expectEnemyArtillery(window);
   } finally {
     await app.close();
   }

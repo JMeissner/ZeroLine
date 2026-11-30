@@ -2,6 +2,7 @@
 // pointer input → tools → commands.
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import abilities from '../../../content/abilities.json';
 import behavior from '../../../content/behavior.json';
 import combat from '../../../content/combat.json';
 import riverBattle from '../../../content/debug/river-battle.json';
@@ -26,7 +27,7 @@ import { ToolHost } from './ToolHost';
 const SEED = 42n;
 /** Casts, not checks: TS widens JSON strings, so `"impassable"` or `"attacker"` can't be
  * matched against their unions at compile time. The sim validates everything it gets. */
-const CONTENT = { units, weapons, movement, combat, behavior, structures, orders, territory, doctrines } as ContentDef;
+const CONTENT = { units, weapons, movement, combat, behavior, structures, orders, territory, doctrines, abilities } as ContentDef;
 /** River town in prep by default; `?mission=river-crossing`, `?mission=river-battle` or
  * `?mission=river-breach` starts a debug battle, both sides placed (the breach with waves
  * over North bridge). */
@@ -39,8 +40,9 @@ const MISSIONS: Record<string, unknown> = {
 /** How often the frame rate is copied into the store. */
 const FPS_SAMPLE_MS = 500;
 const LEFT = 0;
-/** Keys the active tool gets. */
-const TOOL_KEYS = new Set(['Escape', 'r', 'R', 'Delete', 'Backspace']);
+const RIGHT = 2;
+/** Keys the active tool gets (`1`–`9`: the abilities, in the assault). */
+const TOOL_KEYS = new Set(['Escape', 'r', 'R', 'Delete', 'Backspace', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
 
 export async function start(): Promise<void> {
   const battlefield = requireElement('battlefield');
@@ -68,12 +70,14 @@ export async function start(): Promise<void> {
   connectSim(sim, map, view, renderer, (snapshot, catalog) => host.update(snapshot, catalog));
 
   // The left button belongs to the active tool; right/middle-drag, wheel and keys to the
-  // camera. Moves go to the tool too, for drags and a structure's footprint.
+  // camera (a right click also puts an ability tool away). Moves go to the tool too, for
+  // drags, a structure's footprint and an ability's circle.
   const worldAt = (event: PointerEvent) => {
     const rect = battlefield.getBoundingClientRect();
     return renderer.screenToWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top });
   };
   battlefield.addEventListener('pointerdown', (event) => {
+    if (event.button === RIGHT) host.rightClick();
     if (event.button !== LEFT) return;
     const at = worldAt(event);
     if (at) host.pointerDown(at, { shift: event.shiftKey });

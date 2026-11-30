@@ -42,7 +42,7 @@ fn world() -> World {
     place(&mut w, "sandbags", Side::Defender, 4, 8);
     place(&mut w, "minefield", Side::Defender, 10, 10);
     place(&mut w, "sandbags", Side::Attacker, 50, 10);
-    w.economy = crate::economy::Economy::new(500);
+    w.economy = crate::economy::Economy::new(500, &w.mission);
     refresh(&mut w);
     w
 }

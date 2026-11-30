@@ -1,7 +1,7 @@
 // Tools turn world-space pointer input into Commands. They hold only their own selection
 // and drag, never game state, and never import render/ or ui/ (app/ wires them up).
 import type { Catalog, CellArea, Command, DestructibleDef, SquadRef, StructureRef, Vec2, ZoneRef } from '../bridge/protocol';
-import type { Phase, Side, SquadView, StructureView, ZoneView } from '../bridge/snapshot';
+import type { AbilityView, CommandView, Phase, Side, SquadView, StructureView, ZoneView } from '../bridge/snapshot';
 
 /** What a tool may look at: the latest picture, from bridge/, and the map's facts. */
 export type ToolContext = {
@@ -22,6 +22,9 @@ export type ToolContext = {
   budget: number;
   /** Whether cell `(x, y)` is in the player's deployment area. */
   deployable: (x: number, y: number) => boolean;
+  /** The player's command points, and its abilities' readiness. */
+  command: CommandView;
+  abilities: readonly AbilityView[];
 };
 
 /** The keys held during a click. */
@@ -36,13 +39,17 @@ export type Selection =
 /** A hint, never the rule: the sim decides, and says why when it refuses. */
 export type Hint = 'ok' | 'blocked';
 
-/** A shape a tool draws while it's used: a zone being dragged, or a structure's footprint. */
-export type Shape = { kind: 'zone' | 'footprint'; area: CellArea; hint: Hint };
+/** A shape a tool draws while it's used: a zone being dragged, a structure's footprint, an
+ * ability's circle under the pointer, or its corridor (m). */
+export type Shape =
+  | { kind: 'zone' | 'footprint'; area: CellArea; hint: Hint }
+  | { kind: 'circle'; center: Vec2; radius: number; hint: Hint }
+  | { kind: 'corridor'; from: Vec2; to: Vec2; width: number; hint: Hint };
 
 /** What a tool shows while active. */
 export type ToolPreview = { selection: Selection | undefined; shape: Shape | undefined };
 
-export type ToolKind = 'select' | 'deploy' | 'build' | 'move' | 'demolish';
+export type ToolKind = 'select' | 'deploy' | 'build' | 'move' | 'demolish' | 'ability';
 
 export const NO_PREVIEW: ToolPreview = { selection: undefined, shape: undefined };
 

@@ -1,7 +1,7 @@
 // Sim host: loads sim.wasm, runs the fixed-rate tick loop at the chosen speed, and posts
 // one snapshot per wake-up, for the chosen view. The sim never learns the speed; it always
 // steps 50 ms. Commands that arrive between wake-ups go into the first step of the next
-// one; each step's events go out stamped with its tick.
+// one; each step's events go out stamped with its tick, filtered for the chosen view.
 import init, { SimHandle, snapshotLayout, ticksPerSecond } from '../generated/sim-wasm/sim_wasm';
 import {
   type Command,
@@ -81,7 +81,8 @@ function wake(): void {
       const commands = host.queued;
       host.queued = [];
       const before = performance.now();
-      const output = host.sim.step(commands);
+      // The events the view may get: a death in its fog isn't reported to it.
+      const output = host.sim.step(commands, view);
       const ms = performance.now() - before;
       host.stepMs += (ms - host.stepMs) * STEP_MS_SMOOTHING;
       if (output.events.length > 0) host.events.push({ tick: host.tick, events: output.events });

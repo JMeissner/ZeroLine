@@ -1,5 +1,5 @@
 import type { Container } from 'pixi.js';
-import type { CellArea, SquadRef, StructureRef, ZoneRef } from '../bridge/protocol';
+import type { CellArea, SquadRef, StructureRef, Vec2, ZoneRef } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
 import type { Camera } from './camera';
 
@@ -15,13 +15,20 @@ export type Frame = {
   marks: Marks;
 };
 
+/** The shape a tool is drawing: a zone being dragged, a structure's footprint, an ability's
+ * circle or corridor (m). `blocked`: where it can't go. */
+export type MarkShape =
+  | { kind: 'zone' | 'footprint'; area: CellArea; blocked: boolean }
+  | { kind: 'circle'; center: Vec2; radius: number; blocked: boolean }
+  | { kind: 'corridor'; from: Vec2; to: Vec2; width: number; blocked: boolean };
+
 /** What the active tool shows on the battlefield: what's selected (one at most) and the
- * shape it's drawing (a zone being dragged, a structure's footprint). */
+ * shape it's drawing. */
 export type Marks = {
   squad: SquadRef | undefined;
   zone: ZoneRef | undefined;
   structure: StructureRef | undefined;
-  shape: { kind: 'zone' | 'footprint'; area: CellArea; blocked: boolean } | undefined;
+  shape: MarkShape | undefined;
 };
 
 export const NO_MARKS: Marks = { squad: undefined, zone: undefined, structure: undefined, shape: undefined };

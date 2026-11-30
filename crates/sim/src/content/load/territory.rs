@@ -29,4 +29,5 @@ pub(super) fn territory(t: &TerritoryDef, problems: &mut Vec<ContentProblem>) {
     r.between("momentum retaken", m.retaken, UNIT);
     r.between("momentum decay", m.decay, UNIT);
     r.between("momentum waveSpeedup", m.wave_speedup, FACTOR);
+    r.between("momentum abilitySpeedup", m.ability_speedup, FACTOR);
 }

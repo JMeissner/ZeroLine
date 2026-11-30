@@ -1,13 +1,14 @@
 //! `World`: the stores, and nothing else. No logic lives here; systems are free functions
 //! that take only the stores they need (see `pipeline.rs`).
 
+use crate::abilities::{Abilities, Effects};
 use crate::ai::Commander;
 use crate::behavior::Behavior;
 use crate::combat::Combat;
 use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::events::{
-    Broke, Build, Clear, Death, Demolish, Deploy, EventQueue, Explosion, Hit, MapChanged,
+    Broke, Build, Cast, Clear, Death, Demolish, Deploy, EventQueue, Explosion, Hit, MapChanged,
     MineSpent, StartAssault, Withdraw,
 };
 use crate::core::rng::Rng;
@@ -43,7 +44,8 @@ pub struct World {
     pub waves: Waves,
     /// Who holds each sector, and the momentum. Written only by `territory::update`.
     pub territory: Territory,
-    /// The prep budget. Spent and refunded only by `orders`.
+    /// The prep budget (spent and refunded only by `orders`) and the command points (earned
+    /// only by `economy::accrue`, spent only by `orders`).
     pub economy: Economy,
     /// The zones the players drew. Written only by `orders`.
     pub zones: Zones,
@@ -54,6 +56,10 @@ pub struct World {
     pub vision: Vision,
     /// Aims and candidate targets. Written only by `combat`.
     pub combat: Combat,
+    /// Strikes in flight and cooldowns. Written only by `abilities::run`.
+    pub abilities: Abilities,
+    /// Temporary conditions (reveals). Written only by `abilities::run`.
+    pub effects: Effects,
     /// Derived from the agents; rebuilt at the end of every tick.
     pub rosters: Rosters,
     /// Derived from the map and the squads' orders; kept up to date by `flow_fields::update`.
@@ -73,6 +79,7 @@ pub struct Events {
     pub clear: EventQueue<Clear>,
     pub mine_spent: EventQueue<MineSpent>,
     pub demolish: EventQueue<Demolish>,
+    pub cast: EventQueue<Cast>,
     pub map_changed: EventQueue<MapChanged>,
     pub explosions: EventQueue<Explosion>,
     pub hits: EventQueue<Hit>,
@@ -95,6 +102,7 @@ impl World {
         let vision = Vision::new(&map, &content);
         let territory = Territory::new(&map, &mission, &content);
         let commander = Commander::new(&mission, &content, &map, seed);
+        let abilities = Abilities::new(&content);
         World {
             clock: Tick::default(),
             rng: Rng::new(seed, RNG_STREAM),
@@ -104,13 +112,15 @@ impl World {
             commander,
             waves: Waves::new(&mission),
             territory,
-            economy: Economy::new(mission.budget),
+            economy: Economy::new(mission.budget, &mission),
             mission,
             zones: Zones::default(),
             forces: Forces::default(),
             behavior: Behavior::default(),
             vision,
             combat: Combat::default(),
+            abilities,
+            effects: Effects::default(),
             rosters: Rosters::default(),
             flow_fields,
             spatial,

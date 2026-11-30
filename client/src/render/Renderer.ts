@@ -22,6 +22,7 @@ import { DeploymentLayer } from './DeploymentLayer';
 import { type Layer, type Marks, NO_MARKS } from './Layer';
 import { alphaAt } from './interpolate';
 import { OverlayLayer } from './OverlayLayer';
+import { StrikeLayer } from './StrikeLayer';
 import { StructureLayer } from './StructureLayer';
 import { TerrainLayer } from './TerrainLayer';
 import { TerritoryLayer } from './TerritoryLayer';
@@ -44,14 +45,15 @@ type Shown = {
   effects: EffectLayer;
   territory: TerritoryLayer;
   intel: IntelLayer;
+  strikes: StrikeLayer;
 };
 
 /**
  * The battlefield canvas. Owns the Pixi app and the camera; draws its layers in order
  * (terrain, structures, territory, deployment area, zones, fog, the enemy's plan, agents,
- * effects, overlay)
- * under the camera. Nothing is drawn
- * before `showMap`, so a map the sim rejected is never drawn.
+ * strikes, effects, overlay) under the camera. Nothing is drawn before `showMap`, so a map
+ * the sim rejected is never drawn. The canvas carries `data-strikes` (strikes drawn) and
+ * `data-blasts` (explosions shown so far), for the e2e tests.
  */
 export class Renderer {
   private readonly world = new Container();
@@ -63,6 +65,7 @@ export class Renderer {
   /** The relative zoom last passed to `onZoom`. */
   private reportedZoom: number | undefined;
   private marks: Marks = NO_MARKS;
+  private blasts = 0;
 
   private constructor(
     private readonly app: Application,
@@ -98,6 +101,7 @@ export class Renderer {
     const sectors = decodeSectors(map);
     const territory = new TerritoryLayer(map, sectors);
     const intel = new IntelLayer(map, sectors);
+    const strikes = new StrikeLayer(catalog);
     const layers = [
       new TerrainLayer(map, decodeTerrain(map)),
       new StructureLayer(map, catalog),
@@ -107,13 +111,14 @@ export class Renderer {
       new FogLayer(catalog.sightGrid),
       intel,
       this.agents,
+      strikes,
       effects,
       new OverlayLayer(catalog, map),
     ];
     this.world.removeChildren();
     this.world.addChild(...layers.map((l) => l.container));
     const bounds = { width: map.width * map.cellSize, height: map.height * map.cellSize };
-    this.shown = { bounds, camera: fit(this.viewport, bounds), layers, effects, territory, intel };
+    this.shown = { bounds, camera: fit(this.viewport, bounds), layers, effects, territory, intel, strikes };
     this.world.visible = true;
     this.applyCamera();
   }
@@ -130,6 +135,8 @@ export class Renderer {
     this.shown?.effects.add(events, tick, tickMs);
     this.shown?.territory.addEvents(events);
     this.shown?.intel.addEvents(events);
+    for (const { events: list } of events) this.blasts += list.filter((e) => e.kind === 'explosion').length;
+    this.app.canvas.dataset.blasts = String(this.blasts);
   }
 
   /** What the active tool has selected (highlighted; a squad with its order drawn) and
@@ -172,6 +179,8 @@ export class Renderer {
       marks: this.marks,
     };
     for (const layer of shown.layers) layer.update(frame);
+    const strikes = String(shown.strikes.drawn);
+    if (this.app.canvas.dataset.strikes !== strikes) this.app.canvas.dataset.strikes = strikes;
   }
 
   /** On resize, keeps the center and re-clamps. */

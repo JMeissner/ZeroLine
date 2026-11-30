@@ -5,14 +5,17 @@
 //! and zones, the enemy soldiers and structures its side sees right now (never a
 //! minefield), the territory as the snapshot shows it (holder, capture, contested,
 //! supplied, forward: never presence counts), the map's public facts (sectors, borders and
-//! which each movement class can cross, rally and staging points, entries, destructibles)
-//! and the mission's clock (phase, momentum, waves, both homes).
+//! which each movement class can cross, rally and staging points, entries, destructibles),
+//! the mission's clock (phase, momentum, waves, both homes), and its own side's command
+//! points and abilities (plan M9, Decision 10). Nothing of the enemy's abilities.
 
+use crate::abilities::Abilities;
 use crate::behavior::SquadState;
 use crate::content::{Content, Unit};
 use crate::core::clock::Tick;
-use crate::core::ids::{DestructibleId, MovementClassId, SectorId, UnitDefId};
+use crate::core::ids::{AbilityDefId, DestructibleId, MovementClassId, SectorId, UnitDefId};
 use crate::core::math::{Bounds, Scalar, Vec2};
+use crate::economy::Economy;
 use crate::forces::{Forces, PerSide, Rosters, Side, SquadOrder, SquadRef};
 use crate::map::{Border, CellArea, DestructibleKind, DestructibleState, Map};
 use crate::mission::{Mission, Phase, Waves};
@@ -31,6 +34,8 @@ pub struct Sources<'a> {
     pub map: &'a Map,
     pub mission: &'a Mission,
     pub content: &'a Content,
+    pub economy: &'a Economy,
+    pub abilities: &'a Abilities,
     pub phase: Phase,
     pub waves: Waves,
     pub clock: Tick,
@@ -59,6 +64,17 @@ impl OwnSquad {
     pub fn shaken(&self) -> bool {
         self.state.shaken()
     }
+}
+
+/// One of the commander's own abilities.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OwnAbility {
+    pub ability: AbilityDefId,
+    /// Command points per use.
+    pub cost: u32,
+    /// How far its target reaches from the aim point, m (an area's radius).
+    pub radius: Scalar,
+    pub ready: bool,
 }
 
 /// One of the commander's own zones.
@@ -154,6 +170,40 @@ impl<'a> CommanderView<'a> {
                     order: s.order,
                     state: s.state,
                 })
+            })
+    }
+
+    /// Where each of its own soldiers stands, in agent store order.
+    pub fn own_soldiers(&self) -> impl Iterator<Item = Vec2> + '_ {
+        let (side, forces) = (self.src.side, self.src.forces);
+        forces.agents.iter().filter_map(move |(_, a)| {
+            let squad = forces.squads.get(a.squad)?;
+            (squad.side == side).then_some(a.pos)
+        })
+    }
+
+    /// Its side's command points.
+    pub fn command_points(&self) -> u32 {
+        self.src.economy.points(self.src.side)
+    }
+
+    /// Its side's abilities, in the mission's order.
+    pub fn abilities(&self) -> impl Iterator<Item = OwnAbility> + '_ {
+        let side = self.src.side;
+        self.src
+            .mission
+            .abilities
+            .of(side)
+            .uses
+            .iter()
+            .map(move |&ability| {
+                let def = self.src.content.ability(ability);
+                OwnAbility {
+                    ability,
+                    cost: def.cost,
+                    radius: def.reach(),
+                    ready: self.src.abilities.ready_in(side, ability, self.src.clock).0 == 0,
+                }
             })
     }
 

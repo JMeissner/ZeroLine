@@ -18,17 +18,19 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 | `structures.json` | What the player can build in prep: sandbags, roadblocks, minefields |
 | `orders.json` | The limits of the player's orders: how big a zone may be |
 | `territory.json` | How sectors are taken, what supply does, and the attacker's momentum |
-| `doctrines.json` | How the enemy commander plays (*Steamroller*): gathering, launching, the reserve, scoring targets |
-| `missions/river-town.json` | The River town mission: the player defends; prep with a 2,000 budget west of the river, then four waves, 90 s apart, commanded by *Steamroller* |
+| `doctrines.json` | How the enemy commander plays (*Steamroller*): gathering, launching, the reserve, scoring targets, shelling |
+| `abilities.json` | What a side can call in during the assault: an artillery barrage, a recon drone, an air strike, built from four primitives |
+| `missions/river-town.json` | The River town mission: the player defends; prep with a 2,000 budget west of the river, then four waves, 90 s apart, commanded by *Steamroller*, which has artillery; the player has all three abilities |
 | `missions/river-town.defense.json` | A full defense of River town as a command log (bought in prep, then `startAssault` at tick 600): every crossing held. For tests, `harness battle` and the determinism check |
-| `missions/river-town.defense-reserve.json` | The same units and structures, with the rifle squads of the North crossing, Mill bridge and ford lines taken out as a mobile reserve waiting in Old town, and a zone for it behind each crossing. With `river-town.respond.json` (`harness battle --respond`): a defense that reads the reports |
+| `missions/river-town.defense-reserve.json` | The same units and structures, with the rifle squads of the North crossing, Mill bridge and ford lines taken out as a mobile reserve waiting in Old town, and a zone for it behind each crossing. With `river-town.respond.json` (`harness battle --respond`): a defense that reads the reports; with `river-town.respond-shells.json`, one that also shells each gathering |
+| `missions/river-town.abilities.json` | The full defense, then the player's barrage, drone and air strike in the assault. For tests and the determinism check |
 | `maps/*.json` | Maps, written by `harness import-map` from `maps-src/` (see `maps-src/README.md`). Don't edit by hand |
 | `debug/river-crossing.json` | The demo battle (starts in the assault): squad groups on River town, 3,000 agents; they advance, fight, break and rally |
 | `debug/river-battle.json` | A smaller battle at Town bridge: 74 defenders (rifle squads garrisoning the Town hall, Inn and Bakery, MG teams at the bridge exit, AT teams behind) against a 162-soldier assault over the bridge. For tests and `harness battle` |
 | `debug/river-crossing.commands.json` | Its command log: defenders into the Town hall at tick 100, a move at 200, an assault at 300, Town bridge blown at 400, Mill bridge at 800 |
 | `debug/river-breach.json` | A breach (starts in the assault): one rifle squad holds North crossing, `river-battle`'s defense holds Town bridge, and eight waves of rifle squads come over North bridge every 60 s. North crossing falls; later waves come out of it, and faster. For tests, the determinism check and `?mission=river-breach` |
 
-The simulation reads the nine files together as one `ContentDef` (`{ units, weapons, movement, combat, behavior, structures, orders, territory, doctrines }`). Tools assemble it from the files: the client in `client/src/app/start.ts`, the harness from `--content <dir>`, the determinism script in `scripts/determinism.mjs`.
+The simulation reads the ten files together as one `ContentDef` (`{ units, weapons, movement, combat, behavior, structures, orders, territory, doctrines, abilities }`). Tools assemble it from the files: the client in `client/src/app/start.ts`, the harness from `--content <dir>`, the determinism script in `scripts/determinism.mjs`.
 
 ## Ids
 
@@ -140,7 +142,7 @@ Ground changes during a battle: a blown bridge leaves `water` (or whatever is un
   "capture": { "seconds": 20, "soldiers": 4, "outnumber": 3, "decay": 0.05 },
   "establish": 60,
   "supply": { "supplied": 1.5, "cut": 0.5 },
-  "momentum": { "taken": 0.25, "retaken": 0.25, "decay": 0.002, "waveSpeedup": 1.0 }
+  "momentum": { "taken": 0.25, "retaken": 0.25, "decay": 0.002, "waveSpeedup": 1.0, "abilitySpeedup": 1.0 }
 }
 ```
 
@@ -152,7 +154,7 @@ Ground changes during a battle: a blown bridge leaves `water` (or whatever is un
 | `capture.decay` | Capture progress lost per second while the taker has fewer than `soldiers` in it (0–1) |
 | `establish` | How long the attacker must hold a taken sector before waves arrive there, s (0–600) |
 | `supply` | `{ supplied, cut }`: morale recovery × these (0–10), by where a squad's centroid stands |
-| `momentum` | `{ taken, retaken, decay, waveSpeedup }`: gained when the attacker takes a sector, lost when the defender takes one, lost per second (0–1 each); the wave clock runs × `1 + momentum × waveSpeedup` (0–10) |
+| `momentum` | `{ taken, retaken, decay, waveSpeedup, abilitySpeedup }`: gained when the attacker takes a sector, lost when the defender takes one, lost per second (0–1 each); the wave clock runs × `1 + momentum × waveSpeedup` (0–10); the attacker's ability cooldowns are ÷ `1 + momentum × abilitySpeedup` (0–10), fixed when it casts |
 
 **Sectors are taken by standing in them.** Each tick, each side's *presence* in a sector is the soldiers standing in its cells (seated and pinned ones too) whose squad isn't falling back or routed; a vehicle counts as one. The side that doesn't hold a sector is its taker. When the taker has at least `capture.soldiers` there and at least `capture.outnumber` × the holder's, the capture progress rises by 1 / `capture.seconds` per second; when it has enough soldiers but doesn't outnumber the holder, the sector is *contested* and the progress stays; when it has too few, the progress decays. At 1 the sector changes hands. So a lone holdout doesn't keep a sector from a platoon, but a garrison holds it until it's thinned out.
 
@@ -173,7 +175,8 @@ How the enemy commander plays. A mission names its doctrine by `id`; the slice h
     "staging": { "min": 30, "max": 120, "size": 40 },
     "launch": 0.8, "reserve": 0.25, "commit": { "capture": 0.4 }, "spent": 0.35,
     "attack": { "max": 240 }, "memory": 60, "tie": 0.1,
-    "weights": { "weakness": 0.3, "depth": 0.3, "reach": 0.3, "persistence": 0.6 } } ]
+    "weights": { "weakness": 0.3, "depth": 0.3, "reach": 0.3, "persistence": 0.6 },
+    "bombard": { "ability": "artillery_barrage", "min": 4, "clear": 1.5 } } ]
 ```
 
 | Field | Meaning |
@@ -188,6 +191,7 @@ How the enemy commander plays. A mission names its doctrine by `id`; the slice h
 | `memory` | How long a sighting of the enemy counts, s (0–600) |
 | `tie` | Candidates scoring within this of the best are picked by the seed (0–1) |
 | `weights` | Each term of a target's score (0–10, not all 0): see below |
+| `bombard` | Optional: `ability` (an area ability's `id`), `min` (1–100), `clear` (0–5): see *Shelling* below |
 
 **How *Steamroller* plays.** One push at a time, on one axis:
 
@@ -196,6 +200,39 @@ How the enemy commander plays. A mission names its doctrine by `id`; the slice h
 - **Attacking.** All but the reserve assault the target's rally point (`Enemy attacking Old town`); armor and assault squads always go, the reserve is the rifle squads nearest the zone's center. When the target's capture reaches `commit.capture`, the reserve follows (`Enemy reserves moving up to Old town`). Waves arriving meanwhile join the reserve.
 - **After a push.** *Taken:* the next gathering stages from the taken ground. *Spent* (too few left, or `attack.max`): `Enemy regrouping`, and a new gathering, maybe on the same sector. *Cut* (the target can't be crossed into any more): a new gathering at once.
 - A unit goes only where it can cross into the target (armor not over a ford); otherwise it waits in the staging zone. Its reports are always true.
+- **Shelling.** While a push gathers or goes in, at each decision: if the mission gives the attacker `bombard.ability`, it's ready and the attacker can pay, it aims at the enemy soldier it sees in the target with the most seen soldiers within the ability's radius. It casts if that's at least `min` soldiers and none of its own stand within `clear` × the radius. It fires only at what it sees: taken ground, which sees farther, makes it reach farther. A mission without enemy artillery is an easier mission, not an error.
+
+## Abilities (`abilities.json`)
+
+What a side can call in during the assault, for command points. Both sides use the same definitions; the mission says who may use which.
+
+```json
+[ { "id": "artillery_barrage", "name": "Artillery barrage", "cost": 3, "cooldown": 45,
+    "target": { "kind": "area", "radius": 25 }, "look": "shells",
+    "steps": [
+      { "kind": "delay", "seconds": 8 },
+      { "kind": "repeat", "count": 16, "interval": 0.4,
+        "step": { "kind": "impact", "place": "scatter", "radius": 8, "damage": 50, "suppression": 0.8 } } ] } ]
+```
+
+| Field | Meaning |
+|---|---|
+| `cost` | Command points per use (0–99) |
+| `cooldown` | Seconds from one use to the next (0–600). The attacker's is shorter with momentum |
+| `target` | `{ "kind": "area", "radius" }` (1–200 m): the player clicks a point. `{ "kind": "line", "length", "width" }` (10–400 m, 1–50 m): the player drags from a start toward a heading; the length is the ability's, not the drag's |
+| `look` | How the client draws it: `shells`, `bombs` or `drone` (the radio says *artillery*, *air strike*, *drone*) |
+| `steps` | What happens after the cast, in order; at least one `impact` or `reveal`; the last lands at most 120 s after the cast |
+
+**Steps** (tagged by `kind`):
+
+| Step | Fields | Does |
+|---|---|---|
+| `delay` | `seconds` (0–60) | Waits before the next step |
+| `repeat` | `count` (1–50), `interval` (0.05–10 s), `step` | Its `step` `count` times, `interval` apart; the steps after it start `count × interval` after its first. A repeat can't hold a repeat |
+| `impact` | `place`, `radius` (0.5–50 m), `damage` (0–1,000), `suppression` (0–1) | A blast: everyone within `radius`, friend or foe, takes `damage` and `suppression` (no falloff; buildings and bridges are untouched). `place`: `scatter` (uniform over the target: the disc, or a line's corridor), `along` (evenly along a line: the *i*-th of the repeat's `count`; line targets only) or `center` |
+| `reveal` | `radius` (1–200 m), `seconds` (1–120) | The caster's side sees everything within `radius` of the target, forest and buildings too, for `seconds` |
+
+The warning a strike gives is the time to its first step that does something: every strike is in both sides' snapshots from its cast, so the client draws its circle (or corridor) with a ring closing until then. **A new ability is a new entry here:** a mortar is a short `delay` and a few `scatter` impacts; a flare is a `reveal` with no delay. A new kind of step needs code (one variant and one handler in `crates/sim/src/abilities/`).
 
 ## Orders (`orders.json`)
 
@@ -229,6 +266,15 @@ A mission names the player's side, each side's home, who holds which sector at t
 - `home`: each side's rear, on ground every movement class can enter: where its falling-back and broken squads go when it holds no sector free of the enemy.
 - `territory`: sector names (from the map), each named exactly once: each side's *starting sectors*, supply's sources (`setup.territory: "Old town" is named twice`, `"Mill quarter" has no holder`). The deployment area is a separate list: a mission may hold more than it lets the player build in.
 - `attack` (optional; none by default): `doctrine` (a doctrine `id`), `interval` (10–1,200 s) between waves at no momentum, and the waves in order (at most 1,000). The first arrives when the assault starts (in a battle that starts in the assault: on the first tick); each next one when the wave clock comes due (see *Territory*). A wave group is `count` squads of `unit` arriving at the map entry `from` (or a forward sector). The mission says what attacks and when; the doctrine says where and how: with a `doctrine`, groups have no `order` (`setup.attack.waves[0].groups[1].order: the doctrine gives the orders`), arrive toward the defender's home and are commanded from there, and the attacker must hold a sector (`setup.territory.attacker: a doctrine needs ground to stage on`). Without one (the debug missions), each group needs a `moveTo` or `assault` order and nothing commands it afterwards. The placed squads and every wave together stay under 20,000 agents, and each wave must fit at its entries.
+- `abilities` (optional; none by default): per side, `{ "use": [ability ids], "commandPoints": { "start", "every", "max" } }`. The side has `start` points from the beginning and earns one every `every` s of the assault (1–600), up to `max` (1–99; `start ≤ max`); nothing accrues in prep, and nothing can be used there. At most 9 abilities per side, in the order of the ability bar (hotkeys 1–9). A side left out has no abilities and no points:
+
+  ```json
+  "abilities": {
+    "defender": { "use": ["artillery_barrage", "recon_drone", "air_strike"],
+                  "commandPoints": { "start": 3, "every": 15, "max": 10 } },
+    "attacker": { "use": ["artillery_barrage"],
+                  "commandPoints": { "start": 0, "every": 30, "max": 6 } } }
+  ```
 - `"kind": "prep"`: the player buys a defense with `budget`, then starts the assault. `deploy` names the sectors (by name, from the map) where the player may deploy and build; `units` and `structures` (ids) are for sale. Nothing is placed at the start: everything the player has, they bought.
 - `"kind": "assault"`: a debug or test battle with both sides placed, `{ "kind": "assault", "squads": [ …squad groups… ] }`, running from tick 0.
 

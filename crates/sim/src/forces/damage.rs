@@ -95,9 +95,13 @@ pub fn despawn_dead(
         }
     }
     for (squad, alive) in hit_squads.into_iter().zip(alive) {
-        if !alive && forces.squads.remove(squad).is_some() {
+        if alive {
+            continue;
+        }
+        if let Some(gone) = forces.squads.remove(squad) {
             out.push(PresentationEvent::SquadDestroyed {
                 squad: SquadRef::of(squad),
+                side: gone.side,
             });
         }
     }
@@ -211,7 +215,8 @@ mod tests {
         assert_eq!(
             out[2],
             PresentationEvent::SquadDestroyed {
-                squad: SquadRef::of(defenders)
+                squad: SquadRef::of(defenders),
+                side: Side::Defender,
             }
         );
     }

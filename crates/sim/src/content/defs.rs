@@ -1,19 +1,21 @@
 //! The content file formats (`content/units.json`, `weapons.json`, `movement.json`,
 //! `combat.json`, `behavior.json`, `structures.json`, `orders.json`, `territory.json`,
-//! `doctrines.json`), as read.
+//! `doctrines.json`, `abilities.json`), as read.
 //!
 //! JSON refers to other definitions by string `id`. `Content::load` validates all of it and
 //! turns the ids into index newtypes; nothing here has logic.
 
+mod abilities;
 mod behavior;
 mod doctrines;
 mod structures;
 mod territory;
 
+pub use abilities::{AbilityDef, AbilityLook, ImpactPlace, StepDef, TargetDef};
 pub use behavior::{
     BehaviorDef, BreakDef, CascadeDef, ContactDef, CoverSearchDef, FallBackDef, MoraleDef, RoutDef,
 };
-pub use doctrines::{AttackDef, CommitDef, DoctrineDef, StagingDef, WeightsDef};
+pub use doctrines::{AttackDef, BombardDef, CommitDef, DoctrineDef, StagingDef, WeightsDef};
 pub use structures::{
     BlastDef, OrdersDef, StructureDef, StructureEffectDef, StructureSize, ZoneDef,
 };
@@ -28,7 +30,7 @@ use crate::map::GroundKind;
 /// the client each assemble it from the files:
 /// `{ units: units.json, weapons: weapons.json, movement: movement.json, combat: combat.json,
 /// behavior: behavior.json, structures: structures.json, orders: orders.json,
-/// territory: territory.json, doctrines: doctrines.json }`.
+/// territory: territory.json, doctrines: doctrines.json, abilities: abilities.json }`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
@@ -42,6 +44,7 @@ pub struct ContentDef {
     pub orders: OrdersDef,
     pub territory: TerritoryDef,
     pub doctrines: Vec<DoctrineDef>,
+    pub abilities: Vec<AbilityDef>,
 }
 
 /// One kind of squad. Side-neutral: the setup says which side a squad is on.

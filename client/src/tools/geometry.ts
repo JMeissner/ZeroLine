@@ -46,3 +46,11 @@ export function everyCell(area: CellArea, test: (x: number, y: number) => boolea
   }
   return true;
 }
+
+/** The end of a line from `from` toward `toward`, `length` m long (`from` itself without a
+ * heading). */
+export function lineEnd(from: Vec2, toward: Vec2, length: number): Vec2 {
+  const d = Math.hypot(toward.x - from.x, toward.y - from.y);
+  if (d === 0) return from;
+  return { x: from.x + ((toward.x - from.x) / d) * length, y: from.y + ((toward.y - from.y) / d) * length };
+}

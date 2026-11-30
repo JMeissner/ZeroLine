@@ -9,6 +9,10 @@ use crate::mission::Phase;
 use crate::output::snapshot::{LAYOUT, Snapshot, View, Visual, side_of};
 use crate::zones::ZoneRef;
 
+mod abilities;
+
+pub use abilities::{AbilityRecord, CommandRecord, EffectRecord, StrikeRecord};
+
 /// One agent record, read back (tests, the harness).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AgentRecord {
@@ -136,8 +140,8 @@ impl Snapshot {
     }
 
     fn fog_start(&self) -> usize {
-        self.sectors_start()
-            + self.count(LAYOUT.header.sector_count) * LAYOUT.sector.stride as usize
+        self.effects_start()
+            + self.count(LAYOUT.header.effect_count) * LAYOUT.effect.stride as usize
     }
 
     /// Every sector, in map order.

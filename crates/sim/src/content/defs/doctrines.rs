@@ -28,6 +28,22 @@ pub struct DoctrineDef {
     /// Scores closer than this are a tie, which the rng breaks.
     pub tie: Scalar,
     pub weights: WeightsDef,
+    /// Shelling what it sees in the target while a push gathers and goes in; none: never.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bombard: Option<BombardDef>,
+}
+
+/// When the commander calls in an area ability (plan M9, Decision 10).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct BombardDef {
+    /// An ability `id` with an area target. Used only if the mission gives it to the side.
+    pub ability: String,
+    /// The fewest seen enemy soldiers within its radius worth a cast.
+    pub min: u32,
+    /// No cast with an own soldier within `clear` × the radius of the aim point.
+    pub clear: Scalar,
 }
 
 /// The gathering before a push.

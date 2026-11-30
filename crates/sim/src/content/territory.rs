@@ -25,6 +25,7 @@ pub struct TerritoryRules {
     /// Momentum lost per tick.
     pub momentum_decay: Scalar,
     pub wave_speedup: Scalar,
+    pub ability_speedup: Scalar,
 }
 
 impl TerritoryRules {
@@ -41,6 +42,7 @@ impl TerritoryRules {
             momentum_retaken: def.momentum.retaken,
             momentum_decay: def.momentum.decay * TICK_SECONDS,
             wave_speedup: def.momentum.wave_speedup,
+            ability_speedup: def.momentum.ability_speedup,
         }
     }
 }

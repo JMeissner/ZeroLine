@@ -1,10 +1,14 @@
+import { decodeSectors } from '../bridge/mapGrid';
 import type { Catalog, MapDef, PresentationEvent, SquadRef, TickEvents } from '../bridge/protocol';
 import type { SimClient, SimEvent, Unsubscribe } from '../bridge/SimClient';
 import { type IntelView, Side, type Snapshot, type SquadView, sideOf, type Viewer } from '../bridge/snapshot';
 import { intelText } from './intelText';
+import { strikeText } from './strikeText';
 import { newsText } from './territoryText';
 import {
+  type AbilityItem,
   type BattleView,
+  type CommandInfo,
   type MissionView,
   NO_SQUADS,
   type PaletteItem,
@@ -33,7 +37,17 @@ export type Battlefield = {
 /** The store setters this wiring uses. */
 export type SimSink = Pick<
   ViewModel,
-  'setSim' | 'setSquads' | 'setBattle' | 'setEvents' | 'setMission' | 'setNotice' | 'setNews' | 'setIntel' | 'setRadio'
+  | 'setSim'
+  | 'setSquads'
+  | 'setBattle'
+  | 'setEvents'
+  | 'setMission'
+  | 'setNotice'
+  | 'setNews'
+  | 'setIntel'
+  | 'setRadio'
+  | 'setCommand'
+  | 'setAbilities'
 >;
 
 /** Called with every snapshot, once the catalog is known (the tools use it). */
@@ -45,8 +59,10 @@ export type SnapshotListener = (snapshot: Snapshot, catalog: Catalog) => void;
  * the budget come from the snapshots (the sim is the only source of truth); a refused
  * order's reason is shown for `NOTICE_MS`, and so is news of the front (a sector changing
  * hands, a wave arriving). The enemy commander's reports go to the radio line (the last
- * `RADIO_LENGTH`, newest first), its plan to the intel; a command of its the sim rejected is
- * a bug in its doctrine, logged in dev.
+ * `RADIO_LENGTH`, newest first), and so do the enemy's strikes (`Enemy artillery on Old
+ * town`); its plan goes to the intel; a command of its the sim rejected is a bug in its
+ * doctrine, logged in dev. The viewer's command points and abilities come from the
+ * snapshots, named from the catalog.
  */
 export function connectSim(
   client: SimClient,
@@ -83,6 +99,9 @@ export function connectSim(
   let radio: RadioReport[] = [];
   let reports = 0;
   let intel: IntelView | undefined;
+  const sectors = decodeSectors(map);
+  let command: CommandInfo | undefined;
+  let abilities: AbilityItem[] = [];
   return client.onMessage((event: SimEvent) => {
     switch (event.kind) {
       case 'ready':
@@ -140,10 +159,26 @@ export function connectSim(
           intel = snapshot.intel;
           view.setIntel(snapshot.intel);
         }
+        if (catalog) {
+          const next = commandInfo(snapshot);
+          if (!sameJson(command, next)) {
+            command = next;
+            view.setCommand(next);
+          }
+          const items = abilityItems(snapshot, catalog);
+          if (!sameJson(abilities, items)) {
+            abilities = items;
+            view.setAbilities(items);
+          }
+        }
+        const player = catalog?.mission.player ?? 'defender';
         const heard: RadioReport[] = [];
         for (const { tick, events } of event.events) {
           for (const e of events) {
-            if (e.kind === 'intel') {
+            if (e.kind === 'strikeCalled' && e.side !== player && catalog) {
+              const text = strikeText(e.ability, e.at, catalog, map, sectors);
+              heard.push({ id: ++reports, at: mission.secondsAt(tick), text });
+            } else if (e.kind === 'intel') {
               heard.push({ id: ++reports, at: mission.secondsAt(tick), text: intelText(e.report, map) });
             } else if (e.kind === 'commanderRejected' && import.meta.env.DEV) {
               console.warn(`The enemy commander's command was rejected: ${e.reason}`, e.command);
@@ -224,6 +259,30 @@ export class MissionTracker {
     };
     return this.shown;
   }
+}
+
+/** The viewer's command points, as the ability bar shows them. */
+export function commandInfo(snapshot: Snapshot): CommandInfo {
+  const { points, max, progress } = snapshot.command;
+  // Hundredths: the bar changes only when they do.
+  return { points, max, progress: Math.round(progress * 100) / 100 };
+}
+
+/** The viewer's abilities, named from the catalog, ready in whole game seconds. */
+export function abilityItems(snapshot: Snapshot, catalog: Catalog): AbilityItem[] {
+  return snapshot.abilities.map((a) => {
+    const def = catalog.abilities[a.def];
+    return {
+      index: a.def,
+      name: def?.name ?? `ability ${a.def}`,
+      cost: def?.cost ?? 0,
+      readySeconds: Math.ceil(a.readyInTicks / TICKS_PER_SECOND),
+    };
+  });
+}
+
+function sameJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** Whether two intel views say the same. */
@@ -313,6 +372,7 @@ export function eventText(
     case 'sectorTaken': // told as news of the front (`newsText`)
     case 'waveArrived':
     case 'intel': // on the radio line
+    case 'strikeCalled': // the enemy's on the radio line; all of them on the map
     case 'commanderRejected': // a bug in the doctrine, logged in dev
       return undefined;
   }

@@ -3,7 +3,7 @@
 use crate::content::Content;
 use crate::content::defs::{DoctrineDef, WeightsDef};
 use crate::core::clock::Duration;
-use crate::core::ids::DoctrineId;
+use crate::core::ids::{AbilityDefId, DoctrineId};
 use crate::core::math::Scalar;
 
 /// One doctrine's tuning, validated (*Steamroller*'s, plan M8, Decision 13).
@@ -25,10 +25,25 @@ pub struct DoctrineTuning {
     pub memory: Duration,
     pub tie: Scalar,
     pub weights: WeightsDef,
+    pub bombard: Option<Bombard>,
+}
+
+/// When to call in an area ability, validated.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bombard {
+    pub ability: AbilityDefId,
+    /// The fewest seen enemy soldiers within its radius worth a cast.
+    pub min: u32,
+    /// No cast with an own soldier within `clear` × the radius of the aim point.
+    pub clear: Scalar,
 }
 
 impl DoctrineTuning {
-    pub fn new(def: &DoctrineDef) -> DoctrineTuning {
+    /// `ability` resolves an ability id (a missing one was reported by the checks).
+    pub fn new(
+        def: &DoctrineDef,
+        ability: impl Fn(&str) -> Option<AbilityDefId>,
+    ) -> DoctrineTuning {
         DoctrineTuning {
             id: def.id.clone(),
             name: def.name.clone(),
@@ -44,6 +59,13 @@ impl DoctrineTuning {
             memory: Duration::from_seconds(def.memory),
             tie: def.tie,
             weights: def.weights,
+            bombard: def.bombard.as_ref().and_then(|b| {
+                Some(Bombard {
+                    ability: ability(&b.ability)?,
+                    min: b.min,
+                    clear: b.clear,
+                })
+            }),
         }
     }
 }

@@ -2,7 +2,10 @@
 // sim.wasm; tests use this copy of it (pinned on the Rust side by a golden-bytes test).
 import type { CellArea, SnapshotLayout, SquadRef } from './protocol';
 import {
+  type AbilityView,
+  type CommandView,
   type DestructibleView,
+  type EffectView,
   decodeSnapshot,
   type IntelView,
   type Phase,
@@ -10,6 +13,7 @@ import {
   type Side,
   type Snapshot,
   type SquadStatus,
+  type StrikeView,
   type StructureView,
   statusCode,
   VISUALS,
@@ -20,9 +24,9 @@ import {
 } from './snapshot';
 
 export const TEST_LAYOUT: SnapshotLayout = {
-  version: 7,
+  version: 8,
   header: {
-    bytes: 76,
+    bytes: 92,
     version: 0,
     tick: 4,
     agentCount: 8,
@@ -42,6 +46,10 @@ export const TEST_LAYOUT: SnapshotLayout = {
     intel: 64,
     intelX: 68,
     intelY: 72,
+    command: 76,
+    abilityCount: 80,
+    strikeCount: 84,
+    effectCount: 88,
   },
   agent: { stride: 20, prevX: 0, prevY: 4, x: 8, y: 12, style: 16 },
   squad: {
@@ -59,6 +67,9 @@ export const TEST_LAYOUT: SnapshotLayout = {
   zone: { stride: 20, index: 0, version: 4, origin: 8, size: 12, squads: 16 },
   structure: { stride: 24, index: 0, version: 4, info: 8, origin: 12, size: 16, charges: 20 },
   sector: { stride: 4, state: 0 },
+  ability: { stride: 8, def: 0, ready: 4 },
+  strike: { stride: 28, info: 0, fromX: 4, fromY: 8, toX: 12, toY: 16, first: 20, end: 24 },
+  effect: { stride: 20, info: 0, x: 4, y: 8, radius: 12, end: 16 },
   fog: { stride: 4 },
 };
 
@@ -110,21 +121,31 @@ export type TestWorld = {
   waves?: WavesView;
   /** Default quiet. */
   intel?: IntelView;
+  /** Default none. */
+  command?: CommandView;
+  abilities?: AbilityView[];
+  strikes?: StrikeView[];
+  effects?: EffectView[];
 };
 
 export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOUT): ArrayBuffer {
   const { agents = [], squads = [], viewer = 'all', fog = [], phase = 'assault', budget = 0 } = world;
   const { zones = [], structures = [], sectors = [], momentum = 0 } = world;
+  const { abilities = [], strikes = [], effects = [] } = world;
+  const command = world.command ?? { points: 0, max: 0, progress: 0 };
   const waves = world.waves ?? { arrived: 0, total: 0, nextInTicks: undefined };
   const destroyed: DestructibleView[] =
     world.destructibles ?? (world.destroyed ?? []).map((d) => ({ destroyed: d, holder: undefined, seated: 0 }));
-  const { header, agent, squad, destructible, zone, structure, sector } = layout;
+  const { header, agent, squad, destructible, zone, structure, sector, ability, strike, effect } = layout;
   const squadsAt = header.bytes + agents.length * agent.stride;
   const destructiblesAt = squadsAt + squads.length * squad.stride;
   const zonesAt = destructiblesAt + destroyed.length * destructible.stride;
   const structuresAt = zonesAt + zones.length * zone.stride;
   const sectorsAt = structuresAt + structures.length * structure.stride;
-  const fogAt = sectorsAt + sectors.length * sector.stride;
+  const abilitiesAt = sectorsAt + sectors.length * sector.stride;
+  const strikesAt = abilitiesAt + abilities.length * ability.stride;
+  const effectsAt = strikesAt + strikes.length * strike.stride;
+  const fogAt = effectsAt + effects.length * effect.stride;
   const buffer = new ArrayBuffer(fogAt + fog.length * layout.fog.stride);
   const view = new DataView(buffer);
   view.setUint32(header.version, layout.version, true);
@@ -153,6 +174,33 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   view.setUint32(header.intel, (kind | (intelSector << 8) | flags) >>> 0, true);
   view.setFloat32(header.intelX, point.x, true);
   view.setFloat32(header.intelY, point.y, true);
+  view.setUint32(header.command, (command.points | (command.max << 8) | (Math.round(command.progress * 255) << 16)) >>> 0, true);
+  view.setUint32(header.abilityCount, abilities.length, true);
+  view.setUint32(header.strikeCount, strikes.length, true);
+  view.setUint32(header.effectCount, effects.length, true);
+  abilities.forEach((a, i) => {
+    const at = abilitiesAt + i * ability.stride;
+    view.setUint32(at + ability.def, a.def, true);
+    view.setUint32(at + ability.ready, a.readyInTicks, true);
+  });
+  strikes.forEach((s, i) => {
+    const at = strikesAt + i * strike.stride;
+    view.setUint32(at + strike.info, (s.side | (s.def << 8)) >>> 0, true);
+    view.setFloat32(at + strike.fromX, s.from.x, true);
+    view.setFloat32(at + strike.fromY, s.from.y, true);
+    view.setFloat32(at + strike.toX, s.to.x, true);
+    view.setFloat32(at + strike.toY, s.to.y, true);
+    view.setUint32(at + strike.first, s.firstInTicks, true);
+    view.setUint32(at + strike.end, s.endInTicks, true);
+  });
+  effects.forEach((e, i) => {
+    const at = effectsAt + i * effect.stride;
+    view.setUint32(at + effect.info, (1 | (e.side << 8)) >>> 0, true);
+    view.setFloat32(at + effect.x, e.at.x, true);
+    view.setFloat32(at + effect.y, e.at.y, true);
+    view.setFloat32(at + effect.radius, e.radius, true);
+    view.setUint32(at + effect.end, e.endInTicks, true);
+  });
   const area = (at: number, origin: number, size: number, a: CellArea) => {
     view.setUint32(at + origin, (a.x | (a.y << 16)) >>> 0, true);
     view.setUint32(at + size, (a.width | (a.height << 16)) >>> 0, true);

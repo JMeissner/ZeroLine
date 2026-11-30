@@ -8,7 +8,7 @@ const RIVER_TOWN = JSON.parse(readFileSync(new URL('../content/maps/river-town.j
 const ATTACK_WITHIN_MS = 10_000;
 
 /** The screen point (px) of a world point (m), with the view fitted to the map. */
-async function screenAt(page: Page, at: { x: number; y: number }): Promise<{ x: number; y: number }> {
+export async function screenAt(page: Page, at: { x: number; y: number }): Promise<{ x: number; y: number }> {
   const box = await page.locator('#battlefield canvas').boundingBox();
   if (!box) throw new Error('the battlefield canvas has no size');
   const { cellSize } = RIVER_TOWN;
@@ -33,10 +33,31 @@ async function agents(page: Page): Promise<number> {
   return Number(/(\d+) agents/.exec(text)?.[1] ?? 0);
 }
 
+/** Rifle squad zones at the other crossings (North crossing, Mill bridge, the ford), as the
+ * shipped defense draws them, m. */
+const LINES = [
+  { from: { x: 370, y: 40 }, to: { x: 373, y: 67 } },
+  { from: { x: 372, y: 276 }, to: { x: 375, y: 299 } },
+  { from: { x: 352, y: 324 }, to: { x: 355, y: 351 } },
+];
+
+/** Drags a zone for the picked unit from `from` to `to` (m). */
+async function dragZone(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
+  const a = await screenAt(page, from);
+  const b = await screenAt(page, to);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2);
+  await page.mouse.move(b.x, b.y);
+  await page.mouse.up();
+}
+
 /** M6's prep, by hand: River town opens in prep with the budget; a rifle squad dragged into
  * a zone west of Town bridge costs 100 and draws a zone; sandbags in the river are refused
- * with the sim's reason; starting the assault brings the attack's first wave (M7). */
-export async function expectPrep(page: Page): Promise<void> {
+ * with the sim's reason; starting the assault brings the attack's first wave (M7). With
+ * `lines`, a rifle squad holds each of the other crossings too (so the enemy sees
+ * defenders wherever it pushes). */
+export async function expectPrep(page: Page, { lines = false }: { lines?: boolean } = {}): Promise<void> {
   const badge = page.getByTestId('sim-status');
   await expect(badge).toHaveAttribute('data-state', 'running');
   await expect(page.getByTestId('budget')).toHaveText('Budget 2,000 / 2,000');
@@ -62,6 +83,13 @@ export async function expectPrep(page: Page): Promise<void> {
   await page.mouse.click(river.x, river.y);
   await expect(page.getByTestId('notice')).toHaveText("Sandbag position can't go on water");
   expect(await budget(page)).toBe(1900);
+
+  if (lines) {
+    await page.getByRole('button', { name: /Rifle squad/ }).click();
+    for (const { from, to } of LINES) await dragZone(page, from, to);
+    await expect.poll(() => budget(page)).toBe(1900 - 100 * LINES.length);
+    await expect.poll(() => zones(page)).toBe(1 + LINES.length);
+  }
 
   // The attack comes.
   await page.getByRole('button', { name: 'Start assault' }).click();

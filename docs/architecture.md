@@ -156,6 +156,8 @@ A wave group comes `from` a map entry with a `moveTo` or `assault` order; the pl
 
 **As built (M8):** `attack` gains `doctrine` (a doctrine `id` from `content/doctrines.json`, the ninth content file). The mission says what attacks and when; the doctrine says where and how: with a doctrine, wave groups take no order (they arrive holding, toward the defender's home, and the commander takes them; a group with an order is an error), and the attacker must hold a sector to stage on. Without one (the debug missions), every group still needs `moveTo` or `assault`. `Mission.commander` is `CommanderKind::{Scripted, Doctrine(id)}`. `catalog().mission.doctrine` names the doctrine (`Steamroller`); `Sim::intel()` and `Sim::explain()` (the candidates' scores, for `harness battle --explain`) serve the harness and tests. See docs/plans/m8-enemy-commander.md.
 
+**As built (M9):** the setup gains `abilities` (none by default): per side, the abilities it may use (ids from `content/abilities.json`, the tenth content file, at most 9, in the ability bar's order) and its command points `{ start, every, max }`. `Mission.abilities` is `PerSide<SideAbilities { uses, points }>`; a side without the block has no abilities and earns nothing. `step` returns every event with who may get it, and `TickOutput::events_for(view)` filters them (the WASM `step(commands, view)` returns the view's). `catalog()` gains the abilities (`{ id, name, cost, cooldown, target, look, warning }`) and `mission.abilities`; `Sim::command_points(side)` and `Sim::strikes()` serve the harness and tests. See docs/plans/m9-abilities.md.
+
 ---
 
 ## 3. Simulation core: the tick pipeline
@@ -262,6 +264,24 @@ mission::start_assault … territory::update    as in M7 (reinforce: a group wit
 
 The commander sees what the player would at the start of the tick, and its commands take effect in the same tick, like the player's.
 
+**As built (M9).** One line for the income and one for the runner; vision reads the effects, and `collect` stamps who may get each event:
+
+```
+ai::decide                    + the commander's view gives its side's command points and abilities
+orders::apply                 + useAbility: checks, spends the points, pushes a Cast request
+mission::start_assault
+economy::accrue               command points, in the assault (one per `every`, up to `max`)
+abilities::run                starts this tick's casts (cooldowns, StrikeCalled); plays every
+                              strike's due beats → Explosion (for combat::explode), reveal
+                              effects; removes ended strikes and effects
+mission::reinforce … map::demolish    as in M8
+vision::update                + each side's reveals into its next fog, before the swap
+… combat::explode             unchanged: impacts are explosions
+output::collect               + who may get each event (from the fog at the end of the tick)
+```
+
+A strike cast this tick plays its beats at `at = 0` this tick, so a delay of 0 hits at once.
+
 ---
 
 ## 4. Simulation core in detail
@@ -337,7 +357,9 @@ Each module exposes **data types** and **system functions** through its module f
 | Wave clock | `mission::reinforce` | reads the phase and last tick's momentum and forward sectors |
 | The enemy commander (its push, its picture of the enemy, its rng) | `ai::decide` | — (it reads the world only through `CommanderView`; its commands go through `orders`) |
 | Where a shaken squad runs (`Rally` in its state) | `behavior::update_squads` | reads last tick's territory (`territory::rally_pick`) |
-| Budget, command points | `economy` | `orders` spends through `economy`'s API |
+| Command points | `economy::accrue` (the income) | `orders` spends through `Economy::spend_points` |
+| Strikes in flight, cooldowns | `abilities::run` | `Cast` requests from `orders` (checked and paid for there) |
+| Effects (reveals) | `abilities::run` (created from beats, removed at `ends_at`) | — (`vision` reads them) |
 | Map destructibles, ground grid | `map::demolish` | `Demolish` events (debug command now; abilities, engineers later); emits `MapChanged` |
 | Phase | `mission::start_assault` | `StartAssault` request (from `orders`, accepted only in prep) |
 | Prep budget | `economy` (`spend`, `refund`) | `orders` spends and refunds through it, nothing else |
@@ -455,6 +477,12 @@ Both sides use the same ability system. An ability is **data**: a cost, a cooldo
 - Air strike, barrage, smoke, paratroopers, recon drone, and the enemy versions of all of them are just *different data*.
 - A new kind of effect means **one new enum variant plus one handler** in `abilities/`. The compiler then lists every `match` that has to handle it.
 
+**As built (M9)** (`crates/sim/src/abilities.rs`, `abilities/`, `content/abilities.rs`; plan docs/plans/m9-abilities.md):
+- Four primitives: `delay { seconds }`, `repeat { count, interval, step }` (no repeat inside a repeat), `impact { place: scatter | along | center, radius, damage, suppression }`, `reveal { radius, seconds }`. `LineStrike` is `impact` with `place: along` in a `repeat`. Targets: `area { radius }` (a point) and `line { length, width }` (a start and a heading; the length is the ability's). `Smoke`, `RevealSource`, `SpawnSquad`, `Demolish` and `Resupply` aren't built.
+- `Content::load` compiles the steps into a timeline, `Vec<Beat { at, action }>` sorted by time (at most 120 s). A cast becomes a `Strike { ability, side, target, cast, next }`; `abilities::run` plays every beat with `cast + at ≤ now`. "What happens next" is one index into a list fixed at load: no state per primitive.
+- An impact is an `Explosion`: everyone within its radius, friend or foe, takes it (`combat::explode`). Scatter is uniform over the target (`√u` radius, an angle), drawn from `World.rng` in strike order. A reveal is `Effect { side, kind: Reveal { at, radius }, ends_at }`, which `vision` adds to its side's fog with no line of sight.
+- `useAbility { ability, target }` is the same order for both sides, checked in order: phase, ownership, target shape, place, readiness, points. There's no sight or range check. The attacker's cooldowns are ÷ `1 + momentum × abilitySpeedup`, fixed at the cast.
+
 ### 4.7 AI: commanders issue the same commands as the player
 
 ```rust
@@ -481,6 +509,8 @@ struct ProbeAndExploit { /* … */ }
 - `ai/scoring.rs`, shared: *candidates* (enemy sectors bordering the commander's over a border some class can cross), the *staging place* for a target (the nearest staging or rally point of the commander's sectors bordering it), and *scores*: Σ weight × term, each 0–1: `weakness` (the remembered enemy in it and half of what's next door, against the most of any candidate), `depth` (steps to the enemy's home), `reach` (distance from its squads to the staging place), `persistence` (the current target). Candidates within `tie` of the best are picked by the rng, so the axis depends on the seed.
 - `ai/steamroller.rs`: one push at a time, a state machine (`enum Push { Waiting, Gathering { target, staging, since, armor }, Attacking { target, staging, since, launched, reserve } }`, transitions in `next_push`). Gathering: every squad goes to a staging zone (`send` with a new zone, then `zone`) and it's reported (`Massing`); it launches when `launch` of them stand in it after `staging.min`, or at `staging.max`. Attacking: all but the reserve (line infantry nearest the center) `assault` the target's rally point; the reserve follows when the target's capture reaches `commit.capture`. Taken → gather on the next target from the taken ground; spent (its soldiers left below `spent` of those launched, or `attack.max`) → `Regrouping` and gather again; cut (no longer a candidate) → gather again. A unit goes only where its movement class can cross into the target. Its reports are always true.
 - `orders` gains `advance` and `assault` on an own squad (anyone may use them; the commander never uses debug orders). A rejected command of the commander's is `CommanderRejected` (a bug in its doctrine; tests and the harness expect none).
+
+**As built (M9):** `CommanderView` gains `command_points()`, `abilities()` (its side's: ability, cost, radius, ready) and `own_soldiers()`; nothing of the enemy's abilities. *Steamroller* **bombards** (`ai/steamroller/bombard.rs`, the doctrine's `bombard { ability, min, clear }`): at each decision while a push gathers or goes in, if the mission gives its side the ability, it's ready and paid for, it aims at the seen enemy soldier in the target sector with the most seen soldiers within the ability's radius (ties: the first in the view's order), if that's at least `min`, and no own soldier stands within `clear` × the radius. It fires only at what its side sees, so taken ground makes the artillery reach farther; the first barrage on a target is the pre-bombardment, a telegraph after `Massing`. The same ability, order and runner as the player's.
 
 ### 4.8 Map, vision and movement
 
@@ -539,6 +569,7 @@ These are enforced by code review, a small `clippy` configuration, and the deter
 - **As built (M6):** snapshot v5. The header gains the phase (0 prep, 1 assault), the viewer's budget (0 for `All`), and zone and structure counts; two sections follow the destructibles: zones (the viewer's own: ref, area as u16 pairs, squads holding it) and structures (ref, def and side, area, mines left: the viewer's own, an enemy's only with a cell in sight, an enemy minefield never). New orders `deploy`, `send` (to a `Place`: an existing zone, a new zone, or a building), `withdraw`, `eraseZone`, `build`, `removeStructure`, `startAssault`; units and structures are named by catalog index. New events `assaultStarted`, `squadWithdrawn`. Rejections are short and name the thing (`Outside your deployment area`, `Not enough budget: needs 120, 80 left`, `Sandbag position can't go on water`); checks run phase, ownership, for sale, place, budget, and nothing is spent on a rejected command.
 - **As built (M7):** snapshot v6. The header (64 bytes) gains the sector count, the momentum × 255, waves arrived and in total, and the ticks to the next wave at the current momentum (`u32::MAX` when none is coming, or in prep); it's derived when packing, so it jumps when a sector falls. A sector section follows the structures: one word per sector (holder bits 0–7, capture × 255 bits 8–15, contested 16, supplied 17, forward 18), the same for every view (territory says which sector the enemy is in, not where). An own shaken squad's target is its rally point. New events `sectorTaken { sector, by }` and `waveArrived { wave }`, sent to both sides.
 - **As built (M8):** snapshot v7. The header (76 bytes) gains the intel: one word (kind bits 0–7: 0 quiet, 1 massing, 2 attacking; sector bits 8–23; armor bit 24; reserve committed bit 25) and the staging point as two `f32`, the same for every view. New orders `advance` and `assault` (an own squad to a point). New events `intel { report }` (`massing { sector, at, armor }`, `attacking`, `reserveCommitted`, `regrouping`; to both sides) and `commanderRejected` (logged by the client in dev).
+- **As built (M9):** snapshot v8. The header (92 bytes) gains the viewer's command points (points bits 0–7, max 8–15, progress × 255 16–23; 0 for `All`) and the ability, strike and effect counts. Three sections follow the sectors: the viewer's abilities in mission order (def, ticks until ready), every strike in every view (side and def, from and to, ticks to the first impact and to the end: the telegraph), and the viewer's effects (a reveal: side, point, radius, ticks to the end). New order `useAbility { ability, target: point { at } | line { from, toward } }`; new event `strikeCalled { side, ability, at }` (to both sides); `squadDestroyed` gains `side`. **Events are filtered per viewer:** `shot`, `explosion`, `demolished`, `sectorTaken`, `waveArrived`, `intel`, `assaultStarted`, `strikeCalled` and `commanderRejected` go to everyone; `killed`, `squadBroke` and `garrisoned` to the soldier's side, and to the other if it sees the spot; `squadRallied` and `squadDestroyed` to the squad's side; `commandRejected` and `squadWithdrawn` to the player.
 - **Snapshots are fog-filtered per viewer.** The client never receives enemies it shouldn't see.
 - **Debug channel (dev builds only):** flow fields, line-of-sight rays, sector scores and AI utility values, for overlay rendering. This is essential for tuning AI legibility.
 
@@ -586,6 +617,8 @@ The same principles as the simulation apply:
 **As built (M7):** `TerritoryLayer` replaces M2's debug `SectorLayer`: each sector washed in its holder's side color (shapes built once from the sector grid's row runs; only tint and alpha change), the taker's color over it as capture progresses, a contested sector's wash pulsing, a flash in the new holder's color for 1.5 s when a sector changes hands (from `sectorTaken`), the front line (borders between sectors different sides hold) bold and the other borders thin, the viewer's flags at its rally points (dimmed when cut off) and chevrons at the attacker's forward spawn points. The pure parts (`render/territory.ts`) are tested without Pixi. The assault bar shows `Assault 04:12 · Wave 2/4 · next 0:48` and a momentum meter that pulses when momentum rises; news of the front (`North crossing lost`, `retaken`, `taken`, `Wave 3 arrived`, read from the viewer's side) shows there for 4 s (`app/territoryText.ts`, the store's `news`).
 
 **As built (M8):** `IntelLayer` (between the fog and the dots) draws the snapshot's intel: while the enemy gathers, a broad dashed arrow in the attacker's color from the staging point to the target sector's nearest cell, pulsing slowly, with a ring at the staging point; once the push goes in, the same arrow solid, fading out 10 s later, and a thinner one when the reserve follows; a report flashes it. The geometry is in `render/intel.ts`, tested without Pixi. `RadioLine` under the assault bar shows the last three reports, newest first (`02:14 Enemy armor massing opposite Old town`), the newest highlighted for 4 s (`app/intelText.ts`; the store's `intel` and `radio`).
+
+**As built (M9):** `StrikeLayer` (over the dots, under the effects) draws the snapshot's strikes: an area's warning circle in the caster's side color, dashed while it waits, with a ring closing to its center until the first impact, then a faint fill until it ends; a line's corridor the same way (a narrowing band, an arrow at its end); the viewer's reveals as a thin circle. The geometry is in `render/strikes.ts`, tested without Pixi; the canvas carries `data-strikes` and `data-blasts` for the e2e tests. `TargetAbilityTool`: an area ability's circle follows the pointer and a click casts it; a line ability is a drag (the press sets the start, the drag the heading, the release casts); the hint comes from the points, the readiness and the map's edge; after a cast the tool goes back to selecting; Escape or a right click puts it away. `Shape` and `Marks` gain `circle` and `corridor`. `AbilityBar` (bottom center, in the assault): `CP 4/10` with a bar filling toward the next point, then one button per ability with its hotkey (`1`–`9`, mapped in `ToolHost`), name, cost and cooldown, dimmed when the points don't cover it, pressed while it's aimed. The radio line gains the enemy's strikes (`Enemy artillery on Old town`, `app/strikeText.ts`). The worker passes its view to `step`, so a death in the fog never reaches the client.
 
 ---
 

@@ -180,12 +180,42 @@ describe('decodeSnapshot', () => {
   });
 
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 8 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 7.*version 8/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 9 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 8.*version 9/);
   });
 
   it('rejects a truncated snapshot', () => {
-    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 90);
-    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 100/);
+    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 106);
+    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 116/);
+  });
+
+  it('reads the command points, the abilities, the strikes and the effects (v8)', () => {
+    const buffer = packSnapshot(9, {
+      viewer: Side.Defender,
+      fog: [0b101],
+      command: { points: 4, max: 10, progress: 0.5 },
+      abilities: [
+        { def: 2, readyInTicks: 0 },
+        { def: 0, readyInTicks: 123 },
+      ],
+      strikes: [
+        { side: Side.Attacker, def: 0, from: { x: 10, y: 20 }, to: { x: 10, y: 20 }, firstInTicks: 150, endInTicks: 270 },
+        { side: Side.Defender, def: 2, from: { x: 1, y: 2 }, to: { x: 101, y: 2 }, firstInTicks: 0, endInTicks: 10 },
+      ],
+      effects: [{ kind: 'reveal', side: Side.Defender, at: { x: 5, y: 6 }, radius: 60, endInTicks: 400 }],
+    });
+
+    const s = decodeSnapshot(buffer, TEST_LAYOUT);
+
+    expect(s.command).toEqual({ points: 4, max: 10, progress: 128 / 255 });
+    expect(s.abilities).toEqual([
+      { def: 2, readyInTicks: 0 },
+      { def: 0, readyInTicks: 123 },
+    ]);
+    expect(s.strikes[0]).toEqual({ side: Side.Attacker, def: 0, from: { x: 10, y: 20 }, to: { x: 10, y: 20 }, firstInTicks: 150, endInTicks: 270 });
+    expect(s.strikes[1]?.to).toEqual({ x: 101, y: 2 });
+    expect(s.effects).toEqual([{ kind: 'reveal', side: Side.Defender, at: { x: 5, y: 6 }, radius: 60, endInTicks: 400 }]);
+    // The fog comes after the effects.
+    expect([...s.fog]).toEqual([0b101]);
   });
 });

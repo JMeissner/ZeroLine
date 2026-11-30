@@ -1,10 +1,13 @@
 //! `harness battle --respond <file>`: a defense that reads the enemy commander's reports. On
 //! each `Massing`, every living reserve squad is sent to the zone of the sector it names
-//! (if the file has one): the player's commands, through the public API, nothing more.
+//! (if the file has one); with `barrage`, that ability is cast at the report's staging point
+//! as soon as the defender can (ready, and the points to pay): the player's commands,
+//! through the public API, nothing more.
 //!
 //! ```json
 //! { "reserve": [ { "index": 14, "version": 1 }, … ],
-//!   "zones": { "North crossing": { "index": 9, "version": 1 }, "Old town": …, … } }
+//!   "zones": { "North crossing": { "index": 9, "version": 1 }, "Old town": …, … },
+//!   "barrage": "artillery_barrage" }
 //! ```
 //!
 //! The refs are the ones the defense log's commands make (deterministic: squads and zones
@@ -14,9 +17,10 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 use sim::ai::Report;
-use sim::forces::SquadRef;
+use sim::core::math::Vec2;
+use sim::forces::{Side, SquadRef};
 use sim::zones::ZoneRef;
-use sim::{Command, Order, Place, Sim};
+use sim::{Command, Order, Place, Sim, Target, View};
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,6 +28,9 @@ pub struct Respond {
     pub reserve: Vec<SquadRef>,
     /// Sector name → the zone the reserve goes to when that sector is named.
     pub zones: BTreeMap<String, ZoneRef>,
+    /// An ability id cast at each `Massing`'s staging point, once the defender can.
+    #[serde(default)]
+    pub barrage: Option<String>,
 }
 
 impl Respond {
@@ -46,6 +53,26 @@ impl Respond {
                 })
             })
             .collect()
+    }
+}
+
+impl Respond {
+    /// The barrage at `at` if the defender can cast it now (ready, and the points to pay).
+    pub fn shell(&self, sim: &Sim, at: Vec2) -> Option<Command> {
+        let id = self.barrage.as_deref()?;
+        let content = sim.content();
+        let ability = content.ability_id(id)?;
+        let snapshot = sim.snapshot(View::of(Side::Defender));
+        let ready = snapshot
+            .abilities()
+            .any(|a| a.def == ability.0 && a.ready == 0);
+        let affordable = sim.command_points(Side::Defender) >= content.ability(ability).cost;
+        (ready && affordable).then(|| {
+            Command::new(Order::UseAbility {
+                ability,
+                target: Target::Point { at },
+            })
+        })
     }
 }
 

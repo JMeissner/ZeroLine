@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+mod abilities;
 mod behavior;
 mod combat;
 mod doctrines;
@@ -49,6 +50,9 @@ pub enum ContentSubject {
     Territory,
     /// By index in `doctrines.json`.
     Doctrine(usize),
+    Ability(String),
+    /// By index in `abilities.json` (an id that's missing or used twice).
+    Abilities(usize),
 }
 
 impl fmt::Display for ContentProblem {
@@ -65,6 +69,8 @@ impl fmt::Display for ContentProblem {
             ContentSubject::Orders => write!(f, "orders: ")?,
             ContentSubject::Territory => write!(f, "territory: ")?,
             ContentSubject::Doctrine(i) => write!(f, "doctrines[{i}]: ")?,
+            ContentSubject::Ability(id) => write!(f, "ability \"{id}\": ")?,
+            ContentSubject::Abilities(i) => write!(f, "abilities[{i}]: ")?,
         }
         f.write_str(&self.problem)
     }
@@ -125,7 +131,7 @@ impl Report<'_> {
     }
 }
 
-fn is_snake_case(id: &str) -> bool {
+pub(super) fn is_snake_case(id: &str) -> bool {
     id.starts_with(|c: char| c.is_ascii_lowercase())
         && id
             .chars()
@@ -166,7 +172,13 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
     let structures = structures::structures(&def.structures, &mut problems);
     structures::orders(def.orders, &mut problems);
     territory::territory(&def.territory, &mut problems);
-    let doctrines = doctrines::doctrines(&def.doctrines, def.orders.zone.max_side, &mut problems);
+    let abilities = abilities::abilities(&def.abilities, &mut problems);
+    let doctrines = doctrines::doctrines(
+        &def.doctrines,
+        &def.abilities,
+        def.orders.zone.max_side,
+        &mut problems,
+    );
     if def.structures.len() > usize::from(u16::MAX) {
         problems.push(ContentProblem {
             subject: ContentSubject::Content,
@@ -186,6 +198,7 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
             orders: def.orders,
             territory: TerritoryRules::new(&def.territory),
             doctrines,
+            abilities,
         })
     } else {
         Err(problems)

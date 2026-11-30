@@ -19,24 +19,24 @@ use crate::testing::{TestWorld, at, rect, step, two_axis};
 use crate::tests::matchups::line;
 use crate::world::World;
 
-mod reading;
+pub(crate) mod reading;
 
 const TICKS_PER_SECOND: u32 = 20;
 const SEEDS: u64 = 20;
 const REAR: SectorId = SectorId(0);
-const NORTH: SectorId = SectorId(1);
-const SOUTH: SectorId = SectorId(3);
+pub(crate) const NORTH: SectorId = SectorId(1);
+pub(crate) const SOUTH: SectorId = SectorId(3);
 const NORTH_BRIDGE: DestructibleId = DestructibleId(0);
 
 /// What a battle reported, with ticks.
 #[derive(Default)]
-struct Run {
-    reports: Vec<(u32, Report)>,
-    rejected: Vec<String>,
+pub(crate) struct Run {
+    pub(crate) reports: Vec<(u32, Report)>,
+    pub(crate) rejected: Vec<String>,
 }
 
 impl Run {
-    fn massing(&self) -> Vec<(u32, SectorId, Vec2)> {
+    pub(crate) fn massing(&self) -> Vec<(u32, SectorId, Vec2)> {
         self.reports
             .iter()
             .filter_map(|&(t, r)| match r {
@@ -56,7 +56,7 @@ impl Run {
 }
 
 /// One step; records the commander's reports and rejections. Returns the step's events.
-fn tick(w: &mut World, run: &mut Run, commands: &[Command]) -> Vec<PresentationEvent> {
+pub(crate) fn tick(w: &mut World, run: &mut Run, commands: &[Command]) -> Vec<PresentationEvent> {
     let t = w.clock.0;
     let events = step(w, commands).events;
     for e in &events {
@@ -74,6 +74,16 @@ fn tick(w: &mut World, run: &mut Run, commands: &[Command]) -> Vec<PresentationE
 /// The two-axis map, the attacker holding the east bank under *Steamroller*, waves every
 /// 60 s of `wave` (all holding), and these defenders (holding).
 fn world(seed: u64, wave: &[(&str, u32)], waves: usize, defenders: &[(&str, Vec<Vec2>)]) -> World {
+    builder(seed, wave, waves, defenders).build()
+}
+
+/// `world`, not yet built (to add abilities).
+pub(crate) fn builder(
+    seed: u64,
+    wave: &[(&str, u32)],
+    waves: usize,
+    defenders: &[(&str, Vec<Vec2>)],
+) -> TestWorld {
     let groups: Vec<(&str, u32, SquadOrder)> = wave
         .iter()
         .map(|&(u, n)| (u, n, SquadOrder::Hold))
@@ -88,7 +98,7 @@ fn world(seed: u64, wave: &[(&str, u32)], waves: usize, defenders: &[(&str, Vec<
     for (unit, at) in defenders {
         t = t.squad(unit, Side::Defender, SquadOrder::Hold, at);
     }
-    t.build()
+    t
 }
 
 fn staging_min() -> u32 {

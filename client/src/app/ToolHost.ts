@@ -1,14 +1,15 @@
 import { decodeSectors } from '../bridge/mapGrid';
 import type { Catalog, Command, MapDef, Vec2 } from '../bridge/protocol';
 import { sameRef, Side, type Snapshot } from '../bridge/snapshot';
-import type { Marks } from '../render/Layer';
+import type { Marks, MarkShape } from '../render/Layer';
 import type { SelectionView, ToolChoice, ToolState, ViewModel } from '../state/store';
 import { BuildTool } from '../tools/BuildTool';
 import { DemolishTool } from '../tools/DemolishTool';
 import { DeployTool } from '../tools/DeployTool';
 import { MoveSquadTool } from '../tools/MoveSquadTool';
 import { SelectTool } from '../tools/SelectTool';
-import type { Modifiers, Tool, ToolContext, ToolPreview } from '../tools/Tool';
+import { TargetAbilityTool } from '../tools/TargetAbilityTool';
+import type { Modifiers, Shape, Tool, ToolContext, ToolPreview } from '../tools/Tool';
 
 /** The store setters the tools' state goes to. */
 export type ToolSink = Pick<ViewModel, 'setTool' | 'setSelection'>;
@@ -16,12 +17,17 @@ export type ToolSink = Pick<ViewModel, 'setTool' | 'setSelection'>;
 /** Where the selection and the tool's shape are drawn (the renderer, or a fake in tests). */
 export type MarksTarget = { setMarks(marks: Marks): void };
 
+/** The tools Escape (and, for an ability, a right click) puts away. */
+const PUT_AWAY = new Set(['deploy', 'build', 'ability']);
+
 /**
  * Holds the active tool (the select tool when nothing else is picked): pointer input
  * (already in world meters) and keys go to it, its commands go to the sim, its state and
  * selection go to the store, and its selection and shape go to the battlefield. Picking a
- * tool starts it fresh; picking the active one again, or Escape from a palette tool, goes
- * back to selecting.
+ * tool starts it fresh; picking the active one again, or Escape from a palette or ability
+ * tool, goes back to selecting. In the assault, `1`–`9` pick the player's abilities in the
+ * mission's order; after a cast the ability tool goes back to selecting, so a second
+ * barrage is a deliberate choice.
  */
 export class ToolHost {
   private active: Tool = new SelectTool();
@@ -65,11 +71,31 @@ export class ToolHost {
   key(key: string): void {
     const context = this.context();
     if (!context) return;
-    this.send(this.active.onKey(key, context));
-    if (key === 'Escape' && (this.active.kind === 'deploy' || this.active.kind === 'build')) {
-      this.active = new SelectTool();
-      this.refresh();
+    const hotkey = /^[1-9]$/.test(key) ? Number(key) : undefined;
+    if (hotkey !== undefined) {
+      const ability = this.abilityUses()[hotkey - 1];
+      if (context.phase === 'assault' && ability !== undefined) this.choose({ kind: 'ability', ability });
+      return;
     }
+    this.send(this.active.onKey(key, context));
+    if (key === 'Escape' && PUT_AWAY.has(this.active.kind)) this.putAway();
+  }
+
+  /** A right click: puts an ability tool away (the camera keeps the drag). */
+  rightClick(): void {
+    if (this.active.kind === 'ability') this.putAway();
+  }
+
+  private putAway(): void {
+    this.active = new SelectTool();
+    this.refresh();
+  }
+
+  /** The player's abilities, in the mission's order. */
+  private abilityUses(): readonly number[] {
+    const mission = this.latest?.catalog.mission;
+    if (!mission) return [];
+    return mission.abilities[mission.player].use;
   }
 
   /** A new snapshot: a selection may be gone, the budget changed. */
@@ -83,6 +109,7 @@ export class ToolHost {
 
   private send(commands: Command[]): void {
     if (commands.length > 0) this.sim.send(commands);
+    if (commands.length > 0 && this.active.kind === 'ability') this.active = new SelectTool();
     this.refresh();
   }
 
@@ -105,6 +132,8 @@ export class ToolHost {
       phase: snapshot.phase,
       budget: snapshot.budget,
       deployable: (x, y) => x >= 0 && x < width && y >= 0 && y < this.map.height && mask?.[y * width + x] === 1,
+      command: snapshot.command,
+      abilities: snapshot.abilities,
     };
   }
 
@@ -166,18 +195,22 @@ function makeTool(choice: ToolChoice): Tool {
       return new MoveSquadTool();
     case 'demolish':
       return new DemolishTool();
+    case 'ability':
+      return new TargetAbilityTool(choice.ability);
   }
 }
 
 function sameChoice(tool: Tool, choice: ToolChoice): boolean {
   if (tool instanceof DeployTool) return choice.kind === 'deploy' && choice.unit === tool.unit;
   if (tool instanceof BuildTool) return choice.kind === 'build' && choice.structure === tool.structure;
+  if (tool instanceof TargetAbilityTool) return choice.kind === 'ability' && choice.ability === tool.ability;
   return tool.kind === choice.kind;
 }
 
 function toolState(tool: Tool): ToolState {
   if (tool instanceof DeployTool) return { kind: 'deploy', unit: tool.unit };
   if (tool instanceof BuildTool) return { kind: 'build', structure: tool.structure, turned: tool.isTurned() };
+  if (tool instanceof TargetAbilityTool) return { kind: 'ability', ability: tool.ability };
   if (tool instanceof MoveSquadTool) {
     const s = tool.preview().selection;
     return { kind: 'move', selected: s?.kind === 'squad' ? s.ref : undefined };
@@ -190,8 +223,21 @@ function marks({ selection, shape }: ToolPreview): Marks {
     squad: selection?.kind === 'squad' ? selection.ref : undefined,
     zone: selection?.kind === 'zone' ? selection.ref : undefined,
     structure: selection?.kind === 'structure' ? selection.ref : undefined,
-    shape: shape && { kind: shape.kind, area: shape.area, blocked: shape.hint === 'blocked' },
+    shape: shape && markShape(shape),
   };
+}
+
+function markShape(shape: Shape): MarkShape {
+  const blocked = shape.hint === 'blocked';
+  switch (shape.kind) {
+    case 'zone':
+    case 'footprint':
+      return { kind: shape.kind, area: shape.area, blocked };
+    case 'circle':
+      return { kind: 'circle', center: shape.center, radius: shape.radius, blocked };
+    case 'corridor':
+      return { kind: 'corridor', from: shape.from, to: shape.to, width: shape.width, blocked };
+  }
 }
 
 /** Per map cell: 1 inside the mission's deployment sectors. */
@@ -210,6 +256,8 @@ function sameTool(a: ToolState, b: ToolState | undefined): boolean {
       return b.kind === 'deploy' && a.unit === b.unit;
     case 'build':
       return b.kind === 'build' && a.structure === b.structure && a.turned === b.turned;
+    case 'ability':
+      return b.kind === 'ability' && a.ability === b.ability;
     case 'select':
     case 'demolish':
       return a.kind === b.kind;

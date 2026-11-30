@@ -1,7 +1,8 @@
 //! Orders: turns `Command`s into changes. The only writer of squad orders and zones, and
 //! the only spender of the budget (through `Economy`). Everything else is requested from
 //! the system that owns it: `StartAssault` from `mission`, `Deploy` and `Withdraw` from
-//! `forces`, `Build` and `Clear` from `map::build`, `Demolish` from `map::demolish`.
+//! `forces`, `Build` and `Clear` from `map::build`, `Demolish` from `map::demolish`, `Cast`
+//! from `abilities` (which sets the cooldown). It also spends command points.
 //!
 //! Every command that can't be applied comes back as `CommandRejected`, with a short reason
 //! that names the thing; nothing fails silently, and nothing is spent. Checks run in this
@@ -13,16 +14,20 @@
 //! hold for both; a command of the commander's that fails is a bug in its doctrine and comes
 //! back as `CommanderRejected`.
 
+mod abilities;
 mod command;
 mod prep;
 mod squads;
 #[cfg(test)]
 mod tests;
 
-pub use command::{Command, Order, Place, PlayerId, ScheduledCommand, due};
+pub use command::{Command, Order, Place, PlayerId, ScheduledCommand, Target, due};
 
+use crate::abilities::Abilities;
 use crate::content::{Content, Unit};
+use crate::core::clock::Tick;
 use crate::core::ids::DestructibleId;
+use crate::core::math::Scalar;
 use crate::core::math::Vec2;
 use crate::economy::Economy;
 use crate::forces::{Side, SquadOrder, SquadRef, Squads};
@@ -41,9 +46,15 @@ pub struct Reads<'a> {
     pub map: &'a Map,
     pub mission: &'a Mission,
     pub phase: Phase,
+    /// The cooldowns (read-only: `abilities::run` sets them).
+    pub abilities: &'a Abilities,
+    /// The attacker's momentum (it shortens the attacker's cooldowns).
+    pub momentum: Scalar,
+    pub clock: Tick,
 }
 
-/// What `apply` writes: orders, zones and the budget directly; the rest as requests.
+/// What `apply` writes: orders, zones, the budget and command points directly; the rest as
+/// requests.
 pub struct Writes<'a> {
     pub squads: &'a mut Squads,
     pub zones: &'a mut Zones,
@@ -117,6 +128,9 @@ fn apply_one(
             turned,
         } => prep::build(structure, at, turned, side, r, w)?,
         Order::RemoveStructure { structure } => prep::remove_structure(structure, side, r, w)?,
+        Order::UseAbility { ability, target } => {
+            abilities::use_ability(ability, target, side, r, w)?;
+        }
         Order::StartAssault => {
             in_prep(r, w)?;
             w.events

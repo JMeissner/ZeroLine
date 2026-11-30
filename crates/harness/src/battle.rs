@@ -60,6 +60,9 @@ pub struct Result {
     pub timeline: String,
     /// The commander's commands `orders` rejected.
     pub rejected: usize,
+    /// Per side (defender, attacker): command points spent, and strikes called.
+    pub spent: [u32; 2],
+    pub strikes: [u32; 2],
 }
 
 /// What a battle does besides playing its command log.
@@ -69,6 +72,15 @@ pub struct Options<'a> {
     pub respond: Option<&'a Respond>,
     /// Print the candidates' scores when the commander picks a new target.
     pub explain: bool,
+}
+
+/// Parses `"defender"` or `"attacker"`.
+pub fn parse_side(s: &str) -> std::result::Result<Side, String> {
+    match s {
+        "defender" => Ok(Side::Defender),
+        "attacker" => Ok(Side::Attacker),
+        _ => Err(format!("a side is defender or attacker, got {s}")),
+    }
 }
 
 /// Parses `"3"` or `"1..50"` (inclusive).
@@ -120,21 +132,7 @@ pub fn fight(
     options: Options<'_>,
 ) -> std::result::Result<Result, Box<dyn std::error::Error>> {
     let mut sim = Sim::new(content, map, setup, seed)?;
-    let mut waves = Vec::new();
-    while sim.phase() == Phase::Prep {
-        if sim.tick().0 >= PREP_LIMIT {
-            return Err("the assault never started: the command log has no startAssault".into());
-        }
-        let out = sim.step(&due(commands, sim.tick().0));
-        // The first wave arrives with the tick that starts the assault (counted in ).
-        if out
-            .events
-            .iter()
-            .any(|e| matches!(e, PresentationEvent::WaveArrived { .. }))
-        {
-            waves.push(0);
-        }
-    }
+    let mut waves = prep(&mut sim, commands)?;
     let mut start = alive(&sim);
     let mut elapsed = 0;
     let mut peak_momentum: f32 = 0.0;
@@ -146,12 +144,21 @@ pub fn fight(
     let mut rejected = 0;
     let mut answers = Vec::new();
     let mut target = None;
+    // A `Massing`'s staging point the barrage is still to go to.
+    let mut shell: Option<sim::core::math::Vec2> = None;
+    let (mut spent, mut strikes) = ([0u32; 2], [0u32; 2]);
     // The first wave arrives with the assault's first tick.
     while elapsed < seconds && (elapsed == 0 || !beaten(&sim, standing)) {
         for _ in 0..TICKS_PER_SECOND {
             let scores = options.explain.then(|| sim.explain());
             let mut now = due(commands, sim.tick().0);
             now.append(&mut answers);
+            if let (Some(at), Some(r)) = (shell, options.respond)
+                && let Some(cast) = r.shell(&sim, at)
+            {
+                now.push(cast);
+                shell = None;
+            }
             let out = sim.step(&now);
             for e in &out.events {
                 match e {
@@ -164,6 +171,9 @@ pub fn fight(
                         if let Some(r) = options.respond {
                             answers.extend(r.answer(&sim, report));
                         }
+                        if let Report::Massing { at, .. } = report {
+                            shell = Some(*at);
+                        }
                         if let Report::Massing { sector, .. } = report {
                             if let Some(scores) = &scores
                                 && target != Some(*sector)
@@ -172,6 +182,16 @@ pub fn fight(
                             }
                             target = Some(*sector);
                         }
+                    }
+                    PresentationEvent::StrikeCalled { side, ability, .. } => {
+                        let id = sim::core::ids::AbilityDefId(*ability);
+                        strikes[*side as usize] += 1;
+                        spent[*side as usize] += sim.content().ability(id).cost;
+                    }
+                    PresentationEvent::CommandRejected { reason, command } => {
+                        eprintln!(
+                            "seed {seed}, {elapsed} s: command rejected: {reason}: {command:?}"
+                        );
                     }
                     PresentationEvent::CommanderRejected { reason, command } => {
                         rejected += 1;
@@ -192,16 +212,7 @@ pub fn fight(
         [d, 0] if d > 0 && sim.waves() == Waves::Done => Outcome::Won(Side::Defender),
         _ => Outcome::Draw,
     };
-    let territory = sim.territory();
-    let sectors_lost = territory
-        .controls()
-        .iter()
-        .enumerate()
-        .filter(|(i, c)| {
-            let id = sim::core::ids::SectorId(u16::try_from(*i).unwrap_or(u16::MAX));
-            c.holder == Side::Attacker && territory.starting(id, Side::Defender)
-        })
-        .count();
+    let sectors_lost = sectors_lost(&sim);
     Ok(Result {
         seed,
         outcome,
@@ -214,7 +225,46 @@ pub fn fight(
         peak_momentum,
         timeline: timeline(&sim, &reports),
         rejected,
+        spent,
+        strikes,
     })
+}
+
+/// The defender's starting sectors the attacker holds.
+fn sectors_lost(sim: &Sim) -> usize {
+    let territory = sim.territory();
+    territory
+        .controls()
+        .iter()
+        .enumerate()
+        .filter(|(i, c)| {
+            let id = sim::core::ids::SectorId(u16::try_from(*i).unwrap_or(u16::MAX));
+            c.holder == Side::Attacker && territory.starting(id, Side::Defender)
+        })
+        .count()
+}
+
+/// Plays `commands` through prep until the assault starts. Returns `[0]` when the first wave
+/// arrived with the tick that started it.
+fn prep(
+    sim: &mut Sim,
+    commands: &[ScheduledCommand],
+) -> std::result::Result<Vec<u32>, Box<dyn std::error::Error>> {
+    let mut waves = Vec::new();
+    while sim.phase() == Phase::Prep {
+        if sim.tick().0 >= PREP_LIMIT {
+            return Err("the assault never started: the command log has no startAssault".into());
+        }
+        let out = sim.step(&due(commands, sim.tick().0));
+        if out
+            .events
+            .iter()
+            .any(|e| matches!(e, PresentationEvent::WaveArrived { .. }))
+        {
+            waves.push(0);
+        }
+    }
+    Ok(waves)
 }
 
 /// The candidates' scores, best first: `seed 3 · 12 s: Old town 1.42 (weakness 1.00 depth
@@ -264,7 +314,7 @@ pub fn line(r: &Result) -> String {
     };
     let waves: Vec<String> = r.waves.iter().map(ToString::to_string).collect();
     format!(
-        "seed {}: {what} · left D {}/{} A {}/{} · routed D {} / A {} · sectors lost {} · waves at {} s · peak momentum {:.2} · {} · rejected {}",
+        "seed {}: {what} · left D {}/{} A {}/{} · routed D {} / A {} · sectors lost {} · waves at {} s · peak momentum {:.2} · CP D {}/{} · A {}/{} · {} · rejected {}",
         r.seed,
         r.left[0],
         r.start[0],
@@ -279,6 +329,10 @@ pub fn line(r: &Result) -> String {
             waves.join(", ")
         },
         r.peak_momentum,
+        r.spent[0],
+        r.strikes[0],
+        r.spent[1],
+        r.strikes[1],
         r.timeline,
         r.rejected,
     )
@@ -305,7 +359,7 @@ pub fn summary(results: &[Result]) -> String {
     let mut s = String::new();
     let _ = write!(
         s,
-        "defender wins {} · attacker wins {} · draw {} · mean {mean:.0} s · left D {:.0}% / A {:.0}% · routed D {:.0} / A {:.0} · sectors lost {:.1} · waves {:.1} · peak momentum {:.2} · rejected {}",
+        "defender wins {} · attacker wins {} · draw {} · mean {mean:.0} s · left D {:.0}% / A {:.0}% · routed D {:.0} / A {:.0} · sectors lost {:.1} · waves {:.1} · peak momentum {:.2} · strikes D {:.1} / A {:.1} · rejected {}",
         count(Outcome::Won(Side::Defender)),
         count(Outcome::Won(Side::Attacker)),
         count(Outcome::Draw),
@@ -316,6 +370,8 @@ pub fn summary(results: &[Result]) -> String {
         mean_of(&|r| r.sectors_lost as f64),
         mean_of(&|r| r.waves.len() as f64),
         mean_of(&|r| f64::from(r.peak_momentum)),
+        mean_of(&|r| f64::from(r.strikes[0])),
+        mean_of(&|r| f64::from(r.strikes[1])),
         results.iter().map(|r| r.rejected).sum::<usize>(),
     );
     s
@@ -330,12 +386,19 @@ pub fn run(
     commands: Option<&Path>,
     respond: Option<&Path>,
     explain: bool,
+    without: &[Side],
     seeds: RangeInclusive<u64>,
     seconds: u32,
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
     let content = load_content(content)?;
     let map: MapDef = load_json(map)?;
-    let setup: MissionSetup = load_json(mission)?;
+    let mut setup: MissionSetup = load_json(mission)?;
+    for side in without {
+        match side {
+            Side::Defender => setup.abilities.defender = None,
+            Side::Attacker => setup.abilities.attacker = None,
+        }
+    }
     let commands: Vec<ScheduledCommand> = commands.map(load_json).transpose()?.unwrap_or_default();
     let respond: Option<Respond> = respond.map(load_json).transpose()?;
     let options = Options {

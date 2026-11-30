@@ -175,6 +175,9 @@ fn rejections_carry_the_command() {
             map: &w.map,
             mission: &w.mission,
             phase: w.phase,
+            abilities: &w.abilities,
+            momentum: w.territory.momentum(),
+            clock: w.clock,
         },
         &mut Writes {
             squads: &mut w.forces.squads,

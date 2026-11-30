@@ -1,6 +1,10 @@
 // Messages between the main thread and the sim worker, and the shared types they carry.
 import type {
+  AbilityDef,
+  AbilityLook,
   Catalog,
+  CatalogAbility,
+  CatalogSideAbilities,
   CatalogMission,
   CatalogStructure,
   CatalogUnit,
@@ -28,6 +32,8 @@ import type {
   SquadRef,
   StagingPointDef,
   StructureRef,
+  Target,
+  TargetDef,
   Terrain,
   Vec2,
   View,
@@ -35,7 +41,11 @@ import type {
 } from '../generated/sim-wasm/sim_wasm';
 
 export type {
+  AbilityDef,
+  AbilityLook,
   Catalog,
+  CatalogAbility,
+  CatalogSideAbilities,
   CatalogMission,
   CatalogStructure,
   CatalogUnit,
@@ -63,6 +73,8 @@ export type {
   SquadRef,
   StagingPointDef,
   StructureRef,
+  Target,
+  TargetDef,
   Terrain,
   Vec2,
   View,

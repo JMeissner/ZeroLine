@@ -1,8 +1,9 @@
 //! Checks of the doctrines (`doctrines.json`).
 
 use crate::content::DoctrineTuning;
-use crate::content::defs::DoctrineDef;
+use crate::content::defs::{AbilityDef, DoctrineDef, TargetDef};
 use crate::content::load::{ContentProblem, ContentSubject, Report};
+use crate::core::ids::AbilityDefId;
 use crate::core::math::Scalar;
 
 const PERIOD: (Scalar, Scalar) = (0.05, 10.0);
@@ -11,11 +12,14 @@ const UNIT: (Scalar, Scalar) = (0.0, 1.0);
 const ATTACK: (Scalar, Scalar) = (10.0, 1200.0);
 const MEMORY: (Scalar, Scalar) = (0.0, 600.0);
 const WEIGHT: (Scalar, Scalar) = (0.0, 10.0);
+const BOMBARD_MIN: (u32, u32) = (1, 100);
+const CLEAR: (Scalar, Scalar) = (0.0, 5.0);
 /// The smallest staging zone, m.
 const MIN_SIZE: Scalar = 4.0;
 
 pub(super) fn doctrines(
     defs: &[DoctrineDef],
+    abilities: &[AbilityDef],
     zone_max_side: Scalar,
     problems: &mut Vec<ContentProblem>,
 ) -> Vec<DoctrineTuning> {
@@ -73,6 +77,23 @@ pub(super) fn doctrines(
         if weights.iter().all(|(_, v)| *v == 0.0) {
             r.push("weights must not all be 0".into());
         }
+        if let Some(b) = &d.bombard {
+            match abilities.iter().find(|a| a.id == b.ability) {
+                None => r.push(format!("bombard: no ability \"{}\"", b.ability)),
+                Some(a) if !matches!(a.target, TargetDef::Area { .. }) => {
+                    r.push(format!("bombard: \"{}\" needs an area target", b.ability));
+                }
+                Some(_) => {}
+            }
+            r.between_u32("bombard min", b.min, BOMBARD_MIN);
+            r.between("bombard clear", b.clear, CLEAR);
+        }
     }
-    defs.iter().map(DoctrineTuning::new).collect()
+    let ability = |id: &str| {
+        let i = abilities.iter().position(|a| a.id == id)?;
+        Some(AbilityDefId(u16::try_from(i).ok()?))
+    };
+    defs.iter()
+        .map(|d| DoctrineTuning::new(d, ability))
+        .collect()
 }

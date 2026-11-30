@@ -7,6 +7,7 @@ use crate::testing::{TestMap, TestWorld, at, rect, step};
 use crate::world::World;
 use crate::zones::{Zone, ZoneRef};
 
+mod abilities;
 mod advance;
 mod budget;
 mod debug;
@@ -71,6 +72,9 @@ fn rejections_as(w: &mut World, side: Side, commands: &[Command]) -> Vec<String>
             map: &w.map,
             mission: &w.mission,
             phase: w.phase,
+            abilities: &w.abilities,
+            momentum: w.territory.momentum(),
+            clock: w.clock,
         },
         &mut Writes {
             squads: &mut w.forces.squads,
@@ -247,7 +251,7 @@ fn each_prep_rejection_has_a_short_reason_and_spends_nothing() {
 #[test]
 fn the_area_is_checked_before_the_budget() {
     let mut w = prep_world();
-    w.economy = crate::economy::Economy::new(0);
+    w.economy = crate::economy::Economy::new(0, &w.mission);
     let east = deploy(&w, "rifle_squad", new_zone(rect(70, 10, 5, 2)));
     assert_eq!(reason(&mut w, east), "Outside your deployment area");
     let west = deploy(&w, "rifle_squad", new_zone(rect(10, 10, 5, 2)));
@@ -257,7 +261,7 @@ fn the_area_is_checked_before_the_budget() {
 #[test]
 fn deploying_into_a_new_zone_an_existing_one_and_a_building() {
     let mut w = prep_world();
-    w.economy = crate::economy::Economy::new(1000);
+    w.economy = crate::economy::Economy::new(1000, &w.mission);
     let start = w.forces.squads.len();
     let first = deploy(&w, "rifle_squad", new_zone(rect(10, 4, 10, 2)));
     assert_eq!(

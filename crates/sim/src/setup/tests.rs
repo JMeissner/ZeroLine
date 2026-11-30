@@ -70,6 +70,7 @@ fn mission(prep: Prep) -> MissionSetup {
         home: home(),
         territory: territory(),
         attack: attack(),
+        abilities: crate::setup::AbilitiesDef::default(),
         start: Start::Prep(prep),
     }
 }
@@ -445,5 +446,34 @@ fn the_shipped_missions_validate() {
     ] {
         let setup: MissionSetup = serde_json::from_str(json).unwrap();
         setup.validate(&content, &map).unwrap();
+    }
+}
+
+#[test]
+fn the_shipped_missions_validate_and_only_river_town_has_abilities() {
+    let content = shipped_content();
+    let map = Map::load(&crate::testing::river_town()).unwrap();
+    let town: MissionSetup =
+        serde_json::from_str(include_str!("../../../../content/missions/river-town.json")).unwrap();
+    let (mission, _) = town.validate(&content, &map).unwrap();
+    let names = |side: Side| -> Vec<String> {
+        mission
+            .abilities
+            .of(side)
+            .uses
+            .iter()
+            .map(|&a| content.ability(a).id.clone())
+            .collect()
+    };
+    assert_eq!(
+        names(Side::Defender),
+        ["artillery_barrage", "recon_drone", "air_strike"]
+    );
+    assert_eq!(names(Side::Attacker), ["artillery_barrage"]);
+    assert_eq!(mission.abilities.defender.points.every.0, 15 * 20);
+    let (debug, _) = river_crossing().validate(&content, &map).unwrap();
+    for side in Side::BOTH {
+        assert_eq!(debug.abilities.of(side).uses, []);
+        assert_eq!(debug.abilities.of(side).points.max, 0);
     }
 }

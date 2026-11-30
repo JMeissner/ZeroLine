@@ -41,6 +41,14 @@ impl Duration {
     }
 }
 
+impl Add for Duration {
+    type Output = Duration;
+
+    fn add(self, d: Duration) -> Duration {
+        Duration(self.0 + d.0)
+    }
+}
+
 impl Add<Duration> for Tick {
     type Output = Tick;
 

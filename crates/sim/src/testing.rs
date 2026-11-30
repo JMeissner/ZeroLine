@@ -13,7 +13,9 @@ use crate::core::grid::{Cell, Grid};
 use crate::core::math::{Scalar, Vec2, vec2};
 use crate::forces::{Agent, PerSide, Side, Squad, SquadOrder};
 use crate::map::{CellArea, Map, MapDef};
-use crate::mission::{CommanderKind, Mission, Phase, Wave, WaveGroup};
+use crate::mission::{
+    CommandPointRules, CommanderKind, Mission, Phase, SideAbilities, Wave, WaveGroup,
+};
 use crate::movement::flow_fields;
 use crate::orders::Command;
 use crate::output::TickOutput;
@@ -102,7 +104,12 @@ pub struct TestWorld {
     prep: Option<(u32, CellArea)>,
     /// The doctrine commanding the attacker (by id), if any.
     doctrine: Option<String>,
+    /// Per side: ability ids and `(start, every s, max)` command points.
+    abilities: Vec<(Side, Vec<String>, PointsSpec)>,
 }
+
+/// Command points: `(start, every s, max)`.
+type PointsSpec = (u32, Scalar, u32);
 
 impl TestWorld {
     pub fn new() -> TestWorld {
@@ -123,7 +130,15 @@ impl TestWorld {
             waves: None,
             prep: None,
             doctrine: None,
+            abilities: Vec::new(),
         }
+    }
+
+    /// `side` may use these abilities (by id), with `points`: `(start, every s, max)`.
+    pub fn abilities(mut self, side: Side, ids: &[&str], points: (u32, Scalar, u32)) -> TestWorld {
+        let ids = ids.iter().map(|s| (*s).to_owned()).collect();
+        self.abilities.push((side, ids, points));
+        self
     }
 
     /// Starts in prep, with `budget`, deploying in `area`, everything for sale.
@@ -240,6 +255,19 @@ impl TestWorld {
             let doctrine = content.doctrine_id(id).expect("a shipped doctrine");
             mission.commander = CommanderKind::Doctrine(doctrine);
         }
+        for (side, ids, (start, every, max)) in self.abilities {
+            *mission.abilities.of_mut(side) = SideAbilities {
+                uses: ids
+                    .iter()
+                    .map(|id| content.ability_id(id).expect("a test ability"))
+                    .collect(),
+                points: CommandPointRules {
+                    start,
+                    every: Duration::from_seconds(every),
+                    max,
+                },
+            };
+        }
         let mut w = World::new(content, map, mission, self.seed);
         for (unit, side, order, agents) in self.squads {
             let unit = w.content.unit_id(&unit).expect("a test unit");
@@ -291,6 +319,10 @@ fn test_mission(
         waves: Vec::new(),
         interval: Duration(1200),
         commander: CommanderKind::Scripted,
+        abilities: PerSide {
+            defender: SideAbilities::default(),
+            attacker: SideAbilities::default(),
+        },
     }
 }
 
@@ -380,6 +412,8 @@ pub fn commander_reads(w: &World) -> crate::ai::Reads<'_> {
         map: &w.map,
         mission: &w.mission,
         content: &w.content,
+        economy: &w.economy,
+        abilities: &w.abilities,
         phase: w.phase,
         waves: w.waves,
         clock: w.clock,

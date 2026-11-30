@@ -7,6 +7,9 @@
 //!   Squads cast over `VISION_PERIOD` ticks into the side's `next` grid (a quarter per
 //!   tick, by squad slot), which then replaces `current`. Visibility lags by at most
 //!   `VISION_PERIOD` ticks; the fog is state and is hashed.
+//! - **Reveals** (a recon drone's effect) set every sight cell within their radius in their
+//!   side's `next` grid just before the swap: no line of sight, so they see into forest and
+//!   buildings (plan M9, Decision 8).
 //! - **Line of fire** between two soldiers is checked on the 2 m ground grid
 //!   (`line_clear`). Both use the content's `blocksSight` table.
 
@@ -19,6 +22,7 @@ pub use fog::{Bits, Fog};
 pub use line::line_clear;
 pub use sight_grid::SightGrid;
 
+use crate::abilities::{EffectKind, Effects};
 use crate::behavior::{Stance, Stances};
 use crate::content::{Content, SightGridInfo};
 use crate::core::clock::Tick;
@@ -75,7 +79,8 @@ impl Vision {
 }
 
 /// One tick of vision: patch the sight grid where the map changed, let this tick's quarter
-/// of the squads cast into `next`, and swap on the last tick of the period.
+/// of the squads cast into `next`, and on the last tick of the period add the reveals and
+/// swap.
 #[allow(clippy::too_many_arguments)] // the stores vision reads, spelled out (architecture §3)
 pub fn update(
     vision: &mut Vision,
@@ -84,6 +89,7 @@ pub fn update(
     rosters: &Rosters,
     stances: &Stances,
     content: &Content,
+    effects: &Effects,
     changes: &EventQueue<MapChanged>,
     clock: Tick,
 ) {
@@ -102,8 +108,34 @@ pub fn update(
     };
     cast_squads(vision, &eyes, Some(phase));
     if phase == VISION_PERIOD - 1 {
+        reveal(vision, effects);
         for fog in &mut vision.fog {
             fog.swap();
+        }
+    }
+}
+
+/// Sets every sight cell whose center is within a reveal in its side's `next`.
+#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)] // sight grids are small
+#[allow(clippy::cast_precision_loss)]
+fn reveal(vision: &mut Vision, effects: &Effects) {
+    let Vision { sight, fog } = vision;
+    let size = sight.cell_size();
+    for (_, effect) in effects.iter() {
+        let EffectKind::Reveal { at, radius } = effect.kind;
+        let next = &mut fog[effect.side as usize].next;
+        let (lo, hi) = (
+            sight.cell_of(at - crate::core::math::vec2(radius, radius)),
+            sight.cell_of(at + crate::core::math::vec2(radius, radius)),
+        );
+        for y in lo.y..=hi.y {
+            for x in lo.x..=hi.x {
+                let center =
+                    crate::core::math::vec2((x as Scalar + 0.5) * size, (y as Scalar + 0.5) * size);
+                if (center - at).length_squared() <= radius * radius {
+                    next.set(x as i32, y as i32);
+                }
+            }
         }
     }
 }

@@ -17,16 +17,18 @@ mod view;
 
 pub use picture::{Picture, Sighting};
 pub use steamroller::{Push, Steamroller};
-pub use view::{CommanderView, OwnSquad, OwnZone, SectorState, SeenSoldier, Sources};
+pub use view::{CommanderView, OwnAbility, OwnSquad, OwnZone, SectorState, SeenSoldier, Sources};
 
 use serde::Serialize;
 
+use crate::abilities::Abilities;
 use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::events::EventQueue;
 use crate::core::ids::SectorId;
 use crate::core::math::Vec2;
 use crate::core::rng::Rng;
+use crate::economy::Economy;
 use crate::forces::{Forces, Rosters};
 use crate::map::Map;
 use crate::mission::{CommanderKind, Mission, Phase, Waves};
@@ -140,6 +142,8 @@ pub struct Reads<'a> {
     pub map: &'a Map,
     pub mission: &'a Mission,
     pub content: &'a Content,
+    pub economy: &'a Economy,
+    pub abilities: &'a Abilities,
     pub phase: Phase,
     pub waves: Waves,
     pub clock: Tick,
@@ -158,6 +162,8 @@ impl<'a> Reads<'a> {
             map: self.map,
             mission: self.mission,
             content: self.content,
+            economy: self.economy,
+            abilities: self.abilities,
             phase: self.phase,
             waves: self.waves,
             clock: self.clock,

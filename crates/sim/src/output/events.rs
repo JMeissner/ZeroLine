@@ -34,9 +34,8 @@ pub enum PresentationEvent {
     /// A blast of `radius` m at `at`.
     Explosion { at: Vec2, radius: Scalar },
     /// A squad's last soldier died.
-    SquadDestroyed { squad: SquadRef },
-    /// A squad broke and runs for a rally point, from `at` (its centroid). Sent to both
-    /// sides (until M9's per-viewer filtering).
+    SquadDestroyed { squad: SquadRef, side: Side },
+    /// A squad broke and runs for a rally point, from `at` (its centroid).
     SquadBroke {
         squad: SquadRef,
         side: Side,
@@ -60,4 +59,7 @@ pub enum PresentationEvent {
     WaveArrived { wave: u16 },
     /// The enemy commander's radio chatter (plan M8, Decision 8). Sent to both sides.
     Intel { report: Report },
+    /// `side` called in `ability` (an index into the catalog's abilities) at `at` (the
+    /// point, or the line's middle). Sent to both sides: every strike is telegraphed.
+    StrikeCalled { side: Side, ability: u16, at: Vec2 },
 }

@@ -25,7 +25,46 @@ M9 builds the ability system (design-research §B.6, architecture §4.6):
 - **Abilities that hit morale directly** (M5). An impact's suppression pins and its deaths cost morale. That's the M9 answer, with no separate morale primitive.
 - **Audio** (M12).
 
-## Status: planned (2026-11-30), not started
+## Status: built (2026-11-30); the question is answered on the two-axis map; River town not yet played by hand
+
+Built as planned, all fourteen steps, except the hands-on playtest of the order of work's step 6 (below). Rust tests: 424 in `sim` (content and timelines, setup, command points, `useAbility`, the runner, reveals, snapshot v8 and per-viewer events, `bombard`, the nine ability scenarios; three tuning reports ignored), 2 River town ability tests, every M3–M8 test unchanged, 34 in `harness`. Vitest: 128. The e2e tests add *Abilities* on web and Electron: at 4x, with 3 command points, `1` and a click on the east bank cast a barrage, the points drop, the canvas draws a strike and shells land; and the radio line says `Enemy artillery on …`. That test buys a rifle squad at every crossing in prep (`expectPrep(page, { lines: true })`): with M6's one squad at Town bridge, the commander pushed where it saw nobody and, rightly, never fired. Clippy (native and wasm32), rustfmt, eslint and depcruise are clean. `test:determinism` matches native and WASM on four runs, among them River town with both sides' abilities and the abilities log (barrage, drone, air strike).
+
+Measured:
+
+| What | Result | Budget |
+|---|---|---|
+| Native `abilities/run`: a barrage, a drone and an air strike in flight, a shell and a bomb due | 98 ns | — |
+| Native tick at the river-crossing contact tick (2,845 agents) | 2.40 ms | ≤ 5 ms |
+| The same tick with the defender's barrage landing on the attacker's columns | 2.40 ms | ≤ 5 ms |
+| WASM step, river-crossing (3,000 agents), mean | 3.0 ms | ≤ 12 ms |
+
+**Test 9, the milestone's question: yes, on the two-axis map.** M8's test 5 (waves of 3 rifle and 1 assault squad × 5, 600 s, seeds 1–20, both west sectors held throughout): (a) *spread* holds 1, (b) *reads* 10, (c) *reads and shells* (the barrage at the `Massing` staging point whenever it's ready and paid for while the push gathers, 8–11 casts a battle) **20**. Test 8: *Steamroller* shells its first target while the push gathers in 20 of 20 seeds, never within `clear` × radius of its own soldiers, with no `CommanderRejected`.
+
+**Step 11, River town** (`harness battle`, seeds 1–20, 900 s; D wins / A wins / draws, mean sectors lost, soldiers left, strikes per battle):
+
+| Defense | Enemy artillery | Player | Result | Sectors lost | Left D / A | Strikes D / A |
+|---|---|---|---|---|---|---|
+| spread (`river-town.defense.json`) | off (`--without-abilities attacker`) | none | 0 / 3 / 17 | 2.5 | 16% / 37% | 0 / 0 |
+| spread | on | none | 0 / 11 / 9 | 3.4 | 7% / 56% | 0 / 4.8 |
+| reads (`defense-reserve` + `respond`) | on | none | 0 / 8 / 12 | 3.2 | 3% / 56% | 0 / 4.8 |
+| reads + barrage (`respond-shells`) | on | a barrage at each `Massing` | 0 / 7 / 13 | 2.5 | 5% / 35% | 4.7 / 5.0 |
+
+- The enemy's artillery costs a static defense a lot (3 → 11 attacker wins), without turning into 20.
+- Reading and shelling beats reading alone on every measure here: fewer sectors lost (2.5 vs 3.2), one fewer attacker win, and a third fewer attackers left. With the plan's attacker income (a point every 20 s) the first two rows came out about the same, but *reads + barrage* lost a battle more than *reads* (13 vs 12); the slower income (30 s) is shipped.
+- No `CommanderRejected` in any run. The harness doesn't check where each enemy strike lands; test 8 (never near its own soldiers) and the first River town test (the first strike in the first push's target) do.
+- The defender's points sit at the cap for most of these runs: the respond file casts one barrage per `Massing` (14 of about 60 points). A player who also flies the drone and calls air strikes will spend more; whether they leave points at the cap is a playtest question.
+
+Where the implementation differs from the plan:
+- **The barrage is deadlier than the first guess:** 16 shells, 0.4 s apart, radius 8 m, damage 50 (plan: 12, 0.5 s, 5 m, 80). Scenario test 1 asks a lone rifle squad in the open to lose soldiers and be pinned in 18 of 20 seeds; with 80 damage two shells kill, and on a 25 m circle a 5 m shell hits a given soldier with a chance of 4 %, so the squad lost no one in about half the seeds. The tuned barrage kills about a third of a squad standing in the open and pins the rest. Explosions still ignore cover, so a garrison under a barrage suffers as much as a squad in the open: a candidate for M11.
+- **The air strike drops 16 bombs, 0.1 s apart, radius 8 m** (plan: 8, 0.15 s, 7 m). Eight bombs on 100 m fall 12.5 m apart, so a vehicle on the line took one bomb (250 < 400) in every seed. At 6.25 m apart every point within 5 m of the line is within 8 m of two bombs.
+- **The attacker earns a point every 30 s** on River town (plan: 20 s), above.
+- **The steps after a `repeat`** start `count × interval` after its first repetition (the plan left it open). A `scatter` impact on a line target lands anywhere in the corridor.
+- **`squadDestroyed` carries the squad's side**, so per-viewer filtering can send it to that side after the squad is gone.
+- **`strikeCalled.at`** is the target point, or the line's middle (the radio names the sector under it).
+- **The reasons** add `no such ability: 7` for an index the catalog doesn't have.
+- **The harness** gains `river-town.respond-shells.json` (the respond file plus `"barrage": "artillery_barrage"`) instead of changing `river-town.respond.json`, so both defenses stay runnable. The barrage goes to each `Massing`'s staging point once, as soon as the defender can pay and it's ready.
+- **The e2e checks** read the canvas's `data-strikes` and `data-blasts` and the bar's `data-points`; the enemy's strike is checked through the radio line (the e2e tests can't read the snapshot).
+- **Not done: the hands-on playtest** of the order of work's step 6 (River town at 1x and 2x: is the enemy's barrage readable, is there time to aim at a gathering, does the drone find *South woods*, are points left at the cap, is an air strike worth 5 points). It needs a person at the game.
 
 ---
 

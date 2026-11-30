@@ -1,0 +1,131 @@
+//! Reading a snapshot's ability sections back: the viewer's command points and abilities,
+//! the strikes and the viewer's effects.
+
+use crate::core::math::{Vec2, vec2};
+use crate::forces::Side;
+use crate::output::snapshot::{LAYOUT, Snapshot, side_of};
+
+/// The viewer's command points, read back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CommandRecord {
+    pub points: u8,
+    pub max: u8,
+    /// Toward the next point, × 255.
+    pub progress: u8,
+}
+
+/// One of the viewer's abilities, read back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AbilityRecord {
+    /// Index into the catalog's abilities.
+    pub def: u16,
+    /// Ticks until it's ready (0: now).
+    pub ready: u32,
+}
+
+/// One strike in flight, read back.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StrikeRecord {
+    pub side: Side,
+    /// Index into the catalog's abilities.
+    pub def: u16,
+    pub from: Vec2,
+    pub to: Vec2,
+    /// Ticks to the first impact (0 once landing).
+    pub first: u32,
+    /// Ticks to the end.
+    pub end: u32,
+}
+
+/// One of the viewer's effects, read back.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EffectRecord {
+    /// 1: a reveal.
+    pub kind: u8,
+    pub side: Side,
+    pub at: Vec2,
+    pub radius: f32,
+    /// Ticks to the end.
+    pub end: u32,
+}
+
+impl Snapshot {
+    fn abilities_start(&self) -> usize {
+        self.sectors_start()
+            + self.count(LAYOUT.header.sector_count) * LAYOUT.sector.stride as usize
+    }
+
+    fn strikes_start(&self) -> usize {
+        self.abilities_start()
+            + self.count(LAYOUT.header.ability_count) * LAYOUT.ability.stride as usize
+    }
+
+    pub(super) fn effects_start(&self) -> usize {
+        self.strikes_start()
+            + self.count(LAYOUT.header.strike_count) * LAYOUT.strike.stride as usize
+    }
+
+    /// The viewer's command points (all 0 for `View::All`).
+    #[allow(clippy::cast_possible_truncation)] // packed fields
+    pub fn command(&self) -> CommandRecord {
+        let v = self.word(LAYOUT.header.command as usize);
+        CommandRecord {
+            points: v as u8,
+            max: (v >> 8) as u8,
+            progress: (v >> 16) as u8,
+        }
+    }
+
+    /// The viewer's abilities, in the mission's order.
+    #[allow(clippy::cast_possible_truncation)] // packed fields
+    pub fn abilities(&self) -> impl Iterator<Item = AbilityRecord> + '_ {
+        let a = LAYOUT.ability;
+        let start = self.abilities_start();
+        (0..self.count(LAYOUT.header.ability_count)).map(move |i| {
+            let at = start + i * a.stride as usize;
+            AbilityRecord {
+                def: self.word(at + a.def as usize) as u16,
+                ready: self.word(at + a.ready as usize),
+            }
+        })
+    }
+
+    /// Every strike in flight, in store order.
+    #[allow(clippy::cast_possible_truncation)] // packed fields
+    pub fn strikes(&self) -> impl Iterator<Item = StrikeRecord> + '_ {
+        let s = LAYOUT.strike;
+        let start = self.strikes_start();
+        (0..self.count(LAYOUT.header.strike_count)).map(move |i| {
+            let at = start + i * s.stride as usize;
+            let f = |o: u32| self.float(at + o as usize);
+            let info = self.word(at + s.info as usize);
+            StrikeRecord {
+                side: side_of(info as u8).expect("a packed side"),
+                def: (info >> 8) as u16,
+                from: vec2(f(s.from_x), f(s.from_y)),
+                to: vec2(f(s.to_x), f(s.to_y)),
+                first: self.word(at + s.first as usize),
+                end: self.word(at + s.end as usize),
+            }
+        })
+    }
+
+    /// The viewer's effects (every one for `View::All`), in store order.
+    #[allow(clippy::cast_possible_truncation)] // packed fields
+    pub fn effects(&self) -> impl Iterator<Item = EffectRecord> + '_ {
+        let e = LAYOUT.effect;
+        let start = self.effects_start();
+        (0..self.count(LAYOUT.header.effect_count)).map(move |i| {
+            let at = start + i * e.stride as usize;
+            let f = |o: u32| self.float(at + o as usize);
+            let info = self.word(at + e.info as usize);
+            EffectRecord {
+                kind: info as u8,
+                side: side_of((info >> 8) as u8).expect("a packed side"),
+                at: vec2(f(e.x), f(e.y)),
+                radius: f(e.radius),
+                end: self.word(at + e.end as usize),
+            }
+        })
+    }
+}

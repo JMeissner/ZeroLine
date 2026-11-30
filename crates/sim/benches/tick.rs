@@ -25,6 +25,9 @@
 //!   assault (its first push going in): the view, the picture's update and the scores, the
 //!   bulk of one decision (budget: ≤ 0.2 ms native; it runs once a second). And
 //!   `ai/step/<agents>`, the tick of that decision.
+//! - `abilities/run`: one tick of the runner with a barrage, an air strike and a drone in
+//!   flight, a shell and a bomb due and a reveal up; `tick/barrage/<agents>`:
+//!   the demo's contact tick with the defender's barrage landing on the attacker's columns.
 
 use std::hint::black_box;
 
@@ -61,6 +64,7 @@ fn content() -> ContentDef {
         orders: serde_json::from_str(include_str!("../../../content/orders.json")).unwrap(),
         territory: serde_json::from_str(include_str!("../../../content/territory.json")).unwrap(),
         doctrines: serde_json::from_str(include_str!("../../../content/doctrines.json")).unwrap(),
+        abilities: serde_json::from_str(include_str!("../../../content/abilities.json")).unwrap(),
     }
 }
 
@@ -428,5 +432,132 @@ fn ai(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, tick, flow_field, demolish, ai);
+/// The abilities in flight, and the contact tick under a barrage.
+fn abilities(c: &mut Criterion) {
+    use sim::abilities::{Abilities, Effects};
+    use sim::core::events::Cast;
+    use sim::core::math::vec2;
+    use sim::orders::Target;
+    let def = content();
+    let content = Content::load(&def).unwrap();
+    let id = |s: &str| content.ability_id(s).unwrap();
+    let cast = |ability: &str, target: Target| {
+        let mut casts = EventQueue::default();
+        casts.push(Cast {
+            side: Side::Defender,
+            ability: id(ability),
+            target,
+        });
+        casts
+    };
+    let barrage = cast(
+        "artillery_barrage",
+        Target::Point {
+            at: vec2(300.0, 200.0),
+        },
+    );
+    let drone = cast(
+        "recon_drone",
+        Target::Point {
+            at: vec2(470.0, 300.0),
+        },
+    );
+    let air = cast(
+        "air_strike",
+        Target::Line {
+            from: vec2(560.0, 200.0),
+            toward: vec2(450.0, 200.0),
+        },
+    );
+    let (mut abilities, mut effects) = (Abilities::new(&content), Effects::default());
+    let mut rng = Rng::new(42, 1);
+    let run = |abilities: &mut Abilities,
+               effects: &mut Effects,
+               rng: &mut Rng,
+               t,
+               casts: &EventQueue<Cast>| {
+        let mut explosions = EventQueue::default();
+        sim::abilities::run(
+            abilities,
+            effects,
+            &content,
+            0.0,
+            Tick(t),
+            casts,
+            rng,
+            &mut explosions,
+            &mut EventQueue::default(),
+        );
+        explosions.len()
+    };
+    // The barrage and the drone at tick 40, the air strike at 80: at tick 200 the barrage's
+    // first shell and a bomb are due, and the drone's reveal is up.
+    let none = EventQueue::default();
+    for t in 40..200 {
+        let casts = match t {
+            40 => &barrage,
+            41 => &drone,
+            80 => &air,
+            _ => &none,
+        };
+        run(&mut abilities, &mut effects, &mut rng, t, casts);
+    }
+    let mut group = c.benchmark_group("abilities");
+    group.bench_function("run", |b| {
+        b.iter_batched_ref(
+            || (abilities.clone(), effects.clone(), rng.clone()),
+            |(a, e, r)| black_box(run(a, e, r, 200, &none)),
+            BatchSize::SmallInput,
+        );
+    });
+    group.finish();
+}
+
+/// The demo's contact tick with the defender's barrage landing on the attacker's columns.
+fn barrage(c: &mut Criterion) {
+    use sim::core::math::vec2;
+    use sim::orders::Target;
+    let def = content();
+    let content = Content::load(&def).unwrap();
+    let id = |s: &str| content.ability_id(s).unwrap();
+    let contact = contact_tick();
+    let mut setup = setup();
+    setup.abilities = serde_json::from_str(
+        r#"{ "defender": { "use": ["artillery_barrage"], "commandPoints": { "start": 3, "every": 15, "max": 10 } } }"#,
+    )
+    .unwrap();
+    let log = log();
+    let mut sim = Sim::new(&def, &river_town(), &setup, 42).expect("valid setup");
+    let cast_at = contact.saturating_sub(170);
+    while sim.tick().0 < contact {
+        let mut commands = due(&log, sim.tick().0);
+        if sim.tick().0 == cast_at {
+            let attackers: Vec<_> = sim
+                .snapshot(View::All)
+                .agents()
+                .filter(|a| a.side == Side::Attacker as u8)
+                .map(|a| a.pos)
+                .collect();
+            #[allow(clippy::cast_precision_loss)]
+            let at = attackers.iter().fold(vec2(0.0, 0.0), |s, p| s + *p) / attackers.len() as f32;
+            commands.push(sim::Command::new(sim::Order::UseAbility {
+                ability: id("artillery_barrage"),
+                target: Target::Point { at },
+            }));
+        }
+        sim.step(&commands);
+    }
+    let agents = sim.agent_count();
+    let mut group = c.benchmark_group("tick");
+    group.bench_function(BenchmarkId::new("barrage", agents), |b| {
+        b.iter_batched_ref(
+            || sim.clone(),
+            |sim| black_box(sim.step(&[])),
+            BatchSize::LargeInput,
+        );
+    });
+    group.finish();
+}
+
+criterion_group!(benches, tick, flow_field, demolish, ai, abilities, barrage);
 criterion_main!(benches);

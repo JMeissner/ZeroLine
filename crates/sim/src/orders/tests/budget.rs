@@ -103,7 +103,7 @@ proptest! {
     #[test]
     fn the_budget_and_what_it_bought_add_up(plan in prop::collection::vec(prop::collection::vec(steps(), 0..4), 1..12)) {
         let mut w = prep_world();
-        w.economy = crate::economy::Economy::new(600);
+        w.economy = crate::economy::Economy::new(600, &w.mission);
         // The defender squad the test world starts with counts as bought.
         let start = worth(&w);
         for tick in &plan {

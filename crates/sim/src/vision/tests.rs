@@ -150,3 +150,92 @@ fn a_soldier_seated_on_a_wall_sees_out_of_it_and_not_through_the_house() {
     assert!(w.vision.sees(Side::Defender, at(90.0, 20.0)), "east");
     assert!(!w.vision.sees(Side::Defender, at(20.0, 20.0)), "west");
 }
+
+/// 200 × 40 m: a defender at the west edge, a forest at x = 100–180 m with an attacker
+/// squad deep in it (140, 20) and a house at x = 184–192 m. The defender has drones.
+fn forest(attacker: bool) -> World {
+    let rows: Vec<String> = (0..20)
+        .map(|_| {
+            (0..100)
+                .map(|x| if (50..90).contains(&x) { 'T' } else { '.' })
+                .collect()
+        })
+        .collect();
+    let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
+    let map = TestMap::rows(&rows).building("House", rect(92, 6, 4, 8), 4);
+    let mut t = TestWorld::shipped()
+        .map(map)
+        .abilities(Side::Defender, &["recon_drone"], (10, 10.0, 10))
+        .squad(
+            "rifle_squad",
+            Side::Defender,
+            SquadOrder::Hold,
+            &[at(4.0, 20.0)],
+        );
+    if attacker {
+        t = t.squad(
+            "rifle_squad",
+            Side::Attacker,
+            SquadOrder::Hold,
+            &[at(140.0, 18.0), at(140.0, 22.0)],
+        );
+    }
+    t.build()
+}
+
+fn drone(w: &World, at: Vec2) -> crate::orders::Command {
+    crate::orders::Command::new(crate::orders::Order::UseAbility {
+        ability: w.content.ability_id("recon_drone").unwrap(),
+        target: crate::orders::Target::Point { at },
+    })
+}
+
+#[test]
+fn a_reveal_shows_a_squad_in_a_forest_for_its_lifetime() {
+    let mut w = forest(true);
+    let hidden = at(140.0, 18.0);
+    for _ in 0..8 {
+        step(&mut w, &[]);
+    }
+    assert!(!w.vision.sees(Side::Defender, hidden));
+    let cast = w.clock.0;
+    let c = drone(&w, at(140.0, 20.0));
+    let out = step(&mut w, &[c]);
+    assert!(
+        out.events
+            .iter()
+            .all(|e| !matches!(e, crate::output::PresentationEvent::CommandRejected { .. })),
+        "{out:?}"
+    );
+    let mut seen = Vec::new();
+    for _ in 0..30 * 20 {
+        seen.push((w.clock.0 - cast, w.vision.sees(Side::Defender, hidden)));
+        step(&mut w, &[]);
+    }
+    let first = seen.iter().find(|(_, s)| *s).unwrap().0;
+    let last = seen.iter().rev().find(|(_, s)| *s).unwrap().0;
+    // The reveal comes 4 s after the cast and lasts 20 s, to within a vision period.
+    assert!((80..=80 + VISION_PERIOD).contains(&first), "{first}");
+    assert!((480..=480 + VISION_PERIOD).contains(&last), "{last}");
+    assert!(
+        seen.iter()
+            .filter(|(t, _)| (first..=last).contains(t))
+            .all(|(_, s)| *s)
+    );
+}
+
+#[test]
+fn a_reveal_shows_only_its_own_side_and_sees_into_buildings() {
+    let mut w = forest(false);
+    let house = at(188.0, 20.0);
+    let deep = at(160.0, 30.0);
+    assert!(!w.vision.sees(Side::Defender, house));
+    let c = drone(&w, at(170.0, 20.0));
+    step(&mut w, &[c]);
+    for _ in 0..5 * 20 {
+        step(&mut w, &[]);
+    }
+    assert!(w.vision.sees(Side::Defender, house));
+    assert!(w.vision.sees(Side::Defender, deep));
+    assert_eq!(w.vision.fog(Side::Attacker).current.count(), 0);
+}

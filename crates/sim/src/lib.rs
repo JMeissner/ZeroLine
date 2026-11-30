@@ -2,9 +2,10 @@
 //!
 //! The public API is `Sim::new`, `step`, `catalog`, `snapshot` and `state_hash`. Commands
 //! are the only input; snapshots and presentation events the only output. A snapshot is
-//! fog-filtered for a `View`. See docs/architecture.md §2.4 and
-//! docs/plans/m8-enemy-commander.md.
+//! fog-filtered for a `View`, and so are the events (`TickOutput::events_for`). See
+//! docs/architecture.md §2.4 and docs/plans/m9-abilities.md.
 
+pub mod abilities;
 pub mod ai;
 pub mod behavior;
 pub mod combat;
@@ -31,7 +32,7 @@ pub use crate::content::{Catalog, ContentDef};
 pub use crate::core::clock::Tick;
 pub use crate::map::MapDef;
 pub use crate::mission::Phase;
-pub use crate::orders::{Command, Order, Place, PlayerId, ScheduledCommand};
+pub use crate::orders::{Command, Order, Place, PlayerId, ScheduledCommand, Target};
 pub use crate::output::{PresentationEvent, Snapshot, SnapshotLayout, TickOutput, View};
 pub use crate::setup::{MissionSetup, SetupError, Start};
 
@@ -128,6 +129,16 @@ impl Sim {
         self.world.economy.budget()
     }
 
+    /// `side`'s command points.
+    pub fn command_points(&self, side: forces::Side) -> u32 {
+        self.world.economy.points(side)
+    }
+
+    /// The strikes in flight, in store order (for the harness and tests).
+    pub fn strikes(&self) -> impl Iterator<Item = &abilities::Strike> {
+        self.world.abilities.strikes().map(|(_, s)| s)
+    }
+
     /// The mission's rules.
     pub fn mission(&self) -> &mission::Mission {
         &self.world.mission
@@ -191,6 +202,8 @@ impl Sim {
                 map: &w.map,
                 mission: &w.mission,
                 content: &w.content,
+                economy: &w.economy,
+                abilities: &w.abilities,
                 phase: w.phase,
                 waves: w.waves,
                 clock: w.clock,

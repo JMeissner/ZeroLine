@@ -7,8 +7,15 @@
 // `pinned` when it is (that's visible from across the field) and `unknown` otherwise. Zones
 // are the viewer's own; structures its own, and the enemy's it sees (never a minefield).
 // Territory is public: every view has every sector's holder and status, the momentum and the
-// wave clock. So is the intel: the enemy commander's plan as its radio reports tell it.
+// wave clock. So is the intel: the enemy commander's plan as its radio reports tell it. And
+// so are the strikes: every ability in flight, from its cast, in every view (the telegraph).
+// The command points, the abilities and the effects (reveals) are the viewer's own.
+import { type AbilityView, type CommandView, decodeAbilitySections, type EffectView, type StrikeView } from './abilitySections';
 import type { CellArea, SnapshotLayout, SquadRef, StructureRef, Vec2, ZoneRef } from './protocol';
+import { Side } from './side';
+
+export { Side } from './side';
+export { type AbilityView, type CommandView, type EffectView, NO_COMMAND, type StrikeView } from './abilitySections';
 
 /** Offsets in 4-byte words, relative to one agent record. */
 export type AgentFields = {
@@ -19,10 +26,6 @@ export type AgentFields = {
   y: number;
   style: number;
 };
-
-/** Sides, as packed in bits 0–7 of an agent's style and bits 16–23 of a squad's info. */
-export const Side = { Defender: 0, Attacker: 1 } as const;
-export type Side = (typeof Side)[keyof typeof Side];
 
 /** Squad statuses, in the order of their codes in bits 24–31 of a squad's info. */
 export const SQUAD_STATUSES = [
@@ -167,6 +170,10 @@ export type Snapshot = {
   momentum: number;
   waves: WavesView;
   intel: IntelView;
+  command: CommandView;
+  abilities: AbilityView[];
+  strikes: StrikeView[];
+  effects: EffectView[];
   /** One bit per sight cell, row by row (bit `i % 32` of word `i / 32`): the viewer sees
    * it. Empty for the `all` view. */
   fog: Uint32Array;
@@ -209,7 +216,7 @@ export const sameSquad = sameRef;
 const WORD = 4;
 
 export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Snapshot {
-  const { header, agent, squad, destructible, zone, structure, sector, fog } = layout;
+  const { header, agent, squad, destructible, zone, structure, sector, ability, strike, effect, fog } = layout;
   if (buffer.byteLength < header.bytes) throw new Error(`snapshot too short: ${buffer.byteLength} bytes`);
   const view = new DataView(buffer);
   const word = (at: number) => view.getUint32(at, true);
@@ -228,19 +235,26 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   const zoneCount = word(header.zoneCount);
   const structureCount = word(header.structureCount);
   const sectorCount = word(header.sectorCount);
+  const abilityCount = word(header.abilityCount);
+  const strikeCount = word(header.strikeCount);
+  const effectCount = word(header.effectCount);
 
   const squadsAt = header.bytes + agentCount * agent.stride;
   const destructiblesAt = squadsAt + squadCount * squad.stride;
   const zonesAt = destructiblesAt + destructibleCount * destructible.stride;
   const structuresAt = zonesAt + zoneCount * zone.stride;
   const sectorsAt = structuresAt + structureCount * structure.stride;
-  const fogAt = sectorsAt + sectorCount * sector.stride;
+  const abilitiesAt = sectorsAt + sectorCount * sector.stride;
+  const strikesAt = abilitiesAt + abilityCount * ability.stride;
+  const effectsAt = strikesAt + strikeCount * strike.stride;
+  const fogAt = effectsAt + effectCount * effect.stride;
   const expected = fogAt + fogWords * fog.stride;
   if (buffer.byteLength !== expected) {
     throw new Error(
       `snapshot is ${buffer.byteLength} bytes, expected ${expected} for ${agentCount} agents, ` +
         `${squadCount} squads, ${destructibleCount} destructibles, ${zoneCount} zones, ` +
-        `${structureCount} structures, ${sectorCount} sectors and ${fogWords} fog words`,
+        `${structureCount} structures, ${sectorCount} sectors, ${abilityCount} abilities, ` +
+        `${strikeCount} strikes, ${effectCount} effects and ${fogWords} fog words`,
     );
   }
   const area = (at: number, origin: number, size: number): CellArea => {
@@ -310,6 +324,8 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       forward: ((state >>> 18) & 1) === 1,
     });
   }
+  const { abilities, strikes, effects } = decodeAbilitySections(view, layout, abilitiesAt, abilityCount, strikeCount, effectCount);
+  const command = word(header.command);
   const nextWave = word(header.nextWave);
   const intelWord = word(header.intel);
   const intelAt = { x: float(header.intelX), y: float(header.intelY) };
@@ -351,6 +367,10 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       nextInTicks: nextWave === NO_WAVE ? undefined : nextWave,
     },
     intel,
+    command: { points: command & 0xff, max: (command >>> 8) & 0xff, progress: ((command >>> 16) & 0xff) / 255 },
+    abilities,
+    strikes,
+    effects,
     fog: new Uint32Array(buffer, fogAt, fogWords),
   };
 }

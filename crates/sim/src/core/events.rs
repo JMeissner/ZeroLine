@@ -6,9 +6,12 @@
 //! client is told) are in `output::events`.
 
 use crate::core::grid::CellRect;
-use crate::core::ids::{AgentId, DestructibleId, SquadId, StructureDefId, StructureId, UnitDefId};
+use crate::core::ids::{
+    AbilityDefId, AgentId, DestructibleId, SquadId, StructureDefId, StructureId, UnitDefId,
+};
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{Side, SquadOrder};
+use crate::orders::Target;
 
 /// The player started the assault. Applied by `mission::start_assault`, the only writer of
 /// the phase.
@@ -99,6 +102,15 @@ pub struct Broke {
     pub side: Side,
     /// Its centroid.
     pub at: Vec2,
+}
+
+/// A side called in an ability (checked and paid for by `orders`). `abilities::run` starts
+/// the strike and sets the cooldown.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cast {
+    pub side: Side,
+    pub ability: AbilityDefId,
+    pub target: Target,
 }
 
 /// A blast: every agent within `radius` of `at` takes one hit. `combat::explode` turns it

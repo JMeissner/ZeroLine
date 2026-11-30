@@ -42,10 +42,16 @@ impl SimHandle {
         Ok(SimHandle(Sim::new(&content, &map, &setup, seed)?))
     }
 
-    /// One tick, applying `commands` first. Returns the tick's presentation events.
-    pub fn step(&mut self, commands: &Ts<CommandBatch>) -> Result<Ts<TickOutput>, JsError> {
+    /// One tick, applying `commands` first. Returns the tick's presentation events that
+    /// `view` may get (a death in its fog isn't reported to it).
+    pub fn step(
+        &mut self,
+        commands: &Ts<CommandBatch>,
+        view: &Ts<View>,
+    ) -> Result<Ts<TickOutput>, JsError> {
         let CommandBatch(commands) = commands.to_rust()?;
-        Ok(self.0.step(&commands).into_ts()?)
+        let view = view.to_rust()?;
+        Ok(self.0.step(&commands).events_for(view).into_ts()?)
     }
 
     /// Display data for the client (unit names, sizes, costs, structures) and the mission's

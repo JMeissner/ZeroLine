@@ -1,0 +1,79 @@
+//! Who may get each presentation event (plan M9, Decision 11), stamped by `collect` from
+//! the fog at the end of the tick.
+//!
+//! | Event | Goes to |
+//! |---|---|
+//! | `shot`, `explosion`, `demolished`, `sectorTaken`, `waveArrived`, `intel`, `assaultStarted`, `strikeCalled`, `commanderRejected` | everyone |
+//! | `killed`, `squadBroke`, `garrisoned` | the soldier's (squad's) side, and the other side if it sees `at` (the building) |
+//! | `squadRallied`, `squadDestroyed` | the squad's side |
+//! | `commandRejected`, `squadWithdrawn` | the player's side |
+
+use crate::core::math::Vec2;
+use crate::forces::{PerSide, Side};
+use crate::map::Map;
+use crate::output::{PresentationEvent, View};
+use crate::vision::Vision;
+
+/// Which sides may get one event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Audience(PerSide<bool>);
+
+impl Audience {
+    pub const EVERYONE: Audience = Audience(PerSide {
+        defender: true,
+        attacker: true,
+    });
+
+    /// Only `side`.
+    pub fn only(side: Side) -> Audience {
+        let mut sides = PerSide {
+            defender: false,
+            attacker: false,
+        };
+        *sides.of_mut(side) = true;
+        Audience(sides)
+    }
+
+    /// Whether `view` gets it: a side if it's in the audience, `All` always.
+    pub fn reaches(self, view: View) -> bool {
+        match view {
+            View::All => true,
+            View::Side { side } => self.0.get(side),
+        }
+    }
+}
+
+/// Who may get `event`.
+pub fn of(event: &PresentationEvent, vision: &Vision, map: &Map, player: Side) -> Audience {
+    // Its own side, and the other if it sees `at`.
+    let seen = |side: Side, at: Vec2| {
+        let mut a = Audience::only(side);
+        *a.0.of_mut(side.other()) = vision.sees(side.other(), at);
+        a
+    };
+    match event {
+        PresentationEvent::Shot { .. }
+        | PresentationEvent::Explosion { .. }
+        | PresentationEvent::Demolished { .. }
+        | PresentationEvent::SectorTaken { .. }
+        | PresentationEvent::WaveArrived { .. }
+        | PresentationEvent::Intel { .. }
+        | PresentationEvent::AssaultStarted
+        | PresentationEvent::StrikeCalled { .. }
+        | PresentationEvent::CommanderRejected { .. } => Audience::EVERYONE,
+        PresentationEvent::Killed { at, side, .. }
+        | PresentationEvent::SquadBroke { at, side, .. } => seen(*side, *at),
+        PresentationEvent::Garrisoned { side, building, .. } => {
+            let area = map.destructible(*building).area;
+            let at = map
+                .cell_center(area.min)
+                .lerp(map.cell_center(area.max), 0.5);
+            seen(*side, at)
+        }
+        PresentationEvent::SquadRallied { side, .. }
+        | PresentationEvent::SquadDestroyed { side, .. } => Audience::only(*side),
+        PresentationEvent::CommandRejected { .. } | PresentationEvent::SquadWithdrawn { .. } => {
+            Audience::only(player)
+        }
+    }
+}
