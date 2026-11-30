@@ -29,6 +29,10 @@ export class WorkerSimClient implements SimClient {
     if (commands.length > 0) this.post({ kind: 'commands', commands });
   }
 
+  restart(mission: MissionSetup): void {
+    this.post({ kind: 'restart', mission });
+  }
+
   onMessage(listener: (event: SimEvent) => void): Unsubscribe {
     return this.listeners.add(listener);
   }

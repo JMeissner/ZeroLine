@@ -84,8 +84,8 @@ describe('decodeSnapshot', () => {
         { ref: { index: 9, version: 1 }, side: Side.Attacker, unit: 0, status: 'routed', centroid: [0, 0], morale: 0 },
       ],
       destructibles: [
-        { destroyed: false, holder: Side.Defender, seated: 7 },
-        { destroyed: true, holder: undefined, seated: 0 },
+        { destroyed: false, holder: Side.Defender, seated: 7, wiring: 0 },
+        { destroyed: true, holder: undefined, seated: 0, wiring: 0 },
       ],
     });
     const s = decodeSnapshot(buffer, TEST_LAYOUT);
@@ -99,10 +99,28 @@ describe('decodeSnapshot', () => {
       ['routed', 0],
     ]);
     expect(s.destructibles).toEqual([
-      { destroyed: false, holder: Side.Defender, seated: 7 },
-      { destroyed: true, holder: undefined, seated: 0 },
+      { destroyed: false, holder: Side.Defender, seated: 7, wiring: 0 },
+      { destroyed: true, holder: undefined, seated: 0, wiring: 0 },
     ]);
     expect(s.destroyed).toEqual([false, true]);
+  });
+
+  it('reads the objective clock, the outcome and the wiring (v9)', () => {
+    const wired = { destroyed: false, holder: undefined, seated: 0, wiring: 1 };
+    const half = { destroyed: false, holder: undefined, seated: 0, wiring: 64 / 127 };
+    let s = decodeSnapshot(packSnapshot(0, { ticksLeft: 1200, destructibles: [wired, half] }), TEST_LAYOUT);
+    expect(s.ticksLeft).toBe(1200);
+    expect(s.outcome).toBeUndefined();
+    expect(s.destructibles.map((d) => Math.round(d.wiring * 127))).toEqual([127, 64]);
+    s = decodeSnapshot(
+      packSnapshot(0, { phase: 'resolved', outcome: { kind: 'lost', reason: 'sectorLost', sector: 6 } }),
+      TEST_LAYOUT,
+    );
+    expect(s.phase).toBe('resolved');
+    expect(s.ticksLeft).toBeUndefined();
+    expect(s.outcome).toEqual({ kind: 'lost', reason: 'sectorLost', sector: 6 });
+    s = decodeSnapshot(packSnapshot(0, { phase: 'resolved', outcome: { kind: 'won', reason: 'bridgesDown' } }), TEST_LAYOUT);
+    expect(s.outcome).toEqual({ kind: 'won', reason: 'bridgesDown' });
   });
 
   it('reads the viewer and its fog after the structures', () => {
@@ -180,13 +198,13 @@ describe('decodeSnapshot', () => {
   });
 
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 9 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 8.*version 9/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 10 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 9.*version 10/);
   });
 
   it('rejects a truncated snapshot', () => {
     const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 106);
-    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 116/);
+    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 124/);
   });
 
   it('reads the command points, the abilities, the strikes and the effects (v8)', () => {

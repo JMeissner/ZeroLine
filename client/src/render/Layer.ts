@@ -20,7 +20,9 @@ export type Frame = {
 export type MarkShape =
   | { kind: 'zone' | 'footprint'; area: CellArea; blocked: boolean }
   | { kind: 'circle'; center: Vec2; radius: number; blocked: boolean }
-  | { kind: 'corridor'; from: Vec2; to: Vec2; width: number; blocked: boolean };
+  | { kind: 'corridor'; from: Vec2; to: Vec2; width: number; blocked: boolean }
+  /** The order a click would give the selected squad: an arrow, and the bridge it'd wire. */
+  | { kind: 'order'; from: Vec2; to: Vec2; order: 'advance' | 'assault' | 'wire' | 'send'; bridge: number | undefined; blocked: boolean };
 
 /** What the active tool shows on the battlefield: what's selected (one at most) and the
  * shape it's drawing. */

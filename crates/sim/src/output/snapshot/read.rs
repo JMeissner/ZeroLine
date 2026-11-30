@@ -6,6 +6,7 @@ use crate::core::math::{Vec2, vec2};
 use crate::forces::{Side, SquadRef};
 use crate::map::{CellArea, StructureRef};
 use crate::mission::Phase;
+use crate::objectives::{LossReason, Outcome, WinReason};
 use crate::output::snapshot::{LAYOUT, Snapshot, View, Visual, side_of};
 use crate::zones::ZoneRef;
 
@@ -45,6 +46,8 @@ pub struct SquadRecord {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DestructibleRecord {
     pub destroyed: bool,
+    /// The viewer's wiring of a bridge, × 127 (127: wired).
+    pub wiring: u8,
     /// The side with soldiers inside, as far as the viewer knows.
     pub holder: Option<Side>,
     /// Soldiers inside (for an enemy garrison: the ones the viewer sees).
@@ -210,14 +213,52 @@ impl Snapshot {
         }
     }
 
-    /// The phase: `Prep`, or the assault (its start tick isn't packed: `Tick(0)`).
+    /// The phase: `Prep`, the assault or resolved (the ticks aren't packed: `Tick(0)`).
     pub fn phase(&self) -> Phase {
-        match self.word(LAYOUT.header.phase as usize) {
-            0 => Phase::Prep,
-            _ => Phase::Assault {
-                since: crate::core::clock::Tick(0),
+        let zero = crate::core::clock::Tick(0);
+        match (self.word(LAYOUT.header.phase as usize), self.outcome()) {
+            (0, _) => Phase::Prep,
+            (2, Some(outcome)) => Phase::Resolved {
+                since: zero,
+                at: zero,
+                outcome,
             },
+            _ => Phase::Assault { since: zero },
         }
+    }
+
+    /// How the battle ended, from the objective word; `None` before it's over.
+    #[allow(clippy::cast_possible_truncation)] // packed fields
+    pub fn outcome(&self) -> Option<Outcome> {
+        let v = self.word(LAYOUT.header.objective as usize);
+        let reason = (v >> 8) & 0xff;
+        match v & 0xff {
+            1 => [
+                WinReason::Held,
+                WinReason::AttackSpent,
+                WinReason::BridgesDown,
+            ]
+            .into_iter()
+            .find(|r| r.code() == reason)
+            .map(|reason| Outcome::Won { reason }),
+            2 => {
+                let sector = crate::core::ids::SectorId((v >> 16) as u16);
+                [
+                    LossReason::SectorLost { sector },
+                    LossReason::ForceGone,
+                    LossReason::BridgesStanding,
+                ]
+                .into_iter()
+                .find(|r| r.code() == reason)
+                .map(|reason| Outcome::Lost { reason })
+            }
+            _ => None,
+        }
+    }
+
+    /// Ticks left on the objective's clock (`NO_CLOCK` when none is running).
+    pub fn ticks_left(&self) -> u32 {
+        self.word(LAYOUT.header.ticks_left as usize)
     }
 
     /// The viewer's budget left.
@@ -330,6 +371,7 @@ impl Snapshot {
             let state = self.word(start + i * LAYOUT.destructible.stride as usize);
             DestructibleRecord {
                 destroyed: state & 1 != 0,
+                wiring: ((state >> 1) & 0x7f) as u8,
                 holder: side_of(((state >> 8) & 0xff) as u8),
                 seated: (state >> 16) as u16,
             }

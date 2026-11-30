@@ -11,6 +11,7 @@ mod abilities;
 mod advance;
 mod budget;
 mod debug;
+mod demolition;
 
 /// 80 × 20 cells of 2 m: a pond at cells 30–32 × 10–12, the river at columns 65–66; a shed
 /// at (5, 3) and a barn across the river at (70, 3). The defender deploys west of the river
@@ -74,6 +75,7 @@ fn rejections_as(w: &mut World, side: Side, commands: &[Command]) -> Vec<String>
             phase: w.phase,
             abilities: &w.abilities,
             momentum: w.territory.momentum(),
+            charges: &w.charges,
             clock: w.clock,
         },
         &mut Writes {

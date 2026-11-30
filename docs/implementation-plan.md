@@ -87,6 +87,7 @@ Add command points, which build up during the assault. Add the ability runner wi
 ### M10: Objectives, score and mission flow
 Add *Hold the line* and *Delay/demolish* (engineers wire the bridge; the player chooses when to blow it), a squad tool for the `advance` and `assault` orders (moved here from M8/M9), win/lose, score tiers (Bronze → Diamond), and the screen flow: briefing → prep → assault → debrief. The debrief shows what broke and where. Restart takes one click.
 **Done when:** both objectives can be played start to finish. Restarting takes under 3 seconds, and the debrief explains the loss.
+**Plan:** [plans/m10-objectives-flow.md](plans/m10-objectives-flow.md)
 
 ### M11: Slice content and balance
 Finish River town (art pass, sector tuning). Tune units, structures, abilities and the doctrine through `harness sweep`. Make sure the performance budget holds at 3,000 agents. Ship an **example defense** in the first mission (see design-research §A.3).

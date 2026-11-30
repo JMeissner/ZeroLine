@@ -177,6 +177,7 @@ fn rejections_carry_the_command() {
             phase: w.phase,
             abilities: &w.abilities,
             momentum: w.territory.momentum(),
+            charges: &w.charges,
             clock: w.clock,
         },
         &mut Writes {

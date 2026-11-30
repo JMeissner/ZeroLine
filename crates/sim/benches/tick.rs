@@ -25,6 +25,9 @@
 //!   assault (its first push going in): the view, the picture's update and the scores, the
 //!   bulk of one decision (budget: ≤ 0.2 ms native; it runs once a second). And
 //!   `ai/step/<agents>`, the tick of that decision.
+//! - `demolition/wiring/<agents>`: a tick of *Delay/demolish* 20 s into the assault, with
+//!   engineers working on all three bridges (the wiring and the record on top of a normal
+//!   tick).
 //! - `abilities/run`: one tick of the runner with a barrage, an air strike and a drone in
 //!   flight, a shell and a bomb due and a reveal up; `tick/barrage/<agents>`:
 //!   the demo's contact tick with the defender's barrage landing on the attacker's columns.
@@ -414,6 +417,31 @@ fn demolish(c: &mut Criterion) {
     group.finish();
 }
 
+fn wiring(c: &mut Criterion) {
+    let setup: MissionSetup = serde_json::from_str(include_str!(
+        "../../../content/missions/river-town-bridges.json"
+    ))
+    .unwrap();
+    let log: Vec<ScheduledCommand> = serde_json::from_str(include_str!(
+        "../../../content/missions/river-town-bridges.defense.json"
+    ))
+    .unwrap();
+    let mut sim = Sim::new(&content(), &river_town(), &setup, 42).expect("valid mission");
+    while sim.tick().0 < 600 + 20 * 20 {
+        let commands = due(&log, sim.tick().0);
+        sim.step(&commands);
+    }
+    let mut group = c.benchmark_group("demolition");
+    group.bench_function(BenchmarkId::new("wiring", sim.agent_count()), |b| {
+        b.iter_batched_ref(
+            || sim.clone(),
+            |sim| black_box(sim.step(&[])),
+            BatchSize::LargeInput,
+        );
+    });
+    group.finish();
+}
+
 fn ai(c: &mut Criterion) {
     // 600 ticks of prep, then 150 s of the assault: on a decision tick.
     let sim = defended(&mission(), 600 + 150 * 20);
@@ -559,5 +587,7 @@ fn barrage(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, tick, flow_field, demolish, ai, abilities, barrage);
+criterion_group!(
+    benches, tick, flow_field, demolish, wiring, ai, abilities, barrage
+);
 criterion_main!(benches);

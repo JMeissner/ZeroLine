@@ -7,11 +7,13 @@ use crate::core::hash::Fnv1a;
 use crate::forces::{Side, SquadOrder, SquadRef};
 use crate::map::{DestructibleKind, DestructibleState, GroundKind, Map, StructureState};
 use crate::mission::{CommanderKind, Mission, Phase, Waves};
+use crate::objectives::{LossReason, Outcome};
 use crate::territory::Rally;
 use crate::world::World;
 
 mod abilities;
 mod commander;
+mod objectives;
 use crate::zones::ZoneRef;
 
 /// A hash of the full simulation state, for native-vs-WASM determinism checks.
@@ -20,7 +22,8 @@ use crate::zones::ZoneRef;
 /// fog, the aims, the squads' states and morale and the stances, which depend on earlier
 /// ticks; and the phase, the budget, the zones, the structures, each sector's control, the
 /// momentum and the wave clock, and the enemy commander (its rng, its push, its picture);
-/// each side's command points, the strikes in flight, the cooldowns and the effects.
+/// each side's command points, the strikes in flight, the cooldowns and the effects; each
+/// side's work on each bridge, and the record (its counts, how many moments, the last one).
 /// Presence and crossable borders are derived and left out.
 /// The map, the content and the mission are in too, so the tick-0 hash catches a file that
 /// loads differently.
@@ -42,6 +45,12 @@ pub fn state_hash(w: &World) -> u64 {
     };
     commander::hash_commander(&mut h, &w.commander);
     abilities::hash_state(&mut h, w);
+    for (_, work) in w.charges.all() {
+        for d in work {
+            h.u32(d.0);
+        }
+    }
+    objectives::hash_record(&mut h, &w.record);
     hash_squads(&mut h, w);
     for (id, a) in w.forces.agents.iter() {
         let squad = SquadRef::of(a.squad);
@@ -94,6 +103,7 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
             .f32(u.nerve)
             .f32(u.cover_search)
             .u8(u8::from(u.garrison))
+            .u8(u8::from(u.wires))
             .u32(u.cost);
     }
     hash_structure_defs(h, content);
@@ -114,7 +124,9 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
         .u32(c.scan.0)
         .f32(c.demolition.damage)
         .f32(c.demolition.suppression)
-        .f32(c.demolition.margin);
+        .f32(c.demolition.margin)
+        .u32(c.wire.work.0)
+        .f32(c.wire.reach);
     for (_, c) in content.classes() {
         h.bytes(c.id.as_bytes());
         for kind in GroundKind::ALL {
@@ -200,10 +212,7 @@ fn hash_map(h: &mut Fnv1a, map: &Map) {
 
 fn hash_mission(h: &mut Fnv1a, m: &Mission) {
     h.u8(m.player as u8).u32(m.budget);
-    match m.opens {
-        Phase::Prep => h.u8(0),
-        Phase::Assault { since } => h.u8(1).u32(since.0),
-    };
+    hash_phase(h, m.opens);
     for s in &m.deploy_sectors {
         h.u16(s.0);
     }
@@ -230,6 +239,7 @@ fn hash_mission(h: &mut Fnv1a, m: &Mission) {
         CommanderKind::Doctrine(d) => h.u8(1).u8(d.0),
     };
     abilities::hash_mission(h, m);
+    objectives::hash_objective(h, m);
     for wave in &m.waves {
         h.u32(u32::try_from(wave.groups.len()).unwrap_or(u32::MAX));
         for g in &wave.groups {
@@ -248,6 +258,28 @@ fn hash_order(h: &mut Fnv1a, order: SquadOrder) {
         SquadOrder::Assault { to } => h.u8(2).f32(to.x).f32(to.y),
         SquadOrder::Garrison { building } => h.u8(3).u16(building.0),
         SquadOrder::HoldZone { zone } => h.u8(4).u32(zone.index).u32(zone.version),
+        SquadOrder::Wire { bridge } => h.u8(5).u16(bridge.0),
+    };
+}
+
+/// The phase, and how a resolved battle ended.
+fn hash_phase(h: &mut Fnv1a, phase: Phase) {
+    match phase {
+        Phase::Prep => h.u8(0),
+        Phase::Assault { since } => h.u8(1).u32(since.0),
+        Phase::Resolved { since, at, outcome } => {
+            h.u8(2).u32(since.0).u32(at.0);
+            match outcome {
+                Outcome::Won { reason } => h.u8(0).u32(reason.code()),
+                Outcome::Lost { reason } => {
+                    h.u8(1).u32(reason.code());
+                    if let LossReason::SectorLost { sector } = reason {
+                        h.u16(sector.0);
+                    }
+                    h
+                }
+            }
+        }
     };
 }
 
@@ -265,10 +297,7 @@ fn id_bits(id: crate::core::ids::AgentId) -> u64 {
 
 /// The phase, the budget, the zones and the structures.
 fn hash_prep(h: &mut Fnv1a, w: &World) {
-    match w.phase {
-        Phase::Prep => h.u8(0),
-        Phase::Assault { since } => h.u8(1).u32(since.0),
-    };
+    hash_phase(h, w.phase);
     h.u32(w.economy.budget());
     for (id, z) in w.zones.iter() {
         let r = ZoneRef::of(id);

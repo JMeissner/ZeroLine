@@ -20,9 +20,13 @@ import { TickSchedule } from './tickSchedule';
 /** Weight of the newest sample in the step-time average. */
 const STEP_MS_SMOOTHING = 0.1;
 
+/** What a battle is built from besides its mission: kept for a restart. */
+type Ground = { content: ContentDef; map: MapDef; seed: bigint };
+
 type Running = {
   kind: 'running';
   sim: SimHandle;
+  ground: Ground;
   schedule: TickSchedule;
   timer: ReturnType<typeof setTimeout>;
   stepMs: number;
@@ -53,15 +57,21 @@ function fail(error: unknown): void {
   post({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
 }
 
-async function start(content: ContentDef, map: MapDef, mission: MissionSetup, seed: bigint, speed: Speed): Promise<void> {
+async function start(ground: Ground, mission: MissionSetup, speed: Speed): Promise<void> {
   await init();
+  run(ground, mission, speed);
+}
+
+/** Builds a battle and starts its clock; `ready` and the first snapshot go out. */
+function run(ground: Ground, mission: MissionSetup, speed: Speed): void {
   // Throws with the sim's problems, one per line, if it rejects the content, map or mission.
-  const sim = new SimHandle(content, map, mission, seed);
+  const sim = new SimHandle(ground.content, ground.map, mission, ground.seed);
   const schedule = new TickSchedule(performance.now(), ticksPerSecond(), speed);
   const status = sim.status();
   host = {
     kind: 'running',
     sim,
+    ground,
     schedule,
     timer: setTimeout(wake, schedule.tickMs),
     stepMs: 0,
@@ -107,6 +117,21 @@ function postSnapshot(running: Running): void {
   );
 }
 
+/** Frees the battle and builds a new one from the same content, map and seed (plan M10,
+ * Decision 13): no new WASM, no new map. */
+function restart(mission: MissionSetup): void {
+  if (host.kind !== 'running') return;
+  clearTimeout(host.timer);
+  host.sim.free();
+  const { ground, schedule } = host;
+  try {
+    run(ground, mission, schedule.speed);
+  } catch (error) {
+    host = { kind: 'failed' };
+    post({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
+  }
+}
+
 function setSpeed(speed: Speed): void {
   switch (host.kind) {
     case 'idle':
@@ -128,7 +153,7 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
   switch (message.kind) {
     case 'init':
       if (host.kind !== 'idle') return;
-      start(message.content, message.map, message.mission, message.seed, host.speed).catch(fail);
+      start({ content: message.content, map: message.map, seed: message.seed }, message.mission, host.speed).catch(fail);
       break;
     case 'setSpeed':
       setSpeed(message.speed);
@@ -139,6 +164,9 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
       break;
     case 'commands':
       if (host.kind === 'running') host.queued.push(...message.commands);
+      break;
+    case 'restart':
+      restart(message.mission);
       break;
   }
 };

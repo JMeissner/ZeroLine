@@ -135,7 +135,9 @@ pub fn summarize(p: &Picture<'_>) -> SecondaryMap<SquadId, SquadSummary> {
             _ if pinned => SquadStatus::Pinned,
             _ if t.seated > 0 => SquadStatus::Garrisoned,
             SquadState::Holding => match squad.order {
-                SquadOrder::MoveTo { .. } | SquadOrder::Assault { .. } => SquadStatus::Arrived,
+                SquadOrder::MoveTo { .. }
+                | SquadOrder::Assault { .. }
+                | SquadOrder::Wire { .. } => SquadStatus::Arrived,
                 SquadOrder::Hold | SquadOrder::Garrison { .. } | SquadOrder::HoldZone { .. } => {
                     SquadStatus::Holding
                 }

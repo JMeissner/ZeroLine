@@ -293,6 +293,7 @@ fn units(def: &ContentDef, problems: &mut Vec<ContentProblem>) -> Vec<Unit> {
             nerve: unit.nerve,
             cover_search: unit.cover,
             garrison: unit.garrison,
+            wires: unit.wires,
             cost: unit.cost,
         });
     }

@@ -12,6 +12,10 @@
 //   accruing on both sides.
 // - river-town with the abilities log: the same defense, then the player's barrage (scatter
 //   draws), drone (a reveal in the fog) and air strike in the assault.
+// - river-town-bridges: Delay/demolish with its defense log, engineers wiring all three
+//   bridges, and blows at fixed ticks (rejected while a bridge isn't wired yet); the battle
+//   is decided (won or lost) and the world stops, so the record and the frozen phase are
+//   compared too.
 // - river-breach: no command log; North crossing falls and waves arrive at its rally point
 //   (territory, momentum, forward spawns).
 // Also reports the WASM step time, which includes passing the tick's events (shots) to JS.
@@ -43,6 +47,14 @@ const RUNS = [
     commands: 'content/missions/river-town.abilities.json',
     ticks: 6000,
     budget: false,
+  },
+  {
+    mission: 'content/missions/river-town-bridges.json',
+    commands: 'content/missions/river-town-bridges.blows.json',
+    ticks: 6000,
+    budget: false,
+    // A blow before the bridge is wired, or after the battle is over, is rejected: expected.
+    rejections: true,
   },
   {
     mission: 'content/debug/river-breach.json',
@@ -111,7 +123,7 @@ function wasmRun(wasm, run) {
     stepMs.push(performance.now() - start);
     let shots = 0;
     for (const event of output.events) {
-      if (event.kind === 'commandRejected') fail(`${run.mission}, tick ${tick}: command rejected: ${event.reason}`);
+      if (event.kind === 'commandRejected' && !run.rejections) fail(`${run.mission}, tick ${tick}: command rejected: ${event.reason}`);
       if (event.kind === 'commanderRejected') fail(`${run.mission}, tick ${tick}: commander's command rejected: ${event.reason}`);
       if (event.kind === 'shot') shots++;
     }

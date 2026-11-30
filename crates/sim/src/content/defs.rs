@@ -76,6 +76,9 @@ pub struct UnitDef {
     pub cover: Scalar,
     /// Whether the squad can be ordered into a building.
     pub garrison: bool,
+    /// Whether the squad can wire a bridge for demolition (engineers).
+    #[serde(default)]
+    pub wires: bool,
     /// What one squad costs in prep (and, later, to the enemy and as reinforcements).
     pub cost: u32,
 }
@@ -259,6 +262,18 @@ pub struct CombatDef {
     /// Seconds between a squad's searches for targets.
     pub scan_interval: Scalar,
     pub demolition: DemolitionDef,
+    pub wire: WireDef,
+}
+
+/// How engineers wire a bridge: the work it takes, and how close a soldier must stand.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct WireDef {
+    /// Engineer-seconds: one soldier working for one second adds 1.
+    pub work: Scalar,
+    /// How close to the bridge a soldier must stand to work on it, m.
+    pub reach: Scalar,
 }
 
 /// Bonuses for standing on a hill.

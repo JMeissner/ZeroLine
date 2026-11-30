@@ -6,7 +6,9 @@ use crate::ai::Report;
 use crate::core::ids::DestructibleId;
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{Side, SquadRef};
+use crate::mission::MissionResult;
 use crate::orders::Command;
+use crate::setup::Defense;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -33,12 +35,18 @@ pub enum PresentationEvent {
     Killed { at: Vec2, unit: u16, side: Side },
     /// A blast of `radius` m at `at`.
     Explosion { at: Vec2, radius: Scalar },
-    /// A squad's last soldier died.
-    SquadDestroyed { squad: SquadRef, side: Side },
+    /// A squad's last soldier died, at `at`. `unit` is an index into the catalog's units.
+    SquadDestroyed {
+        squad: SquadRef,
+        side: Side,
+        unit: u16,
+        at: Vec2,
+    },
     /// A squad broke and runs for a rally point, from `at` (its centroid).
     SquadBroke {
         squad: SquadRef,
         side: Side,
+        unit: u16,
         at: Vec2,
     },
     /// A squad that was falling back or routed goes back to its order.
@@ -62,4 +70,11 @@ pub enum PresentationEvent {
     /// `side` called in `ability` (an index into the catalog's abilities) at `at` (the
     /// point, or the line's middle). Sent to both sides: every strike is telegraphed.
     StrikeCalled { side: Side, ability: u16, at: Vec2 },
+    /// `side`'s engineers finished wiring `bridge`: it can be blown. Sent to that side.
+    Wired { bridge: DestructibleId, side: Side },
+    /// The player's defense when the assault started, in the setup's format (a retry
+    /// places it again). Sent to the player's side.
+    Defense { defense: Defense },
+    /// The battle is over: how it ended and how it went. Sent to everyone, once.
+    MissionResolved { result: Box<MissionResult> },
 }

@@ -5,12 +5,18 @@ use crate::orders::Command;
 use crate::output::TickOutput;
 use crate::world::World;
 use crate::{
-    abilities, ai, behavior, combat, economy, forces, map, mission, morale, movement, orders,
-    output, territory, vision,
+    abilities, ai, behavior, combat, demolition, economy, forces, map, mission, morale, movement,
+    objectives, orders, output, record, territory, vision,
 };
 
 #[allow(clippy::too_many_lines)] // one call per system, in order: the table of contents
 pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
+    // Once the battle is decided the world stops: every command is rejected, and the clock
+    // stands still (plan M10, Decision 3).
+    if w.phase.resolved() {
+        apply_orders(w, commands, &[]);
+        return output::collect(&mut w.events, &w.vision, &w.map, &w.mission);
+    }
     // The commander reads last tick's world, through its side's fog, as the player would.
     ai::decide(
         &mut w.commander,
@@ -33,28 +39,20 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &mut w.events.out,
     );
     let decided: Vec<Command> = w.events.commander.drain().collect();
-    let reads = orders::Reads {
-        content: &w.content,
-        map: &w.map,
-        mission: &w.mission,
-        phase: w.phase,
-        abilities: &w.abilities,
-        momentum: w.territory.momentum(),
-        clock: w.clock,
-    };
-    let mut writes = orders::Writes {
-        squads: &mut w.forces.squads,
-        zones: &mut w.zones,
-        economy: &mut w.economy,
-        events: &mut w.events,
-    };
-    // The player's commands as the player's side, then the commander's as the other.
-    orders::apply(commands, w.mission.player, &reads, &mut writes);
-    orders::apply(&decided, w.mission.player.other(), &reads, &mut writes);
+    apply_orders(w, commands, &decided);
     mission::start_assault(
         &mut w.phase,
         &w.events.start_assault,
         w.clock,
+        &mission::DefenseReads {
+            side: w.mission.player,
+            zones: &w.zones,
+            squads: &w.forces.squads,
+            rosters: &w.rosters,
+            deploying: &w.events.deploy,
+            map: &w.map,
+            content: &w.content,
+        },
         &mut w.events.out,
     );
     economy::accrue(&mut w.economy, &w.mission, w.phase);
@@ -89,6 +87,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.zones,
         &w.content,
         &w.map,
+        &w.mission.home,
         &mut w.rng,
         &mut w.forces,
     );
@@ -238,9 +237,83 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.events.map_changed,
         &mut w.events.out,
     );
+    // After movement, so the work counts where the engineers stand now.
+    demolition::wire(
+        &mut w.charges,
+        &demolition::Reads {
+            squads: &w.forces.squads,
+            rosters: &w.rosters,
+            agents: &w.forces.agents,
+            map: &w.map,
+            content: &w.content,
+            phase: w.phase,
+        },
+        &mut w.events.out,
+    );
+    // After every system that reports.
+    record::note(
+        &mut w.record,
+        &w.events.out,
+        &record::Reads {
+            mission: &w.mission,
+            content: &w.content,
+            forces: &w.forces,
+            map: &w.map,
+            clock: w.clock,
+        },
+    );
+    // This tick's territory: a sector taken this tick is lost this tick.
+    objectives::judge(
+        &objectives::Reads {
+            mission: &w.mission,
+            phase: w.phase,
+            territory: &w.territory,
+            squads: &w.forces.squads,
+            map: &w.map,
+            waves: w.waves,
+            clock: w.clock,
+        },
+        &mut w.events.verdicts,
+    );
+    mission::resolve(
+        &mut w.phase,
+        &w.events.verdicts,
+        &mission::ResolveReads {
+            mission: &w.mission,
+            record: &w.record,
+            territory: &w.territory,
+            forces: &w.forces,
+            map: &w.map,
+            economy: &w.economy,
+            clock: w.clock,
+        },
+        &mut w.events.out,
+    );
 
     w.spatial.rebuild(w.forces.bodies(&w.content));
     w.rosters.rebuild(&w.forces.agents);
     w.clock = w.clock.next();
     output::collect(&mut w.events, &w.vision, &w.map, &w.mission)
+}
+
+/// The player's commands as the player's side, then the commander's as the other.
+fn apply_orders(w: &mut World, commands: &[Command], decided: &[Command]) {
+    let reads = orders::Reads {
+        content: &w.content,
+        map: &w.map,
+        mission: &w.mission,
+        phase: w.phase,
+        abilities: &w.abilities,
+        momentum: w.territory.momentum(),
+        charges: &w.charges,
+        clock: w.clock,
+    };
+    let mut writes = orders::Writes {
+        squads: &mut w.forces.squads,
+        zones: &mut w.zones,
+        economy: &mut w.economy,
+        events: &mut w.events,
+    };
+    orders::apply(commands, w.mission.player, &reads, &mut writes);
+    orders::apply(decided, w.mission.player.other(), &reads, &mut writes);
 }

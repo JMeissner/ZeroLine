@@ -72,7 +72,8 @@ pub fn despawn_dead(
     if deaths.is_empty() {
         return;
     }
-    let mut hit_squads: Vec<SquadId> = Vec::new();
+    // Per squad hit: where its last soldier to die this tick fell.
+    let mut hit_squads: Vec<(SquadId, crate::core::math::Vec2)> = Vec::new();
     for d in deaths {
         if forces.agents.remove(d.agent).is_none() {
             continue;
@@ -84,17 +85,18 @@ pub fn despawn_dead(
                 side: squad.side,
             });
         }
-        if !hit_squads.contains(&d.squad) {
-            hit_squads.push(d.squad);
+        match hit_squads.iter_mut().find(|(s, _)| *s == d.squad) {
+            Some(hit) => hit.1 = d.at,
+            None => hit_squads.push((d.squad, d.at)),
         }
     }
     let mut alive = vec![false; hit_squads.len()];
     for (_, a) in forces.agents.iter() {
-        if let Some(i) = hit_squads.iter().position(|s| *s == a.squad) {
+        if let Some(i) = hit_squads.iter().position(|(s, _)| *s == a.squad) {
             alive[i] = true;
         }
     }
-    for (squad, alive) in hit_squads.into_iter().zip(alive) {
+    for ((squad, at), alive) in hit_squads.into_iter().zip(alive) {
         if alive {
             continue;
         }
@@ -102,6 +104,8 @@ pub fn despawn_dead(
             out.push(PresentationEvent::SquadDestroyed {
                 squad: SquadRef::of(squad),
                 side: gone.side,
+                unit: gone.unit.0,
+                at,
             });
         }
     }
@@ -217,6 +221,8 @@ mod tests {
             PresentationEvent::SquadDestroyed {
                 squad: SquadRef::of(defenders),
                 side: Side::Defender,
+                unit: 0,
+                at: q.iter().last().unwrap().at,
             }
         );
     }

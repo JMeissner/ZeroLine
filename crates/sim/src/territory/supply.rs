@@ -93,11 +93,22 @@ fn crossable_for(map: &Map, class: &MovementClass) -> Vec<bool> {
 /// still holds, through the sectors it holds, over crossable borders.
 pub fn supplied(territory: &Territory, map: &Map) -> Vec<bool> {
     let count = map.sectors.len();
-    let mut reached = vec![false; count];
-    let mut queue: Vec<SectorId> = (0..count)
+    let sources: Vec<SectorId> = (0..count)
         .map(|i| SectorId(u16::try_from(i).expect("sectors fit in u16")))
         .filter(|&s| territory.starting(s, territory.holder(s)))
         .collect();
+    reach(territory, map, sources)
+}
+
+/// Per sector: whether `from`'s holder can walk to it from `from` through the sectors it
+/// holds, over crossable borders.
+pub fn connected(territory: &Territory, map: &Map, from: SectorId) -> Vec<bool> {
+    reach(territory, map, vec![from])
+}
+
+/// The sectors reached from `sources`, each through the sectors its holder holds.
+fn reach(territory: &Territory, map: &Map, mut queue: Vec<SectorId>) -> Vec<bool> {
+    let mut reached = vec![false; map.sectors.len()];
     for s in &queue {
         reached[s.index()] = true;
     }

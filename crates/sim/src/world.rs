@@ -13,13 +13,16 @@ use crate::core::events::{
 };
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
+use crate::demolition::Charges;
 use crate::economy::Economy;
 use crate::forces::{Forces, Rosters};
 use crate::map::Map;
 use crate::mission::{Mission, Phase, Waves};
 use crate::movement::FlowFields;
+use crate::objectives::Verdict;
 use crate::orders::Command;
 use crate::output::PresentationEvent;
+use crate::record::Record;
 use crate::territory::Territory;
 use crate::vision::Vision;
 use crate::zones::Zones;
@@ -35,7 +38,7 @@ pub struct World {
     pub map: Map,
     /// The mission's rules. Static, from the setup.
     pub mission: Mission,
-    /// Written only by `mission::start_assault`.
+    /// Written only by `mission::start_assault` and `mission::resolve`.
     pub phase: Phase,
     /// The enemy commander: its doctrine's plan, memory and rng. Written only by
     /// `ai::decide`.
@@ -60,6 +63,10 @@ pub struct World {
     pub abilities: Abilities,
     /// Temporary conditions (reveals). Written only by `abilities::run`.
     pub effects: Effects,
+    /// Each side's work on each bridge. Written only by `demolition::wire`.
+    pub charges: Charges,
+    /// Counts and moments of the battle. Written only by `record::note`.
+    pub record: Record,
     /// Derived from the agents; rebuilt at the end of every tick.
     pub rosters: Rosters,
     /// Derived from the map and the squads' orders; kept up to date by `flow_fields::update`.
@@ -85,6 +92,8 @@ pub struct Events {
     pub hits: EventQueue<Hit>,
     pub deaths: EventQueue<Death>,
     pub broke: EventQueue<Broke>,
+    /// A win or loss rule held (`objectives::judge`), for `mission::resolve`.
+    pub verdicts: EventQueue<Verdict>,
     /// The enemy commander's commands, for `orders` (as the side it commands).
     pub commander: EventQueue<Command>,
     /// What the client is told.
@@ -103,6 +112,7 @@ impl World {
         let territory = Territory::new(&map, &mission, &content);
         let commander = Commander::new(&mission, &content, &map, seed);
         let abilities = Abilities::new(&content);
+        let charges = Charges::new(&map);
         World {
             clock: Tick::default(),
             rng: Rng::new(seed, RNG_STREAM),
@@ -121,6 +131,8 @@ impl World {
             combat: Combat::default(),
             abilities,
             effects: Effects::default(),
+            charges,
+            record: Record::default(),
             rosters: Rosters::default(),
             flow_fields,
             spatial,

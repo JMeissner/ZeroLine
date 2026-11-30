@@ -6,7 +6,6 @@ import type { SelectionView, ToolChoice, ToolState, ViewModel } from '../state/s
 import { BuildTool } from '../tools/BuildTool';
 import { DemolishTool } from '../tools/DemolishTool';
 import { DeployTool } from '../tools/DeployTool';
-import { MoveSquadTool } from '../tools/MoveSquadTool';
 import { SelectTool } from '../tools/SelectTool';
 import { TargetAbilityTool } from '../tools/TargetAbilityTool';
 import type { Modifiers, Shape, Tool, ToolContext, ToolPreview } from '../tools/Tool';
@@ -19,6 +18,8 @@ export type MarksTarget = { setMarks(marks: Marks): void };
 
 /** The tools Escape (and, for an ability, a right click) puts away. */
 const PUT_AWAY = new Set(['deploy', 'build', 'ability']);
+/** The tools only prep has. */
+const PREP_TOOLS = new Set(['deploy', 'build']);
 
 /**
  * Holds the active tool (the select tool when nothing else is picked): pointer input
@@ -56,10 +57,18 @@ export class ToolHost {
     if (context) this.send(this.active.onPointerDown(at, context, modifiers));
   }
 
-  pointerMove(at: Vec2): void {
+  pointerMove(at: Vec2, modifiers: Modifiers = { shift: false }): void {
     const context = this.context();
     if (!context) return;
-    this.active.onPointerMove(at, context);
+    this.active.onPointerMove(at, context, modifiers);
+    this.refresh();
+  }
+
+  /** A new battle: back to selecting, nothing selected, the deployment area unknown. */
+  reset(): void {
+    this.active = new SelectTool();
+    this.latest = undefined;
+    this.deployable = undefined;
     this.refresh();
   }
 
@@ -98,10 +107,12 @@ export class ToolHost {
     return mission.abilities[mission.player].use;
   }
 
-  /** A new snapshot: a selection may be gone, the budget changed. */
+  /** A new snapshot: a selection may be gone, the budget changed. Once prep is over, a
+   * deploy or build tool is put away. */
   update(snapshot: Snapshot, catalog: Catalog): void {
     if (!this.deployable) this.deployable = deployMask(this.map, catalog);
     this.latest = { snapshot, catalog };
+    if (snapshot.phase !== 'prep' && PREP_TOOLS.has(this.active.kind)) this.active = new SelectTool();
     const context = this.context();
     if (context) this.active.update(context);
     this.refresh();
@@ -191,8 +202,6 @@ function makeTool(choice: ToolChoice): Tool {
       return new DeployTool(choice.unit);
     case 'build':
       return new BuildTool(choice.structure);
-    case 'move':
-      return new MoveSquadTool();
     case 'demolish':
       return new DemolishTool();
     case 'ability':
@@ -211,10 +220,6 @@ function toolState(tool: Tool): ToolState {
   if (tool instanceof DeployTool) return { kind: 'deploy', unit: tool.unit };
   if (tool instanceof BuildTool) return { kind: 'build', structure: tool.structure, turned: tool.isTurned() };
   if (tool instanceof TargetAbilityTool) return { kind: 'ability', ability: tool.ability };
-  if (tool instanceof MoveSquadTool) {
-    const s = tool.preview().selection;
-    return { kind: 'move', selected: s?.kind === 'squad' ? s.ref : undefined };
-  }
   return tool instanceof DemolishTool ? { kind: 'demolish' } : { kind: 'select' };
 }
 
@@ -237,6 +242,8 @@ function markShape(shape: Shape): MarkShape {
       return { kind: 'circle', center: shape.center, radius: shape.radius, blocked };
     case 'corridor':
       return { kind: 'corridor', from: shape.from, to: shape.to, width: shape.width, blocked };
+    case 'order':
+      return { kind: 'order', from: shape.from, to: shape.to, order: shape.order, bridge: shape.bridge, blocked };
   }
 }
 
@@ -250,8 +257,6 @@ export function deployMask(map: MapDef, catalog: Catalog): Uint8Array {
 function sameTool(a: ToolState, b: ToolState | undefined): boolean {
   if (!b) return false;
   switch (a.kind) {
-    case 'move':
-      return b.kind === 'move' && (a.selected === b.selected || sameRef(a.selected, b.selected));
     case 'deploy':
       return b.kind === 'deploy' && a.unit === b.unit;
     case 'build':

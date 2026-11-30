@@ -41,10 +41,7 @@ export function countsText(c: SquadCounts): string {
   ].join(' · ');
 }
 
-const TOOLS: { kind: 'move' | 'demolish'; label: string }[] = [
-  { kind: 'move', label: 'Move' },
-  { kind: 'demolish', label: 'Blow up' },
-];
+const TOOLS: { kind: 'demolish'; label: string }[] = [{ kind: 'demolish', label: 'Blow up' }];
 
 const VIEWS: { view: View; label: string }[] = [
   { view: { kind: 'side', side: 'defender' }, label: 'Defender' },
@@ -103,10 +100,8 @@ function DebugReadouts({ onTool, onView }: DebugPanelProps) {
           </button>
         ))}
       </div>
-      {tool.kind === 'move' && (
-        <div data-testid="selection">
-          {selection?.kind === 'squad' ? selectionText(selection) : 'click a squad'}
-        </div>
+      {tool.kind === 'select' && selection?.kind === 'squad' && (
+        <div data-testid="selection">{selectionText(selection)}</div>
       )}
       <div
         data-testid="squad-counts"

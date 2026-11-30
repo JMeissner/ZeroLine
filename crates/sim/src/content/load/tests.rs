@@ -190,6 +190,25 @@ fn combat_rules_are_checked() {
 }
 
 #[test]
+fn wire_rules_are_checked_and_count_in_soldier_ticks() {
+    let mut def = TestContent::new().build();
+    def.combat.wire.work = 0.0;
+    def.combat.wire.reach = 0.0;
+    assert_eq!(
+        messages(&def),
+        [
+            "combat: wire.work must be between 1 and 10000, got 0",
+            "combat: wire.reach must be between 1 and 30, got 0",
+        ]
+    );
+    let content = Content::load(&shipped_content_def()).unwrap();
+    assert_eq!(content.combat().wire.work.0, 360 * 20);
+    let engineers = content.unit(content.unit_id("engineers").unwrap());
+    assert!(engineers.wires);
+    assert!(!content.unit(content.unit_id("rifle_squad").unwrap()).wires);
+}
+
+#[test]
 fn loaded_weapons_count_in_ticks() {
     let content = Content::load(&shipped_content_def()).unwrap();
     let rifle = content.weapon_of(content.unit_id("rifle_squad").unwrap());

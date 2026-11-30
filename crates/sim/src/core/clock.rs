@@ -20,6 +20,11 @@ impl Tick {
     pub fn next(self) -> Tick {
         Tick(self.0 + 1)
     }
+
+    /// The time from `earlier` to this tick (0 if `earlier` is later).
+    pub fn since(self, earlier: Tick) -> Duration {
+        Duration(self.0.saturating_sub(earlier.0))
+    }
 }
 
 /// A length of game time, in ticks.
@@ -79,5 +84,7 @@ mod tests {
         assert_eq!(Duration::from_seconds(0.024), Duration(0));
         assert_eq!(Duration::from_seconds(-3.0), Duration(0));
         assert_eq!(Tick(10) + Duration(5), Tick(15));
+        assert_eq!(Tick(15).since(Tick(10)), Duration(5));
+        assert_eq!(Tick(5).since(Tick(10)), Duration(0));
     }
 }

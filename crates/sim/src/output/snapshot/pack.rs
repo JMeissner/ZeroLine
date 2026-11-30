@@ -7,8 +7,10 @@
 use slotmap::SecondaryMap;
 
 use crate::abilities::{Abilities, Effects};
+use crate::demolition::Charges;
 
 mod abilities;
+mod objective;
 use crate::ai::{Intel, Reserve};
 use crate::behavior::{SquadStatus, SquadSummary, Stance, Stances, objective};
 use crate::content::Content;
@@ -17,9 +19,9 @@ use crate::core::ids::SquadId;
 use crate::core::math::{Scalar, Vec2};
 use crate::economy::Economy;
 use crate::forces::{Agent, Forces, PerSide, Side, Squad, SquadRef};
-use crate::map::{CellArea, DestructibleState, Map, StructureRef};
+use crate::map::{CellArea, Map, StructureRef};
 use crate::mission::{Mission, Phase, Waves};
-use crate::output::snapshot::{LAYOUT, NO_SIDE, NO_WAVE, Snapshot, View, Visual};
+use crate::output::snapshot::{LAYOUT, NO_WAVE, Snapshot, View, Visual};
 use crate::territory::{self, Territory};
 use crate::vision::Vision;
 use crate::zones::{self, ZoneRef, Zones};
@@ -47,6 +49,8 @@ pub struct Sources<'a> {
     pub economy: &'a Economy,
     pub abilities: &'a Abilities,
     pub effects: &'a Effects,
+    /// Each side's work on each bridge.
+    pub charges: &'a Charges,
 }
 
 /// What the viewer sees of one squad.
@@ -59,10 +63,10 @@ struct Seen {
 
 /// Who sits in one building, as the viewer sees it.
 #[derive(Clone, Copy, Default)]
-struct Held {
-    side: Option<Side>,
-    all: u32,
-    visible: u32,
+pub(super) struct Held {
+    pub(super) side: Option<Side>,
+    pub(super) all: u32,
+    pub(super) visible: u32,
 }
 
 /// What the agent section found, for the squad and destructible sections.
@@ -131,12 +135,14 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
         counts.abilities,
         counts.strikes,
         counts.effects,
+        objective::objective_word(src.phase),
+        objective::ticks_left(src),
     ] {
         word(&mut bytes, v);
     }
     let agents = agents(src, view, &mut bytes);
     let squads = squads(src, view, &agents.seen, &mut bytes);
-    buildings(src.map, view, &agents.held, &mut bytes);
+    objective::buildings(src, view, &agents.held, &mut bytes);
     let zone_count = zone_records(src, view, &mut bytes);
     let structure_count = structure_records(src, view, &mut bytes);
     sectors(src, &mut bytes);
@@ -257,7 +263,7 @@ fn structure_records(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> u32 
     count
 }
 
-fn word(bytes: &mut Vec<u8>, v: u32) {
+pub(super) fn word(bytes: &mut Vec<u8>, v: u32) {
     bytes.extend_from_slice(&v.to_le_bytes());
 }
 
@@ -364,22 +370,6 @@ fn squads(
         }
     }
     count
-}
-
-/// Each destructible's state word. An enemy garrison counts only its visible occupants,
-/// and shows its side only if one is seen.
-fn buildings(map: &Map, view: View, held: &[Held], bytes: &mut Vec<u8>) {
-    for (d, h) in map.destructibles().iter().zip(held) {
-        let destroyed = u32::from(d.state == DestructibleState::Destroyed);
-        let (side, count) = match (view, h.side) {
-            (_, None) => (None, 0),
-            (View::All, Some(side)) => (Some(side), h.all),
-            (View::Side { side: me }, Some(side)) if side == me => (Some(side), h.all),
-            (View::Side { .. }, Some(side)) => ((h.visible > 0).then_some(side), h.visible),
-        };
-        let side = side.map_or(NO_SIDE, |s| u32::from(s as u8));
-        word(bytes, destroyed | (side << 8) | (count.min(0xffff) << 16));
-    }
 }
 
 /// Side in bits 0–7, visual state in bits 8–11, seated in bit 12, the squad's slot index in

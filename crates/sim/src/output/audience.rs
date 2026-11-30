@@ -5,8 +5,9 @@
 //! |---|---|
 //! | `shot`, `explosion`, `demolished`, `sectorTaken`, `waveArrived`, `intel`, `assaultStarted`, `strikeCalled`, `commanderRejected` | everyone |
 //! | `killed`, `squadBroke`, `garrisoned` | the soldier's (squad's) side, and the other side if it sees `at` (the building) |
-//! | `squadRallied`, `squadDestroyed` | the squad's side |
-//! | `commandRejected`, `squadWithdrawn` | the player's side |
+//! | `squadRallied`, `squadDestroyed`, `wired` | the squad's (wiring) side |
+//! | `commandRejected`, `squadWithdrawn`, `defense` | the player's side |
+//! | `missionResolved` | everyone |
 
 use crate::core::math::Vec2;
 use crate::forces::{PerSide, Side};
@@ -60,7 +61,8 @@ pub fn of(event: &PresentationEvent, vision: &Vision, map: &Map, player: Side) -
         | PresentationEvent::Intel { .. }
         | PresentationEvent::AssaultStarted
         | PresentationEvent::StrikeCalled { .. }
-        | PresentationEvent::CommanderRejected { .. } => Audience::EVERYONE,
+        | PresentationEvent::CommanderRejected { .. }
+        | PresentationEvent::MissionResolved { .. } => Audience::EVERYONE,
         PresentationEvent::Killed { at, side, .. }
         | PresentationEvent::SquadBroke { at, side, .. } => seen(*side, *at),
         PresentationEvent::Garrisoned { side, building, .. } => {
@@ -71,9 +73,10 @@ pub fn of(event: &PresentationEvent, vision: &Vision, map: &Map, player: Side) -
             seen(*side, at)
         }
         PresentationEvent::SquadRallied { side, .. }
-        | PresentationEvent::SquadDestroyed { side, .. } => Audience::only(*side),
-        PresentationEvent::CommandRejected { .. } | PresentationEvent::SquadWithdrawn { .. } => {
-            Audience::only(player)
-        }
+        | PresentationEvent::SquadDestroyed { side, .. }
+        | PresentationEvent::Wired { side, .. } => Audience::only(*side),
+        PresentationEvent::CommandRejected { .. }
+        | PresentationEvent::SquadWithdrawn { .. }
+        | PresentationEvent::Defense { .. } => Audience::only(player),
     }
 }

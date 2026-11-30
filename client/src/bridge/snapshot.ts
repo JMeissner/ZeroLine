@@ -9,7 +9,8 @@
 // Territory is public: every view has every sector's holder and status, the momentum and the
 // wave clock. So is the intel: the enemy commander's plan as its radio reports tell it. And
 // so are the strikes: every ability in flight, from its cast, in every view (the telegraph).
-// The command points, the abilities and the effects (reveals) are the viewer's own.
+// The command points, the abilities and the effects (reveals) are the viewer's own, and so
+// is the wiring of each bridge. The objective's clock and outcome are public.
 import { type AbilityView, type CommandView, decodeAbilitySections, type EffectView, type StrikeView } from './abilitySections';
 import type { CellArea, SnapshotLayout, SquadRef, StructureRef, Vec2, ZoneRef } from './protocol';
 import { Side } from './side';
@@ -80,6 +81,8 @@ export type DestructibleView = {
   holder: Side | undefined;
   /** Soldiers inside (of an enemy garrison: the ones the viewer sees). */
   seated: number;
+  /** The viewer's wiring of a bridge, 0–1 (1: wired; 0 for a building or once down). */
+  wiring: number;
 };
 
 /** A zone the viewer drew. */
@@ -137,8 +140,24 @@ export const QUIET: IntelView = { kind: 'quiet' };
 /** The next-wave value of "none coming". */
 const NO_WAVE = 0xffffffff;
 
-/** Prep (buy and place a defense), or the assault. */
-export type Phase = 'prep' | 'assault';
+/** Prep (buy and place a defense), the assault, or resolved (the battle is over and the
+ * world stands still). */
+export type Phase = 'prep' | 'assault' | 'resolved';
+
+/** Why a battle was won, in the order of the sim's `WinReason` codes. */
+export const WIN_REASONS = ['held', 'attackSpent', 'bridgesDown'] as const;
+/** Why a battle was lost, in the order of the sim's `LossReason` codes. */
+export const LOSS_REASONS = ['sectorLost', 'forceGone', 'bridgesStanding'] as const;
+
+/** How the battle ended, from the header's objective word. */
+export type OutcomeView =
+  | { kind: 'won'; reason: (typeof WIN_REASONS)[number] }
+  | { kind: 'lost'; reason: (typeof LOSS_REASONS)[number]; sector: number };
+
+/** The header's clock value when no objective clock runs. */
+const NO_CLOCK = 0xffffffff;
+/** The wiring bits' full value: wired. */
+const WIRED = 127;
 
 /** How an agent's dot is drawn, as packed in bits 8–11 of its style. Derived by the sim. */
 export const VISUALS = ['steady', 'suppressed', 'pinned', 'routing'] as const;
@@ -160,6 +179,11 @@ export type Snapshot = {
   destroyed: boolean[];
   viewer: Viewer;
   phase: Phase;
+  /** How the battle ended; undefined until it's resolved. */
+  outcome: OutcomeView | undefined;
+  /** Ticks left on the objective's clock; undefined without an objective, in prep, or once
+   * resolved. */
+  ticksLeft: number | undefined;
   /** The viewer's budget left (0 for the `all` view). */
   budget: number;
   zones: ZoneView[];
@@ -214,6 +238,27 @@ export function sameRef(a: SquadRef | undefined, b: SquadRef | undefined): boole
 export const sameSquad = sameRef;
 
 const WORD = 4;
+
+/** Phases, in the order of their header codes. */
+const PHASES: readonly Phase[] = ['prep', 'assault', 'resolved'];
+
+/** The objective word: outcome bits 0–7 (0 none, 1 won, 2 lost), reason 8–15, the lost
+ * sector 16–31. */
+export function outcomeOf(word: number): OutcomeView | undefined {
+  const reason = (word >>> 8) & 0xff;
+  switch (word & 0xff) {
+    case 1: {
+      const won = WIN_REASONS[reason];
+      return won && { kind: 'won', reason: won };
+    }
+    case 2: {
+      const lost = LOSS_REASONS[reason];
+      return lost && { kind: 'lost', reason: lost, sector: word >>> 16 };
+    }
+    default:
+      return undefined;
+  }
+}
 
 export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Snapshot {
   const { header, agent, squad, destructible, zone, structure, sector, ability, strike, effect, fog } = layout;
@@ -288,6 +333,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       destroyed: (state & 1) === 1,
       holder: holder === NO_HOLDER ? undefined : (holder as Side),
       seated: state >>> 16,
+      wiring: ((state >>> 1) & 0x7f) / WIRED,
     });
   }
 
@@ -337,6 +383,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
         ? { kind: 'attacking', sector: intelSector, from: intelAt, reserve: ((intelWord >>> 25) & 1) === 1 ? 'committed' : 'held' }
         : QUIET;
 
+  const ticksLeft = word(header.ticksLeft);
   const agentWords = (agentCount * agent.stride) / WORD;
   return {
     tick,
@@ -355,7 +402,9 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
     destructibles,
     destroyed: destructibles.map((d) => d.destroyed),
     viewer: viewerCode === ALL_VIEWER ? 'all' : (viewerCode as Side),
-    phase: word(header.phase) === 0 ? 'prep' : 'assault',
+    phase: PHASES[word(header.phase)] ?? 'assault',
+    outcome: outcomeOf(word(header.objective)),
+    ticksLeft: ticksLeft === NO_CLOCK ? undefined : ticksLeft,
     budget: word(header.budget),
     zones,
     structures,

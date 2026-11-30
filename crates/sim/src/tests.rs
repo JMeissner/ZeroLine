@@ -3,7 +3,9 @@
 mod abilities;
 mod behavior;
 mod commander;
+mod defense;
 pub(crate) mod matchups;
+mod objectives;
 mod prep;
 mod territory;
 

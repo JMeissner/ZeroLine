@@ -1,8 +1,9 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Catalog, MapDef } from '../bridge/protocol';
 import { type DestructibleView, sameSquad } from '../bridge/snapshot';
-import type { Frame, Layer } from './Layer';
-import { HOLDER_TINT, ORDER_LINE, RANGE_RING, SELECTION, SIGHT_RING } from './palette';
+import { arrowPolygon, dashes } from './intel';
+import type { Frame, Layer, MarkShape } from './Layer';
+import { HOLDER_TINT, ORDER_LINE, PREVIEW_BLOCKED, PREVIEW_OK, RANGE_RING, SELECTION, SIGHT_RING } from './palette';
 
 /** Line widths and sizes in screen px, constant at every zoom. */
 const LINE_PX = 2;
@@ -11,12 +12,19 @@ const MARKER_PX = 6;
 const REACH_PX = 1;
 const HELD_PX = 2;
 const FULL_PX = 4;
+const ARROW_PX = 3;
+const HEAD_PX = 12;
+const CHEVRON_PX = 10;
+/** An assault's arrow: red. */
+const ASSAULT_ARROW = 0xff5a46;
 
 /**
  * Buildings someone holds: an outline in the holder's color, thicker when full. And the
  * selected squad: a ring around its centroid, a line to where it's really going (its
  * order's target, its building, or the rally point when it falls back), and its sight and
- * weapon range circles (from the catalog).
+ * weapon range circles (from the catalog). And the order a click would give it: an arrow
+ * to the pointer (the side's color for an advance, a chevroned red one for an assault),
+ * with the bridge outlined for engineers that would wire it.
  */
 export class OverlayLayer implements Layer {
   readonly container = new Container();
@@ -34,6 +42,7 @@ export class OverlayLayer implements Layer {
     const g = this.graphics.clear();
     const px = 1 / camera.zoom;
     snapshot?.destructibles.forEach((d, i) => this.held(g, d, i, px));
+    if (marks.shape?.kind === 'order') this.order(g, marks.shape, px);
     const squad = selected && snapshot?.squads.find((s) => sameSquad(s.ref, selected));
     if (!squad) return;
     const { centroid, target } = squad;
@@ -47,6 +56,34 @@ export class OverlayLayer implements Layer {
       .lineTo(target.x, target.y)
       .stroke({ width: LINE_PX * px, color: ORDER_LINE, alpha: 0.8 });
     g.circle(target.x, target.y, MARKER_PX * px).fill(ORDER_LINE);
+  }
+
+  private order(g: Graphics, shape: Extract<MarkShape, { kind: 'order' }>, px: number): void {
+    const { from, to } = shape;
+    const color = shape.blocked ? PREVIEW_BLOCKED : shape.order === 'assault' ? ASSAULT_ARROW : PREVIEW_OK;
+    if (shape.order === 'send') {
+      for (const [a, b] of dashes(from, to, 8 * px, 6 * px)) g.moveTo(a.x, a.y).lineTo(b.x, b.y);
+      g.stroke({ width: LINE_PX * px, color, alpha: 0.8 });
+      return;
+    }
+    g.poly(arrowPolygon(from, to, ARROW_PX * px, HEAD_PX * px)).fill({ color, alpha: 0.75 });
+    if (shape.order === 'assault') {
+      // Chevrons along the shaft.
+      const length = Math.hypot(to.x - from.x, to.y - from.y);
+      const step = 3 * CHEVRON_PX * px;
+      for (let s = step; s < length - HEAD_PX * px; s += step) {
+        const t = s / length;
+        const at = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+        const tip = { x: at.x + ((to.x - from.x) / length) * CHEVRON_PX * px, y: at.y + ((to.y - from.y) / length) * CHEVRON_PX * px };
+        g.poly(arrowPolygon(at, tip, (CHEVRON_PX / 2) * px, CHEVRON_PX * px)).fill({ color, alpha: 0.9 });
+      }
+    }
+    const bridge = shape.bridge === undefined ? undefined : this.map.destructibles[shape.bridge];
+    if (bridge) {
+      const { cellSize } = this.map;
+      const { x, y, width, height } = bridge.area;
+      g.rect(x * cellSize, y * cellSize, width * cellSize, height * cellSize).stroke({ width: FULL_PX * px, color });
+    }
   }
 
   private held(g: Graphics, d: DestructibleView, index: number, px: number): void {

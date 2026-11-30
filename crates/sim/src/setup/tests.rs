@@ -45,6 +45,7 @@ fn prep() -> Prep {
         deploy: vec!["Sector W".into()],
         units: vec!["rifle_squad".into(), "mg_team".into()],
         structures: vec!["sandbags".into()],
+        defense: crate::setup::Defense::default(),
     }
 }
 
@@ -71,6 +72,9 @@ fn mission(prep: Prep) -> MissionSetup {
         territory: territory(),
         attack: attack(),
         abilities: crate::setup::AbilitiesDef::default(),
+        briefing: None,
+        objective: None,
+        score: None,
         start: Start::Prep(prep),
     }
 }

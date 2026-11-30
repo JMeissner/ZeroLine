@@ -91,3 +91,10 @@ export const INTEL_RESERVE = 0xffc2a8;
 export const STRIKE_TINT = SIDE_TINT;
 export const STRIKE_FILL_ALPHA = 0.12;
 export const REVEAL_ALPHA = 0.7;
+
+/** The debrief: the player's squads that broke or were destroyed, and the sectors lost. */
+export const DEBRIEF_MARK = 0xfff0c2;
+export const DEBRIEF_LOSS = 0xff6a4a;
+/** The objective: the sectors to keep, and the bridges to blow (their wiring). */
+export const KEEP_LINE = 0xffd36a;
+export const WIRE_RING = 0xffd36a;

@@ -66,9 +66,10 @@ enum Command {
         /// A seed or an inclusive range, for example 1..50.
         #[arg(long, default_value = "1..20", value_parser = battle::parse_seeds)]
         seeds: std::ops::RangeInclusive<u64>,
-        /// Game seconds of the assault before a battle counts as a draw.
-        #[arg(long, default_value_t = 300)]
-        seconds: u32,
+        /// Game seconds of the assault before a battle counts as a draw (unresolved, with an
+        /// objective). Default: the objective's seconds plus 10, or 300 without one.
+        #[arg(long)]
+        seconds: Option<u32>,
     },
     /// Convert Tiled maps (.tmj) into content/maps/<name>.json.
     ImportMap {

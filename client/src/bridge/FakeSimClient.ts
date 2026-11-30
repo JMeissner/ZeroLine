@@ -7,6 +7,7 @@ export class FakeSimClient implements SimClient {
   readonly speeds: Speed[] = [];
   readonly views: View[] = [];
   readonly sent: Command[] = [];
+  readonly restarts: MissionSetup[] = [];
   disposed = false;
   private readonly listeners = new Listeners<SimEvent>();
 
@@ -24,6 +25,10 @@ export class FakeSimClient implements SimClient {
 
   send(commands: Command[]): void {
     this.sent.push(...commands);
+  }
+
+  restart(mission: MissionSetup): void {
+    this.restarts.push(mission);
   }
 
   onMessage(listener: (event: SimEvent) => void): Unsubscribe {

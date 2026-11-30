@@ -1,14 +1,21 @@
 //! The mission, validated (`MissionSetup::validate`), the phase it's in, and the wave clock.
-//! `start_assault` is the only writer of the phase: it turns prep into the assault.
+//! `start_assault` and `resolve` are the only writers of the phase: the first turns prep
+//! into the assault (and reports the defense standing then), the second ends the battle
+//! on a verdict of `objectives::judge`.
 //! `reinforce` is the only writer of the wave clock (`Waves`): it spawns the attacker's
 //! waves, the first when the assault starts, the next ones as the clock comes due.
 //!
-//! The phase changes only two things: which commands `orders` accepts, and whether the
-//! waves come. Every other system runs the same in prep and in the assault, so deployed
-//! squads walk to their zones and take their posts before the enemy comes.
+//! The phase changes only a few things: which commands `orders` accepts, whether the waves
+//! come and points accrue, and (once resolved) whether the world runs at all. Every other
+//! system runs the same in prep and in the assault, so deployed squads walk to their zones
+//! and take their posts before the enemy comes.
 
+mod defense;
+mod resolve;
 mod waves;
 
+pub use defense::{DefenseReads, report_defense};
+pub use resolve::{MissionResult, Reads as ResolveReads, resolve, result};
 pub use waves::{Waves, reinforce};
 
 use crate::core::clock::{Duration, Tick};
@@ -17,7 +24,9 @@ use crate::core::grid::{Cell, CellRect, Grid};
 use crate::core::ids::{AbilityDefId, DoctrineId, SectorId, StructureDefId, UnitDefId};
 use crate::core::math::Vec2;
 use crate::forces::{PerSide, Side, SquadOrder};
+use crate::objectives::{Objective, Outcome};
 use crate::output::PresentationEvent;
+use crate::setup::Briefing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -25,16 +34,27 @@ pub enum Phase {
     Prep,
     /// The attack is on, since `since`.
     Assault { since: Tick },
-    // M10: Resolved { outcome }
+    /// The battle was decided at `at` (the end of the deciding tick): the world stops.
+    Resolved {
+        since: Tick,
+        at: Tick,
+        outcome: Outcome,
+    },
 }
 
 impl Phase {
-    /// The snapshot's phase code: 0 prep, 1 assault.
+    /// The snapshot's phase code: 0 prep, 1 assault, 2 resolved.
     pub fn code(self) -> u32 {
         match self {
             Phase::Prep => 0,
             Phase::Assault { .. } => 1,
+            Phase::Resolved { .. } => 2,
         }
+    }
+
+    /// Whether the battle is over.
+    pub fn resolved(self) -> bool {
+        matches!(self, Phase::Resolved { .. })
     }
 }
 
@@ -106,6 +126,10 @@ pub struct Mission {
     pub commander: CommanderKind,
     /// What each side may call in during the assault, and its command point income.
     pub abilities: PerSide<SideAbilities>,
+    /// The mission's name and text.
+    pub briefing: Option<Briefing>,
+    /// What wins and loses the battle; a mission without one never ends on its own.
+    pub objective: Option<Objective>,
 }
 
 /// One side's abilities, in the mission's order, and its income. A side without abilities
@@ -159,11 +183,13 @@ impl Mission {
 }
 
 /// Starts the assault if it was asked for (`orders` accepts the request only in prep):
-/// switches the phase and pushes `AssaultStarted`. The first wave comes with `reinforce`.
+/// switches the phase and pushes `AssaultStarted`, and `Defense` with the player's defense
+/// standing now. The first wave comes with `reinforce`.
 pub fn start_assault(
     phase: &mut Phase,
     requests: &EventQueue<StartAssault>,
     clock: Tick,
+    defense: &defense::DefenseReads<'_>,
     out: &mut EventQueue<PresentationEvent>,
 ) {
     if requests.is_empty() || *phase != Phase::Prep {
@@ -171,6 +197,9 @@ pub fn start_assault(
     }
     *phase = Phase::Assault { since: clock };
     out.push(PresentationEvent::AssaultStarted);
+    out.push(PresentationEvent::Defense {
+        defense: report_defense(defense),
+    });
 }
 
 #[cfg(test)]
@@ -185,7 +214,16 @@ mod tests {
             requests.push(StartAssault);
         }
         let mut out = EventQueue::default();
-        start_assault(&mut w.phase, &requests, clock, &mut out);
+        let reads = DefenseReads {
+            side: w.mission.player,
+            zones: &w.zones,
+            squads: &w.forces.squads,
+            rosters: &w.rosters,
+            deploying: &EventQueue::default(),
+            map: &w.map,
+            content: &w.content,
+        };
+        start_assault(&mut w.phase, &requests, clock, &reads, &mut out);
         out.drain().collect()
     }
 
@@ -198,7 +236,12 @@ mod tests {
         assert_eq!(run(&mut w, false, Tick(3)), []);
         assert_eq!(
             run(&mut w, true, Tick(4)),
-            [PresentationEvent::AssaultStarted]
+            [
+                PresentationEvent::AssaultStarted,
+                PresentationEvent::Defense {
+                    defense: crate::setup::Defense::default()
+                }
+            ]
         );
         assert_eq!(w.phase, Phase::Assault { since: Tick(4) });
         // A second request does nothing (`orders` rejects it before it gets here).

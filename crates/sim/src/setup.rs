@@ -8,10 +8,14 @@
 
 mod abilities;
 mod attack;
+mod defense;
+mod objective;
 mod territory;
 
 pub use abilities::{AbilitiesDef, CommandPointsDef, MAX_ABILITIES, SideAbilitiesDef};
 pub use attack::{Attack, MAX_WAVES, WAVE_SIDE, WaveDef, WaveGroupDef};
+pub use defense::{Defense, DefensePlace, DefenseSquad, DefenseStructure, DefenseZone};
+pub use objective::{Briefing, ObjectiveDef, ScoreDef};
 
 use crate::mission::CommanderKind;
 
@@ -51,6 +55,15 @@ pub struct MissionSetup {
     /// What each side may call in during the assault; none by default.
     #[serde(default)]
     pub abilities: AbilitiesDef,
+    /// The mission's name and text, for the briefing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub briefing: Option<Briefing>,
+    /// What wins and loses the battle; none by default (the battle never ends).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub objective: Option<ObjectiveDef>,
+    /// How a win is scored; required with an objective.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score: Option<ScoreDef>,
     pub start: Start,
 }
 
@@ -76,6 +89,9 @@ pub struct Prep {
     pub units: Vec<String>,
     /// Structure ids for sale.
     pub structures: Vec<String>,
+    /// What's placed before the first tick, paid from the budget; nothing by default.
+    #[serde(default, skip_serializing_if = "Defense::is_empty")]
+    pub defense: Defense,
 }
 
 /// `count` squads of one unit, spawned around `at`, all with the same order.
@@ -154,6 +170,9 @@ impl MissionSetup {
             territory,
             attack: Attack::default(),
             abilities: AbilitiesDef::default(),
+            briefing: None,
+            objective: None,
+            score: None,
             start: Start::Assault { squads },
         }
     }
@@ -207,6 +226,8 @@ impl MissionSetup {
                         defender: crate::mission::SideAbilities::default(),
                         attacker: crate::mission::SideAbilities::default(),
                     },
+                    briefing: None,
+                    objective: None,
                 };
                 (mission, groups)
             }
@@ -231,6 +252,21 @@ impl MissionSetup {
         mission.interval = attack.interval;
         mission.commander = attack.commander;
         mission.abilities = abilities::abilities(&self.abilities, content)?;
+        if let Some(b) = &self.briefing {
+            objective::briefing(b)?;
+        }
+        mission.briefing.clone_from(&self.briefing);
+        mission.objective = objective::objective(
+            self.objective.as_ref(),
+            self.score.as_ref(),
+            &objective::Context {
+                player: self.player,
+                prep: matches!(self.start, Start::Prep(_)),
+                waves: mission.waves.len(),
+                starting: &mission.starting,
+                map,
+            },
+        )?;
         Ok((mission, groups))
     }
 }
@@ -307,6 +343,8 @@ fn prep_mission(
             defender: crate::mission::SideAbilities::default(),
             attacker: crate::mission::SideAbilities::default(),
         },
+        briefing: None,
+        objective: None,
     })
 }
 
@@ -361,6 +399,10 @@ fn groups(
                     field("order"),
                     "a setup has no zones to hold",
                 ));
+            }
+            SquadOrder::Wire { bridge } => {
+                crate::orders::can_wire(content, unit, bridge, map)
+                    .map_err(|problem| FieldError::new(field("order.bridge"), problem))?;
             }
             SquadOrder::Hold | SquadOrder::MoveTo { .. } | SquadOrder::Assault { .. } => {}
         }

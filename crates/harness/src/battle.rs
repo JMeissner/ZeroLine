@@ -6,6 +6,10 @@
 //! The attacker is beaten only when it has no squad standing and no wave left to come;
 //! otherwise the lull between waves would count as a defender's win.
 //!
+//! A mission with an objective ends when the sim resolves it (plan M10): the line and the
+//! summary print the sim's outcome, its reason, the tier and the breach. Without one, the
+//! harness's own rule above decides.
+//!
 //! Each line ends with the enemy commander's reports as a timeline and the count of its
 //! rejected commands (none expected). `--respond` plays a defense that reads the reports
 //! (`respond.rs`); `--explain` prints the scores of every candidate whenever the commander
@@ -63,6 +67,10 @@ pub struct Result {
     /// Per side (defender, attacker): command points spent, and strikes called.
     pub spent: [u32; 2],
     pub strikes: [u32; 2],
+    /// The sim's result, for a mission with an objective that was decided in time.
+    pub decided: Option<sim::mission::MissionResult>,
+    /// Whether the mission has an objective (it's unresolved when `result` is none).
+    pub objective: bool,
 }
 
 /// What a battle does besides playing its command log.
@@ -122,6 +130,7 @@ fn squads(sim: &Sim) -> ([usize; 2], [usize; 2]) {
 /// Runs one battle: through prep (playing `commands`) until the assault starts, then until
 /// a side has no squad standing (none left, or all routed) or `seconds` pass. `commands`
 /// keep being applied in the assault.
+#[allow(clippy::too_many_lines)] // the battle loop and what it tallies, in one place
 pub fn fight(
     content: &ContentDef,
     map: &MapDef,
@@ -137,8 +146,14 @@ pub fn fight(
     let mut elapsed = 0;
     let mut peak_momentum: f32 = 0.0;
     let (mut routed, mut standing) = squads(&sim);
+    let objective = sim.mission().objective.is_some();
+    // With an objective, the sim decides; otherwise a side with no squad standing loses.
     let beaten = |sim: &Sim, standing: [usize; 2]| {
-        standing[0] == 0 || (standing[1] == 0 && sim.waves() == Waves::Done)
+        if objective {
+            sim.phase().resolved()
+        } else {
+            standing[0] == 0 || (standing[1] == 0 && sim.waves() == Waves::Done)
+        }
     };
     let mut reports: Vec<(u32, Report)> = Vec::new();
     let mut rejected = 0;
@@ -151,8 +166,14 @@ pub fn fight(
     while elapsed < seconds && (elapsed == 0 || !beaten(&sim, standing)) {
         for _ in 0..TICKS_PER_SECOND {
             let scores = options.explain.then(|| sim.explain());
+            if sim.phase().resolved() {
+                break;
+            }
             let mut now = due(commands, sim.tick().0);
             now.append(&mut answers);
+            if let Some(r) = options.respond {
+                now.extend(r.blow(&sim));
+            }
             if let (Some(at), Some(r)) = (shell, options.respond)
                 && let Some(cast) = r.shell(&sim, at)
             {
@@ -227,6 +248,8 @@ pub fn fight(
         rejected,
         spent,
         strikes,
+        decided: sim.result(),
+        objective,
     })
 }
 
@@ -307,10 +330,12 @@ fn wave_soldiers(content: &ContentDef, setup: &MissionSetup, i: usize) -> usize 
 }
 
 /// One line per battle.
-pub fn line(r: &Result) -> String {
-    let what = match r.outcome {
-        Outcome::Won(side) => format!("{} wins at {} s", side.name(), r.seconds),
-        Outcome::Draw => format!("draw after {} s", r.seconds),
+pub fn line(map: &MapDef, r: &Result) -> String {
+    let what = match (&r.decided, r.objective, r.outcome) {
+        (Some(result), _, _) => outcome::decided(map, result),
+        (None, true, _) => format!("unresolved after {} s", r.seconds),
+        (None, false, Outcome::Won(side)) => format!("{} wins at {} s", side.name(), r.seconds),
+        (None, false, Outcome::Draw) => format!("draw after {} s", r.seconds),
     };
     let waves: Vec<String> = r.waves.iter().map(ToString::to_string).collect();
     format!(
@@ -342,7 +367,7 @@ pub fn line(r: &Result) -> String {
 /// · routed D 1 / A 9 · sectors lost 0.4 · waves 3.2 · peak momentum 0.21` (routed squads
 /// at the end, sectors lost, waves arrived and the peak momentum: means per battle).
 #[allow(clippy::cast_precision_loss)]
-pub fn summary(results: &[Result]) -> String {
+pub fn summary(map: &MapDef, results: &[Result]) -> String {
     let count = |o: Outcome| results.iter().filter(|r| r.outcome == o).count();
     let n = results.len().max(1) as f64;
     let mean = results.iter().map(|r| f64::from(r.seconds)).sum::<f64>() / n;
@@ -356,7 +381,7 @@ pub fn summary(results: &[Result]) -> String {
     };
     let routed = |i: usize| results.iter().map(|r| r.routed[i] as f64).sum::<f64>() / n;
     let mean_of = |f: &dyn Fn(&Result) -> f64| results.iter().map(f).sum::<f64>() / n;
-    let mut s = String::new();
+    let mut s = outcome::objectives(map, results);
     let _ = write!(
         s,
         "defender wins {} · attacker wins {} · draw {} · mean {mean:.0} s · left D {:.0}% / A {:.0}% · routed D {:.0} / A {:.0} · sectors lost {:.1} · waves {:.1} · peak momentum {:.2} · strikes D {:.1} / A {:.1} · rejected {}",
@@ -388,7 +413,7 @@ pub fn run(
     explain: bool,
     without: &[Side],
     seeds: RangeInclusive<u64>,
-    seconds: u32,
+    seconds: Option<u32>,
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
     let content = load_content(content)?;
     let map: MapDef = load_json(map)?;
@@ -399,6 +424,22 @@ pub fn run(
             Side::Attacker => setup.abilities.attacker = None,
         }
     }
+    // Default: the objective's clock and 10 s more, or 300 s without one.
+    let seconds = match (seconds, &setup.objective) {
+        (Some(s), _) => s,
+        (
+            None,
+            Some(
+                sim::setup::ObjectiveDef::HoldTheLine { seconds, .. }
+                | sim::setup::ObjectiveDef::Demolish { seconds, .. },
+            ),
+        ) => {
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // ≤ 3,600
+            let s = *seconds as u32;
+            s + 10
+        }
+        (None, None) => 300,
+    };
     let commands: Vec<ScheduledCommand> = commands.map(load_json).transpose()?.unwrap_or_default();
     let respond: Option<Respond> = respond.map(load_json).transpose()?;
     let options = Options {
@@ -408,12 +449,13 @@ pub fn run(
     let mut results = Vec::new();
     for seed in seeds {
         let r = fight(&content, &map, &setup, &commands, seed, seconds, options)?;
-        println!("{}", line(&r));
+        println!("{}", line(&map, &r));
         results.push(r);
     }
-    println!("{}", summary(&results));
+    println!("{}", summary(&map, &results));
     Ok(())
 }
 
+mod outcome;
 #[cfg(test)]
 mod tests;

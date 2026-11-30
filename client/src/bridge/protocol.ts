@@ -2,7 +2,10 @@
 import type {
   AbilityDef,
   AbilityLook,
+  Breach,
+  Briefing,
   Catalog,
+  CatalogObjective,
   CatalogAbility,
   CatalogSideAbilities,
   CatalogMission,
@@ -13,6 +16,7 @@ import type {
   CellArea,
   Command,
   ContentDef,
+  Defense,
   DestructibleDef,
   DoctrineDef,
   DestructibleId,
@@ -20,11 +24,14 @@ import type {
   LegendEntry,
   Look,
   MapDef,
+  MissionResult,
   MissionSetup,
+  Moment,
   Order,
   Place,
   PresentationEvent,
   Report,
+  ScoreCard,
   SectorDef,
   SightGridInfo,
   SimStatus,
@@ -35,6 +42,7 @@ import type {
   Target,
   TargetDef,
   Terrain,
+  Tier,
   Vec2,
   View,
   ZoneRef,
@@ -43,7 +51,10 @@ import type {
 export type {
   AbilityDef,
   AbilityLook,
+  Breach,
+  Briefing,
   Catalog,
+  CatalogObjective,
   CatalogAbility,
   CatalogSideAbilities,
   CatalogMission,
@@ -54,6 +65,7 @@ export type {
   CellArea,
   Command,
   ContentDef,
+  Defense,
   DestructibleDef,
   DoctrineDef,
   DestructibleId,
@@ -61,11 +73,14 @@ export type {
   LegendEntry,
   Look,
   MapDef,
+  MissionResult,
   MissionSetup,
+  Moment,
   Order,
   Place,
   PresentationEvent,
   Report,
+  ScoreCard,
   SectorDef,
   SightGridInfo,
   SimStatus,
@@ -76,6 +91,7 @@ export type {
   Target,
   TargetDef,
   Terrain,
+  Tier,
   Vec2,
   View,
   ZoneRef,
@@ -100,7 +116,9 @@ export type ToWorker =
   /** Which side's picture the snapshots show (not game state: no Command). */
   | { kind: 'setView'; view: View }
   /** Applied in the next step the worker runs. */
-  | { kind: 'commands'; commands: Command[] };
+  | { kind: 'commands'; commands: Command[] }
+  /** A new battle on the same content, map and seed: `ready` and a snapshot follow. */
+  | { kind: 'restart'; mission: MissionSetup };
 
 export type FromWorker =
   | { kind: 'ready'; status: SimStatus; layout: SnapshotLayout; speed: Speed; catalog: Catalog }

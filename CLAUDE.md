@@ -78,17 +78,17 @@ cargo run -p harness --release -- hash --content content --map content/maps/rive
   --seed 42 --ticks 1000
 ```
 
-`harness battle` runs one mission over many seeds and prints who won (the tuning loop for combat content); `--commands` plays a command log on every seed, such as a mission's defense, and the outcome counts from the start of the assault:
+`harness battle` runs one mission over many seeds and prints who won (the tuning loop for combat content); `--commands` plays a command log on every seed, such as a mission's defense, and the outcome counts from the start of the assault. A mission with an objective ends when the sim decides it: each line says `won: held 600 s · Silver 1870` or `lost: West road 5:24 · breach North crossing 2:41 (massing 0:01), 2 broke, 3 destroyed` (and the wiring and blows), the summary counts wins by tier and losses by reason, and `--seconds` defaults to the objective's plus 10 (300 without one):
 
 ```
 cargo run -p harness --release -- battle --content content --map content/maps/river-town.json \
   --mission content/debug/river-battle.json --seeds 1..20 --seconds 300
 cargo run -p harness --release -- battle --content content --map content/maps/river-town.json \
   --mission content/missions/river-town.json --commands content/missions/river-town.defense.json \
-  --seeds 1..20 --seconds 600
+  --seeds 1..20
 ```
 
-`--respond <file>` plays a defense that reads the enemy commander's reports (on each `Massing`, its reserve squads go to the named sector's zone); `--explain` prints the candidates' scores whenever the commander picks a new target; a respond file with `"barrage": "<ability id>"` also casts it at each `Massing`'s staging point; `--without-abilities <side>` drops a side's abilities from the mission. Each line ends with the command points spent and strikes per side (`CP D 12/4 · A 15/5`) and the reports as a timeline (`M Old town 0s · A 120s · R 190s …`):
+`--respond <file>` plays a defense that reads the enemy commander's reports (on each `Massing`, its reserve squads go to the named sector's zone); `--explain` prints the candidates' scores whenever the commander picks a new target; a respond file with `"barrage": "<ability id>"` also casts it at each `Massing`'s staging point, and one with `"blow": "wired"` blows each bridge as soon as the defender has wired it (`river-town-bridges.respond.json`); `--without-abilities <side>` drops a side's abilities from the mission. Each line ends with the command points spent and strikes per side (`CP D 12/4 · A 15/5`) and the reports as a timeline (`M Old town 0s · A 120s · R 190s …`):
 
 ```
 cargo run -p harness --release -- battle --content content --map content/maps/river-town.json \

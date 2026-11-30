@@ -1,0 +1,93 @@
+{
+  "player": "defender",
+  "briefing": {
+    "name": "Hold (debug, quiet)",
+    "text": "A scripted wave waits in South woods: the line holds. For the e2e win test."
+  },
+  "objective": {
+    "kind": "holdTheLine",
+    "keep": [
+      "North crossing"
+    ],
+    "seconds": 60
+  },
+  "score": {
+    "per": {
+      "held": 400,
+      "retaken": 200,
+      "kept": 10,
+      "budget": 1,
+      "secondsLeft": 5
+    },
+    "tiers": {
+      "silver": 1800,
+      "gold": 2400,
+      "platinum": 3000,
+      "diamond": 3400
+    }
+  },
+  "home": {
+    "defender": {
+      "x": 150,
+      "y": 201
+    },
+    "attacker": {
+      "x": 600,
+      "y": 201
+    }
+  },
+  "territory": {
+    "defender": [
+      "West road",
+      "North crossing",
+      "Old town",
+      "Church hill",
+      "Mill quarter",
+      "East fields",
+      "East suburb"
+    ],
+    "attacker": [
+      "South woods"
+    ]
+  },
+  "attack": {
+    "interval": 60,
+    "waves": [
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 1,
+            "from": "Forest track",
+            "order": {
+              "kind": "moveTo",
+              "to": {
+                "x": 601,
+                "y": 283
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "start": {
+    "kind": "prep",
+    "budget": 500,
+    "deploy": [
+      "West road",
+      "Church hill",
+      "North crossing",
+      "Old town",
+      "Mill quarter"
+    ],
+    "units": [
+      "rifle_squad",
+      "mg_team",
+      "engineers"
+    ],
+    "structures": [
+      "sandbags"
+    ]
+  }
+}

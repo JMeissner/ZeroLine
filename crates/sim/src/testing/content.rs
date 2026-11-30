@@ -111,6 +111,7 @@ impl TestContent {
             nerve: 1.0,
             cover: 8.0,
             garrison: true,
+            wires: false,
             cost: 100,
         });
         self

@@ -81,6 +81,11 @@ impl SimHandle {
         Ok(status.into_ts()?)
     }
 
+    /// How the battle ended and how it went, once it's resolved (`undefined` before).
+    pub fn result(&self) -> Result<Option<Ts<sim::mission::MissionResult>>, JsError> {
+        Ok(self.0.result().map(|r| r.into_ts()).transpose()?)
+    }
+
     /// The packed snapshot for `view` (layout: `snapshotLayout()`), fog-filtered, copied
     /// into a fresh `Uint8Array` that the worker can transfer to the main thread.
     pub fn snapshot(&self, view: &Ts<View>) -> Result<Vec<u8>, JsError> {

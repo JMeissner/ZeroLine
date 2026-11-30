@@ -17,6 +17,7 @@ use crate::mission::{
     CommandPointRules, CommanderKind, Mission, Phase, SideAbilities, Wave, WaveGroup,
 };
 use crate::movement::flow_fields;
+use crate::objectives::{Objective, ObjectiveKind, ScoreRules, ScoreWeights, TierThresholds};
 use crate::orders::Command;
 use crate::output::TickOutput;
 use crate::setup::{MissionSetup, SquadGroup};
@@ -106,7 +107,26 @@ pub struct TestWorld {
     doctrine: Option<String>,
     /// Per side: ability ids and `(start, every s, max)` command points.
     abilities: Vec<(Side, Vec<String>, PointsSpec)>,
+    /// The objective: its kind, the keys of the sectors to keep, and the seconds.
+    objective: Option<(ObjectiveKind, Vec<char>, Scalar)>,
 }
+
+/// The score rules of test objectives: Decision 8's first guesses, tiers at 1,000 steps.
+pub const SCORE: ScoreRules = ScoreRules {
+    per: ScoreWeights {
+        held: 400,
+        retaken: 200,
+        kept: 10,
+        budget: 1,
+        seconds_left: 5,
+    },
+    tiers: TierThresholds {
+        silver: 1000,
+        gold: 2000,
+        platinum: 3000,
+        diamond: 4000,
+    },
+};
 
 /// Command points: `(start, every s, max)`.
 type PointsSpec = (u32, Scalar, u32);
@@ -131,7 +151,15 @@ impl TestWorld {
             prep: None,
             doctrine: None,
             abilities: Vec::new(),
+            objective: None,
         }
+    }
+
+    /// The mission's objective: `kind`, keeping the sectors with these keys, for `seconds`
+    /// of the assault, scored by `SCORE`.
+    pub fn objective(mut self, kind: ObjectiveKind, keep: &[char], seconds: Scalar) -> TestWorld {
+        self.objective = Some((kind, keep.to_vec(), seconds));
+        self
     }
 
     /// `side` may use these abilities (by id), with `points`: `(start, every s, max)`.
@@ -268,6 +296,19 @@ impl TestWorld {
                 },
             };
         }
+        if let Some((kind, keep, seconds)) = self.objective {
+            mission.objective = Some(Objective {
+                kind,
+                keep: map
+                    .sectors
+                    .iter()
+                    .filter(|(_, s)| keep.contains(&s.key))
+                    .map(|(id, _)| id)
+                    .collect(),
+                seconds: Duration::from_seconds(seconds),
+                score: SCORE,
+            });
+        }
         let mut w = World::new(content, map, mission, self.seed);
         for (unit, side, order, agents) in self.squads {
             let unit = w.content.unit_id(&unit).expect("a test unit");
@@ -323,6 +364,8 @@ fn test_mission(
             defender: SideAbilities::default(),
             attacker: SideAbilities::default(),
         },
+        briefing: None,
+        objective: None,
     }
 }
 

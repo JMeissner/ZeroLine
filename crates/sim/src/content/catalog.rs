@@ -7,6 +7,8 @@ use crate::content::{AbilityLook, Content, Look, StructureEffect, TargetDef};
 use crate::core::math::Scalar;
 use crate::forces::{PerSide, Side};
 use crate::mission::{CommanderKind, Mission};
+use crate::objectives::{ScoreWeights, TierThresholds};
+use crate::setup::Briefing;
 
 /// Units, weapons, movement classes and structures in content order: a squad's `unit` in
 /// the snapshot is an index into `units`, a shot's `weapon` an index into `weapons`, a
@@ -104,6 +106,36 @@ pub struct CatalogMission {
     pub doctrine: Option<String>,
     /// What each side may call in during the assault.
     pub abilities: PerSide<CatalogSideAbilities>,
+    /// The mission's name and text; none for a debug battle.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub briefing: Option<Briefing>,
+    /// What wins and loses; none when the battle never ends on its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub objective: Option<CatalogObjective>,
+}
+
+/// The mission's objective, as the client shows it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct CatalogObjective {
+    /// `"holdTheLine"` or `"demolish"`.
+    pub kind: String,
+    /// s, from the assault's start.
+    pub seconds: Scalar,
+    /// Indices into the map's sectors: the ones that must not fall.
+    pub keep: Vec<u16>,
+    /// Indices into the map's destructibles: the bridges to blow (none for `holdTheLine`).
+    pub bridges: Vec<u16>,
+    pub score: CatalogScore,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct CatalogScore {
+    pub per: ScoreWeights,
+    pub tiers: TierThresholds,
 }
 
 /// The size of the sight grid: one fog bit per cell, row by row.
@@ -147,6 +179,8 @@ pub struct CatalogUnit {
     pub weapon: u16,
     /// Whether it can be ordered into a building.
     pub garrison: bool,
+    /// Whether it can wire a bridge.
+    pub wires: bool,
     pub cost: u32,
 }
 
@@ -174,6 +208,7 @@ impl Catalog {
                     sight: u.sight,
                     weapon: u.weapon.0,
                     garrison: u.garrison,
+                    wires: u.wires,
                     cost: u.cost,
                 })
                 .collect(),
@@ -238,6 +273,17 @@ impl Catalog {
                     defender: side_abilities(mission, Side::Defender),
                     attacker: side_abilities(mission, Side::Attacker),
                 },
+                briefing: mission.briefing.clone(),
+                objective: mission.objective.as_ref().map(|o| CatalogObjective {
+                    kind: o.kind.name().into(),
+                    seconds: o.seconds.seconds(),
+                    keep: o.keep.iter().map(|s| s.0).collect(),
+                    bridges: o.kind.bridges().iter().map(|b| b.0).collect(),
+                    score: CatalogScore {
+                        per: o.score.per,
+                        tiers: o.score.tiers,
+                    },
+                }),
             },
         }
     }

@@ -1,6 +1,6 @@
 import { Application, Container, type Ticker } from 'pixi.js';
 import { decodeSectors, decodeTerrain } from '../bridge/mapGrid';
-import type { Catalog, MapDef, TickEvents } from '../bridge/protocol';
+import type { Catalog, MapDef, MissionResult, TickEvents } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
 import { AgentLayer } from './AgentLayer';
 import {
@@ -18,6 +18,8 @@ import { attachCameraInput, type CameraInput } from './cameraInput';
 import { EffectLayer } from './EffectLayer';
 import { FogLayer } from './FogLayer';
 import { IntelLayer } from './IntelLayer';
+import { ObjectiveLayer } from './ObjectiveLayer';
+import { DebriefLayer } from './DebriefLayer';
 import { DeploymentLayer } from './DeploymentLayer';
 import { type Layer, type Marks, NO_MARKS } from './Layer';
 import { alphaAt } from './interpolate';
@@ -39,9 +41,13 @@ type Latest = { snapshot: Snapshot; tickMs: number; receivedAtMs: number };
 
 /** The map and the view of it, once `showMap` was called. */
 type Shown = {
+  map: MapDef;
   bounds: Size;
   camera: Camera;
+  /** Built once per map: it outlives a restart. */
+  terrain: TerrainLayer;
   layers: Layer[];
+  debrief: DebriefLayer;
   effects: EffectLayer;
   territory: TerritoryLayer;
   intel: IntelLayer;
@@ -51,9 +57,12 @@ type Shown = {
 /**
  * The battlefield canvas. Owns the Pixi app and the camera; draws its layers in order
  * (terrain, structures, territory, deployment area, zones, fog, the enemy's plan, agents,
- * strikes, effects, overlay) under the camera. Nothing is drawn before `showMap`, so a map
- * the sim rejected is never drawn. The canvas carries `data-strikes` (strikes drawn) and
- * `data-blasts` (explosions shown so far), for the e2e tests.
+ * strikes, effects, overlay, the debrief's marks) under the camera. Nothing is drawn before
+ * `showMap`, so a map the sim rejected is never drawn; showing the same map again (a
+ * restart) keeps the terrain and the camera and starts every other layer fresh. The canvas
+ * carries `data-strikes` (strikes drawn), `data-blasts` (explosions shown so far),
+ * `data-outcome` (`won`, `lost` or empty) and `data-wired` (bridges the viewer has wired),
+ * for the e2e tests.
  */
 export class Renderer {
   private readonly world = new Container();
@@ -94,18 +103,23 @@ export class Renderer {
    * the agents. */
   showMap(map: MapDef, catalog: Catalog): void {
     this.agents.setCatalog(catalog);
+    const same = this.shown?.map === map ? this.shown : undefined;
     for (const layer of this.shown?.layers ?? []) {
-      if (layer !== this.agents) layer.destroy();
+      if (layer !== this.agents && layer !== same?.terrain) layer.destroy();
     }
+    this.latest = undefined;
     const effects = new EffectLayer(catalog);
     const sectors = decodeSectors(map);
+    const terrain = same?.terrain ?? new TerrainLayer(map, decodeTerrain(map));
     const territory = new TerritoryLayer(map, sectors);
     const intel = new IntelLayer(map, sectors);
     const strikes = new StrikeLayer(catalog);
+    const debrief = new DebriefLayer(map);
     const layers = [
-      new TerrainLayer(map, decodeTerrain(map)),
+      terrain,
       new StructureLayer(map, catalog),
       territory,
+      new ObjectiveLayer(map, sectors, catalog),
       new DeploymentLayer(map, sectors, catalog),
       new ZoneLayer(map),
       new FogLayer(catalog.sightGrid),
@@ -114,13 +128,20 @@ export class Renderer {
       strikes,
       effects,
       new OverlayLayer(catalog, map),
+      debrief,
     ];
     this.world.removeChildren();
     this.world.addChild(...layers.map((l) => l.container));
     const bounds = { width: map.width * map.cellSize, height: map.height * map.cellSize };
-    this.shown = { bounds, camera: fit(this.viewport, bounds), layers, effects, territory, intel, strikes };
+    const camera = same?.camera ?? fit(this.viewport, bounds);
+    this.shown = { map, bounds, camera, terrain, layers, debrief, effects, territory, intel, strikes };
     this.world.visible = true;
     this.applyCamera();
+  }
+
+  /** The decided battle's result, drawn over the frozen field; none clears it. */
+  setResult(result: MissionResult | undefined): void {
+    this.shown?.debrief.setResult(result);
   }
 
   /** The newest snapshot; it's drawn interpolated over the next `tickMs`. */
@@ -179,8 +200,13 @@ export class Renderer {
       marks: this.marks,
     };
     for (const layer of shown.layers) layer.update(frame);
+    const data = this.app.canvas.dataset;
     const strikes = String(shown.strikes.drawn);
-    if (this.app.canvas.dataset.strikes !== strikes) this.app.canvas.dataset.strikes = strikes;
+    if (data.strikes !== strikes) data.strikes = strikes;
+    const outcome = latest?.snapshot.outcome?.kind ?? '';
+    if (data.outcome !== outcome) data.outcome = outcome;
+    const wired = String(latest?.snapshot.destructibles.filter((d) => d.wiring >= 1).length ?? 0);
+    if (data.wired !== wired) data.wired = wired;
   }
 
   /** On resize, keeps the center and re-clamps. */

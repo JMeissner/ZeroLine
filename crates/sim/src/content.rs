@@ -14,15 +14,17 @@ mod territory;
 
 pub use abilities::{Ability, Action, Beat, TargetShape, compile};
 pub use catalog::{
-    Catalog, CatalogAbility, CatalogClass, CatalogCommandPoints, CatalogMission,
-    CatalogSideAbilities, CatalogStructure, CatalogUnit, CatalogWeapon, SightGridInfo,
+    Catalog, CatalogAbility, CatalogClass, CatalogCommandPoints, CatalogMission, CatalogObjective,
+    CatalogScore, CatalogSideAbilities, CatalogStructure, CatalogUnit, CatalogWeapon,
+    SightGridInfo,
 };
 pub use defs::{AbilityDef, AbilityLook, ImpactPlace, StepDef, TargetDef};
 pub use defs::{
     Accuracy, BehaviorDef, BlastDef, BreakDef, CascadeDef, CombatDef, ContactDef, ContentDef, Cost,
     CoverSearchDef, DemolitionDef, FallBackDef, GroundCosts, HillDef, Impassable, Look, MoraleDef,
     MovementClassDef, MovementDef, OrdersDef, PerGround, Prefers, RoutDef, SteeringDef,
-    StructureDef, StructureEffectDef, StructureSize, SuppressionDef, UnitDef, WeaponDef, ZoneDef,
+    StructureDef, StructureEffectDef, StructureSize, SuppressionDef, UnitDef, WeaponDef, WireDef,
+    ZoneDef,
 };
 pub use defs::{AttackDef, BombardDef, CommitDef, DoctrineDef, StagingDef, WeightsDef};
 pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
@@ -72,6 +74,8 @@ pub struct Unit {
     pub cover_search: Scalar,
     /// Whether the squad can be ordered into a building.
     pub garrison: bool,
+    /// Whether the squad can wire a bridge.
+    pub wires: bool,
     pub cost: u32,
 }
 
@@ -193,6 +197,16 @@ pub struct CombatRules {
     pub moving_accuracy: Scalar,
     pub scan: Duration,
     pub demolition: DemolitionDef,
+    pub wire: WireRules,
+}
+
+/// The validated wiring rules: the work in soldier-ticks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WireRules {
+    /// Soldier-ticks of work a bridge takes to wire.
+    pub work: Duration,
+    /// m.
+    pub reach: Scalar,
 }
 
 impl CombatRules {
@@ -206,6 +220,10 @@ impl CombatRules {
             moving_accuracy: def.moving_accuracy,
             scan: Duration(Duration::from_seconds(def.scan_interval).0.max(1)),
             demolition: def.demolition,
+            wire: WireRules {
+                work: Duration(Duration::from_seconds(def.wire.work).0.max(1)),
+                reach: def.wire.reach,
+            },
         }
     }
 

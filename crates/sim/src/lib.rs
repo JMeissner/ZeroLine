@@ -11,15 +11,19 @@ pub mod behavior;
 pub mod combat;
 pub mod content;
 pub mod core;
+pub mod demolition;
 pub mod economy;
 pub mod forces;
 pub mod map;
 pub mod mission;
 pub mod morale;
 pub mod movement;
+pub mod objectives;
 pub mod orders;
 pub mod output;
 mod pipeline;
+pub mod record;
+pub mod score;
 pub mod setup;
 pub mod territory;
 #[cfg(test)]
@@ -66,6 +70,9 @@ impl Sim {
             &mut w.forces,
         )
         .map_err(SetupError::Setup)?;
+        if let Start::Prep(prep) = &setup.start {
+            place_defense(&mut w, &prep.defense).map_err(SetupError::Setup)?;
+        }
         // Fields for the setup's orders, so the first snapshot's statuses are right.
         movement::flow_fields::update(
             &mut w.flow_fields,
@@ -119,9 +126,51 @@ impl Sim {
         self.world.clock
     }
 
-    /// Prep, or the assault and when it started.
+    /// Prep, the assault and when it started, or how it was resolved.
     pub fn phase(&self) -> Phase {
         self.world.phase
+    }
+
+    /// How the battle ended and how it went, once it's resolved (derived from the frozen
+    /// world, as `MissionResolved` reported it).
+    pub fn result(&self) -> Option<mission::MissionResult> {
+        let w = &self.world;
+        mission::result(
+            w.phase,
+            &mission::ResolveReads {
+                mission: &w.mission,
+                record: &w.record,
+                territory: &w.territory,
+                forces: &w.forces,
+                map: &w.map,
+                economy: &w.economy,
+                clock: w.clock,
+            },
+        )
+    }
+
+    /// Each side's work on each bridge (for the harness and tests).
+    pub fn charges(&self) -> &demolition::Charges {
+        &self.world.charges
+    }
+
+    /// The record of the battle so far.
+    pub fn record(&self) -> &record::Record {
+        &self.world.record
+    }
+
+    /// The player's defense standing now, in the setup's format.
+    pub fn defense(&self) -> setup::Defense {
+        let w = &self.world;
+        mission::report_defense(&mission::DefenseReads {
+            side: w.mission.player,
+            zones: &w.zones,
+            squads: &w.forces.squads,
+            rosters: &w.rosters,
+            deploying: &w.events.deploy,
+            map: &w.map,
+            content: &w.content,
+        })
     }
 
     /// The player's budget left.
@@ -225,6 +274,52 @@ impl Sim {
     pub fn flow_field_count(&self) -> usize {
         self.world.flow_fields.len()
     }
+}
+
+/// Places a prep mission's defense before the first tick, through the order checks, and
+/// spawns and builds it. The map changes stay queued, so the first tick rebuilds what reads
+/// them (territory's borders, flow fields).
+fn place_defense(w: &mut World, defense: &setup::Defense) -> Result<(), setup::FieldError> {
+    if defense.is_empty() {
+        return Ok(());
+    }
+    let reads = orders::Reads {
+        content: &w.content,
+        map: &w.map,
+        mission: &w.mission,
+        phase: w.phase,
+        abilities: &w.abilities,
+        momentum: w.territory.momentum(),
+        charges: &w.charges,
+        clock: w.clock,
+    };
+    let mut writes = orders::Writes {
+        squads: &mut w.forces.squads,
+        zones: &mut w.zones,
+        economy: &mut w.economy,
+        events: &mut w.events,
+    };
+    orders::place_defense(defense, w.mission.player, &reads, &mut writes)?;
+    forces::deploy(
+        &w.events.deploy,
+        &w.zones,
+        &w.content,
+        &w.map,
+        &w.mission.home,
+        &mut w.rng,
+        &mut w.forces,
+    );
+    map::build(
+        &mut w.map,
+        &w.content,
+        &w.events.build,
+        &w.events.clear,
+        &w.events.mine_spent,
+        &mut w.events.map_changed,
+    );
+    w.events.deploy.clear();
+    w.events.build.clear();
+    Ok(())
 }
 
 #[cfg(test)]

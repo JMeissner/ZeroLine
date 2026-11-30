@@ -52,6 +52,7 @@ Entries are named by `id`: `snake_case`, unique within the file. Other files ref
 | `nerve` | How well the squad takes losses and fire: its morale losses are divided by it | 0.1–10 |
 | `cover` | How far a soldier looks for a spot with cover when his squad stops, m. 0: he doesn't (vehicles) | 0–30 |
 | `garrison` | Whether the squad can be ordered into a building | |
+| `wires` | Whether the squad can wire a bridge for demolition (engineers). Default false | |
 | `cost` | What one squad costs in prep (and, later, the enemy's and reinforcements) | 0–100,000 |
 
 Units don't have a side; a mission says which side each squad fights on.
@@ -84,6 +85,7 @@ Units don't have a side; a mission says which side each squad fights on.
 | `movingAccuracy` | Hit chance factor while moving, 0–1 |
 | `scanInterval` | Seconds between a squad's searches for target squads |
 | `demolition` | `{ damage, suppression, margin }`: the blast of a blown bridge or building, which hits everyone within its area plus `margin` m |
+| `wire` | `{ work, reach }`: what it takes to wire a bridge. `work` is engineer-seconds (1–10,000): each soldier of a squad ordered to wire it adds one second of work per second while he stands within `reach` m of it (1–30), isn't pinned, and his squad isn't falling back or routed; only in the assault. 360 means a full squad of six takes a minute, three soldiers two. Work never decays, and the next squad picks up where the last stopped. A bridge is wired once its side's work reaches `work`; then `blow` destroys it (as `demolition`), with whatever stands on and near it |
 
 Suppression is a number per soldier, 0–1. "Suppressed" and "pinned" are derived from it, never stored.
 
@@ -276,6 +278,20 @@ A mission names the player's side, each side's home, who holds which sector at t
                   "commandPoints": { "start": 0, "every": 30, "max": 6 } } }
   ```
 - `"kind": "prep"`: the player buys a defense with `budget`, then starts the assault. `deploy` names the sectors (by name, from the map) where the player may deploy and build; `units` and `structures` (ids) are for sale. Nothing is placed at the start: everything the player has, they bought.
+- `defense` (in `"kind": "prep"`, optional): what's placed before the first tick, as if the player had bought it, through the same checks and paid from the budget; everything in it sells back in prep. The sim reports the defense standing at the assault's start in this format, and a retry starts from it:
+
+  ```json
+  "defense": {
+    "zones": [ { "area": { "x": 185, "y": 20, "width": 2, "height": 14 } } ],
+    "squads": [ { "unit": "rifle_squad", "to": { "kind": "zone", "zone": 0 } },
+                { "unit": "mg_team",     "to": { "kind": "building", "building": "Town hall" } },
+                { "unit": "rifle_squad", "to": { "kind": "point", "at": { "x": 300, "y": 190 } } },
+                { "unit": "rifle_squad", "to": { "kind": "assault", "at": { "x": 300, "y": 190 } } },
+                { "unit": "engineers",   "to": { "kind": "wire", "bridge": "Town bridge" } } ],
+    "structures": [ { "structure": "sandbags", "at": { "x": 186, "y": 20 }, "turned": true } ] }
+  ```
+
+  A zone is an index into the defense's `zones`; buildings and bridges are named; a squad sent to a point or a bridge spawns around it (the bridge's end nearer the defender's home). An entry the player couldn't have bought is an error that names it (`setup.start.defense.squads[3]: Outside your deployment area`).
 - `"kind": "assault"`: a debug or test battle with both sides placed, `{ "kind": "assault", "squads": [ …squad groups… ] }`, running from tick 0.
 
 **Prep.** The player deploys squads into zones (rectangles they draw) or buildings, and builds structures, all inside the deployment area; the budget pays, and anything sold back in prep (a squad, a structure, a zone with its squads) is refunded in full. The squads holding a zone split it along its long side, each a share as long as its squad size; soldiers spread over their share, and a squad that fell back returns to it after it rallies. The simulation runs during prep, so deployed squads walk to their posts. In the assault, squads can still be sent anywhere; nothing can be bought or sold.
@@ -289,5 +305,20 @@ A mission names the player's side, each side's home, who holds which sector at t
 
 `count` squads of `unit` are placed on free cells around `at` (meters), squad by squad, on ground the unit's class can enter and connected to `at`. `order` is `{ "kind": "hold" }` (the default), `{ "kind": "moveTo", "to": … }` (advance), `{ "kind": "assault", "to": … }` or `{ "kind": "garrison", "building": <destructible index> }` (a standing building; the unit must be able to garrison). Squads sent to the same point share one flow field and spread into a formation around it.
 
+
+**Objectives, score and briefing** (optional; a mission without an objective never ends on its own, like the debug battles):
+
+```json
+"briefing": { "name": "Hold the line", "text": "Hold West road and Church hill for ten minutes." },
+"objective": { "kind": "holdTheLine", "keep": ["West road", "Church hill"], "seconds": 600 },
+"objective": { "kind": "demolish", "bridges": ["North bridge", "Town bridge", "Mill bridge"],
+               "keep": ["West road", "Church hill"], "seconds": 600 },
+"score": { "per": { "held": 400, "retaken": 200, "kept": 10, "budget": 1, "secondsLeft": 5 },
+           "tiers": { "silver": 1600, "gold": 2100, "platinum": 2800, "diamond": 3400 } }
+```
+
+- An objective is written from the defender's side: it needs `"player": "defender"`, a prep start and an attack. `keep` names sectors the defender holds at the start (at least one); `bridges` names bridges; `seconds` (60–3,600) counts from the assault's start: how long to hold, or the deadline for the bridges. `briefing.name` is at most 40 characters, `text` at most 400.
+- **The rules,** checked at the end of every tick of the assault, losses first. Lost: the attacker holds a `keep` sector (once it's taken, not while it's contested); the player has no squad that isn't routed; for `demolish`, `seconds` passed with a target standing. Won: every wave has arrived and the attacker has no squad that isn't routed; for `holdTheLine`, `seconds` passed; for `demolish`, every target is down. The first rule that holds ends the battle and the world stops.
+- **The score** of a win (a loss has none): `held` per starting sector the player holds at the end, `retaken` per sector taken back during the battle, `kept` per own soldier alive in a held sector connected to the player's home (soldiers cut off behind a blown bridge, or in the enemy's sectors, don't count), `budget` per point of prep budget left, `secondsLeft` per second left on the clock (0 for a line held to the end). Weights 0–10,000. Bronze is any win; `tiers` are the least scores for Silver, Gold, Platinum and Diamond, rising.
 
 A command log is a list of `{ "tick": t, "command": … }`; each command goes into the step that starts at tick `t`.

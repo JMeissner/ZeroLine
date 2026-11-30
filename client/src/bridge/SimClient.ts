@@ -26,6 +26,9 @@ export interface SimClient {
   setView(view: View): void;
   /** Queues commands for the next tick. */
   send(commands: Command[]): void;
+  /** Ends the running battle and starts `mission` on the same content, map and seed;
+   * `ready` and a snapshot follow, as after `start`. */
+  restart(mission: MissionSetup): void;
   onMessage(listener: (event: SimEvent) => void): Unsubscribe;
   dispose(): void;
 }

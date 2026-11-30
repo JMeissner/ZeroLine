@@ -53,6 +53,7 @@ fn casts(ticks: u32) -> World {
             phase: w.phase,
             abilities: &w.abilities,
             momentum: 0.0,
+            charges: &w.charges,
             clock: w.clock,
         },
         &mut crate::orders::Writes {
@@ -227,6 +228,8 @@ fn squad_events_go_to_their_side() {
     let destroyed = PresentationEvent::SquadDestroyed {
         squad,
         side: Side::Defender,
+        unit: 0,
+        at: at(1.0, 1.0),
     };
     let out = output(&mut w, &[rallied.clone(), destroyed.clone()]);
     assert_eq!(out.events_for(View::of(Side::Defender)).events, [destroyed]);

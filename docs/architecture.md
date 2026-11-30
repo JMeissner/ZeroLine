@@ -158,6 +158,20 @@ A wave group comes `from` a map entry with a `moveTo` or `assault` order; the pl
 
 **As built (M9):** the setup gains `abilities` (none by default): per side, the abilities it may use (ids from `content/abilities.json`, the tenth content file, at most 9, in the ability bar's order) and its command points `{ start, every, max }`. `Mission.abilities` is `PerSide<SideAbilities { uses, points }>`; a side without the block has no abilities and earns nothing. `step` returns every event with who may get it, and `TickOutput::events_for(view)` filters them (the WASM `step(commands, view)` returns the view's). `catalog()` gains the abilities (`{ id, name, cost, cooldown, target, look, warning }`) and `mission.abilities`; `Sim::command_points(side)` and `Sim::strikes()` serve the harness and tests. See docs/plans/m9-abilities.md.
 
+**As built (M10):** the setup gains `briefing { name, text }`, `objective` (none by default: the battle never ends on its own) and `score` (required with an objective), and `Prep` gains `defense`:
+
+```rust
+pub enum ObjectiveDef {                       // JSON tagged by "kind"; names, from the defender's side
+    HoldTheLine { keep: Vec<String>, seconds: f32 },
+    Demolish { bridges: Vec<String>, keep: Vec<String>, seconds: f32 },
+}
+pub struct ScoreDef { per: ScoreWeights, tiers: TierThresholds }   // points per unit; silver < gold < platinum < diamond
+pub struct Defense { zones: Vec<DefenseZone>, squads: Vec<DefenseSquad>, structures: Vec<DefenseStructure> }
+// DefenseSquad { unit, to: zone { zone } | building { building } | point { at } | assault { at } | wire { bridge } }
+```
+
+An objective needs the player to defend, a prep start and an attack; `keep` names defender starting sectors, `bridges` names bridges. `Sim::new` places the defense before the first tick through `orders::place_defense` (the same checks as `deploy` and `build`, paid from the budget; a rejected entry is `setup.start.defense.squads[3]: Outside your deployment area`). `Mission` keeps `briefing` and `objective: Option<Objective { kind, keep, seconds, score }>`. `Sim::result()` (the `MissionResult` of a resolved battle, derived from the frozen world), `Sim::charges()`, `Sim::record()` and `Sim::defense()` serve the harness and tests. See docs/plans/m10-objectives-flow.md.
+
 ---
 
 ## 3. Simulation core: the tick pipeline
@@ -282,6 +296,24 @@ output::collect               + who may get each event (from the fog at the end 
 
 A strike cast this tick plays its beats at `at = 0` this tick, so a delay of 0 hits at once.
 
+**As built (M10).** An early return at the top, and four lines at the end:
+
+```
+if the phase is Resolved: orders::apply (everything rejected: "The battle is over"),
+                              output::collect; the clock stands still
+ai::decide … territory::update            as in M9 (orders: + wire, blow → Demolish;
+                              mission::start_assault: + the Defense event; forces::deploy:
+                              + squads with a point or a bridge, around it)
+demolition::wire              each side's work on each bridge, in the assault; Wired
+record::note                  counts and dated moments from this tick's presentation events
+objectives::judge             the win and loss rules, losses first → Verdict
+mission::resolve              Verdict → Phase::Resolved { since, at, outcome }; MissionResolved
+                              (outcome, score card, breach, record)
+output::collect               as in M9
+```
+
+`demolition::wire` runs after movement and `territory::update`, so it reads where the engineers stand now; `objectives::judge` reads this tick's territory, so a sector taken this tick is lost this tick. A `blow` is applied in the same tick's `map::demolish`, and a `bridgesDown` win comes in that tick.
+
 ---
 
 ## 4. Simulation core in detail
@@ -360,8 +392,10 @@ Each module exposes **data types** and **system functions** through its module f
 | Command points | `economy::accrue` (the income) | `orders` spends through `Economy::spend_points` |
 | Strikes in flight, cooldowns | `abilities::run` | `Cast` requests from `orders` (checked and paid for there) |
 | Effects (reveals) | `abilities::run` (created from beats, removed at `ends_at`) | — (`vision` reads them) |
-| Map destructibles, ground grid | `map::demolish` | `Demolish` events (debug command now; abilities, engineers later); emits `MapChanged` |
-| Phase | `mission::start_assault` | `StartAssault` request (from `orders`, accepted only in prep) |
+| Map destructibles, ground grid | `map::demolish` | `Demolish` events (the debug command, and a `blow` of a wired bridge); emits `MapChanged` |
+| Phase | `mission::start_assault` (prep → assault), `mission::resolve` (→ resolved) | `StartAssault` request (from `orders`, accepted only in prep); `Verdict` from `objectives::judge` |
+| Charges (each side's work on each bridge) | `demolition::wire` | — (reads squads, rosters, agents, the map); wired is derived |
+| The record (counts, moments) | `record::note` | — (reads the tick's presentation events) |
 | Prep budget | `economy` (`spend`, `refund`) | `orders` spends and refunds through it, nothing else |
 | Zones | `orders` | `Command`s only (`deploy`/`send` with a new zone, `eraseZone`) |
 | Structures | `map::build` (and `map::demolish`, for those on a blown bridge) | `Build`, `Clear` requests from `orders`; `MineSpent` from `combat::mines`; emits `MapChanged` |
@@ -430,6 +464,8 @@ Readable visual states (huddled, routing) are *computed* when the snapshot is bu
 **Rule 5: the game phase is also an enum.** `Phase::Prep { .. } | Phase::Assault { .. } | Phase::Resolved { outcome }`. `orders::apply` checks commands against the phase. There are no `is_prep_phase` checks scattered through the systems.
 
 **As built (M6):** `enum Phase { Prep, Assault { since: Tick } }` in `mission.rs` (M10 adds `Resolved`). Only `orders` (which commands it accepts) and `mission::start_assault` (when the attack spawns) look at it. The whole pipeline runs in prep: deployed squads walk to their zones, take their posts and their seats before the enemy comes, which is the player's first proof that the plan works; a prep tick with the River town defense standing costs well under a millisecond. A mission that starts in the assault starts in `Assault { since: Tick(0) }`.
+
+**As built (M10):** `Phase::Resolved { since, at, outcome: Outcome }`, with `Outcome::{ Won { reason: WinReason }, Lost { reason: LossReason } }`, `WinReason::{ Held, AttackSpent, BridgesDown }` and `LossReason::{ SectorLost { sector }, ForceGone, BridgesStanding }`. Once resolved, `pipeline::step` runs only `orders::apply` and `output::collect`: that's the only phase check in the pipeline, and it replaces one in every system. The world stands still, so the score and the debrief are derived from it (`mission::result`), and the field behind the debrief is the field at the moment it was decided. Wiring follows rules 2 and 3: the charge is work (`Duration` per side and bridge); `wired` is `work ≥ wire.work`, never stored.
 
 **As built (M7):** territory follows rules 1 and 2. `Territory` stores each sector's `Control { holder, since, capture }` and the attacker's momentum (0–1); presence (soldiers per sector and side, not counting falling-back or routed squads) and which borders soldiers can walk across are derived, and `contested`, `safe`, supplied and forward are computed when asked, never stored. A shaken squad's state names where it runs: `FallingBack { since, to: Rally }`, `Routed { since, to: Rally }`, with `enum Rally { Sector(SectorId), Home }`, picked when it starts falling back or breaks and kept until its side loses that sector. The wave clock is `enum Waves { Coming { next, progress }, Done }`.
 
@@ -535,7 +571,8 @@ Maps are drawn in **Tiled** and converted by `harness import-map <file.tmj>` int
 | `sectors` | object layer, polygons and rectangles | sector grid, rasterized by the importer (cell center inside); adjacency is derived by the simulation at load |
 | `destructibles` | object layer, grid-snapped rectangles | bridges and garrisonable buildings, with properties (`hp`, `capacity`). Their rectangle is their only shape; the terrain under them is what's left when they're destroyed |
 | `spawns` | object layer, points | class `entry`: the attackers' entry points; class `rally`: each sector's rally point (exactly one per sector); class `staging` (M8): where the attacker gathers before a push out of the sector (at most one per sector; a sector without one gathers at its rally point) |
-| `objectives` | object layer | objective markers (hold zones, demolition targets), from M10 |
+
+There's no `objectives` layer (M10): objectives name sectors and bridges, which the map already has; a marker layer comes with an objective that needs a place the map doesn't have.
 
 The importer does the geometry, so the simulation only ever sees grids. `MapDef` stores grids as rows of one-character symbols with the legend in the file, so a map stays readable and diffable. **All semantic validation lives in `sim::map::validate`** (sizes, legend, sector contiguity, destructible placement, a bridge spans water and reaches land at both ends, entries on walkable ground, every sector reachable on foot). `Sim::new` runs it on every map it gets, and the importer runs the same function and adds only the checks about Tiled itself (layer names, tile properties, shapes, snapping). The importer reports every problem in one run, located by layer, object name, object ID and tile, and writes nothing if there is any. See `maps-src/README.md`.
 
@@ -570,6 +607,7 @@ These are enforced by code review, a small `clippy` configuration, and the deter
 - **As built (M7):** snapshot v6. The header (64 bytes) gains the sector count, the momentum × 255, waves arrived and in total, and the ticks to the next wave at the current momentum (`u32::MAX` when none is coming, or in prep); it's derived when packing, so it jumps when a sector falls. A sector section follows the structures: one word per sector (holder bits 0–7, capture × 255 bits 8–15, contested 16, supplied 17, forward 18), the same for every view (territory says which sector the enemy is in, not where). An own shaken squad's target is its rally point. New events `sectorTaken { sector, by }` and `waveArrived { wave }`, sent to both sides.
 - **As built (M8):** snapshot v7. The header (76 bytes) gains the intel: one word (kind bits 0–7: 0 quiet, 1 massing, 2 attacking; sector bits 8–23; armor bit 24; reserve committed bit 25) and the staging point as two `f32`, the same for every view. New orders `advance` and `assault` (an own squad to a point). New events `intel { report }` (`massing { sector, at, armor }`, `attacking`, `reserveCommitted`, `regrouping`; to both sides) and `commanderRejected` (logged by the client in dev).
 - **As built (M9):** snapshot v8. The header (92 bytes) gains the viewer's command points (points bits 0–7, max 8–15, progress × 255 16–23; 0 for `All`) and the ability, strike and effect counts. Three sections follow the sectors: the viewer's abilities in mission order (def, ticks until ready), every strike in every view (side and def, from and to, ticks to the first impact and to the end: the telegraph), and the viewer's effects (a reveal: side, point, radius, ticks to the end). New order `useAbility { ability, target: point { at } | line { from, toward } }`; new event `strikeCalled { side, ability, at }` (to both sides); `squadDestroyed` gains `side`. **Events are filtered per viewer:** `shot`, `explosion`, `demolished`, `sectorTaken`, `waveArrived`, `intel`, `assaultStarted`, `strikeCalled` and `commanderRejected` go to everyone; `killed`, `squadBroke` and `garrisoned` to the soldier's side, and to the other if it sees the spot; `squadRallied` and `squadDestroyed` to the squad's side; `commandRejected` and `squadWithdrawn` to the player.
+- **As built (M10):** snapshot v9. The header (100 bytes) gains the objective word (outcome bits 0–7: 0 none, 1 won, 2 lost; reason bits 8–15; the lost sector bits 16–31) and the ticks left on the objective's clock (`u32::MAX` without an objective, in prep, or once resolved); the phase code gains 2 (resolved). A destructible's state word carries the viewer's wiring in bits 1–7 (× 127 / `wire.work`; 127 wired; 0 for buildings, `All`, and once destroyed). New orders `wire { squad, bridge }` (engineers; work counts only in the assault) and `blow { bridge }` (a bridge the side has wired; in the assault). New events `wired { bridge, side }` (to that side), `defense { defense }` (the player's, at the assault's start, in the setup's format) and `missionResolved { result }` (everyone, once); `squadBroke` gains `unit`, `squadDestroyed` gains `unit` and `at`. The catalog gains `mission.briefing`, `mission.objective` (`{ kind, seconds, keep, bridges, score }`) and each unit's `wires`. The worker takes `restart { mission }`: it frees the battle and builds a new one from the content, map and seed it holds; `ready` and a snapshot follow.
 - **Snapshots are fog-filtered per viewer.** The client never receives enemies it shouldn't see.
 - **Debug channel (dev builds only):** flow fields, line-of-sight rays, sector scores and AI utility values, for overlay rendering. This is essential for tuning AI legibility.
 
@@ -619,6 +657,8 @@ The same principles as the simulation apply:
 **As built (M8):** `IntelLayer` (between the fog and the dots) draws the snapshot's intel: while the enemy gathers, a broad dashed arrow in the attacker's color from the staging point to the target sector's nearest cell, pulsing slowly, with a ring at the staging point; once the push goes in, the same arrow solid, fading out 10 s later, and a thinner one when the reserve follows; a report flashes it. The geometry is in `render/intel.ts`, tested without Pixi. `RadioLine` under the assault bar shows the last three reports, newest first (`02:14 Enemy armor massing opposite Old town`), the newest highlighted for 4 s (`app/intelText.ts`; the store's `intel` and `radio`).
 
 **As built (M9):** `StrikeLayer` (over the dots, under the effects) draws the snapshot's strikes: an area's warning circle in the caster's side color, dashed while it waits, with a ring closing to its center until the first impact, then a faint fill until it ends; a line's corridor the same way (a narrowing band, an arrow at its end); the viewer's reveals as a thin circle. The geometry is in `render/strikes.ts`, tested without Pixi; the canvas carries `data-strikes` and `data-blasts` for the e2e tests. `TargetAbilityTool`: an area ability's circle follows the pointer and a click casts it; a line ability is a drag (the press sets the start, the drag the heading, the release casts); the hint comes from the points, the readiness and the map's edge; after a cast the tool goes back to selecting; Escape or a right click puts it away. `Shape` and `Marks` gain `circle` and `corridor`. `AbilityBar` (bottom center, in the assault): `CP 4/10` with a bar filling toward the next point, then one button per ability with its hotkey (`1`–`9`, mapped in `ToolHost`), name, cost and cooldown, dimmed when the points don't cover it, pressed while it's aimed. The radio line gains the enemy's strikes (`Enemy artillery on Old town`, `app/strikeText.ts`). The worker passes its view to `step`, so a death in the fog never reaches the client.
+
+**As built (M10):** the screen flow is one union in the store, set only by `app/flow.ts`: `loading | missions | briefing { mission } | battle { mission } | debrief { mission }` (the battle is prep or the assault, as the snapshot says). `?mission=<id>` opens a mission's briefing (a debug battle starts at once); the list shows both River town missions. The battle is built behind the briefing (`restart`), so the map, the sectors to keep and the bridges to blow are on screen while it's read. On `missionResolved` the flow switches the view to `All` (the fog lifts) and shows the `Debrief` (`app/debriefText.ts`: `Lost: Church hill fell at 7:40`, how it went from the breach, a win's score card); **Retry** (and **Restart** on the assault bar) restarts the mission with the defense the sim reported at the assault's start placed, back in prep in well under a second: no new WASM, map or renderer; `showMap` with the same map keeps the terrain and the camera and starts every other layer fresh, `connectSim` resets its per-battle state on `ready`, and the tool host goes back to selecting. `ObjectivePanel` (top center, in the assault): `Hold West road and Church hill · 6:12 left`, and each target bridge or bridge with work on it: `wiring 45%`, `wired` with a **Blow** button, or `down`. `ObjectiveLayer` (over the territory) outlines the sectors to keep in a heavy dashed line and rings each such bridge, filling with the wiring and pulsing once wired; `DebriefLayer` (on top, only after the result) draws the record's moments: own squads broken (a ring) and destroyed (a cross) with the time, the sectors lost numbered in order, each push as an arrow from its staging point, the enemy's strikes as faint circles (geometry in `render/debrief.ts`). The canvas carries `data-outcome` and `data-wired`. The select tool gives a selected squad its orders: a click on open ground `advance`s it, a Shift-click `assault`s, engineers clicking a standing bridge `wire` it, a zone, building or drag `send`s it; an arrow from the squad to the pointer previews it (`Shape { kind: 'order' }`). The debug `MoveSquadTool` is gone; prep tools are put away when the assault starts.
 
 ---
 

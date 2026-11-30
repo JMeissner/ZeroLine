@@ -34,6 +34,7 @@ pub struct Reads<'a> {
 /// breaks picks where it runs (`territory::rally_pick`). A squad that breaks pushes `Broke`
 /// (for the morale cascade) and `SquadBroke`; one that stops falling back or running pushes
 /// `SquadRallied`; one that settles into its building pushes `Garrisoned`.
+#[allow(clippy::too_many_lines)] // one pass over the squads: each transition and its events
 pub fn update_squads(
     squads: &mut Squads,
     r: &Reads<'_>,
@@ -121,6 +122,7 @@ pub fn update_squads(
             out.push(PresentationEvent::SquadBroke {
                 squad: squad_ref,
                 side,
+                unit: squad.unit.0,
                 at: roster.centroid,
             });
         }

@@ -7,7 +7,6 @@ import { dragArea, footprintAt, isDrag } from './geometry';
 import { SelectTool } from './SelectTool';
 import { DemolishTool } from './DemolishTool';
 import { destructibleAt, nearestSquad } from './hitTest';
-import { MoveSquadTool } from './MoveSquadTool';
 import { TargetAbilityTool } from './TargetAbilityTool';
 import type { ToolContext } from './Tool';
 
@@ -31,7 +30,8 @@ const HOUSE: DestructibleDef = { kind: 'building', name: 'House', area: { x: 20,
 
 const CATALOG: Catalog = {
   units: [
-    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, cost: 100 },
+    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, cost: 100 },
+    { id: 'engineers', name: 'Engineers', squadSize: 6, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 120, weapon: 0, garrison: true, wires: true, cost: 90 },
   ],
   weapons: [],
   movementClasses: [],
@@ -92,50 +92,6 @@ describe('hitTest', () => {
     expect(destructibleAt(CONTEXT.destructibles, 2, { x: 27.9, y: 13.9 })).toBe(0);
     expect(destructibleAt(CONTEXT.destructibles, 2, { x: 28, y: 11 })).toBeUndefined();
     expect(destructibleAt(CONTEXT.destructibles, 2, { x: 41, y: 41 })).toBe(1);
-  });
-});
-
-describe('MoveSquadTool', () => {
-  it('drops a selection that is no longer in the picture', () => {
-    const tool = new MoveSquadTool();
-    tool.onPointerDown({ x: 10, y: 10 }, CONTEXT);
-    expect(tool.preview().selection?.ref.index).toBe(1);
-    tool.update(CONTEXT);
-    expect(tool.preview().selection?.ref.index).toBe(1);
-    tool.update({ ...CONTEXT, squads: [squad(2, 30, 10)] });
-    expect(tool.preview().selection).toBeUndefined();
-  });
-
-  it('selects a squad, then orders it to the next click', () => {
-    const tool = new MoveSquadTool();
-    expect(tool.onPointerDown({ x: 31, y: 11 }, CONTEXT)).toEqual([]);
-    expect(tool.preview().selection?.ref).toEqual({ index: 2, version: 1 });
-    expect(tool.onPointerDown({ x: 100, y: 80 }, CONTEXT)).toEqual([
-      { player: 0, order: { kind: 'debugMoveSquad', squad: { index: 2, version: 1 }, to: { x: 100, y: 80 } } },
-    ]);
-  });
-
-  it('sends a garrison order for a click on a standing building, and an assault on Shift', () => {
-    const tool = new MoveSquadTool();
-    tool.onPointerDown({ x: 31, y: 11 }, CONTEXT);
-    const squad = { index: 2, version: 1 };
-    // The house covers cells (20–21, 20–21): 40–44 m.
-    expect(tool.onPointerDown({ x: 41, y: 41 }, CONTEXT)).toEqual([{ player: 0, order: { kind: 'debugGarrison', squad, building: 1 } }]);
-    expect(tool.onPointerDown({ x: 100, y: 80 }, CONTEXT, { shift: true })).toEqual([
-      { player: 0, order: { kind: 'debugAssault', squad, to: { x: 100, y: 80 } } },
-    ]);
-    // A building that's rubble is just ground to move to.
-    const rubble = { ...CONTEXT, destroyed: [false, true] };
-    expect(tool.onPointerDown({ x: 41, y: 41 }, rubble)[0]?.order.kind).toBe('debugMoveSquad');
-  });
-
-  it('does nothing on empty ground without a selection, and Escape deselects', () => {
-    const tool = new MoveSquadTool();
-    expect(tool.onPointerDown({ x: 100, y: 80 }, CONTEXT)).toEqual([]);
-    tool.onPointerDown({ x: 10, y: 10 }, CONTEXT);
-    tool.onKey('Escape');
-    expect(tool.preview().selection).toBeUndefined();
-    expect(tool.onPointerDown({ x: 100, y: 80 }, CONTEXT)).toEqual([]);
   });
 });
 
@@ -268,9 +224,42 @@ describe('SelectTool', () => {
     expect(tool.onPointerUp({ x: 30, y: 154 }, PREP)).toEqual([
       { player: 0, order: { kind: 'send', squad: OWN.ref, to: { kind: 'newZone', area: { x: 5, y: 75, width: 11, height: 3 } } } },
     ]);
-    // A click on empty ground lets go of it.
-    expect(click(tool, 150, 150)).toEqual([]);
-    expect(tool.preview().selection).toBeUndefined();
+  });
+
+  it('advances a selected squad to open ground, assaults on Shift, and wires a bridge with engineers', () => {
+    const tool = new SelectTool();
+    const ASSAULT: ToolContext = { ...PREP, phase: 'assault' };
+    click(tool, 60, 120, ASSAULT);
+    expect(click(tool, 150, 150, ASSAULT)).toEqual([{ player: 0, order: { kind: 'advance', squad: OWN.ref, to: { x: 150, y: 150 } } }]);
+    tool.onPointerDown({ x: 150, y: 150 }, ASSAULT, { shift: true });
+    expect(tool.onPointerUp({ x: 150, y: 150 }, ASSAULT)).toEqual([{ player: 0, order: { kind: 'assault', squad: OWN.ref, to: { x: 150, y: 150 } } }]);
+    // A rifle squad clicked onto a bridge advances onto it.
+    expect(click(tool, 21, 11, ASSAULT)[0]?.order.kind).toBe('advance');
+    // Engineers wire it; a blown bridge is ground.
+    const engineers = { ...OWN, unit: 1 };
+    const withEngineers: ToolContext = { ...ASSAULT, squads: [...CONTEXT.squads, engineers] };
+    expect(click(tool, 21, 11, withEngineers)).toEqual([{ player: 0, order: { kind: 'wire', squad: OWN.ref, bridge: 0 } }]);
+    expect(click(tool, 21, 11, { ...withEngineers, destroyed: [true, false] })[0]?.order.kind).toBe('advance');
+  });
+
+  it('draws an arrow from the selected squad to what a click would order', () => {
+    const tool = new SelectTool();
+    click(tool, 60, 120);
+    tool.onPointerMove({ x: 80, y: 100 }, PREP);
+    expect(tool.preview().shape).toEqual({
+      kind: 'order',
+      from: OWN.centroid,
+      to: { x: 80, y: 100 },
+      order: 'advance',
+      bridge: undefined,
+      hint: 'ok',
+    });
+    // Outside the deployment area in prep: blocked; with Shift: an assault.
+    tool.onPointerMove({ x: 150, y: 100 }, PREP, { shift: true });
+    expect(tool.preview().shape).toMatchObject({ order: 'assault', hint: 'blocked' });
+    tool.onKey('Escape');
+    tool.onPointerMove({ x: 80, y: 100 }, PREP);
+    expect(tool.preview().shape).toBeUndefined();
   });
 
   it('clears a selection that disappears from the snapshot, and on Escape', () => {

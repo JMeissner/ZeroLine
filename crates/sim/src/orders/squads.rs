@@ -49,8 +49,21 @@ pub(super) fn advance(
     let id = w.squads.find(squad).ok_or("no such squad")?;
     let s = *w.squads.get(id).expect("found above");
     own(s.side, side, "squad")?;
+    check_point(to, s.unit, prep_now(r, w), r)?;
+    w.squads.get_mut(id).expect("found above").order = order(to);
+    Ok(())
+}
+
+/// Checks a point for a squad of `unit`: inside the map, on ground it can enter, and if
+/// `prep`, inside the deployment area.
+pub(super) fn check_point(
+    to: Vec2,
+    unit: UnitDefId,
+    prep: bool,
+    r: &Reads<'_>,
+) -> Result<(), String> {
     let cell = r.map.cell_at(to).ok_or("Outside the map")?;
-    if prep_now(r, w)
+    if prep
         && !r.mission.can_deploy(CellRect {
             min: cell,
             max: cell,
@@ -58,12 +71,11 @@ pub(super) fn advance(
     {
         return Err("Outside your deployment area".into());
     }
-    let unit = r.content.unit(s.unit);
+    let unit = r.content.unit(unit);
     let kind = r.map.ground().get(cell).kind();
     if !r.content.class(unit.movement).passable(kind) {
         return Err(format!("{} can't go there: {}", unit.name, kind.name()));
     }
-    w.squads.get_mut(id).expect("found above").order = order(to);
     Ok(())
 }
 
@@ -159,7 +171,7 @@ pub(super) fn settle(target: Target, side: Side, zones: &mut Zones) -> SquadOrde
 
 /// A new zone's size: inside the map, each side within the content's limits.
 #[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
-fn shape(area: CellArea, r: &Reads<'_>) -> Result<(), String> {
+pub(super) fn shape(area: CellArea, r: &Reads<'_>) -> Result<(), String> {
     let (w, h) = (r.map.terrain.width(), r.map.terrain.height());
     let inside = area.width > 0
         && area.height > 0

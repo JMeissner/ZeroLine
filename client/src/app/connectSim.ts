@@ -1,8 +1,11 @@
 import { decodeSectors } from '../bridge/mapGrid';
-import type { Catalog, MapDef, PresentationEvent, SquadRef, TickEvents } from '../bridge/protocol';
+import type { Catalog, Defense, MapDef, MissionResult, PresentationEvent, SquadRef, TickEvents } from '../bridge/protocol';
 import type { SimClient, SimEvent, Unsubscribe } from '../bridge/SimClient';
 import { type IntelView, Side, type Snapshot, type SquadView, sideOf, type Viewer } from '../bridge/snapshot';
+import { briefingView } from './briefingText';
+import { debriefView } from './debriefText';
 import { intelText } from './intelText';
+import { ObjectiveTracker } from './objectiveTracker';
 import { strikeText } from './strikeText';
 import { newsText } from './territoryText';
 import {
@@ -10,6 +13,8 @@ import {
   type BattleView,
   type CommandInfo,
   type MissionView,
+  NO_BATTLE,
+  NO_COMMAND_POINTS,
   NO_SQUADS,
   type PaletteItem,
   type PerSide,
@@ -48,7 +53,18 @@ export type SimSink = Pick<
   | 'setRadio'
   | 'setCommand'
   | 'setAbilities'
+  | 'setBriefing'
+  | 'setObjective'
+  | 'setDebrief'
 >;
+
+/** What the flow hears from the battle (`app/flow.ts`). */
+export type BattleHooks = {
+  /** The defense standing when the assault started. */
+  onDefense?: (defense: Defense) => void;
+  /** The battle was decided (once, after the debrief view is in the store). */
+  onResolved?: (result: MissionResult) => void;
+};
 
 /** Called with every snapshot, once the catalog is known (the tools use it). */
 export type SnapshotListener = (snapshot: Snapshot, catalog: Catalog) => void;
@@ -70,14 +86,16 @@ export function connectSim(
   view: SimSink,
   battlefield: Battlefield,
   onSnapshot?: SnapshotListener,
+  hooks: BattleHooks = {},
 ): Unsubscribe {
   const mapName = map.name;
   let catalog: Catalog | undefined;
   let log: string[] = [];
-  const tally = new BattleTally();
+  let tally = new BattleTally();
   /** The unit of every squad seen so far, by ref, to name the destroyed ones. */
-  const units = new Map<string, number>();
-  const mission = new MissionTracker();
+  let units = new Map<string, number>();
+  let mission = new MissionTracker();
+  let objective: ObjectiveTracker | undefined;
   let notices = 0;
   const notice = (reason: string) => {
     const mine = ++notices;
@@ -102,10 +120,34 @@ export function connectSim(
   const sectors = decodeSectors(map);
   let command: CommandInfo | undefined;
   let abilities: AbilityItem[] = [];
+  /** A new battle (the first, or a restart): nothing of the last one stays. */
+  const fresh = (next: Catalog) => {
+    log = [];
+    tally = new BattleTally();
+    units = new Map();
+    mission = new MissionTracker();
+    starting = undefined;
+    radio = [];
+    intel = undefined;
+    command = undefined;
+    abilities = [];
+    objective = next.mission.objective && new ObjectiveTracker(next, map);
+    view.setEvents([]);
+    view.setBattle(NO_BATTLE);
+    view.setSquads(NO_SQUADS);
+    view.setRadio([]);
+    view.setNews(undefined);
+    view.setNotice(undefined);
+    view.setCommand(NO_COMMAND_POINTS);
+    view.setAbilities([]);
+    view.setObjective(undefined);
+    view.setBriefing(briefingView(next, map));
+  };
   return client.onMessage((event: SimEvent) => {
     switch (event.kind) {
       case 'ready':
         catalog = event.catalog;
+        fresh(event.catalog);
         mission.setCatalog(event.catalog);
         battlefield.showMap(map, event.catalog);
         view.setSim({
@@ -180,6 +222,9 @@ export function connectSim(
               heard.push({ id: ++reports, at: mission.secondsAt(tick), text });
             } else if (e.kind === 'intel') {
               heard.push({ id: ++reports, at: mission.secondsAt(tick), text: intelText(e.report, map) });
+            } else if (e.kind === 'wired' && e.side === player) {
+              const bridge = map.destructibles[e.bridge]?.name ?? `Bridge ${e.bridge}`;
+              heard.push({ id: ++reports, at: mission.secondsAt(tick), text: `${bridge} wired` });
             } else if (e.kind === 'commanderRejected' && import.meta.env.DEV) {
               console.warn(`The enemy commander's command was rejected: ${e.reason}`, e.command);
             }
@@ -189,7 +234,16 @@ export function connectSim(
           radio = [...heard.reverse(), ...radio].slice(0, RADIO_LENGTH);
           view.setRadio(radio);
         }
+        const panel = objective?.add(snapshot);
+        if (panel) view.setObjective(panel);
         if (catalog) onSnapshot?.(snapshot, catalog);
+        for (const e of event.events.flatMap((t) => t.events)) {
+          if (e.kind === 'defense') hooks.onDefense?.(e.defense);
+          if (e.kind === 'missionResolved') {
+            view.setDebrief(debriefView(e.result, map));
+            hooks.onResolved?.(e.result);
+          }
+        }
         break;
       }
       case 'error':
@@ -374,6 +428,9 @@ export function eventText(
     case 'intel': // on the radio line
     case 'strikeCalled': // the enemy's on the radio line; all of them on the map
     case 'commanderRejected': // a bug in the doctrine, logged in dev
+    case 'wired': // on the radio line
+    case 'defense':
+    case 'missionResolved': // the debrief
       return undefined;
   }
 }

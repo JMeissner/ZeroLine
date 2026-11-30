@@ -4,10 +4,10 @@
 use crate::core::events::{Build, Clear, Deploy, Withdraw};
 use crate::core::grid::{Cell, CellRect};
 use crate::core::ids::{StructureDefId, UnitDefId};
-use crate::forces::{Side, SquadRef};
+use crate::forces::{Side, SquadOrder, SquadRef};
 use crate::map::structures::{cells, overlap};
 use crate::map::{Ground, StructureRef};
-use crate::orders::squads::{check, settle};
+use crate::orders::squads::{check, check_point, settle};
 use crate::orders::{Place, Reads, Writes, in_prep, own};
 
 /// Buys a squad of `unit` and sends it to `to`.
@@ -29,6 +29,35 @@ pub(super) fn deploy(
     let target = check(to, unit, side, true, r, w.zones)?;
     w.economy.spend(def.cost)?;
     let order = settle(target, side, w.zones);
+    w.events.deploy.push(Deploy { unit, side, order });
+    Ok(())
+}
+
+/// Buys a squad of `unit` with an order to a point or a bridge (a setup's defense): it
+/// spawns around the point, which must pass the checks of `advance` in prep.
+pub(super) fn deploy_to(
+    unit: UnitDefId,
+    order: SquadOrder,
+    side: Side,
+    r: &Reads<'_>,
+    w: &mut Writes<'_>,
+) -> Result<(), String> {
+    in_prep(r, w)?;
+    if unit.index() >= r.content.units().count() {
+        return Err(format!("no such unit: {}", unit.0));
+    }
+    let def = r.content.unit(unit);
+    if !r.mission.sells_unit(unit) {
+        return Err(format!("{} isn't available here", def.name));
+    }
+    if let SquadOrder::Wire { bridge } = order {
+        crate::orders::can_wire(r.content, unit, bridge, r.map)?;
+    }
+    let point = order
+        .point(side, &r.mission.home, r.map)
+        .ok_or("Nowhere to go")?;
+    check_point(point, unit, true, r)?;
+    w.economy.spend(def.cost)?;
     w.events.deploy.push(Deploy { unit, side, order });
     Ok(())
 }

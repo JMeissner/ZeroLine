@@ -6,6 +6,7 @@
 //! - Garrisoning: the building (a multi-cell goal: the cells next to it).
 //! - Holding a zone: the zone (a multi-cell goal: its cells), headed for its middle.
 //! - Moving or assaulting: its order's target.
+//! - Wiring: the bridge's end nearer its side's home.
 //! - Holding: nowhere.
 //!
 //! `objective` is where it's headed even while it's stopped (holding at its target, or in
@@ -50,6 +51,7 @@ pub fn objective(
             })
         }
         SquadOrder::MoveTo { to } | SquadOrder::Assault { to } => to_point(to, map),
+        SquadOrder::Wire { bridge } => to_point(map.bridge_end(bridge, home.get(squad.side)), map),
         SquadOrder::Garrison { building } => {
             let area = map.intact_building(building)?.area;
             #[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells

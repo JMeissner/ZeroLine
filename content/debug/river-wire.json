@@ -1,0 +1,120 @@
+{
+  "player": "defender",
+  "briefing": {
+    "name": "Wire (debug)",
+    "text": "Engineers wait by North bridge, riflemen on West road. Wire the bridge and blow it. For the e2e demolish test."
+  },
+  "objective": {
+    "kind": "demolish",
+    "bridges": [
+      "North bridge"
+    ],
+    "keep": [
+      "West road"
+    ],
+    "seconds": 300
+  },
+  "score": {
+    "per": {
+      "held": 400,
+      "retaken": 200,
+      "kept": 10,
+      "budget": 1,
+      "secondsLeft": 5
+    },
+    "tiers": {
+      "silver": 1800,
+      "gold": 2400,
+      "platinum": 3000,
+      "diamond": 3400
+    }
+  },
+  "home": {
+    "defender": {
+      "x": 150,
+      "y": 201
+    },
+    "attacker": {
+      "x": 600,
+      "y": 201
+    }
+  },
+  "territory": {
+    "defender": [
+      "West road",
+      "North crossing",
+      "Old town",
+      "Church hill",
+      "Mill quarter"
+    ],
+    "attacker": [
+      "East fields",
+      "East suburb",
+      "South woods"
+    ]
+  },
+  "attack": {
+    "interval": 60,
+    "waves": [
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 1,
+            "from": "Main road",
+            "order": {
+              "kind": "moveTo",
+              "to": {
+                "x": 630,
+                "y": 200
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "start": {
+    "kind": "prep",
+    "budget": 500,
+    "deploy": [
+      "West road",
+      "Church hill",
+      "North crossing",
+      "Old town",
+      "Mill quarter"
+    ],
+    "units": [
+      "rifle_squad",
+      "mg_team",
+      "engineers"
+    ],
+    "structures": [
+      "sandbags"
+    ],
+    "defense": {
+      "squads": [
+        {
+          "unit": "engineers",
+          "to": {
+            "kind": "point",
+            "at": {
+              "x": 380,
+              "y": 52
+            }
+          }
+        },
+        {
+          "unit": "rifle_squad",
+          "to": {
+            "kind": "point",
+            "at": {
+              "x": 100,
+              "y": 160
+            }
+          }
+        }
+      ]
+    }
+  }
+}

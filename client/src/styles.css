@@ -400,3 +400,191 @@ body {
     box-shadow: 0 0 6px 2px rgb(255 132 102 / 70%);
   }
 }
+
+.screen-panel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 18px 20px;
+  border-radius: 6px;
+  background: rgb(10 12 9 / 88%);
+  font: 14px system-ui, sans-serif;
+  box-sizing: border-box;
+}
+
+.screen-panel h1 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.screen-panel h1.won {
+  color: #b8e08a;
+}
+
+.screen-panel h1.lost {
+  color: #ff8466;
+}
+
+.screen-panel h2 {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: #a8ac9f;
+}
+
+.screen-panel p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.screen-panel .objective-line {
+  font-weight: 600;
+  color: #ffd36a;
+}
+
+.screen-panel dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 4px 0;
+}
+
+.screen-panel dt {
+  color: #a8ac9f;
+}
+
+.screen-panel dd {
+  margin: 0;
+}
+
+.screen-panel button {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 10%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.screen-panel button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 18%);
+}
+
+.screen-panel button.primary {
+  background: #a8452f;
+  font-weight: 600;
+}
+
+.screen-panel button.primary:hover:not(:disabled) {
+  background: #c25239;
+}
+
+.screen-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.screen-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.mission-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+
+.mission-name {
+  font-weight: 600;
+}
+
+.mission-objective {
+  font-size: 13px;
+  color: #c2c6b8;
+}
+
+.score-card {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-card td {
+  padding: 2px 0;
+}
+
+.score-card .points {
+  text-align: right;
+  font-family: ui-monospace, monospace;
+  color: #e6d28a;
+}
+
+.score-card .total td {
+  border-top: 1px solid rgb(255 255 255 / 20%);
+  font-weight: 600;
+}
+
+.objective-panel {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 55%);
+  font: 13px system-ui, sans-serif;
+}
+
+.objective-panel .objective-line {
+  font-weight: 600;
+  color: #ffd36a;
+}
+
+.objective-panel .charge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.objective-panel .charge-state {
+  font-family: ui-monospace, monospace;
+  color: #c2c6b8;
+}
+
+.objective-panel .charge.wired .charge-state {
+  color: #ffd36a;
+}
+
+.objective-panel .charge.down .charge-state {
+  color: #8a8d80;
+}
+
+.objective-panel button,
+.assault-bar .restart {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: #a8452f;
+  color: inherit;
+  font: 600 12px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.assault-bar .restart {
+  background: rgb(255 255 255 / 12%);
+  font-weight: 400;
+}

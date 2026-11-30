@@ -2,6 +2,7 @@ import { _electron as electron, test } from '@playwright/test';
 import { expectAbilities, expectEnemyArtillery } from './expectAbilities';
 import { expectBreach } from './expectBreach';
 import { expectCommander } from './expectCommander';
+import { expectLoseAndRetry, expectWin, expectWireAndBlow } from './expectFlow';
 import { expectGameScreen } from './expectGameScreen';
 import { expectPrep } from './expectPrep';
 
@@ -58,6 +59,32 @@ test('The river-crossing battle runs in Electron; squads move; speed, camera and
     const window = await app.firstWindow();
     await window.goto('app://zeroline/index.html?mission=river-crossing');
     await expectGameScreen(window);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Lose and retry in Electron: the debrief explains the loss; Retry is prep with the defense, in under 3 s', async () => {
+  test.setTimeout(120_000);
+  const app = await electron.launch({ args: ['desktop'] });
+  try {
+    const window = await app.firstWindow();
+    await window.goto('app://zeroline/index.html?mission=river-hold');
+    await expectLoseAndRetry(window);
+  } finally {
+    await app.close();
+  }
+});
+
+test('A win and Delay/demolish in Electron', async () => {
+  test.setTimeout(240_000);
+  const app = await electron.launch({ args: ['desktop'] });
+  try {
+    const window = await app.firstWindow();
+    await window.goto('app://zeroline/index.html?mission=river-hold-quiet');
+    await expectWin(window);
+    await window.goto('app://zeroline/index.html?mission=river-wire');
+    await expectWireAndBlow(window);
   } finally {
     await app.close();
   }

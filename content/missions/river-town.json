@@ -1,5 +1,14 @@
 {
   "player": "defender",
+  "briefing": {
+    "name": "Hold the line",
+    "text": "The enemy is massing east of the river. Hold West road and Church hill for ten minutes. The crossings can fall; the line behind them can't."
+  },
+  "objective": { "kind": "holdTheLine", "keep": ["West road", "Church hill"], "seconds": 600 },
+  "score": {
+    "per": { "held": 400, "retaken": 200, "kept": 10, "budget": 1, "secondsLeft": 5 },
+    "tiers": { "silver": 1600, "gold": 2100, "platinum": 2800, "diamond": 3400 }
+  },
   "home": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
   "territory": {
     "defender": ["West road", "North crossing", "Old town", "Church hill", "Mill quarter"],

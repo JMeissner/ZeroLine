@@ -39,17 +39,22 @@ export type Selection =
 /** A hint, never the rule: the sim decides, and says why when it refuses. */
 export type Hint = 'ok' | 'blocked';
 
+/** What a click with a squad selected orders it to do. */
+export type OrderKind = 'advance' | 'assault' | 'wire' | 'send';
+
 /** A shape a tool draws while it's used: a zone being dragged, a structure's footprint, an
- * ability's circle under the pointer, or its corridor (m). */
+ * ability's circle under the pointer, its corridor (m), or the order a click would give the
+ * selected squad (an arrow from it to the pointer; `bridge`: the bridge it would wire). */
 export type Shape =
   | { kind: 'zone' | 'footprint'; area: CellArea; hint: Hint }
   | { kind: 'circle'; center: Vec2; radius: number; hint: Hint }
-  | { kind: 'corridor'; from: Vec2; to: Vec2; width: number; hint: Hint };
+  | { kind: 'corridor'; from: Vec2; to: Vec2; width: number; hint: Hint }
+  | { kind: 'order'; from: Vec2; to: Vec2; order: OrderKind; bridge: number | undefined; hint: Hint };
 
 /** What a tool shows while active. */
 export type ToolPreview = { selection: Selection | undefined; shape: Shape | undefined };
 
-export type ToolKind = 'select' | 'deploy' | 'build' | 'move' | 'demolish' | 'ability';
+export type ToolKind = 'select' | 'deploy' | 'build' | 'demolish' | 'ability';
 
 export const NO_PREVIEW: ToolPreview = { selection: undefined, shape: undefined };
 
@@ -58,7 +63,7 @@ export interface Tool {
   /** A left button press at `at` (meters). Returns the commands to send (often none). */
   onPointerDown(at: Vec2, context: ToolContext, modifiers?: Modifiers): Command[];
   /** The pointer moved (with the button held or not). */
-  onPointerMove(at: Vec2, context: ToolContext): void;
+  onPointerMove(at: Vec2, context: ToolContext, modifiers?: Modifiers): void;
   /** The left button was released at `at`. */
   onPointerUp(at: Vec2, context: ToolContext): Command[];
   /** A key press (`KeyboardEvent.key`). */

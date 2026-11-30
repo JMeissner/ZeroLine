@@ -1,8 +1,10 @@
 //! Orders: turns `Command`s into changes. The only writer of squad orders and zones, and
 //! the only spender of the budget (through `Economy`). Everything else is requested from
 //! the system that owns it: `StartAssault` from `mission`, `Deploy` and `Withdraw` from
-//! `forces`, `Build` and `Clear` from `map::build`, `Demolish` from `map::demolish`, `Cast`
-//! from `abilities` (which sets the cooldown). It also spends command points.
+//! `forces`, `Build` and `Clear` from `map::build`, `Demolish` from `map::demolish` (a
+//! debug demolition, or a `blow` of a wired bridge), `Cast` from `abilities` (which sets
+//! the cooldown). It also spends command points. Once the battle is resolved, it rejects
+//! everything: `The battle is over`.
 //!
 //! Every command that can't be applied comes back as `CommandRejected`, with a short reason
 //! that names the thing; nothing fails silently, and nothing is spent. Checks run in this
@@ -16,12 +18,16 @@
 
 mod abilities;
 mod command;
+mod defense;
+mod demolition;
 mod prep;
 mod squads;
 #[cfg(test)]
 mod tests;
 
 pub use command::{Command, Order, Place, PlayerId, ScheduledCommand, Target, due};
+pub use defense::place_defense;
+pub use demolition::can_wire;
 
 use crate::abilities::Abilities;
 use crate::content::{Content, Unit};
@@ -29,6 +35,7 @@ use crate::core::clock::Tick;
 use crate::core::ids::DestructibleId;
 use crate::core::math::Scalar;
 use crate::core::math::Vec2;
+use crate::demolition::Charges;
 use crate::economy::Economy;
 use crate::forces::{Side, SquadOrder, SquadRef, Squads};
 use crate::map::{DestructibleKind, DestructibleState, Map};
@@ -50,6 +57,8 @@ pub struct Reads<'a> {
     pub abilities: &'a Abilities,
     /// The attacker's momentum (it shortens the attacker's cooldowns).
     pub momentum: Scalar,
+    /// The work on each bridge (read-only: `demolition::wire` counts it).
+    pub charges: &'a Charges,
     pub clock: Tick,
 }
 
@@ -85,6 +94,9 @@ fn apply_one(
 ) -> Result<(), String> {
     if command.player.0 >= PLAYERS {
         return Err(format!("unknown player {}", command.player.0));
+    }
+    if r.phase.resolved() {
+        return Err("The battle is over".into());
     }
     match command.order {
         Order::DebugMoveSquad { squad, to } => {
@@ -131,6 +143,8 @@ fn apply_one(
         Order::UseAbility { ability, target } => {
             abilities::use_ability(ability, target, side, r, w)?;
         }
+        Order::Wire { squad, bridge } => demolition::wire(squad, bridge, side, r, w)?,
+        Order::Blow { bridge } => demolition::blow(bridge, side, r, w)?,
         Order::StartAssault => {
             in_prep(r, w)?;
             w.events

@@ -21,8 +21,8 @@ const MAP: MapDef = {
 };
 const CATALOG: Catalog = {
   units: [
-    { id: 'light_armor', name: 'Light armor', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false, cost: 250 },
-    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, cost: 100 },
+    { id: 'light_armor', name: 'Light armor', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false, wires: false, cost: 250 },
+    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, cost: 100 },
   ],
   weapons: [{ id: 'autocannon', name: 'Autocannon', range: 140, look: 'shell' }],
   movementClasses: [
@@ -50,6 +50,7 @@ const CATALOG: Catalog = {
   },
 };
 const ARMOR: TestSquad = { ref: { index: 1, version: 1 }, side: Side.Attacker, unit: 0, status: 'moving', centroid: [12, 3], target: [2, 3] };
+const RIFLES: TestSquad = { ref: { index: 2, version: 1 }, side: Side.Defender, unit: 1, status: 'holding', centroid: [11, 4] };
 
 class FakeBattlefield implements Battlefield {
   readonly maps: MapDef[] = [];
@@ -80,6 +81,10 @@ describe('the client wiring', () => {
 
   beforeEach(() => {
     useViewModel.setState({
+      screen: { kind: 'battle', mission: 'test' },
+      objective: undefined,
+      debrief: undefined,
+      briefing: undefined,
       sim: { kind: 'loading' },
       fps: 0,
       zoom: 1,
@@ -111,6 +116,11 @@ describe('the client wiring', () => {
           useViewModel.getState().setView(v);
         }}
         onStart={() => sim.send([{ player: 0, order: { kind: 'startAssault' } }])}
+        onChoose={() => {}}
+        onToPrep={() => {}}
+        onRetry={() => {}}
+        onMissions={() => {}}
+        onBlow={(bridge) => sim.send([{ player: 0, order: { kind: 'blow', bridge } }])}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Debug' }));
@@ -137,7 +147,7 @@ describe('the client wiring', () => {
   it('shows loading until the simulation reports', () => {
     expect(screen.getByTestId('sim-status')).toHaveTextContent('loading');
     expect(screen.getByRole('button', { name: '1x' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Move' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Blow up' })).toBeDisabled();
     expect(battlefield.maps).toEqual([]);
   });
 
@@ -210,7 +220,7 @@ describe('the client wiring', () => {
       [
         { kind: 'shot', from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, weapon: 0, side: 'defender', hit: true },
         { kind: 'killed', at: { x: 1, y: 1 }, unit: 0, side: 'attacker' },
-        { kind: 'squadDestroyed', squad: ARMOR.ref, side: 'attacker' },
+        { kind: 'squadDestroyed', squad: ARMOR.ref, side: 'attacker', unit: 0, at: { x: 1, y: 1 } },
       ],
       [],
     );
@@ -234,8 +244,8 @@ describe('the client wiring', () => {
           {
             tick: 8,
             events: [
-              { kind: 'squadBroke', squad: ARMOR.ref, side: 'attacker', at: { x: 1, y: 1 } },
-              { kind: 'squadBroke', squad: { index: 7, version: 1 }, side: 'defender', at: { x: 1, y: 1 } },
+              { kind: 'squadBroke', squad: ARMOR.ref, side: 'attacker', unit: 0, at: { x: 1, y: 1 } },
+              { kind: 'squadBroke', squad: { index: 7, version: 1 }, side: 'defender', unit: 1, at: { x: 1, y: 1 } },
               { kind: 'squadRallied', squad: ARMOR.ref, side: 'attacker' },
             ],
           },
@@ -281,37 +291,33 @@ describe('the client wiring', () => {
 
   it('drops the selection when the squad disappears', () => {
     ready();
-    snapshot(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+    snapshot(1, [], [RIFLES]);
     act(() => tools.pointerDown({ x: 11, y: 4 }));
-    expect(battlefield.selected).toEqual(ARMOR.ref);
+    expect(battlefield.selected).toEqual(RIFLES.ref);
     snapshot(2, [], []);
     expect(battlefield.selected).toBeUndefined();
-    expect(screen.getByTestId('selection')).toHaveTextContent('click a squad');
+    expect(screen.queryByTestId('selection')).toBeNull();
   });
 
-  it('selects a squad with the move tool and sends its order', () => {
+  it('selects an own squad and advances it with a click on open ground', () => {
     ready();
-    snapshot(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Move' }));
-    expect(screen.getByRole('button', { name: 'Move' })).toHaveAttribute('aria-pressed', 'true');
-
+    snapshot(1, [], [RIFLES]);
     act(() => tools.pointerDown({ x: 11, y: 4 }));
-    expect(screen.getByTestId('selection')).toHaveTextContent('Light armor · attacker · moving · 1/2 · morale 1.00 · suppression 0.00');
-    expect(battlefield.selected).toEqual(ARMOR.ref);
+    expect(screen.getByTestId('selection')).toHaveTextContent('Rifle squad · defender · holding · 1/10 · morale 1.00 · suppression 0.00');
+    expect(battlefield.selected).toEqual(RIFLES.ref);
 
     act(() => tools.pointerDown({ x: 30, y: 30 }));
-    expect(sim.sent).toEqual([{ player: 0, order: { kind: 'debugMoveSquad', squad: ARMOR.ref, to: { x: 30, y: 30 } } }]);
+    act(() => tools.pointerUp({ x: 30, y: 30 }));
+    expect(sim.sent).toEqual([{ player: 0, order: { kind: 'advance', squad: RIFLES.ref, to: { x: 30, y: 30 } } }]);
 
     act(() => tools.key('Escape'));
-    expect(screen.getByTestId('selection')).toHaveTextContent('click a squad');
+    expect(screen.queryByTestId('selection')).toBeNull();
     expect(battlefield.selected).toBeUndefined();
   });
 
   it('blows up the bridge under a click, and switching tools drops the selection', () => {
     ready();
-    snapshot(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+    snapshot(1, [], [RIFLES]);
     act(() => tools.pointerDown({ x: 11, y: 4 }));
     fireEvent.click(screen.getByRole('button', { name: 'Blow up' }));
     expect(battlefield.selected).toBeUndefined();

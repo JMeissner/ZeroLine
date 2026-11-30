@@ -74,6 +74,13 @@ pub enum Order {
         ability: AbilityDefId,
         target: Target,
     },
+    /// Send an own squad of engineers to wire a bridge. Work counts only in the assault.
+    Wire {
+        squad: SquadRef,
+        bridge: DestructibleId,
+    },
+    /// Blow a bridge the side has wired. In the assault only.
+    Blow { bridge: DestructibleId },
 }
 
 /// Where an ability is aimed: a point (an area ability) or a line (a start and a point it

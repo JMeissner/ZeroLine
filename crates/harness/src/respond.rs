@@ -4,10 +4,13 @@
 //! as soon as the defender can (ready, and the points to pay): the player's commands,
 //! through the public API, nothing more.
 //!
+//! With `"blow": "wired"`, it blows each bridge the defender has wired as soon as it's
+//! wired.
+//!
 //! ```json
 //! { "reserve": [ { "index": 14, "version": 1 }, … ],
 //!   "zones": { "North crossing": { "index": 9, "version": 1 }, "Old town": …, … },
-//!   "barrage": "artillery_barrage" }
+//!   "barrage": "artillery_barrage", "blow": "wired" }
 //! ```
 //!
 //! The refs are the ones the defense log's commands make (deterministic: squads and zones
@@ -31,6 +34,20 @@ pub struct Respond {
     /// An ability id cast at each `Massing`'s staging point, once the defender can.
     #[serde(default)]
     pub barrage: Option<String>,
+    /// When to blow the bridges the defender wires.
+    #[serde(default)]
+    pub blow: Blow,
+}
+
+/// When `--respond` blows a bridge.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Blow {
+    /// Never: the command log blows them, or nobody does.
+    #[default]
+    Never,
+    /// As soon as the defender has wired it.
+    Wired,
 }
 
 impl Respond {
@@ -73,6 +90,28 @@ impl Respond {
                 target: Target::Point { at },
             })
         })
+    }
+}
+
+impl Respond {
+    /// `blow` for every standing bridge the defender has wired, if the file says so.
+    pub fn blow(&self, sim: &Sim) -> Vec<Command> {
+        if self.blow == Blow::Never || !matches!(sim.phase(), sim::Phase::Assault { .. }) {
+            return Vec::new();
+        }
+        let rules = sim.content().combat().wire;
+        sim.map()
+            .destructibles()
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| {
+                d.kind == sim::map::DestructibleKind::Bridge
+                    && d.state != sim::map::DestructibleState::Destroyed
+            })
+            .filter_map(|(i, _)| u16::try_from(i).ok().map(sim::core::ids::DestructibleId))
+            .filter(|&b| sim.charges().wired(Side::Defender, b, &rules))
+            .map(|bridge| Command::new(Order::Blow { bridge }))
+            .collect()
     }
 }
 

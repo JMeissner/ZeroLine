@@ -8,7 +8,8 @@ use slotmap::SlotMap;
 use crate::behavior::SquadState;
 use crate::core::ids::{DestructibleId, SquadId, UnitDefId, key_from_parts, key_parts};
 use crate::core::math::{Scalar, Vec2};
-use crate::forces::Side;
+use crate::forces::{PerSide, Side};
+use crate::map::Map;
 use crate::zones::ZoneRef;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -53,14 +54,28 @@ pub enum SquadOrder {
     /// Hold a share of a zone: advance to it (stopping to fight on contact), spread over
     /// it, and go back to it after a fall back.
     HoldZone { zone: ZoneRef },
+    /// Advance to the bridge's end nearer the side's home and wire it for demolition
+    /// (engineers; `demolition::wire` counts the work).
+    Wire { bridge: DestructibleId },
 }
 
 impl SquadOrder {
-    /// The point it sends the squad to, for orders that have one.
+    /// The point it sends the squad to, for orders that name one.
     pub fn to(self) -> Option<Vec2> {
         match self {
             SquadOrder::MoveTo { to } | SquadOrder::Assault { to } => Some(to),
-            SquadOrder::Hold | SquadOrder::Garrison { .. } | SquadOrder::HoldZone { .. } => None,
+            SquadOrder::Hold
+            | SquadOrder::Garrison { .. }
+            | SquadOrder::HoldZone { .. }
+            | SquadOrder::Wire { .. } => None,
+        }
+    }
+
+    /// The point it sends a squad of `side` to: its target, or the bridge's nearer end.
+    pub fn point(self, side: Side, home: &PerSide<Vec2>, map: &Map) -> Option<Vec2> {
+        match self {
+            SquadOrder::Wire { bridge } => Some(map.bridge_end(bridge, home.get(side))),
+            _ => self.to(),
         }
     }
 }

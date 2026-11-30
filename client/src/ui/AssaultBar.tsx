@@ -53,10 +53,17 @@ function MomentumMeter({ momentum }: { momentum: number }) {
   );
 }
 
+export type AssaultBarProps = {
+  /** Starts the mission again in prep, with the defense standing at the assault's start.
+   * Only for a mission with an objective. Wired in app/. */
+  onRestart?: () => void;
+};
+
 /** In the assault: how long it's been going, the waves and the countdown to the next (it
- * jumps when a sector falls), the momentum meter; and why the last order was refused, or
- * news of the front. */
-export function AssaultBar() {
+ * jumps when a sector falls), the momentum meter, Restart; and why the last order was
+ * refused, or news of the front. */
+export function AssaultBar({ onRestart }: AssaultBarProps = {}) {
+  const restartable = useViewModel((vm) => vm.objective !== undefined);
   const mission = useViewModel((vm) => vm.mission);
   const notice = useViewModel((vm) => vm.notice);
   const news = useViewModel((vm) => vm.news);
@@ -69,6 +76,11 @@ export function AssaultBar() {
         {waves && ` · ${waves}`}
       </span>
       <MomentumMeter momentum={mission.momentum} />
+      {restartable && onRestart && (
+        <button type="button" className="restart" onClick={onRestart}>
+          Restart
+        </button>
+      )}
       {notice ? (
         <span className="notice refused">{notice}</span>
       ) : (

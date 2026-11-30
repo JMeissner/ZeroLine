@@ -124,6 +124,79 @@ impl Map {
         self.destructibles.get(id.index())
     }
 
+    /// The destructible named `name`, if there is one.
+    pub fn destructible_named(&self, name: &str) -> Option<DestructibleId> {
+        self.destructibles
+            .iter()
+            .position(|d| d.name == name)
+            .and_then(|i| u16::try_from(i).ok())
+            .map(DestructibleId)
+    }
+
+    /// The two ends of a bridge: the middle of the cell just past each end of its long side,
+    /// clamped to the map. Engineers wire it from the end nearer their side's home.
+    #[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+    pub fn bridge_ends(&self, bridge: DestructibleId) -> [Vec2; 2] {
+        let a = self.destructible(bridge).area;
+        let size = self.cell_size();
+        let (w, h) = (self.terrain.width(), self.terrain.height());
+        let mid = |lo: u32, hi: u32| (lo + hi + 1) as Scalar * 0.5 * size;
+        if a.max.x - a.min.x >= a.max.y - a.min.y {
+            let y = mid(a.min.y, a.max.y);
+            let west = a.min.x.saturating_sub(1);
+            let east = (a.max.x + 1).min(w - 1);
+            [
+                Vec2 {
+                    x: (west as Scalar + 0.5) * size,
+                    y,
+                },
+                Vec2 {
+                    x: (east as Scalar + 0.5) * size,
+                    y,
+                },
+            ]
+        } else {
+            let x = mid(a.min.x, a.max.x);
+            let north = a.min.y.saturating_sub(1);
+            let south = (a.max.y + 1).min(h - 1);
+            [
+                Vec2 {
+                    x,
+                    y: (north as Scalar + 0.5) * size,
+                },
+                Vec2 {
+                    x,
+                    y: (south as Scalar + 0.5) * size,
+                },
+            ]
+        }
+    }
+
+    /// The end of `bridge` nearer `from`.
+    pub fn bridge_end(&self, bridge: DestructibleId, from: Vec2) -> Vec2 {
+        let [a, b] = self.bridge_ends(bridge);
+        if (a - from).length() <= (b - from).length() {
+            a
+        } else {
+            b
+        }
+    }
+
+    /// How far `at` is from the rectangle of destructible `id`, m (0 on it).
+    #[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+    pub fn distance_to(&self, id: DestructibleId, at: Vec2) -> Scalar {
+        let a = self.destructible(id).area;
+        let size = self.cell_size();
+        let (x0, y0) = (a.min.x as Scalar * size, a.min.y as Scalar * size);
+        let (x1, y1) = (
+            (a.max.x + 1) as Scalar * size,
+            (a.max.y + 1) as Scalar * size,
+        );
+        let dx = (x0 - at.x).max(0.0).max(at.x - x1);
+        let dy = (y0 - at.y).max(0.0).max(at.y - y1);
+        Vec2 { x: dx, y: dy }.length()
+    }
+
     /// A building's garrison seats, in seat order (none for a bridge).
     pub fn seats(&self, building: DestructibleId) -> &[Cell] {
         self.seats.of(building)
@@ -238,6 +311,21 @@ mod tests {
         for (id, _) in map.sectors.iter() {
             assert_eq!(map.sectors.sector_at(map.rally_point(id)), id);
         }
+    }
+
+    #[test]
+    fn a_bridge_has_an_end_past_each_end_of_its_long_side() {
+        let def = crate::testing::TestMap::rows(&["..~~..", "..~~..", "......"])
+            .bridge("B", crate::testing::rect(1, 1, 4, 1))
+            .build();
+        let map = Map::load(&def).unwrap();
+        let b = map.destructible_named("B").unwrap();
+        assert_eq!(map.bridge_ends(b), [vec2(1.0, 3.0), vec2(11.0, 3.0)]);
+        assert_eq!(map.bridge_end(b, vec2(0.0, 0.0)), vec2(1.0, 3.0));
+        assert_eq!(map.bridge_end(b, vec2(12.0, 0.0)), vec2(11.0, 3.0));
+        assert!(map.distance_to(b, vec2(6.0, 3.0)).abs() < 1e-6);
+        assert!((map.distance_to(b, vec2(6.0, 7.0)) - 3.0).abs() < 1e-6);
+        assert_eq!(map.destructible_named("C"), None);
     }
 
     #[test]

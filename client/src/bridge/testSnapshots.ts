@@ -8,6 +8,8 @@ import {
   type EffectView,
   decodeSnapshot,
   type IntelView,
+  LOSS_REASONS,
+  type OutcomeView,
   type Phase,
   type SectorView,
   type Side,
@@ -20,13 +22,14 @@ import {
   type Viewer,
   type Visual,
   type WavesView,
+  WIN_REASONS,
   type ZoneView,
 } from './snapshot';
 
 export const TEST_LAYOUT: SnapshotLayout = {
-  version: 8,
+  version: 9,
   header: {
-    bytes: 92,
+    bytes: 100,
     version: 0,
     tick: 4,
     agentCount: 8,
@@ -50,6 +53,8 @@ export const TEST_LAYOUT: SnapshotLayout = {
     abilityCount: 80,
     strikeCount: 84,
     effectCount: 88,
+    objective: 92,
+    ticksLeft: 96,
   },
   agent: { stride: 20, prevX: 0, prevY: 4, x: 8, y: 12, style: 16 },
   squad: {
@@ -122,6 +127,10 @@ export type TestWorld = {
   /** Default quiet. */
   intel?: IntelView;
   /** Default none. */
+  outcome?: OutcomeView;
+  /** Default none (no clock running). */
+  ticksLeft?: number;
+  /** Default none. */
   command?: CommandView;
   abilities?: AbilityView[];
   strikes?: StrikeView[];
@@ -135,7 +144,7 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   const command = world.command ?? { points: 0, max: 0, progress: 0 };
   const waves = world.waves ?? { arrived: 0, total: 0, nextInTicks: undefined };
   const destroyed: DestructibleView[] =
-    world.destructibles ?? (world.destroyed ?? []).map((d) => ({ destroyed: d, holder: undefined, seated: 0 }));
+    world.destructibles ?? (world.destroyed ?? []).map((d) => ({ destroyed: d, holder: undefined, seated: 0, wiring: 0 }));
   const { header, agent, squad, destructible, zone, structure, sector, ability, strike, effect } = layout;
   const squadsAt = header.bytes + agents.length * agent.stride;
   const destructiblesAt = squadsAt + squads.length * squad.stride;
@@ -155,7 +164,9 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   view.setUint32(header.destructibleCount, destroyed.length, true);
   view.setUint32(header.viewer, viewer === 'all' ? 255 : viewer, true);
   view.setUint32(header.fogWords, fog.length, true);
-  view.setUint32(header.phase, phase === 'prep' ? 0 : 1, true);
+  view.setUint32(header.phase, ['prep', 'assault', 'resolved'].indexOf(phase), true);
+  view.setUint32(header.objective, objectiveWord(world.outcome), true);
+  view.setUint32(header.ticksLeft, world.ticksLeft ?? 0xffffffff, true);
   view.setUint32(header.budget, budget, true);
   view.setUint32(header.zoneCount, zones.length, true);
   view.setUint32(header.structureCount, structures.length, true);
@@ -231,7 +242,8 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
     view.setFloat32(at + squad.targetY, target[1], true);
   });
   destroyed.forEach((d, i) => {
-    const state = (d.destroyed ? 1 : 0) | ((d.holder ?? 255) << 8) | (d.seated << 16);
+    const wiring = Math.round(d.wiring * 127) << 1;
+    const state = (d.destroyed ? 1 : 0) | wiring | ((d.holder ?? 255) << 8) | (d.seated << 16);
     view.setUint32(destructiblesAt + i * destructible.stride, state >>> 0, true);
   });
   zones.forEach((z, i) => {
@@ -260,6 +272,13 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   });
   fog.forEach((w, i) => view.setUint32(fogAt + i * layout.fog.stride, w >>> 0, true));
   return buffer;
+}
+
+/** The header's objective word for an outcome. */
+function objectiveWord(outcome: OutcomeView | undefined): number {
+  if (!outcome) return 0;
+  if (outcome.kind === 'won') return (1 | (WIN_REASONS.indexOf(outcome.reason) << 8)) >>> 0;
+  return (2 | (LOSS_REASONS.indexOf(outcome.reason) << 8) | (outcome.sector << 16)) >>> 0;
 }
 
 /** A decoded snapshot: from a world, or (shorthand) just agents. */

@@ -147,6 +147,12 @@ impl Territory {
         supply::supplied(self, map)
     }
 
+    /// Per sector: whether `from`'s holder can walk to it from `from` through sectors it
+    /// holds, over crossable borders (who's cut off from home behind a blown bridge).
+    pub fn connected(&self, map: &Map, from: SectorId) -> Vec<bool> {
+        supply::connected(self, map, from)
+    }
+
     /// Recounts presence from the agents (after a test or `Sim::new` placed them).
     pub fn recount(&mut self, forces: &Forces, map: &Map) {
         count_presence(&mut self.presence, forces, map);
