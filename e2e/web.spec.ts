@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { expectBreach } from './expectBreach';
+import { expectCommander } from './expectCommander';
 import { expectGameScreen } from './expectGameScreen';
 import { expectPrep } from './expectPrep';
 
@@ -9,6 +10,18 @@ test('River town opens in prep: a squad bought into a zone, sandbags refused in 
 
   await page.goto('/');
   await expectPrep(page);
+
+  test.expect(errors).toEqual([]);
+});
+
+test('The enemy commander: the radio says where it masses, the arrow shows it, the push goes in there', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await page.goto('/');
+  await expectPrep(page);
+  await expectCommander(page);
 
   test.expect(errors).toEqual([]);
 });

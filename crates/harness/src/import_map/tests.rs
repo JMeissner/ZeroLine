@@ -279,7 +279,7 @@ fn an_unknown_type() {
     // Tiled 1.9 wrote the class as `class`.
     assert_reports(
         &f,
-        "spawns › \"Back door\" (#11): unknown type \"exit\"; spawns are of type entry or rally",
+        "spawns › \"Back door\" (#11): unknown type \"exit\"; spawns are of type entry, rally or staging",
     );
 }
 
@@ -385,5 +385,38 @@ fn simulation_problems_point_at_the_tiled_object() {
     assert_eq!(
         f.problems(),
         ["destructibles › \"Bridge\" (#2): doesn't reach land on its east end"]
+    );
+}
+
+#[test]
+fn staging_points() {
+    let f = TiledFixture::new().object(
+        3,
+        json!({ "id": 12, "name": "Yard", "type": "staging", "point": true, "x": 4, "y": 12 }),
+    );
+    let imported = f.import().ok().unwrap();
+    let def: sim::MapDef = serde_json::from_str(&imported.json).unwrap();
+    assert_eq!(def.staging_points.len(), 1);
+    assert_eq!(def.staging_points[0].name, "Yard");
+    assert_eq!(def.staging_points[0].at, sim::core::math::vec2(1.0, 3.0));
+    let f = TiledFixture::new()
+        .object(
+            3,
+            json!({ "id": 12, "name": "Yard", "type": "staging", "point": true, "x": 4, "y": 12 }),
+        )
+        .object(
+            3,
+            json!({ "id": 13, "name": "Lane", "type": "staging", "point": true, "x": 36, "y": 12 }),
+        )
+        .object(
+            3,
+            json!({ "id": 14, "name": "Pond", "type": "staging", "point": true, "x": 20, "y": 4 }),
+        );
+    assert_eq!(
+        f.problems(),
+        [
+            "sectors › \"All\" (#1): has 3 staging points: Yard, Lane, Pond",
+            "spawns › \"Pond\" (#14): is on bridge \"Bridge\", at tile (2, 0)",
+        ]
     );
 }

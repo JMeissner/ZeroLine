@@ -1,6 +1,7 @@
 //! `World`: the stores, and nothing else. No logic lives here; systems are free functions
 //! that take only the stores they need (see `pipeline.rs`).
 
+use crate::ai::Commander;
 use crate::behavior::Behavior;
 use crate::combat::Combat;
 use crate::content::Content;
@@ -16,6 +17,7 @@ use crate::forces::{Forces, Rosters};
 use crate::map::Map;
 use crate::mission::{Mission, Phase, Waves};
 use crate::movement::FlowFields;
+use crate::orders::Command;
 use crate::output::PresentationEvent;
 use crate::territory::Territory;
 use crate::vision::Vision;
@@ -34,6 +36,9 @@ pub struct World {
     pub mission: Mission,
     /// Written only by `mission::start_assault`.
     pub phase: Phase,
+    /// The enemy commander: its doctrine's plan, memory and rng. Written only by
+    /// `ai::decide`.
+    pub commander: Commander,
     /// The wave clock. Written only by `mission::reinforce`.
     pub waves: Waves,
     /// Who holds each sector, and the momentum. Written only by `territory::update`.
@@ -73,6 +78,8 @@ pub struct Events {
     pub hits: EventQueue<Hit>,
     pub deaths: EventQueue<Death>,
     pub broke: EventQueue<Broke>,
+    /// The enemy commander's commands, for `orders` (as the side it commands).
+    pub commander: EventQueue<Command>,
     /// What the client is told.
     pub out: EventQueue<PresentationEvent>,
 }
@@ -86,13 +93,15 @@ impl World {
         let spatial = SpatialHash::new(map.bounds(), reach.max(map.cell_size()));
         let flow_fields = FlowFields::new(&content, &map);
         let vision = Vision::new(&map, &content);
-        let territory = Territory::new(&map, &mission);
+        let territory = Territory::new(&map, &mission, &content);
+        let commander = Commander::new(&mission, &content, &map, seed);
         World {
             clock: Tick::default(),
             rng: Rng::new(seed, RNG_STREAM),
             content,
             map,
             phase: mission.opens,
+            commander,
             waves: Waves::new(&mission),
             territory,
             economy: Economy::new(mission.budget),

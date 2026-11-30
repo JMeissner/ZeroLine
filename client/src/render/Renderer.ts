@@ -17,6 +17,7 @@ import {
 import { attachCameraInput, type CameraInput } from './cameraInput';
 import { EffectLayer } from './EffectLayer';
 import { FogLayer } from './FogLayer';
+import { IntelLayer } from './IntelLayer';
 import { DeploymentLayer } from './DeploymentLayer';
 import { type Layer, type Marks, NO_MARKS } from './Layer';
 import { alphaAt } from './interpolate';
@@ -36,11 +37,19 @@ export type RendererOptions = {
 type Latest = { snapshot: Snapshot; tickMs: number; receivedAtMs: number };
 
 /** The map and the view of it, once `showMap` was called. */
-type Shown = { bounds: Size; camera: Camera; layers: Layer[]; effects: EffectLayer; territory: TerritoryLayer };
+type Shown = {
+  bounds: Size;
+  camera: Camera;
+  layers: Layer[];
+  effects: EffectLayer;
+  territory: TerritoryLayer;
+  intel: IntelLayer;
+};
 
 /**
  * The battlefield canvas. Owns the Pixi app and the camera; draws its layers in order
- * (terrain, structures, territory, deployment area, zones, fog, agents, effects, overlay)
+ * (terrain, structures, territory, deployment area, zones, fog, the enemy's plan, agents,
+ * effects, overlay)
  * under the camera. Nothing is drawn
  * before `showMap`, so a map the sim rejected is never drawn.
  */
@@ -88,6 +97,7 @@ export class Renderer {
     const effects = new EffectLayer(catalog);
     const sectors = decodeSectors(map);
     const territory = new TerritoryLayer(map, sectors);
+    const intel = new IntelLayer(map, sectors);
     const layers = [
       new TerrainLayer(map, decodeTerrain(map)),
       new StructureLayer(map, catalog),
@@ -95,6 +105,7 @@ export class Renderer {
       new DeploymentLayer(map, sectors, catalog),
       new ZoneLayer(map),
       new FogLayer(catalog.sightGrid),
+      intel,
       this.agents,
       effects,
       new OverlayLayer(catalog, map),
@@ -102,7 +113,7 @@ export class Renderer {
     this.world.removeChildren();
     this.world.addChild(...layers.map((l) => l.container));
     const bounds = { width: map.width * map.cellSize, height: map.height * map.cellSize };
-    this.shown = { bounds, camera: fit(this.viewport, bounds), layers, effects, territory };
+    this.shown = { bounds, camera: fit(this.viewport, bounds), layers, effects, territory, intel };
     this.world.visible = true;
     this.applyCamera();
   }
@@ -112,12 +123,13 @@ export class Renderer {
     this.latest = { snapshot, tickMs, receivedAtMs: performance.now() };
   }
 
-  /** The events of the steps behind the snapshot at `tick`: tracers, blasts, deaths, and
-   * sectors changing hands. */
+  /** The events of the steps behind the snapshot at `tick`: tracers, blasts, deaths,
+   * sectors changing hands, and the enemy commander's reports. */
   addEvents(events: readonly TickEvents[], tick: number, tickMs: number): void {
     if (events.length === 0) return;
     this.shown?.effects.add(events, tick, tickMs);
     this.shown?.territory.addEvents(events);
+    this.shown?.intel.addEvents(events);
   }
 
   /** What the active tool has selected (highlighted; a squad with its order drawn) and

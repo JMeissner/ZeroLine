@@ -88,6 +88,14 @@ cargo run -p harness --release -- battle --content content --map content/maps/ri
   --seeds 1..20 --seconds 600
 ```
 
+`--respond <file>` plays a defense that reads the enemy commander's reports (on each `Massing`, its reserve squads go to the named sector's zone); `--explain` prints the candidates' scores whenever the commander picks a new target. Each line ends with the reports as a timeline (`M Old town 0s · A 120s · R 190s …`):
+
+```
+cargo run -p harness --release -- battle --content content --map content/maps/river-town.json \
+  --mission content/missions/river-town.json --commands content/missions/river-town.defense-reserve.json \
+  --respond content/missions/river-town.respond.json --seeds 1..20 --seconds 900
+```
+
 ## Working agreements
 
 - Tests come with the system. Each simulation system gets unit tests with a small `TestWorld`.

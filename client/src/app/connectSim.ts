@@ -1,8 +1,19 @@
 import type { Catalog, MapDef, PresentationEvent, SquadRef, TickEvents } from '../bridge/protocol';
 import type { SimClient, SimEvent, Unsubscribe } from '../bridge/SimClient';
-import { Side, type Snapshot, type SquadView, sideOf, type Viewer } from '../bridge/snapshot';
+import { type IntelView, Side, type Snapshot, type SquadView, sideOf, type Viewer } from '../bridge/snapshot';
+import { intelText } from './intelText';
 import { newsText } from './territoryText';
-import { type BattleView, type MissionView, NO_SQUADS, type PaletteItem, type PerSide, type SquadCounts, type ViewModel } from '../state/store';
+import {
+  type BattleView,
+  type MissionView,
+  NO_SQUADS,
+  type PaletteItem,
+  type PerSide,
+  RADIO_LENGTH,
+  type RadioReport,
+  type SquadCounts,
+  type ViewModel,
+} from '../state/store';
 
 /** How many events the panel lists. */
 export const EVENT_LOG_LENGTH = 8;
@@ -22,7 +33,7 @@ export type Battlefield = {
 /** The store setters this wiring uses. */
 export type SimSink = Pick<
   ViewModel,
-  'setSim' | 'setSquads' | 'setBattle' | 'setEvents' | 'setMission' | 'setNotice' | 'setNews'
+  'setSim' | 'setSquads' | 'setBattle' | 'setEvents' | 'setMission' | 'setNotice' | 'setNews' | 'setIntel' | 'setRadio'
 >;
 
 /** Called with every snapshot, once the catalog is known (the tools use it). */
@@ -33,7 +44,9 @@ export type SnapshotListener = (snapshot: Snapshot, catalog: Catalog) => void;
  * on `ready`, once the sim has accepted it, so a rejected map is never drawn. The phase and
  * the budget come from the snapshots (the sim is the only source of truth); a refused
  * order's reason is shown for `NOTICE_MS`, and so is news of the front (a sector changing
- * hands, a wave arriving).
+ * hands, a wave arriving). The enemy commander's reports go to the radio line (the last
+ * `RADIO_LENGTH`, newest first), its plan to the intel; a command of its the sim rejected is
+ * a bug in its doctrine, logged in dev.
  */
 export function connectSim(
   client: SimClient,
@@ -67,6 +80,9 @@ export function connectSim(
   };
   /** Each sector's holder in the first snapshot: the mission's starting ground. */
   let starting: Side[] | undefined;
+  let radio: RadioReport[] = [];
+  let reports = 0;
+  let intel: IntelView | undefined;
   return client.onMessage((event: SimEvent) => {
     switch (event.kind) {
       case 'ready':
@@ -120,6 +136,24 @@ export function connectSim(
           log = [...log, ...lines].slice(-EVENT_LOG_LENGTH);
           view.setEvents(log);
         }
+        if (!sameIntel(intel, snapshot.intel)) {
+          intel = snapshot.intel;
+          view.setIntel(snapshot.intel);
+        }
+        const heard: RadioReport[] = [];
+        for (const { tick, events } of event.events) {
+          for (const e of events) {
+            if (e.kind === 'intel') {
+              heard.push({ id: ++reports, at: mission.secondsAt(tick), text: intelText(e.report, map) });
+            } else if (e.kind === 'commanderRejected' && import.meta.env.DEV) {
+              console.warn(`The enemy commander's command was rejected: ${e.reason}`, e.command);
+            }
+          }
+        }
+        if (heard.length > 0) {
+          radio = [...heard.reverse(), ...radio].slice(0, RADIO_LENGTH);
+          view.setRadio(radio);
+        }
         if (catalog) onSnapshot?.(snapshot, catalog);
         break;
       }
@@ -148,6 +182,11 @@ export class MissionTracker {
       name: catalog.structures[i]?.name ?? `structure ${i}`,
       cost: catalog.structures[i]?.cost ?? 0,
     }));
+  }
+
+  /** Game seconds of the assault at `tick` (0 before it started). */
+  secondsAt(tick: number): number {
+    return this.since === undefined ? 0 : Math.max(0, Math.floor((tick - this.since) / TICKS_PER_SECOND));
   }
 
   /** The new view, or undefined if nothing the HUD shows changed. */
@@ -185,6 +224,11 @@ export class MissionTracker {
     };
     return this.shown;
   }
+}
+
+/** Whether two intel views say the same. */
+function sameIntel(a: IntelView | undefined, b: IntelView): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 function refKey(ref: SquadRef): string {
@@ -268,6 +312,8 @@ export function eventText(
     case 'explosion':
     case 'sectorTaken': // told as news of the front (`newsText`)
     case 'waveArrived':
+    case 'intel': // on the radio line
+    case 'commanderRejected': // a bug in the doctrine, logged in dev
       return undefined;
   }
 }

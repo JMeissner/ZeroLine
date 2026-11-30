@@ -7,7 +7,7 @@
 // `pinned` when it is (that's visible from across the field) and `unknown` otherwise. Zones
 // are the viewer's own; structures its own, and the enemy's it sees (never a minefield).
 // Territory is public: every view has every sector's holder and status, the momentum and the
-// wave clock.
+// wave clock. So is the intel: the enemy commander's plan as its radio reports tell it.
 import type { CellArea, SnapshotLayout, SquadRef, StructureRef, Vec2, ZoneRef } from './protocol';
 
 /** Offsets in 4-byte words, relative to one agent record. */
@@ -122,6 +122,15 @@ export type WavesView = {
   nextInTicks: number | undefined;
 };
 
+/** The enemy commander's plan, as its radio reports tell it (the same in every view). A
+ * gathering opposite `sector` at the staging point `at`, or the push going in from `from`. */
+export type IntelView =
+  | { kind: 'quiet' }
+  | { kind: 'massing'; sector: number; at: Vec2; armor: boolean }
+  | { kind: 'attacking'; sector: number; from: Vec2; reserve: 'held' | 'committed' };
+
+export const QUIET: IntelView = { kind: 'quiet' };
+
 /** The next-wave value of "none coming". */
 const NO_WAVE = 0xffffffff;
 
@@ -157,6 +166,7 @@ export type Snapshot = {
   /** The attacker's momentum, 0–1. */
   momentum: number;
   waves: WavesView;
+  intel: IntelView;
   /** One bit per sight cell, row by row (bit `i % 32` of word `i / 32`): the viewer sees
    * it. Empty for the `all` view. */
   fog: Uint32Array;
@@ -301,6 +311,15 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
     });
   }
   const nextWave = word(header.nextWave);
+  const intelWord = word(header.intel);
+  const intelAt = { x: float(header.intelX), y: float(header.intelY) };
+  const intelSector = (intelWord >>> 8) & 0xffff;
+  const intel: IntelView =
+    (intelWord & 0xff) === 1
+      ? { kind: 'massing', sector: intelSector, at: intelAt, armor: ((intelWord >>> 24) & 1) === 1 }
+      : (intelWord & 0xff) === 2
+        ? { kind: 'attacking', sector: intelSector, from: intelAt, reserve: ((intelWord >>> 25) & 1) === 1 ? 'committed' : 'held' }
+        : QUIET;
 
   const agentWords = (agentCount * agent.stride) / WORD;
   return {
@@ -331,6 +350,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       total: word(header.wavesTotal),
       nextInTicks: nextWave === NO_WAVE ? undefined : nextWave,
     },
+    intel,
     fog: new Uint32Array(buffer, fogAt, fogWords),
   };
 }

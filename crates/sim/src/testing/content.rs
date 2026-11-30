@@ -1,12 +1,13 @@
 //! The shipped content, read, and `TestContent`, a builder for small content defs.
 
+use crate::content::DoctrineDef;
 use crate::content::{
     BehaviorDef, CombatDef, Content, ContentDef, MovementDef, OrdersDef, StructureDef,
     TerritoryDef, UnitDef, WeaponDef,
 };
 
 /// The shipped content (`content/{units,weapons,movement,combat,behavior,structures,
-/// orders,territory}.json`), as read.
+/// orders,territory,doctrines}.json`), as read.
 pub fn shipped_content_def() -> ContentDef {
     ContentDef {
         units: serde_json::from_str(include_str!("../../../../content/units.json"))
@@ -18,7 +19,14 @@ pub fn shipped_content_def() -> ContentDef {
         structures: shipped_structures(),
         orders: shipped_orders(),
         territory: shipped_territory(),
+        doctrines: shipped_doctrines(),
     }
+}
+
+/// `content/doctrines.json`, as read.
+pub fn shipped_doctrines() -> Vec<DoctrineDef> {
+    serde_json::from_str(include_str!("../../../../content/doctrines.json"))
+        .expect("doctrines.json parses")
 }
 
 /// `content/territory.json`, as read.
@@ -116,6 +124,7 @@ impl TestContent {
             structures: shipped_structures(),
             orders: shipped_orders(),
             territory: shipped_territory(),
+            doctrines: shipped_doctrines(),
         }
     }
 }

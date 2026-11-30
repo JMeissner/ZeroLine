@@ -2,8 +2,10 @@
 
 use crate::core::math::{Scalar, Vec2, vec2};
 use crate::map::{
-    CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef, SectorDef, Terrain,
+    CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef, SectorDef,
+    StagingPointDef, Terrain,
 };
+use crate::testing::rect;
 
 /// The symbols test maps use: `.` open, `=` road, `T` forest, `~` water, `f` ford, `^` hill.
 const LEGEND: [(&str, Terrain); 6] = [
@@ -23,7 +25,7 @@ const LEGEND: [(&str, Terrain); 6] = [
 /// center of the first cell that isn't water. Without `rally`, sector A's rally point is the
 /// dry cell of A nearest the middle of the map's west edge (where M5's default defender rally
 /// point was), and any other sector's the dry cell nearest its centroid; "dry" is open, road,
-/// forest or hill, not under a destructible.
+/// forest or hill, not under a destructible. No staging points unless `staging` adds some.
 #[derive(Clone)]
 pub struct TestMap {
     cell_size: Scalar,
@@ -33,6 +35,7 @@ pub struct TestMap {
     entries: Vec<EntryDef>,
     /// `(sector key, at)`.
     rally: Vec<(char, Vec2)>,
+    staging: Vec<StagingPointDef>,
 }
 
 impl TestMap {
@@ -44,6 +47,7 @@ impl TestMap {
             destructibles: Vec::new(),
             entries: Vec::new(),
             rally: Vec::new(),
+            staging: Vec::new(),
         }
     }
 
@@ -88,6 +92,15 @@ impl TestMap {
     /// Sector `key`'s rally point.
     pub fn rally(mut self, key: char, at: Vec2) -> TestMap {
         self.rally.push((key, at));
+        self
+    }
+
+    /// A staging point at `at` (it belongs to the sector it lies in), named after `key`.
+    pub fn staging(mut self, key: char, at: Vec2) -> TestMap {
+        self.staging.push(StagingPointDef {
+            name: format!("Staging {key}"),
+            at,
+        });
         self
     }
 
@@ -160,6 +173,7 @@ impl TestMap {
             destructibles: self.destructibles,
             entries,
             rally_points,
+            staging_points: self.staging,
         }
     }
 
@@ -209,5 +223,60 @@ impl TestMap {
                     .total_cmp(&(*b - target).length_squared())
             })
             .unwrap_or(target)
+    }
+}
+
+/// The two-axis map (plan M8, scenario tests): 360 × 400 m, a river north–south at
+/// x = 196–204 m with a bridge in the north (*North bridge*, y = 46–54 m) and one in the
+/// south (*South bridge*, y = 346–354 m): 300 m apart, beyond the reach of any weapon, so a
+/// line at one can't help the other. Sectors: *Rear* (`R`, x < 100 m), *West north* (`N`,
+/// y < 200 m) and *West south* (`S`) between it and the river, *East north* (`E`) and
+/// *East south* (`F`) beyond; the attacker holds `E` and `F`, with staging points 120 m
+/// from the river at (324, 50) and (324, 350) m. One entry on the east edge between them,
+/// (358, 200) m. `south` gives the south crossing's terrain: `'='` a bridge over the river,
+/// `'f'` a ford instead.
+pub fn two_axis(south: char) -> TestMap {
+    let rows: Vec<String> = (0..200)
+        .map(|y| {
+            (0..180)
+                .map(|x| {
+                    let river = (98..102).contains(&x);
+                    let ford = south == 'f' && (173..177).contains(&y);
+                    if river && ford {
+                        'f'
+                    } else if river {
+                        '~'
+                    } else {
+                        '.'
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    let sectors: Vec<String> = (0..200)
+        .map(|y| {
+            (0..180)
+                .map(|x| match (x, y < 100) {
+                    (0..50, _) => 'R',
+                    (50..100, true) => 'N',
+                    (50..100, false) => 'S',
+                    (_, true) => 'E',
+                    (_, false) => 'F',
+                })
+                .collect()
+        })
+        .collect();
+    let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
+    let sectors: Vec<&str> = sectors.iter().map(String::as_str).collect();
+    let map = TestMap::rows(&rows)
+        .sectors(&sectors)
+        .bridge("North bridge", rect(96, 23, 8, 4))
+        .entry("East", vec2(358.0, 200.0))
+        .staging('E', vec2(324.0, 50.0))
+        .staging('F', vec2(324.0, 350.0));
+    if south == 'f' {
+        map
+    } else {
+        map.bridge("South bridge", rect(96, 173, 8, 4))
     }
 }

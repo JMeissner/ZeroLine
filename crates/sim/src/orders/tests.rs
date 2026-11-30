@@ -7,6 +7,7 @@ use crate::testing::{TestMap, TestWorld, at, rect, step};
 use crate::world::World;
 use crate::zones::{Zone, ZoneRef};
 
+mod advance;
 mod budget;
 mod debug;
 
@@ -55,8 +56,16 @@ fn refs(w: &World) -> Vec<SquadRef> {
 }
 
 fn rejections(w: &mut World, commands: &[Command]) -> Vec<String> {
+    let player = w.mission.player;
+    rejections_as(w, player, commands)
+}
+
+/// The reasons `commands` applied as `side`'s are rejected for (`CommandRejected` for the
+/// player's side, `CommanderRejected` for the other).
+fn rejections_as(w: &mut World, side: Side, commands: &[Command]) -> Vec<String> {
     apply(
         commands,
+        side,
         &Reads {
             content: &w.content,
             map: &w.map,
@@ -74,7 +83,10 @@ fn rejections(w: &mut World, commands: &[Command]) -> Vec<String> {
         .out
         .drain()
         .map(|e| match e {
-            PresentationEvent::CommandRejected { reason, .. } => reason,
+            PresentationEvent::CommandRejected { reason, .. } if side == w.mission.player => reason,
+            PresentationEvent::CommanderRejected { reason, .. } if side != w.mission.player => {
+                reason
+            }
             other => panic!("unexpected {other:?}"),
         })
         .collect()

@@ -124,6 +124,7 @@ pub fn convert(
         destructibles,
         entries: spawns.entries,
         rally_points: spawns.rally_points,
+        staging_points: spawns.staging_points,
     });
     Conversion {
         def,

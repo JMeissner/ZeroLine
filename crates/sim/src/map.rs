@@ -1,5 +1,5 @@
 //! The map store: base terrain, sectors and their borders, destructibles, entry points,
-//! each sector's rally point, the player's structures, and the ground grid derived from
+//! each sector's rally point and staging point, the player's structures, and the ground grid derived from
 //! them.
 //!
 //! Loaded once from a validated `MapDef`. Everything at load is integer work on grids
@@ -19,7 +19,10 @@ mod terrain;
 mod validate;
 
 pub use build::build;
-pub use def::{CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef, SectorDef};
+pub use def::{
+    CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef, SectorDef,
+    StagingPointDef,
+};
 pub use demolish::demolish;
 pub use destructibles::{Destructible, DestructibleKind, DestructibleState, cell_rect};
 pub use rows::{symbol_char, write_rows};
@@ -46,6 +49,8 @@ pub struct Map {
     pub entries: Vec<Entry>,
     /// One per sector, in sector order. Static.
     rally_points: Vec<RallyPoint>,
+    /// Per sector, in sector order: its staging point, if the map has one there. Static.
+    staging_points: Vec<Option<RallyPoint>>,
     /// Written only by `build` (and `demolish`: a structure goes with its bridge).
     structures: Structures,
     /// Derived from `terrain`, `destructibles` and `structures`. Rebuilt by `demolish` and
@@ -85,6 +90,19 @@ impl Map {
     /// The rally point of `sector`.
     pub fn rally_point(&self, sector: SectorId) -> Vec2 {
         self.rally_points[sector.index()].at
+    }
+
+    /// Where the attacker gathers in `sector` before a push: its staging point, or its rally
+    /// point when it has none (plan M8, Decision 5).
+    pub fn staging_point(&self, sector: SectorId) -> Vec2 {
+        self.staging_points[sector.index()]
+            .as_ref()
+            .map_or_else(|| self.rally_point(sector), |p| p.at)
+    }
+
+    /// Each sector's authored staging point, in sector order (`None` where it has none).
+    pub fn staging_points(&self) -> &[Option<RallyPoint>] {
+        &self.staging_points
     }
 
     /// Every sector's rally point, in sector order.
@@ -219,6 +237,21 @@ mod tests {
         assert_eq!(map.rally_points().len(), 8);
         for (id, _) in map.sectors.iter() {
             assert_eq!(map.sectors.sector_at(map.rally_point(id)), id);
+        }
+    }
+
+    #[test]
+    fn river_town_has_a_staging_point_in_each_east_sector() {
+        let map = Map::load(&river_town()).unwrap();
+        let staged: Vec<&str> = map
+            .sectors
+            .iter()
+            .filter(|(id, _)| map.staging_points()[id.index()].is_some())
+            .map(|(_, s)| s.name.as_str())
+            .collect();
+        assert_eq!(staged, ["East fields", "East suburb", "South woods"]);
+        for (id, _) in map.sectors.iter() {
+            assert_eq!(map.sectors.sector_at(map.staging_point(id)), id);
         }
     }
 

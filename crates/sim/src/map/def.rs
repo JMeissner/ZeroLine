@@ -1,8 +1,8 @@
 //! `MapDef`: the map file format (`content/maps/*.json`), written by `harness import-map`.
 //!
 //! Grids are stored as rows of one-character symbols, with the legend in the file, so a
-//! map stays readable and diffable. Everything is in cells except entry and rally points
-//! (meters).
+//! map stays readable and diffable. Everything is in cells except entry, rally and staging
+//! points (meters).
 //! `validate` (in `validate.rs`) checks all of it; nothing here has logic.
 
 use serde::{Deserialize, Serialize};
@@ -33,6 +33,10 @@ pub struct MapDef {
     /// One per sector: where shaken squads of the side holding it run to, and where waves
     /// arrive once the attacker has taken it.
     pub rally_points: Vec<RallyPointDef>,
+    /// At most one per sector: where the attacker gathers before a push out of it. A sector
+    /// without one gathers at its rally point.
+    #[serde(default)]
+    pub staging_points: Vec<StagingPointDef>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,6 +122,16 @@ pub struct EntryDef {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct RallyPointDef {
+    pub name: String,
+    /// In meters.
+    pub at: Vec2,
+}
+
+/// A sector's staging point. It belongs to the sector it lies in.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct StagingPointDef {
     pub name: String,
     /// In meters.
     pub at: Vec2,

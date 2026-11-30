@@ -6,9 +6,11 @@ use crate::content::{Content, Look, Prefers, StructureEffect};
 use crate::core::hash::Fnv1a;
 use crate::forces::{Side, SquadOrder, SquadRef};
 use crate::map::{DestructibleKind, DestructibleState, GroundKind, Map, StructureState};
-use crate::mission::{Mission, Phase, Waves};
+use crate::mission::{CommanderKind, Mission, Phase, Waves};
 use crate::territory::Rally;
 use crate::world::World;
+
+mod commander;
 use crate::zones::ZoneRef;
 
 /// A hash of the full simulation state, for native-vs-WASM determinism checks.
@@ -16,7 +18,8 @@ use crate::zones::ZoneRef;
 /// squad statuses, occupancy) are left out; everything they come from is in, and so are the
 /// fog, the aims, the squads' states and morale and the stances, which depend on earlier
 /// ticks; and the phase, the budget, the zones, the structures, each sector's control, the
-/// momentum and the wave clock. Presence and crossable borders are derived and left out.
+/// momentum and the wave clock, and the enemy commander (its rng, its push, its picture).
+/// Presence and crossable borders are derived and left out.
 /// The map, the content and the mission are in too, so the tick-0 hash catches a file that
 /// loads differently.
 pub fn state_hash(w: &World) -> u64 {
@@ -35,6 +38,7 @@ pub fn state_hash(w: &World) -> u64 {
         Waves::Coming { next, progress } => h.u8(0).u16(next).f32(progress),
         Waves::Done => h.u8(1),
     };
+    commander::hash_commander(&mut h, &w.commander);
     hash_squads(&mut h, w);
     for (id, a) in w.forces.agents.iter() {
         let squad = SquadRef::of(a.squad);
@@ -153,6 +157,9 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
         .f32(territory.momentum_retaken)
         .f32(territory.momentum_decay)
         .f32(territory.wave_speedup);
+    for (_, doctrine) in content.doctrines() {
+        commander::hash_doctrine(h, doctrine);
+    }
 }
 
 fn hash_map(h: &mut Fnv1a, map: &Map) {
@@ -180,6 +187,10 @@ fn hash_map(h: &mut Fnv1a, map: &Map) {
     }
     for e in &map.entries {
         h.f32(e.at.x).f32(e.at.y);
+    }
+    for (id, _) in map.sectors.iter() {
+        let at = map.staging_point(id);
+        h.f32(at.x).f32(at.y);
     }
 }
 
@@ -210,6 +221,10 @@ fn hash_mission(h: &mut Fnv1a, m: &Mission) {
         h.u8(0xff);
     }
     h.u32(m.interval.0);
+    match m.commander {
+        CommanderKind::Scripted => h.u8(0),
+        CommanderKind::Doctrine(d) => h.u8(1).u8(d.0),
+    };
     for wave in &m.waves {
         h.u32(u32::try_from(wave.groups.len()).unwrap_or(u32::MAX));
         for g in &wave.groups {

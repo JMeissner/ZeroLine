@@ -6,7 +6,7 @@ use serde::Serialize;
 use crate::content::{Content, Look, StructureEffect};
 use crate::core::math::Scalar;
 use crate::forces::Side;
-use crate::mission::Mission;
+use crate::mission::{CommanderKind, Mission};
 
 /// Units, weapons, movement classes and structures in content order: a squad's `unit` in
 /// the snapshot is an index into `units`, a shot's `weapon` an index into `weapons`, a
@@ -59,6 +59,10 @@ pub struct CatalogMission {
     pub waves: u32,
     /// Seconds between waves at momentum 0.
     pub wave_interval: Scalar,
+    /// The name of the doctrine commanding the attack (`Steamroller`); none when the waves
+    /// are scripted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub doctrine: Option<String>,
 }
 
 /// The size of the sight grid: one fog bit per cell, row by row.
@@ -173,6 +177,10 @@ impl Catalog {
                 structures: mission.structures.iter().map(|s| s.0).collect(),
                 waves: u32::try_from(mission.waves.len()).unwrap_or(u32::MAX),
                 wave_interval: mission.interval.seconds(),
+                doctrine: match mission.commander {
+                    CommanderKind::Scripted => None,
+                    CommanderKind::Doctrine(id) => Some(content.doctrine(id).name.clone()),
+                },
             },
         }
     }
@@ -217,5 +225,11 @@ mod tests {
         assert_eq!(json["mission"]["units"].as_array().unwrap().len(), 6);
         assert_eq!(json["mission"]["waves"], 0);
         assert_eq!(json["mission"]["waveInterval"], 60.0);
+        assert_eq!(json["mission"]["doctrine"], serde_json::Value::Null);
+        let w = crate::testing::TestWorld::shipped()
+            .doctrine("steamroller")
+            .build();
+        let catalog = Catalog::new(&shipped_content(), grid, &w.mission);
+        assert_eq!(catalog.mission.doctrine.as_deref(), Some("Steamroller"));
     }
 }

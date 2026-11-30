@@ -3,7 +3,9 @@
 //! In the assault, wave 0 arrives at once (with the first tick of the assault). After that
 //! the clock's progress grows by `1 / interval × (1 + momentum × waveSpeedup)` per tick,
 //! and the next wave arrives when it reaches 1. Each group arrives at its entry, or at a
-//! forward sector nearer its target (`territory::arrival`). The momentum is last tick's.
+//! forward sector nearer its target (`territory::arrival`): its order's target, or for a
+//! group without one (a doctrine commands it) the defender's home. The momentum is last
+//! tick's.
 
 use crate::content::Content;
 use crate::core::clock::Tick;
@@ -111,7 +113,8 @@ pub fn reinforce(
         .iter()
         .map(|g| {
             let entry = map.entries[g.entry].at;
-            let to = g.order.to().unwrap_or(entry);
+            let toward = mission.home.get(crate::setup::WAVE_SIDE.other());
+            let to = g.order.to().unwrap_or(toward);
             g.at(territory::arrival(map, &forward, entry, to))
         })
         .collect();

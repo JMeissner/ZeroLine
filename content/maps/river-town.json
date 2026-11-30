@@ -690,5 +690,28 @@
         "y": 283.0
       }
     }
+  ],
+  "stagingPoints": [
+    {
+      "name": "Field edge",
+      "at": {
+        "x": 505.0,
+        "y": 70.0
+      }
+    },
+    {
+      "name": "Garage yard",
+      "at": {
+        "x": 505.0,
+        "y": 196.0
+      }
+    },
+    {
+      "name": "Woods clearing",
+      "at": {
+        "x": 470.0,
+        "y": 300.0
+      }
+    }
   ]
 }

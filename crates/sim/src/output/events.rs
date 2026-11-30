@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::ai::Report;
 use crate::core::ids::DestructibleId;
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{Side, SquadRef};
@@ -13,6 +14,9 @@ use crate::orders::Command;
 pub enum PresentationEvent {
     /// A command that couldn't be applied, and why (`"no such squad"`).
     CommandRejected { reason: String, command: Command },
+    /// A command of the enemy commander's that couldn't be applied: a bug in its doctrine.
+    /// The client logs it in dev and otherwise ignores it.
+    CommanderRejected { reason: String, command: Command },
     /// A bridge or building was destroyed.
     Demolished { target: DestructibleId },
     /// A soldier of `side` fired at the soldier at `to`. Sent whether or not the viewer
@@ -54,4 +58,6 @@ pub enum PresentationEvent {
     SectorTaken { sector: u16, by: Side },
     /// Wave `wave` (counted from 0) of the attack arrived. Sent to both sides.
     WaveArrived { wave: u16 },
+    /// The enemy commander's radio chatter (plan M8, Decision 8). Sent to both sides.
+    Intel { report: Report },
 }

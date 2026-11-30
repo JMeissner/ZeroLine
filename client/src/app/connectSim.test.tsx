@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeSimClient } from '../bridge/FakeSimClient';
 import type { Catalog, MapDef, PresentationEvent, SquadRef } from '../bridge/protocol';
-import type { Snapshot } from '../bridge/snapshot';
+import { QUIET, type Snapshot } from '../bridge/snapshot';
 import { Side } from '../bridge/snapshot';
 import { testMap } from '../bridge/testMaps';
 import { type TestSquad, type TestWorld, testSnapshot } from '../bridge/testSnapshots';
@@ -76,6 +76,8 @@ describe('the client wiring', () => {
       mission: undefined,
       notice: undefined,
       news: undefined,
+      intel: QUIET,
+      radio: [],
     });
     sim = new FakeSimClient();
     battlefield = new FakeBattlefield();
@@ -380,6 +382,45 @@ describe('the client wiring', () => {
     expect(screen.getByTestId('news')).toHaveTextContent('Wave 2 arrived');
     // And in the panel's event log.
     expect(screen.getByTestId('events')).toHaveTextContent('Sector A retaken');
+  });
+
+  it("puts the enemy commander's reports on the radio line, newest first, three at most", () => {
+    vi.useFakeTimers();
+    ready();
+    const at = { x: 10, y: 2 };
+    snapshot(40, [{ kind: 'intel', report: { kind: 'massing', sector: 0, at, armor: true } }], [], {
+      intel: { kind: 'massing', sector: 0, at, armor: true },
+    });
+    expect(useViewModel.getState().intel).toEqual({ kind: 'massing', sector: 0, at, armor: true });
+    const radio = () => screen.getAllByRole('listitem').map((li) => li.textContent);
+    expect(radio()).toEqual(['00:01 Enemy armor massing opposite Sector A']);
+    expect(screen.getAllByRole('listitem')[0]).toHaveClass('fresh');
+    act(() => vi.advanceTimersByTime(4100));
+    expect(screen.getAllByRole('listitem')[0]).not.toHaveClass('fresh');
+    snapshot(1240, [{ kind: 'intel', report: { kind: 'attacking', sector: 0 } }]);
+    snapshot(1640, [
+      { kind: 'intel', report: { kind: 'reserveCommitted', sector: 0 } },
+      { kind: 'intel', report: { kind: 'regrouping' } },
+    ]);
+    expect(radio()).toEqual([
+      '01:21 Enemy regrouping',
+      '01:21 Enemy reserves moving up to Sector A',
+      '01:01 Enemy attacking Sector A',
+    ]);
+    expect(screen.getAllByRole('listitem')[0]).toHaveClass('fresh');
+    expect(screen.getAllByRole('listitem')[2]).toHaveClass('older');
+    // Not in the event log.
+    expect(screen.getByTestId('events')).not.toHaveTextContent('Enemy');
+  });
+
+  it("logs a command of the commander's the sim rejected to the console, in dev", () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    ready();
+    const command = { player: 0, order: { kind: 'startAssault' } } as const;
+    snapshot(40, [{ kind: 'commanderRejected', reason: 'Not your squad', command }]);
+    expect(warn).toHaveBeenCalledWith("The enemy commander's command was rejected: Not your squad", command);
+    expect(screen.getByTestId('events')).not.toHaveTextContent('Not your squad');
+    warn.mockRestore();
   });
 
   it('shows the reason when the simulation fails, and draws no map', () => {

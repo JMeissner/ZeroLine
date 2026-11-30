@@ -57,9 +57,10 @@ fn attack() -> Attack {
                 unit: "mg_team".into(),
                 count: 1,
                 from: "East".into(),
-                order: SquadOrder::Assault { to: vec2(2.0, 2.0) },
+                order: Some(SquadOrder::Assault { to: vec2(2.0, 2.0) }),
             }],
         }],
+        doctrine: None,
     }
 }
 
@@ -291,7 +292,11 @@ fn the_attack_is_checked() {
         "setup.attack.waves[0].groups[0].from: no entry named \"Rail yard\""
     );
     assert_eq!(
-        check(&|a| a.waves[0].groups[0].order = SquadOrder::Hold),
+        check(&|a| a.waves[0].groups[0].order = Some(SquadOrder::Hold)),
+        "setup.attack.waves[0].groups[0].order: a wave needs moveTo or assault"
+    );
+    assert_eq!(
+        check(&|a| a.waves[0].groups[0].order = None),
         "setup.attack.waves[0].groups[0].order: a wave needs moveTo or assault"
     );
     assert_eq!(
@@ -386,4 +391,59 @@ fn map_errors_list_one_problem_per_line() {
         err.to_string(),
         "map: cellSize must be between 0.5 and 10, got 0\nentry \"North road\": name is used twice"
     );
+}
+
+#[test]
+fn a_doctrine_gives_the_orders() {
+    let mut s = mission(prep());
+    s.attack.doctrine = Some("steamroller".into());
+    s.attack.waves[0].groups[0].order = None;
+    let (m, _) = s.validate(&shipped_content(), &map()).unwrap();
+    let id = shipped_content().doctrine_id("steamroller").unwrap();
+    assert_eq!(m.commander, crate::mission::CommanderKind::Doctrine(id));
+    assert_eq!(m.waves[0].groups[0].order, SquadOrder::Hold);
+    // Without a doctrine, nobody commands the waves.
+    let (m, _) = mission(prep())
+        .validate(&shipped_content(), &map())
+        .unwrap();
+    assert_eq!(m.commander, crate::mission::CommanderKind::Scripted);
+
+    let check = |change: &dyn Fn(&mut MissionSetup)| {
+        let mut s = mission(prep());
+        s.attack.doctrine = Some("steamroller".into());
+        s.attack.waves[0].groups[0].order = None;
+        change(&mut s);
+        error(&s)
+    };
+    assert_eq!(
+        check(&|s| s.attack.doctrine = Some("steamroler".into())),
+        "setup.attack.doctrine: no doctrine \"steamroler\""
+    );
+    assert_eq!(
+        check(&|s| s.attack.waves[0].groups[0].order =
+            Some(SquadOrder::Assault { to: vec2(2.0, 2.0) })),
+        "setup.attack.waves[0].groups[0].order: the doctrine gives the orders"
+    );
+    assert_eq!(
+        check(&|s| {
+            s.territory.defender.push("Sector E".into());
+            s.territory.attacker.clear();
+        }),
+        "setup.territory.attacker: a doctrine needs ground to stage on"
+    );
+}
+
+#[test]
+fn the_shipped_missions_validate() {
+    let content = shipped_content();
+    let map = Map::load(&crate::testing::river_town()).unwrap();
+    for json in [
+        include_str!("../../../../content/missions/river-town.json"),
+        include_str!("../../../../content/debug/river-breach.json"),
+        include_str!("../../../../content/debug/river-battle.json"),
+        include_str!("../../../../content/debug/river-crossing.json"),
+    ] {
+        let setup: MissionSetup = serde_json::from_str(json).unwrap();
+        setup.validate(&content, &map).unwrap();
+    }
 }

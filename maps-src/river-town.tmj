@@ -977,6 +977,45 @@
                  "width":0,
                  "x":2404,
                  "y":1132
+                }, 
+                {
+                 "height":0,
+                 "id":32,
+                 "name":"Field edge",
+                 "opacity":1,
+                 "point":true,
+                 "rotation":0,
+                 "type":"staging",
+                 "visible":true,
+                 "width":0,
+                 "x":2020,
+                 "y":280
+                }, 
+                {
+                 "height":0,
+                 "id":33,
+                 "name":"Garage yard",
+                 "opacity":1,
+                 "point":true,
+                 "rotation":0,
+                 "type":"staging",
+                 "visible":true,
+                 "width":0,
+                 "x":2020,
+                 "y":784
+                }, 
+                {
+                 "height":0,
+                 "id":34,
+                 "name":"Woods clearing",
+                 "opacity":1,
+                 "point":true,
+                 "rotation":0,
+                 "type":"staging",
+                 "visible":true,
+                 "width":0,
+                 "x":1880,
+                 "y":1200
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -985,7 +1024,7 @@
          "y":0
         }],
  "nextlayerid":5,
- "nextobjectid":32,
+ "nextobjectid":35,
  "orientation":"orthogonal",
  "properties":[
         {

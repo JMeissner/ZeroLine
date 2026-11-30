@@ -3,6 +3,7 @@
 use super::*;
 use crate::content::defs::UnitDef;
 use crate::testing::{TestContent, shipped_content_def};
+mod doctrines;
 
 fn messages(def: &ContentDef) -> Vec<String> {
     match Content::load(def) {

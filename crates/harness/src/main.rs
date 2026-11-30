@@ -1,6 +1,7 @@
 mod battle;
 mod hash;
 mod import_map;
+mod respond;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -50,6 +51,14 @@ enum Command {
         /// buys (content/missions/river-town.defense.json).
         #[arg(long)]
         commands: Option<PathBuf>,
+        /// A defense that reads the enemy commander's reports: on each `Massing`, the
+        /// reserve squads it names go to its zone for the named sector, for example
+        /// content/missions/river-town.respond.json.
+        #[arg(long)]
+        respond: Option<PathBuf>,
+        /// Print the candidates' scores whenever the commander picks a new target.
+        #[arg(long)]
+        explain: bool,
         /// A seed or an inclusive range, for example 1..50.
         #[arg(long, default_value = "1..20", value_parser = battle::parse_seeds)]
         seeds: std::ops::RangeInclusive<u64>,
@@ -97,6 +106,8 @@ fn main() -> ExitCode {
             map,
             mission,
             commands,
+            respond,
+            explain,
             seeds,
             seconds,
         } => match battle::run(
@@ -104,6 +115,8 @@ fn main() -> ExitCode {
             &map,
             &mission,
             commands.as_deref(),
+            respond.as_deref(),
+            explain,
             seeds,
             seconds,
         ) {

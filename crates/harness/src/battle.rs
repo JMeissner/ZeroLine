@@ -5,11 +5,17 @@
 //!
 //! The attacker is beaten only when it has no squad standing and no wave left to come;
 //! otherwise the lull between waves would count as a defender's win.
+//!
+//! Each line ends with the enemy commander's reports as a timeline and the count of its
+//! rejected commands (none expected). `--respond` plays a defense that reads the reports
+//! (`respond.rs`); `--explain` prints the scores of every candidate whenever the commander
+//! picks a new target.
 
 use std::fmt::Write as _;
 use std::ops::RangeInclusive;
 use std::path::Path;
 
+use sim::ai::Report;
 use sim::forces::Side;
 use sim::mission::Waves;
 use sim::orders::due;
@@ -18,6 +24,7 @@ use sim::{
 };
 
 use crate::hash::{load_content, load_json};
+use crate::respond::{Respond, timeline};
 
 const TICKS_PER_SECOND: u32 = 20;
 /// The longest prep a battle waits through for the log's `startAssault`, in ticks.
@@ -49,6 +56,19 @@ pub struct Result {
     pub waves: Vec<u32>,
     /// The highest momentum, 0–1.
     pub peak_momentum: f32,
+    /// The commander's reports, as a timeline (`respond::timeline`).
+    pub timeline: String,
+    /// The commander's commands `orders` rejected.
+    pub rejected: usize,
+}
+
+/// What a battle does besides playing its command log.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Options<'a> {
+    /// A defense that reads the reports.
+    pub respond: Option<&'a Respond>,
+    /// Print the candidates' scores when the commander picks a new target.
+    pub explain: bool,
 }
 
 /// Parses `"3"` or `"1..50"` (inclusive).
@@ -97,6 +117,7 @@ pub fn fight(
     commands: &[ScheduledCommand],
     seed: u64,
     seconds: u32,
+    options: Options<'_>,
 ) -> std::result::Result<Result, Box<dyn std::error::Error>> {
     let mut sim = Sim::new(content, map, setup, seed)?;
     let mut waves = Vec::new();
@@ -121,14 +142,44 @@ pub fn fight(
     let beaten = |sim: &Sim, standing: [usize; 2]| {
         standing[0] == 0 || (standing[1] == 0 && sim.waves() == Waves::Done)
     };
+    let mut reports: Vec<(u32, Report)> = Vec::new();
+    let mut rejected = 0;
+    let mut answers = Vec::new();
+    let mut target = None;
     // The first wave arrives with the assault's first tick.
     while elapsed < seconds && (elapsed == 0 || !beaten(&sim, standing)) {
         for _ in 0..TICKS_PER_SECOND {
-            let out = sim.step(&due(commands, sim.tick().0));
+            let scores = options.explain.then(|| sim.explain());
+            let mut now = due(commands, sim.tick().0);
+            now.append(&mut answers);
+            let out = sim.step(&now);
             for e in &out.events {
-                if let PresentationEvent::WaveArrived { wave } = e {
-                    waves.push(elapsed);
-                    start[1] += wave_soldiers(content, setup, usize::from(*wave));
+                match e {
+                    PresentationEvent::WaveArrived { wave } => {
+                        waves.push(elapsed);
+                        start[1] += wave_soldiers(content, setup, usize::from(*wave));
+                    }
+                    PresentationEvent::Intel { report } => {
+                        reports.push((elapsed, *report));
+                        if let Some(r) = options.respond {
+                            answers.extend(r.answer(&sim, report));
+                        }
+                        if let Report::Massing { sector, .. } = report {
+                            if let Some(scores) = &scores
+                                && target != Some(*sector)
+                            {
+                                println!("{}", explain(&sim, seed, elapsed, scores));
+                            }
+                            target = Some(*sector);
+                        }
+                    }
+                    PresentationEvent::CommanderRejected { reason, command } => {
+                        rejected += 1;
+                        eprintln!(
+                            "seed {seed}, {elapsed} s: commander rejected: {reason}: {command:?}"
+                        );
+                    }
+                    _ => {}
                 }
             }
             peak_momentum = peak_momentum.max(sim.territory().momentum());
@@ -161,7 +212,31 @@ pub fn fight(
         sectors_lost,
         waves,
         peak_momentum,
+        timeline: timeline(&sim, &reports),
+        rejected,
     })
+}
+
+/// The candidates' scores, best first: `seed 3 · 12 s: Old town 1.42 (weakness 1.00 depth
+/// 0.88 reach 0.75 persistence 0.00) · …`.
+fn explain(sim: &Sim, seed: u64, elapsed: u32, scores: &[sim::ai::scoring::Scores]) -> String {
+    let mut ranked = scores.to_vec();
+    ranked.sort_by(|a, b| b.total.total_cmp(&a.total));
+    let parts: Vec<String> = ranked
+        .iter()
+        .map(|s| {
+            format!(
+                "{} {:.2} (weakness {:.2} depth {:.2} reach {:.2} persistence {:.2})",
+                sim.map().sectors.get(s.sector).name,
+                s.total,
+                s.weakness,
+                s.depth,
+                s.reach,
+                s.persistence
+            )
+        })
+        .collect();
+    format!("seed {seed} · {elapsed} s: {}", parts.join(" · "))
 }
 
 /// The soldiers in wave `i` of the setup's attack.
@@ -189,7 +264,7 @@ pub fn line(r: &Result) -> String {
     };
     let waves: Vec<String> = r.waves.iter().map(ToString::to_string).collect();
     format!(
-        "seed {}: {what} · left D {}/{} A {}/{} · routed D {} / A {} · sectors lost {} · waves at {} s · peak momentum {:.2}",
+        "seed {}: {what} · left D {}/{} A {}/{} · routed D {} / A {} · sectors lost {} · waves at {} s · peak momentum {:.2} · {} · rejected {}",
         r.seed,
         r.left[0],
         r.start[0],
@@ -204,6 +279,8 @@ pub fn line(r: &Result) -> String {
             waves.join(", ")
         },
         r.peak_momentum,
+        r.timeline,
+        r.rejected,
     )
 }
 
@@ -228,7 +305,7 @@ pub fn summary(results: &[Result]) -> String {
     let mut s = String::new();
     let _ = write!(
         s,
-        "defender wins {} · attacker wins {} · draw {} · mean {mean:.0} s · left D {:.0}% / A {:.0}% · routed D {:.0} / A {:.0} · sectors lost {:.1} · waves {:.1} · peak momentum {:.2}",
+        "defender wins {} · attacker wins {} · draw {} · mean {mean:.0} s · left D {:.0}% / A {:.0}% · routed D {:.0} / A {:.0} · sectors lost {:.1} · waves {:.1} · peak momentum {:.2} · rejected {}",
         count(Outcome::Won(Side::Defender)),
         count(Outcome::Won(Side::Attacker)),
         count(Outcome::Draw),
@@ -239,16 +316,20 @@ pub fn summary(results: &[Result]) -> String {
         mean_of(&|r| r.sectors_lost as f64),
         mean_of(&|r| r.waves.len() as f64),
         mean_of(&|r| f64::from(r.peak_momentum)),
+        results.iter().map(|r| r.rejected).sum::<usize>(),
     );
     s
 }
 
 /// `harness battle`: every seed, then the summary.
+#[allow(clippy::too_many_arguments)] // the command line, spelled out
 pub fn run(
     content: &Path,
     map: &Path,
     mission: &Path,
     commands: Option<&Path>,
+    respond: Option<&Path>,
+    explain: bool,
     seeds: RangeInclusive<u64>,
     seconds: u32,
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
@@ -256,9 +337,14 @@ pub fn run(
     let map: MapDef = load_json(map)?;
     let setup: MissionSetup = load_json(mission)?;
     let commands: Vec<ScheduledCommand> = commands.map(load_json).transpose()?.unwrap_or_default();
+    let respond: Option<Respond> = respond.map(load_json).transpose()?;
+    let options = Options {
+        respond: respond.as_ref(),
+        explain,
+    };
     let mut results = Vec::new();
     for seed in seeds {
-        let r = fight(&content, &map, &setup, &commands, seed, seconds)?;
+        let r = fight(&content, &map, &setup, &commands, seed, seconds, options)?;
         println!("{}", line(&r));
         results.push(r);
     }
@@ -267,72 +353,4 @@ pub fn run(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn seeds_are_a_number_or_an_inclusive_range() {
-        assert_eq!(parse_seeds("7").unwrap(), 7..=7);
-        assert_eq!(parse_seeds("1..50").unwrap(), 1..=50);
-        assert!(parse_seeds("5..1").is_err());
-        assert!(parse_seeds("x").is_err());
-    }
-
-    #[test]
-    fn the_summary_counts_outcomes() {
-        let r = |seed, outcome, left| Result {
-            seed,
-            outcome,
-            seconds: 60,
-            left,
-            start: [10, 20],
-            routed: [0, 3],
-            sectors_lost: 1,
-            waves: vec![0, 90],
-            peak_momentum: 0.25,
-        };
-        let results = [
-            r(1, Outcome::Won(Side::Defender), [5, 0]),
-            r(2, Outcome::Won(Side::Attacker), [0, 10]),
-            r(3, Outcome::Draw, [5, 10]),
-        ];
-        assert_eq!(
-            summary(&results),
-            "defender wins 1 · attacker wins 1 · draw 1 · mean 60 s · left D 33% / A 33% · routed D 0 / A 3 · sectors lost 1.0 · waves 2.0 · peak momentum 0.25"
-        );
-        assert_eq!(
-            line(&results[0]),
-            "seed 1: defender wins at 60 s · left D 5/10 A 0/20 · routed D 0 / A 3 · sectors lost 1 · waves at 0, 90 s · peak momentum 0.25"
-        );
-    }
-
-    #[test]
-    fn the_river_battle_runs() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let content = load_content(&root.join("content")).unwrap();
-        let map: MapDef = load_json(&root.join("content/maps/river-town.json")).unwrap();
-        let setup: MissionSetup = load_json(&root.join("content/debug/river-battle.json")).unwrap();
-        let r = fight(&content, &map, &setup, &[], 1, 5).unwrap();
-        assert_eq!(r.seconds, 5);
-        assert_eq!(r.start, [74, 162]);
-    }
-
-    #[test]
-    fn the_river_town_mission_plays_its_defense_first() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let content = load_content(&root.join("content")).unwrap();
-        let map: MapDef = load_json(&root.join("content/maps/river-town.json")).unwrap();
-        let setup: MissionSetup =
-            load_json(&root.join("content/missions/river-town.json")).unwrap();
-        let log: Vec<ScheduledCommand> =
-            load_json(&root.join("content/missions/river-town.defense.json")).unwrap();
-        let r = fight(&content, &map, &setup, &log, 1, 2).unwrap();
-        assert_eq!(r.seconds, 2);
-        // The defense, and the first wave (it arrives with the assault).
-        assert!(r.start[0] > 100 && r.start[1] > 250, "{:?}", r.start);
-        assert_eq!(r.waves, [0]);
-        // Without a start, the battle can't begin.
-        let err = fight(&content, &map, &setup, &[], 1, 2).unwrap_err();
-        assert!(err.to_string().contains("startAssault"));
-    }
-}
+mod tests;

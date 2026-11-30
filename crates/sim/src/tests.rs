@@ -1,7 +1,8 @@
 //! Tests of the public `Sim` API.
 
 mod behavior;
-mod matchups;
+mod commander;
+pub(crate) mod matchups;
 mod prep;
 mod territory;
 

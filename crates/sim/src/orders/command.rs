@@ -43,6 +43,12 @@ pub enum Order {
     },
     /// Blow up a bridge or building.
     DebugDemolish { target: DestructibleId },
+    /// Send an own squad to a point (m): it advances, stopping to fight on contact. In prep
+    /// only inside the deployment area.
+    Advance { squad: SquadRef, to: Vec2 },
+    /// Send an own squad through fire to a point (m), without stopping. In prep only inside
+    /// the deployment area.
+    Assault { squad: SquadRef, to: Vec2 },
     /// Buy a squad of `unit` and send it to `to`. Prep only.
     Deploy { unit: UnitDefId, to: Place },
     /// Send an own squad to hold a zone or into a building.
@@ -185,5 +191,19 @@ mod tests {
         );
         let start: Order = serde_json::from_str(r#"{ "kind": "startAssault" }"#).unwrap();
         assert_eq!(start, Order::StartAssault);
+        let assault: Order = serde_json::from_str(
+            r#"{ "kind": "assault", "squad": { "index": 3, "version": 1 }, "to": { "x": 1, "y": 2 } }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            assault,
+            Order::Assault {
+                squad: SquadRef {
+                    index: 3,
+                    version: 1
+                },
+                to: crate::core::math::vec2(1.0, 2.0)
+            }
+        );
     }
 }

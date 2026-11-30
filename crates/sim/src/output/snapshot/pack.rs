@@ -5,6 +5,7 @@
 
 use slotmap::SecondaryMap;
 
+use crate::ai::{Intel, Reserve};
 use crate::behavior::{SquadStatus, SquadSummary, Stance, Stances, objective};
 use crate::content::Content;
 use crate::core::clock::Tick;
@@ -36,6 +37,8 @@ pub struct Sources<'a> {
     pub mission: &'a Mission,
     pub territory: &'a Territory,
     pub waves: Waves,
+    /// The enemy commander's plan, as the defender knows it.
+    pub intel: Intel,
 }
 
 /// What the viewer sees of one squad.
@@ -110,6 +113,10 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     ] {
         word(&mut bytes, v);
     }
+    let (intel, at) = intel_words(src.intel);
+    word(&mut bytes, intel);
+    float(&mut bytes, at.x);
+    float(&mut bytes, at.y);
     let agents = agents(src, view, &mut bytes);
     let squads = squads(src, view, &agents.seen, &mut bytes);
     buildings(src.map, view, &agents.held, &mut bytes);
@@ -128,6 +135,25 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     patch(&mut bytes, LAYOUT.header.zone_count, zone_count);
     patch(&mut bytes, LAYOUT.header.structure_count, structure_count);
     Snapshot { bytes }
+}
+
+/// The intel word and its point (the staging point; the origin when quiet).
+fn intel_words(intel: Intel) -> (u32, Vec2) {
+    match intel {
+        Intel::Quiet => (0, Vec2::ZERO),
+        Intel::Massing { sector, at, armor } => (
+            1 | (u32::from(sector.0) << 8) | (u32::from(armor) << 24),
+            at,
+        ),
+        Intel::Attacking {
+            sector,
+            from,
+            reserve,
+        } => (
+            2 | (u32::from(sector.0) << 8) | (u32::from(reserve == Reserve::Committed) << 25),
+            from,
+        ),
+    }
 }
 
 /// 0–1 as 0–255.

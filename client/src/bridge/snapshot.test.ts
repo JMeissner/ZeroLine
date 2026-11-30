@@ -169,13 +169,23 @@ describe('decodeSnapshot', () => {
     expect(done.waves.nextInTicks).toBeUndefined();
   });
 
+  it('reads the intel: quiet, a gathering, a push going in', () => {
+    const intel = (world: Parameters<typeof packSnapshot>[1]) => decodeSnapshot(packSnapshot(0, world), TEST_LAYOUT).intel;
+    expect(intel({})).toEqual({ kind: 'quiet' });
+    const massing = { kind: 'massing', sector: 4, at: { x: 505, y: 196 }, armor: true } as const;
+    expect(intel({ intel: massing })).toEqual(massing);
+    const attacking = { kind: 'attacking', sector: 3, from: { x: 470, y: 300 }, reserve: 'committed' } as const;
+    expect(intel({ intel: attacking })).toEqual(attacking);
+    expect(intel({ intel: { ...attacking, reserve: 'held' } })).toEqual({ ...attacking, reserve: 'held' });
+  });
+
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 7 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 6.*version 7/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 8 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 7.*version 8/);
   });
 
   it('rejects a truncated snapshot', () => {
-    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 70);
-    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 88/);
+    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 90);
+    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 100/);
   });
 });

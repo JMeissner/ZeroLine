@@ -7,6 +7,7 @@
 mod placement;
 mod rally;
 mod reach;
+mod staging;
 #[cfg(test)]
 mod tests;
 
@@ -40,6 +41,7 @@ pub enum MapSubject {
     Destructible(String),
     Entry(String),
     RallyPoint(String),
+    StagingPoint(String),
 }
 
 impl MapProblem {
@@ -60,6 +62,7 @@ impl fmt::Display for MapProblem {
             MapSubject::Destructible(name) => write!(f, "destructible \"{name}\": ")?,
             MapSubject::Entry(name) => write!(f, "entry \"{name}\": ")?,
             MapSubject::RallyPoint(name) => write!(f, "rally point \"{name}\": ")?,
+            MapSubject::StagingPoint(name) => write!(f, "staging point \"{name}\": ")?,
         }
         f.write_str(&self.problem)
     }
@@ -111,6 +114,8 @@ pub(super) fn load(def: &MapDef) -> Result<Map, Vec<MapProblem>> {
     placement::bridges_and_buildings(&destructibles, &terrain, &ground, &mut problems);
     let entries = placement::entries(def, &destructibles, &ground, &mut problems);
     let rally_points = rally::rally_points(def, &sectors, &destructibles, &ground, &mut problems);
+    let staging_points =
+        staging::staging_points(def, &sectors, &destructibles, &ground, &mut problems);
     if shaped {
         reach::check_reachable(&sectors, &ground, &entries, &mut problems);
     }
@@ -124,6 +129,7 @@ pub(super) fn load(def: &MapDef) -> Result<Map, Vec<MapProblem>> {
             destructibles,
             entries,
             rally_points,
+            staging_points,
             structures: crate::map::Structures::default(),
             ground,
         })

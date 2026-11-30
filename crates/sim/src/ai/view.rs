@@ -1,0 +1,296 @@
+//! `CommanderView`: the world as one side's commander may know it (plan M8, Decision 3).
+//!
+//! It borrows the stores it reads and exposes only filtered methods; the fields are
+//! private, so a doctrine has no way around the fog. It gives the commander its own squads
+//! and zones, the enemy soldiers and structures its side sees right now (never a
+//! minefield), the territory as the snapshot shows it (holder, capture, contested,
+//! supplied, forward: never presence counts), the map's public facts (sectors, borders and
+//! which each movement class can cross, rally and staging points, entries, destructibles)
+//! and the mission's clock (phase, momentum, waves, both homes).
+
+use crate::behavior::SquadState;
+use crate::content::{Content, Unit};
+use crate::core::clock::Tick;
+use crate::core::ids::{DestructibleId, MovementClassId, SectorId, UnitDefId};
+use crate::core::math::{Bounds, Scalar, Vec2};
+use crate::forces::{Forces, PerSide, Rosters, Side, SquadOrder, SquadRef};
+use crate::map::{Border, CellArea, DestructibleKind, DestructibleState, Map};
+use crate::mission::{Mission, Phase, Waves};
+use crate::territory::{self, Territory};
+use crate::vision::Vision;
+use crate::zones::{self, ZoneRef, Zones};
+
+/// What the commander's view is built from.
+pub struct Sources<'a> {
+    pub side: Side,
+    pub forces: &'a Forces,
+    pub rosters: &'a Rosters,
+    pub zones: &'a Zones,
+    pub vision: &'a Vision,
+    pub territory: &'a Territory,
+    pub map: &'a Map,
+    pub mission: &'a Mission,
+    pub content: &'a Content,
+    pub phase: Phase,
+    pub waves: Waves,
+    pub clock: Tick,
+}
+
+pub struct CommanderView<'a> {
+    src: Sources<'a>,
+    /// Per sector, derived once per view: supplied, and forward (as the snapshot has them).
+    supplied: Vec<bool>,
+    forward: Vec<bool>,
+}
+
+/// One of the commander's own squads with soldiers left.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OwnSquad {
+    pub squad: SquadRef,
+    pub unit: UnitDefId,
+    pub centroid: Vec2,
+    pub soldiers: u32,
+    pub order: SquadOrder,
+    pub state: SquadState,
+}
+
+impl OwnSquad {
+    /// Falling back or routed: not to be counted on.
+    pub fn shaken(&self) -> bool {
+        self.state.shaken()
+    }
+}
+
+/// One of the commander's own zones.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OwnZone {
+    pub zone: ZoneRef,
+    pub area: CellArea,
+    /// Squads ordered to hold it.
+    pub holders: u32,
+}
+
+/// An enemy soldier the commander's side sees right now.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SeenSoldier {
+    pub pos: Vec2,
+    pub unit: UnitDefId,
+}
+
+/// A sector as everyone may know it (the snapshot's sector word).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SectorState {
+    pub holder: Side,
+    /// 0–1: how far the side that doesn't hold it is to taking it.
+    pub capture: Scalar,
+    pub contested: bool,
+    pub supplied: bool,
+    pub forward: bool,
+}
+
+impl<'a> CommanderView<'a> {
+    pub fn new(src: Sources<'a>) -> CommanderView<'a> {
+        let supplied = src.territory.supplied(src.map);
+        let forward = territory::forward(src.territory, &supplied, src.content, src.clock);
+        CommanderView {
+            src,
+            supplied,
+            forward,
+        }
+    }
+
+    /// The side it commands.
+    pub fn side(&self) -> Side {
+        self.src.side
+    }
+
+    pub fn clock(&self) -> Tick {
+        self.src.clock
+    }
+
+    pub fn phase(&self) -> Phase {
+        self.src.phase
+    }
+
+    /// The attacker's momentum, 0–1.
+    pub fn momentum(&self) -> Scalar {
+        self.src.territory.momentum()
+    }
+
+    pub fn waves(&self) -> Waves {
+        self.src.waves
+    }
+
+    /// Each side's home.
+    pub fn home(&self) -> PerSide<Vec2> {
+        self.src.mission.home
+    }
+
+    /// A unit's definition (content is public).
+    pub fn unit(&self, unit: UnitDefId) -> &Unit {
+        self.src.content.unit(unit)
+    }
+
+    /// How far a unit's weapon reaches, m.
+    pub fn weapon_range(&self, unit: UnitDefId) -> Scalar {
+        self.src.content.weapon_of(unit).range
+    }
+
+    /// Its own squads with soldiers left, in store order.
+    pub fn own_squads(&self) -> impl Iterator<Item = OwnSquad> + '_ {
+        let side = self.src.side;
+        self.src
+            .forces
+            .squads
+            .iter()
+            .filter(move |(_, s)| s.side == side)
+            .filter_map(|(id, s)| {
+                let roster = self.src.rosters.get(id)?;
+                Some(OwnSquad {
+                    squad: SquadRef::of(id),
+                    unit: s.unit,
+                    centroid: roster.centroid,
+                    soldiers: u32::try_from(roster.members.len()).unwrap_or(u32::MAX),
+                    order: s.order,
+                    state: s.state,
+                })
+            })
+    }
+
+    /// Its own zones, in store order, with how many squads hold each.
+    pub fn own_zones(&self) -> impl Iterator<Item = OwnZone> + '_ {
+        let side = self.src.side;
+        zones::holder_counts(self.src.zones, &self.src.forces.squads)
+            .into_iter()
+            .filter_map(move |(id, holders)| {
+                let z = self.src.zones.get(id)?;
+                (z.side == side).then(|| OwnZone {
+                    zone: ZoneRef::of(id),
+                    area: z.area,
+                    holders,
+                })
+            })
+    }
+
+    /// The enemy soldiers its side sees right now, in agent store order.
+    pub fn enemies(&self) -> impl Iterator<Item = SeenSoldier> + '_ {
+        let (side, forces, vision) = (self.src.side, self.src.forces, self.src.vision);
+        forces.agents.iter().filter_map(move |(_, a)| {
+            let squad = forces.squads.get(a.squad)?;
+            (squad.side != side && vision.sees(side, a.pos)).then_some(SeenSoldier {
+                pos: a.pos,
+                unit: squad.unit,
+            })
+        })
+    }
+
+    /// The enemy structures with a cell in sight, as their cell areas: never a minefield.
+    pub fn enemy_structures(&self) -> impl Iterator<Item = CellArea> + '_ {
+        let (side, map, vision) = (self.src.side, self.src.map, self.src.vision);
+        map.structures().iter().filter_map(move |(_, s)| {
+            let seen = s.side != side
+                && self.src.content.structure(s.def).mines().is_none()
+                && crate::map::structures::cells(s.area)
+                    .any(|c| vision.sees(side, map.cell_center(c)));
+            seen.then(|| CellArea {
+                x: s.area.min.x,
+                y: s.area.min.y,
+                width: s.area.max.x - s.area.min.x + 1,
+                height: s.area.max.y - s.area.min.y + 1,
+            })
+        })
+    }
+
+    /// How many sectors the map has.
+    pub fn sector_count(&self) -> usize {
+        self.src.map.sectors.len()
+    }
+
+    /// Every sector, in map order.
+    pub fn sectors(&self) -> impl Iterator<Item = SectorId> + '_ {
+        self.src.map.sectors.iter().map(|(id, _)| id)
+    }
+
+    pub fn sector_name(&self, sector: SectorId) -> &str {
+        &self.src.map.sectors.get(sector).name
+    }
+
+    /// The sector at `pos`.
+    pub fn sector_at(&self, pos: Vec2) -> SectorId {
+        self.src.map.sectors.sector_at(pos)
+    }
+
+    /// A sector as the snapshot shows it.
+    pub fn sector(&self, sector: SectorId) -> SectorState {
+        let t = self.src.territory;
+        let c = t.control(sector);
+        SectorState {
+            holder: c.holder,
+            capture: c.capture,
+            contested: t.contested(sector),
+            supplied: self.supplied[sector.index()],
+            forward: self.forward[sector.index()],
+        }
+    }
+
+    /// The map's borders, sorted by `(a, b)`.
+    pub fn borders(&self) -> &[Border] {
+        self.src.map.sectors.borders()
+    }
+
+    /// Per border (`borders` order): whether movement class `class` can cross it.
+    pub fn crossable(&self, class: MovementClassId) -> &[bool] {
+        self.src.territory.crossable_by(class)
+    }
+
+    /// Whether some movement class can cross border `i`.
+    pub fn crossable_by_any(&self, i: usize) -> bool {
+        self.src
+            .content
+            .classes()
+            .any(|(c, _)| self.src.territory.crossable_by(c)[i])
+    }
+
+    pub fn rally_point(&self, sector: SectorId) -> Vec2 {
+        self.src.map.rally_point(sector)
+    }
+
+    /// Where the commander gathers in `sector`: its staging point, or its rally point.
+    pub fn staging_point(&self, sector: SectorId) -> Vec2 {
+        self.src.map.staging_point(sector)
+    }
+
+    /// The map's entries, in file order.
+    pub fn entries(&self) -> impl Iterator<Item = Vec2> + '_ {
+        self.src.map.entries.iter().map(|e| e.at)
+    }
+
+    /// Each bridge and building, and whether it still stands.
+    pub fn destructibles(&self) -> impl Iterator<Item = (DestructibleId, DestructibleKind, bool)> {
+        self.src
+            .map
+            .destructibles()
+            .iter()
+            .enumerate()
+            .map(|(i, d)| {
+                let id = DestructibleId(u16::try_from(i).expect("at most u16::MAX"));
+                (id, d.kind, d.state != DestructibleState::Destroyed)
+            })
+    }
+
+    pub fn bounds(&self) -> Bounds {
+        self.src.map.bounds()
+    }
+
+    pub fn cell_size(&self) -> Scalar {
+        self.src.map.cell_size()
+    }
+
+    /// The map's size in cells.
+    pub fn cells(&self) -> (u32, u32) {
+        (self.src.map.terrain.width(), self.src.map.terrain.height())
+    }
+}
+
+#[cfg(test)]
+mod tests;

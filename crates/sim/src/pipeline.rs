@@ -5,26 +5,46 @@ use crate::orders::Command;
 use crate::output::TickOutput;
 use crate::world::World;
 use crate::{
-    behavior, combat, forces, map, mission, morale, movement, orders, output, territory, vision,
+    ai, behavior, combat, forces, map, mission, morale, movement, orders, output, territory, vision,
 };
 
 #[allow(clippy::too_many_lines)] // one call per system, in order: the table of contents
 pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
-    orders::apply(
-        commands,
-        &orders::Reads {
-            content: &w.content,
+    // The commander reads last tick's world, through its side's fog, as the player would.
+    ai::decide(
+        &mut w.commander,
+        &ai::Reads {
+            forces: &w.forces,
+            rosters: &w.rosters,
+            zones: &w.zones,
+            vision: &w.vision,
+            territory: &w.territory,
             map: &w.map,
             mission: &w.mission,
+            content: &w.content,
             phase: w.phase,
+            waves: w.waves,
+            clock: w.clock,
         },
-        &mut orders::Writes {
-            squads: &mut w.forces.squads,
-            zones: &mut w.zones,
-            economy: &mut w.economy,
-            events: &mut w.events,
-        },
+        &mut w.events.commander,
+        &mut w.events.out,
     );
+    let decided: Vec<Command> = w.events.commander.drain().collect();
+    let reads = orders::Reads {
+        content: &w.content,
+        map: &w.map,
+        mission: &w.mission,
+        phase: w.phase,
+    };
+    let mut writes = orders::Writes {
+        squads: &mut w.forces.squads,
+        zones: &mut w.zones,
+        economy: &mut w.economy,
+        events: &mut w.events,
+    };
+    // The player's commands as the player's side, then the commander's as the other.
+    orders::apply(commands, w.mission.player, &reads, &mut writes);
+    orders::apply(&decided, w.mission.player.other(), &reads, &mut writes);
     mission::start_assault(
         &mut w.phase,
         &w.events.start_assault,

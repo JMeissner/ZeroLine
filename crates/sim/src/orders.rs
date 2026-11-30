@@ -7,6 +7,11 @@
 //! that names the thing; nothing fails silently, and nothing is spent. Checks run in this
 //! order, so the reason is the one a player expects: phase, ownership, for sale, place,
 //! budget.
+//!
+//! `apply` runs once per side (plan M8, Decision 4): for the player's commands as the
+//! mission's player side, then for the enemy commander's as the other side. The same checks
+//! hold for both; a command of the commander's that fails is a bug in its doctrine and comes
+//! back as `CommanderRejected`.
 
 mod command;
 mod prep;
@@ -46,24 +51,30 @@ pub struct Writes<'a> {
     pub events: &'a mut Events,
 }
 
-/// Applies `commands` in order.
-pub fn apply(commands: &[Command], r: &Reads<'_>, w: &mut Writes<'_>) {
+/// Applies `commands` in order, as `side`'s: the player's (the mission's player side) or the
+/// enemy commander's (the other side).
+pub fn apply(commands: &[Command], side: Side, r: &Reads<'_>, w: &mut Writes<'_>) {
     for command in commands {
-        if let Err(reason) = apply_one(command, r, w) {
-            w.events.out.push(PresentationEvent::CommandRejected {
-                reason,
-                command: command.clone(),
+        if let Err(reason) = apply_one(command, side, r, w) {
+            let command = command.clone();
+            w.events.out.push(if side == r.mission.player {
+                PresentationEvent::CommandRejected { reason, command }
+            } else {
+                PresentationEvent::CommanderRejected { reason, command }
             });
         }
     }
 }
 
-fn apply_one(command: &Command, r: &Reads<'_>, w: &mut Writes<'_>) -> Result<(), String> {
+fn apply_one(
+    command: &Command,
+    side: Side,
+    r: &Reads<'_>,
+    w: &mut Writes<'_>,
+) -> Result<(), String> {
     if command.player.0 >= PLAYERS {
         return Err(format!("unknown player {}", command.player.0));
     }
-    // The slice's one player commands the mission's player side.
-    let side = r.mission.player;
     match command.order {
         Order::DebugMoveSquad { squad, to } => {
             move_to(squad, to, r, w.squads, |to| SquadOrder::MoveTo { to })?;
@@ -89,6 +100,12 @@ fn apply_one(command: &Command, r: &Reads<'_>, w: &mut Writes<'_>) -> Result<(),
             w.events
                 .demolish
                 .push(crate::core::events::Demolish { target });
+        }
+        Order::Advance { squad, to } => {
+            squads::advance(squad, to, side, r, w, |to| SquadOrder::MoveTo { to })?;
+        }
+        Order::Assault { squad, to } => {
+            squads::advance(squad, to, side, r, w, |to| SquadOrder::Assault { to })?;
         }
         Order::Deploy { unit, to } => prep::deploy(unit, to, side, r, w)?,
         Order::Send { squad, to } => squads::send(squad, to, side, r, w)?,

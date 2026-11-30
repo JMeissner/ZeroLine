@@ -6,33 +6,34 @@
     "attacker": ["East fields", "East suburb", "South woods"]
   },
   "attack": {
+    "doctrine": "steamroller",
     "interval": 90,
     "waves": [
       { "groups": [
-        { "unit": "rifle_squad", "count": 6, "from": "North road", "order": { "kind": "assault", "to": { "x": 340, "y": 52 } } },
-        { "unit": "assault_squad", "count": 2, "from": "North road", "order": { "kind": "assault", "to": { "x": 340, "y": 52 } } },
-        { "unit": "rifle_squad", "count": 6, "from": "Main road", "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
-        { "unit": "assault_squad", "count": 3, "from": "Main road", "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
-        { "unit": "light_armor", "count": 2, "from": "Main road", "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
-        { "unit": "rifle_squad", "count": 6, "from": "Forest track", "order": { "kind": "assault", "to": { "x": 340, "y": 290 } } },
-        { "unit": "assault_squad", "count": 2, "from": "Forest track", "order": { "kind": "assault", "to": { "x": 340, "y": 290 } } },
-        { "unit": "rifle_squad", "count": 4, "from": "Forest track", "order": { "kind": "assault", "to": { "x": 350, "y": 340 } } }
+        { "unit": "rifle_squad", "count": 6, "from": "North road" },
+        { "unit": "assault_squad", "count": 2, "from": "North road" },
+        { "unit": "rifle_squad", "count": 6, "from": "Main road" },
+        { "unit": "assault_squad", "count": 3, "from": "Main road" },
+        { "unit": "light_armor", "count": 2, "from": "Main road" },
+        { "unit": "rifle_squad", "count": 6, "from": "Forest track" },
+        { "unit": "assault_squad", "count": 2, "from": "Forest track" },
+        { "unit": "rifle_squad", "count": 4, "from": "Forest track" }
       ] },
       { "groups": [
-        { "unit": "rifle_squad", "count": 2, "from": "North road", "order": { "kind": "assault", "to": { "x": 300, "y": 52 } } },
-        { "unit": "rifle_squad", "count": 2, "from": "Main road", "order": { "kind": "assault", "to": { "x": 300, "y": 200 } } },
-        { "unit": "assault_squad", "count": 2, "from": "Forest track", "order": { "kind": "assault", "to": { "x": 320, "y": 300 } } }
+        { "unit": "rifle_squad", "count": 2, "from": "North road" },
+        { "unit": "rifle_squad", "count": 2, "from": "Main road" },
+        { "unit": "assault_squad", "count": 2, "from": "Forest track" }
       ] },
       { "groups": [
-        { "unit": "rifle_squad", "count": 2, "from": "North road", "order": { "kind": "assault", "to": { "x": 260, "y": 60 } } },
-        { "unit": "assault_squad", "count": 2, "from": "Main road", "order": { "kind": "assault", "to": { "x": 260, "y": 190 } } },
-        { "unit": "light_armor", "count": 1, "from": "Main road", "order": { "kind": "assault", "to": { "x": 260, "y": 190 } } },
-        { "unit": "rifle_squad", "count": 2, "from": "Forest track", "order": { "kind": "assault", "to": { "x": 280, "y": 300 } } }
+        { "unit": "rifle_squad", "count": 2, "from": "North road" },
+        { "unit": "assault_squad", "count": 2, "from": "Main road" },
+        { "unit": "light_armor", "count": 1, "from": "Main road" },
+        { "unit": "rifle_squad", "count": 2, "from": "Forest track" }
       ] },
       { "groups": [
-        { "unit": "assault_squad", "count": 2, "from": "North road", "order": { "kind": "assault", "to": { "x": 200, "y": 100 } } },
-        { "unit": "rifle_squad", "count": 3, "from": "Main road", "order": { "kind": "assault", "to": { "x": 200, "y": 200 } } },
-        { "unit": "rifle_squad", "count": 2, "from": "Forest track", "order": { "kind": "assault", "to": { "x": 200, "y": 300 } } }
+        { "unit": "assault_squad", "count": 2, "from": "North road" },
+        { "unit": "rifle_squad", "count": 3, "from": "Main road" },
+        { "unit": "rifle_squad", "count": 2, "from": "Forest track" }
       ] }
     ]
   },

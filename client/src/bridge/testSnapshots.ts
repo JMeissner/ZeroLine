@@ -4,6 +4,7 @@ import type { CellArea, SnapshotLayout, SquadRef } from './protocol';
 import {
   type DestructibleView,
   decodeSnapshot,
+  type IntelView,
   type Phase,
   type SectorView,
   type Side,
@@ -19,9 +20,9 @@ import {
 } from './snapshot';
 
 export const TEST_LAYOUT: SnapshotLayout = {
-  version: 6,
+  version: 7,
   header: {
-    bytes: 64,
+    bytes: 76,
     version: 0,
     tick: 4,
     agentCount: 8,
@@ -38,6 +39,9 @@ export const TEST_LAYOUT: SnapshotLayout = {
     wavesArrived: 52,
     wavesTotal: 56,
     nextWave: 60,
+    intel: 64,
+    intelX: 68,
+    intelY: 72,
   },
   agent: { stride: 20, prevX: 0, prevY: 4, x: 8, y: 12, style: 16 },
   squad: {
@@ -104,6 +108,8 @@ export type TestWorld = {
   momentum?: number;
   /** Default none: 0 of 0, none coming. */
   waves?: WavesView;
+  /** Default quiet. */
+  intel?: IntelView;
 };
 
 export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOUT): ArrayBuffer {
@@ -137,6 +143,16 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   view.setUint32(header.wavesArrived, waves.arrived, true);
   view.setUint32(header.wavesTotal, waves.total, true);
   view.setUint32(header.nextWave, waves.nextInTicks ?? 0xffffffff, true);
+  const intel = world.intel ?? { kind: 'quiet' };
+  const [kind, intelSector, flags, point] =
+    intel.kind === 'massing'
+      ? [1, intel.sector, intel.armor ? 1 << 24 : 0, intel.at]
+      : intel.kind === 'attacking'
+        ? [2, intel.sector, intel.reserve === 'committed' ? 1 << 25 : 0, intel.from]
+        : [0, 0, 0, { x: 0, y: 0 }];
+  view.setUint32(header.intel, (kind | (intelSector << 8) | flags) >>> 0, true);
+  view.setFloat32(header.intelX, point.x, true);
+  view.setFloat32(header.intelY, point.y, true);
   const area = (at: number, origin: number, size: number, a: CellArea) => {
     view.setUint32(at + origin, (a.x | (a.y << 16)) >>> 0, true);
     view.setUint32(at + size, (a.width | (a.height << 16)) >>> 0, true);

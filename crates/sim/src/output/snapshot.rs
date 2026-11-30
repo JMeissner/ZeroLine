@@ -1,4 +1,4 @@
-//! The packed snapshot (v6). The layout is defined **only here**; the client reads it from
+//! The packed snapshot (v7). The layout is defined **only here**; the client reads it from
 //! `SnapshotLayout::CURRENT` (sent over by the worker), never from its own copy.
 //!
 //! Little-endian, every field 4-byte aligned, so the client can read it through typed-array
@@ -7,7 +7,7 @@
 //!
 //! | Section       | Record                                                             | Bytes |
 //! |---------------|--------------------------------------------------------------------|-------|
-//! | header        | version, tick, agent count, squad count, destructible count, viewer (0 defender, 1 attacker, 255 all), fog words, phase (0 prep, 1 assault), the viewer's budget (0 for `All` and a side without one), zone count, structure count, sector count, momentum × 255, waves arrived, waves in total, ticks to the next wave at the current momentum (`u32::MAX` when none is coming, or in prep) (u32) | 64 |
+//! | header        | version, tick, agent count, squad count, destructible count, viewer (0 defender, 1 attacker, 255 all), fog words, phase (0 prep, 1 assault), the viewer's budget (0 for `All` and a side without one), zone count, structure count, sector count, momentum × 255, waves arrived, waves in total, ticks to the next wave at the current momentum (`u32::MAX` when none is coming, or in prep) (u32); the intel (u32): kind bits 0–7 (0 quiet, 1 massing, 2 attacking), sector bits 8–23, armor bit 24, reserve committed bit 25; the intel's staging point x, y (f32) | 76 |
 //! | agent         | `prev_x`, `prev_y`, x, y (f32); style (u32): side bits 0–7, visual state 8–11 (0 steady, 1 suppressed, 2 pinned, 3 routing), seated bit 12, squad slot index 16–31 | 20 |
 //! | squad         | ref index, ref version (u32); info (u32): unit bits 0–15, side 16–23, status 24–31; strength (u32): alive bits 0–15, mean suppression × 255 bits 16–23, morale × 255 bits 24–31 (own squads; 0 for enemies); centroid x, y, target x, y (f32) | 32 |
 //! | destructible  | state (u32): destroyed bit 0, holder's side bits 8–15 (255 none), seated soldiers bits 16–31 | 4 |
@@ -32,7 +32,9 @@
 //! own always; an enemy's only with a cell in sight, and an enemy minefield never.
 //!
 //! Territory is public (plan M7, Decision 11): every view carries every sector's word, the
-//! momentum and the wave clock. It says which sector the enemy is in, not where.
+//! momentum and the wave clock. It says which sector the enemy is in, not where. So is the
+//! intel (plan M8, Decision 12): the enemy commander's plan as its radio reports tell it,
+//! the same in every view.
 
 mod pack;
 mod read;
@@ -140,6 +142,9 @@ pub struct HeaderLayout {
     pub waves_arrived: u32,
     pub waves_total: u32,
     pub next_wave: u32,
+    pub intel: u32,
+    pub intel_x: u32,
+    pub intel_y: u32,
 }
 
 /// Offsets within one agent record.
@@ -226,9 +231,9 @@ pub struct FogLayout {
 
 impl SnapshotLayout {
     pub const CURRENT: SnapshotLayout = SnapshotLayout {
-        version: 6,
+        version: 7,
         header: HeaderLayout {
-            bytes: 64,
+            bytes: 76,
             version: 0,
             tick: 4,
             agent_count: 8,
@@ -245,6 +250,9 @@ impl SnapshotLayout {
             waves_arrived: 52,
             waves_total: 56,
             next_wave: 60,
+            intel: 64,
+            intel_x: 68,
+            intel_y: 72,
         },
         agent: AgentLayout {
             stride: 20,

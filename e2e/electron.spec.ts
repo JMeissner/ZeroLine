@@ -1,5 +1,6 @@
 import { _electron as electron, test } from '@playwright/test';
 import { expectBreach } from './expectBreach';
+import { expectCommander } from './expectCommander';
 import { expectGameScreen } from './expectGameScreen';
 import { expectPrep } from './expectPrep';
 
@@ -8,6 +9,18 @@ test('River town opens in prep in Electron; a squad is bought, sandbags refused,
   try {
     const window = await app.firstWindow();
     await expectPrep(window);
+  } finally {
+    await app.close();
+  }
+});
+
+test('The enemy commander in Electron: the radio says where it masses, then the push goes in there', async () => {
+  test.setTimeout(180_000);
+  const app = await electron.launch({ args: ['desktop'] });
+  try {
+    const window = await app.firstWindow();
+    await expectPrep(window);
+    await expectCommander(window);
   } finally {
     await app.close();
   }

@@ -1,8 +1,10 @@
-//! Orders that move the player's squads: `send` and `eraseZone`, and the checks of a
-//! `Place` that `deploy` shares.
+//! Orders that move a side's own squads: `send`, `eraseZone`, `advance` and `assault`, and
+//! the checks of a `Place` that `deploy` shares.
 
 use crate::core::events::Withdraw;
+use crate::core::grid::CellRect;
 use crate::core::ids::{DestructibleId, UnitDefId, ZoneId};
+use crate::core::math::Vec2;
 use crate::forces::{Side, SquadOrder, SquadRef};
 use crate::map::{CellArea, cell_rect};
 use crate::orders::{Place, Reads, Writes, can_garrison, own, prep_now};
@@ -31,6 +33,37 @@ pub(super) fn send(
     let target = check(to, s.unit, side, prep_now(r, w), r, w.zones)?;
     let order = settle(target, side, w.zones);
     w.squads.get_mut(id).expect("found above").order = order;
+    Ok(())
+}
+
+/// Sends an own squad to a point, with the order `order` makes of it: `to` must be inside
+/// the map, on ground the squad can enter, and in prep inside the deployment area.
+pub(super) fn advance(
+    squad: SquadRef,
+    to: Vec2,
+    side: Side,
+    r: &Reads<'_>,
+    w: &mut Writes<'_>,
+    order: impl FnOnce(Vec2) -> SquadOrder,
+) -> Result<(), String> {
+    let id = w.squads.find(squad).ok_or("no such squad")?;
+    let s = *w.squads.get(id).expect("found above");
+    own(s.side, side, "squad")?;
+    let cell = r.map.cell_at(to).ok_or("Outside the map")?;
+    if prep_now(r, w)
+        && !r.mission.can_deploy(CellRect {
+            min: cell,
+            max: cell,
+        })
+    {
+        return Err("Outside your deployment area".into());
+    }
+    let unit = r.content.unit(s.unit);
+    let kind = r.map.ground().get(cell).kind();
+    if !r.content.class(unit.movement).passable(kind) {
+        return Err(format!("{} can't go there: {}", unit.name, kind.name()));
+    }
+    w.squads.get_mut(id).expect("found above").order = order(to);
     Ok(())
 }
 

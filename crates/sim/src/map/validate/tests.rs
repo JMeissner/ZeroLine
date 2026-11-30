@@ -1,8 +1,9 @@
 //! One small hand-written map per check.
 
 use super::*;
-use crate::map::def::{DestructibleDef, EntryDef, RallyPointDef, SectorDef};
+use crate::map::def::{DestructibleDef, EntryDef, RallyPointDef, SectorDef, StagingPointDef};
 use crate::testing::{TestMap, at, rect, river_town};
+mod staging;
 
 /// The problems of `def`, as `(subject, message)` text.
 fn problems(def: &MapDef) -> Vec<String> {

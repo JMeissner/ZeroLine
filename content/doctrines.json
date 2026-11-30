@@ -1,0 +1,13 @@
+[
+  { "id": "steamroller", "name": "Steamroller",
+    "period": 1,
+    "staging": { "min": 30, "max": 120, "size": 40 },
+    "launch": 0.8,
+    "reserve": 0.25,
+    "commit": { "capture": 0.4 },
+    "spent": 0.35,
+    "attack": { "max": 240 },
+    "memory": 60,
+    "tie": 0.1,
+    "weights": { "weakness": 0.3, "depth": 0.3, "reach": 0.3, "persistence": 0.6 } }
+]

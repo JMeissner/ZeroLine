@@ -1,0 +1,30 @@
+{
+  "reserve": [
+    {
+      "index": 13,
+      "version": 1
+    },
+    {
+      "index": 14,
+      "version": 1
+    },
+    {
+      "index": 15,
+      "version": 1
+    }
+  ],
+  "zones": {
+    "North crossing": {
+      "index": 7,
+      "version": 1
+    },
+    "Old town": {
+      "index": 9,
+      "version": 1
+    },
+    "Mill quarter": {
+      "index": 8,
+      "version": 1
+    }
+  }
+}

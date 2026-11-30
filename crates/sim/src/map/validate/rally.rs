@@ -10,6 +10,18 @@ use crate::map::sectors::Sectors;
 use crate::map::terrain::{Ground, Terrain};
 use crate::map::validate::{MapProblem, MapSubject};
 
+/// What makes ground unfit for a point every unit must reach for the whole battle: a unit
+/// can't stand there, or it's a bridge, which can be blown. `None` when it's fit.
+pub fn not_lasting(ground: Ground, destructibles: &[Destructible]) -> Option<String> {
+    match ground {
+        Ground::Terrain(Terrain::Water) => Some("water".to_owned()),
+        Ground::Terrain(Terrain::Ford) => Some("a ford".to_owned()),
+        Ground::Building(id) => Some(format!("building \"{}\"", destructibles[id.index()].name)),
+        Ground::Bridge(id) => Some(format!("bridge \"{}\"", destructibles[id.index()].name)),
+        _ => None,
+    }
+}
+
 /// The rally points in sector order (complete only when nothing was reported).
 pub fn rally_points(
     def: &MapDef,
@@ -46,17 +58,7 @@ pub fn rally_points(
             continue;
         }
         let cell = ground.cell_of(r.at);
-        // Not where a unit can't stand, nor on a bridge, which can be blown.
-        let what = match *ground.get(cell) {
-            Ground::Terrain(Terrain::Water) => Some("water".to_owned()),
-            Ground::Terrain(Terrain::Ford) => Some("a ford".to_owned()),
-            Ground::Building(id) => {
-                Some(format!("building \"{}\"", destructibles[id.index()].name))
-            }
-            Ground::Bridge(id) => Some(format!("bridge \"{}\"", destructibles[id.index()].name)),
-            _ => None,
-        };
-        if let Some(what) = what {
+        if let Some(what) = not_lasting(*ground.get(cell), destructibles) {
             problem(format!("is on {what}, at tile ({}, {})", cell.x, cell.y));
         }
         let sector = *sectors.grid().get(cell);

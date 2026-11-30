@@ -176,6 +176,36 @@ impl Snapshot {
         (v != crate::output::snapshot::NO_WAVE).then_some(v)
     }
 
+    /// The enemy commander's plan, as the defender knows it.
+    pub fn intel(&self) -> crate::ai::Intel {
+        use crate::ai::{Intel, Reserve};
+        use crate::core::ids::SectorId;
+        let v = self.word(LAYOUT.header.intel as usize);
+        let at = vec2(
+            self.float(LAYOUT.header.intel_x as usize),
+            self.float(LAYOUT.header.intel_y as usize),
+        );
+        #[allow(clippy::cast_possible_truncation)] // packed fields
+        let sector = SectorId((v >> 8) as u16);
+        match v & 0xff {
+            1 => Intel::Massing {
+                sector,
+                at,
+                armor: v & (1 << 24) != 0,
+            },
+            2 => Intel::Attacking {
+                sector,
+                from: at,
+                reserve: if v & (1 << 25) != 0 {
+                    Reserve::Committed
+                } else {
+                    Reserve::Held
+                },
+            },
+            _ => Intel::Quiet,
+        }
+    }
+
     /// The phase: `Prep`, or the assault (its start tick isn't packed: `Tick(0)`).
     pub fn phase(&self) -> Phase {
         match self.word(LAYOUT.header.phase as usize) {

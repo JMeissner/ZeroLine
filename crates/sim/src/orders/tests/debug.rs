@@ -169,6 +169,7 @@ fn rejections_carry_the_command() {
     rejections(&mut w, &[]);
     apply(
         std::slice::from_ref(&command),
+        w.mission.player,
         &Reads {
             content: &w.content,
             map: &w.map,

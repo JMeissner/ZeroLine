@@ -233,6 +233,49 @@ body {
   color: #f2e2a8;
 }
 
+/* The assault bar with the radio line under it. */
+.assault-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+/* The enemy commander's radio chatter: the newest report on top, highlighted when new, the
+   two before it dimmed. In the attacker's color, so it reads as "theirs". */
+.radio-line {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 55%);
+  list-style: none;
+  font: 12px ui-monospace, monospace;
+}
+
+.radio-report {
+  color: #f0c9b8;
+  transition: color 0.6s, text-shadow 0.6s;
+}
+
+.radio-report.fresh {
+  color: #ffd9c6;
+  text-shadow: 0 0 6px rgb(255 132 102 / 80%);
+  font-weight: 600;
+}
+
+.radio-report.older {
+  color: #8f857c;
+  font-size: 11px;
+}
+
+.radio-time {
+  color: #b9bfae;
+}
+
 /* The attacker's momentum: a short bar in the attacker's color. */
 .momentum {
   display: flex;

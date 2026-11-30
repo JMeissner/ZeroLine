@@ -1,7 +1,7 @@
 // View-model store: what the UI shows. Data and plain setters only; no game logic.
 import { create } from 'zustand';
 import { DEFAULT_VIEW, type Speed, type SquadRef, type View } from '../bridge/protocol';
-import type { Phase, SquadStatus } from '../bridge/snapshot';
+import { type IntelView, type Phase, QUIET, type SquadStatus } from '../bridge/snapshot';
 
 export type SimView =
   | { kind: 'loading' }
@@ -86,6 +86,18 @@ export type SquadSelection = {
   suppression: number;
 };
 
+/** One of the enemy commander's radio reports, as the radio line shows it. */
+export type RadioReport = {
+  /** Counts up with every report, so the newest can be told apart. */
+  id: number;
+  /** Game seconds of the assault when it came. */
+  at: number;
+  text: string;
+};
+
+/** How many reports the radio line keeps. */
+export const RADIO_LENGTH = 3;
+
 /** Per side: defender, attacker. */
 export type PerSide = readonly [number, number];
 
@@ -120,6 +132,10 @@ export type ViewModel = {
   /** A sector changing hands or a wave arriving (`North crossing lost`), for a few
    * seconds. */
   news: string | undefined;
+  /** The enemy commander's plan, as its reports tell it (from the snapshot). */
+  intel: IntelView;
+  /** Its last reports, newest first (at most `RADIO_LENGTH`). */
+  radio: RadioReport[];
   setSim: (sim: SimView) => void;
   setFps: (fps: number) => void;
   setZoom: (zoom: number) => void;
@@ -132,6 +148,8 @@ export type ViewModel = {
   setMission: (mission: MissionView) => void;
   setNotice: (notice: string | undefined) => void;
   setNews: (news: string | undefined) => void;
+  setIntel: (intel: IntelView) => void;
+  setRadio: (radio: RadioReport[]) => void;
 };
 
 export const NO_SQUADS: SquadCounts = {
@@ -163,6 +181,8 @@ export const useViewModel = create<ViewModel>()((set) => ({
   mission: undefined,
   notice: undefined,
   news: undefined,
+  intel: QUIET,
+  radio: [],
   setSim: (sim) => set({ sim }),
   setFps: (fps) => set({ fps }),
   setZoom: (zoom) => set({ zoom }),
@@ -175,4 +195,6 @@ export const useViewModel = create<ViewModel>()((set) => ({
   setMission: (mission) => set({ mission }),
   setNotice: (notice) => set({ notice }),
   setNews: (news) => set({ news }),
+  setIntel: (intel) => set({ intel }),
+  setRadio: (radio) => set({ radio }),
 }));

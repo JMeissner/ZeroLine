@@ -52,7 +52,7 @@ impl Battle {
 
 /// `n` soldiers in a north–south line around `(x, y)`.
 #[allow(clippy::cast_precision_loss)]
-pub(super) fn line(x: Scalar, y: Scalar, n: usize) -> Vec<Vec2> {
+pub(crate) fn line(x: Scalar, y: Scalar, n: usize) -> Vec<Vec2> {
     (0..n)
         .map(|i| vec2(x, y + (i as Scalar - (n as Scalar - 1.0) / 2.0) * 2.0))
         .collect()

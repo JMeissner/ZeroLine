@@ -1,39 +1,12 @@
 //! Snapshot v5's prep sections: phase, budget, zones and structures, and who sees what.
 
-use crate::core::events::{Build, EventQueue};
-use crate::core::grid::{Cell, CellRect};
 use crate::forces::{Side, SquadOrder};
 use crate::map::CellArea;
 use crate::mission::Phase;
 use crate::output::{SnapshotLayout, View};
-use crate::testing::{TestMap, TestWorld, at, rect, refresh};
+use crate::testing::{TestMap, TestWorld, at, place, rect, refresh};
 use crate::world::World;
 use crate::zones::{Zone, ZoneRef};
-
-fn place(w: &mut World, id: &str, side: Side, x: u32, y: u32) {
-    let def = w.content.structure_id(id).unwrap();
-    let (width, height) = w.content.structure(def).size(false);
-    let mut builds = EventQueue::default();
-    builds.push(Build {
-        def,
-        side,
-        area: CellRect {
-            min: Cell { x, y },
-            max: Cell {
-                x: x + width - 1,
-                y: y + height - 1,
-            },
-        },
-    });
-    crate::map::build(
-        &mut w.map,
-        &w.content,
-        &builds,
-        &EventQueue::default(),
-        &EventQueue::default(),
-        &mut EventQueue::default(),
-    );
-}
 
 /// In prep with 500 left: a defender zone held by one squad, an attacker zone; defender
 /// sandbags and a minefield in the west, attacker sandbags far east behind a forest wall.

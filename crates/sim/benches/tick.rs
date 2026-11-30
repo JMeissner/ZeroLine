@@ -21,6 +21,10 @@
 //! - `flow_field/build/<class>`: one field across River town; `flow_field/escape/<class>`
 //!   the class's escape field.
 //! - `demolish/rebuild`: the tick that blows Town bridge, with every scenario field live.
+//! - `ai/explain/<agents>`: the enemy commander weighing River town's targets 150 s into the
+//!   assault (its first push going in): the view, the picture's update and the scores, the
+//!   bulk of one decision (budget: ≤ 0.2 ms native; it runs once a second). And
+//!   `ai/step/<agents>`, the tick of that decision.
 
 use std::hint::black_box;
 
@@ -56,6 +60,7 @@ fn content() -> ContentDef {
         structures: serde_json::from_str(include_str!("../../../content/structures.json")).unwrap(),
         orders: serde_json::from_str(include_str!("../../../content/orders.json")).unwrap(),
         territory: serde_json::from_str(include_str!("../../../content/territory.json")).unwrap(),
+        doctrines: serde_json::from_str(include_str!("../../../content/doctrines.json")).unwrap(),
     }
 }
 
@@ -405,5 +410,23 @@ fn demolish(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, tick, flow_field, demolish);
+fn ai(c: &mut Criterion) {
+    // 600 ticks of prep, then 150 s of the assault: on a decision tick.
+    let sim = defended(&mission(), 600 + 150 * 20);
+    let agents = sim.agent_count();
+    let mut group = c.benchmark_group("ai");
+    group.bench_function(BenchmarkId::new("explain", agents), |b| {
+        b.iter(|| black_box(sim.explain()));
+    });
+    group.bench_function(BenchmarkId::new("step", agents), |b| {
+        b.iter_batched_ref(
+            || sim.clone(),
+            |sim| black_box(sim.step(&[])),
+            BatchSize::LargeInput,
+        );
+    });
+    group.finish();
+}
+
+criterion_group!(benches, tick, flow_field, demolish, ai);
 criterion_main!(benches);

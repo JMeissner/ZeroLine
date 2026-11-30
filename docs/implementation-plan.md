@@ -75,11 +75,12 @@ Add sector control, forward rally points, supply, and the momentum meter. Render
 **Plan:** [plans/m7-territory-momentum.md](plans/m7-territory-momentum.md)
 
 ### M8: Enemy commander
-Add the `Doctrine` trait, `CommanderView`, shared sector scoring, and *Steamroller* (waves, axis choice, reserve commitment). Add telegraphing: visible staging, pre-bombardment, and radio-chatter events in the UI. Add the three enemy unit types.
+Add the `Doctrine` trait, `CommanderView`, shared sector scoring, and *Steamroller* (waves, axis choice, reserve commitment). Add telegraphing: visible staging and radio-chatter events in the UI (the pre-bombardment moved to M9). Give the three enemy unit types (built in M3–M4) their role in the attack.
 **Done when:** the AI attacks River town in waves that the player can see coming. A scripted defense that read the doctrine wins more often than one that didn't, across seeds.
+**Plan:** [plans/m8-enemy-commander.md](plans/m8-enemy-commander.md)
 
 ### M9: Abilities and command points
-Add command points, which build up during the assault. Add the ability runner with effect primitives, warning circles and cooldowns, the three player abilities as content, the targeting tool and the ability bar. Enemy artillery uses the same system.
+Add command points, which build up during the assault. Add the ability runner with effect primitives, warning circles and cooldowns, the three player abilities as content, the targeting tool and the ability bar. Enemy artillery uses the same system, starting with *Steamroller*'s pre-bombardment of its target while a push gathers (moved here from M8).
 **Done when:** barrage, recon drone and air strike work from content alone, with telegraphs and costs. The enemy's artillery uses the same code path.
 
 ### M10: Objectives, score and mission flow

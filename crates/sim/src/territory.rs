@@ -7,7 +7,8 @@
 //! when the attacker takes a sector, falls when the defender takes one back, and decays.
 //!
 //! Stored: each sector's `Control` and the momentum. Derived, rebuilt each tick or on a map
-//! change, never hashed: presence, and which borders soldiers can walk across. Derived on
+//! change, never hashed: presence, and which borders soldiers (and each movement class)
+//! can cross. Derived on
 //! demand: `contested`, `safe`, supply (`supply.rs`), the rally pick and forward sectors
 //! (`places.rs`).
 
@@ -23,7 +24,7 @@ pub use presence::count_presence;
 use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::events::{EventQueue, MapChanged};
-use crate::core::ids::SectorId;
+use crate::core::ids::{MovementClassId, SectorId};
 use crate::core::math::Scalar;
 use crate::forces::{Forces, PerSide, Side};
 use crate::map::Map;
@@ -53,6 +54,9 @@ pub struct Territory {
     /// Per border (`Sectors::borders` order): whether soldiers can walk across it.
     /// Derived from the ground, rebuilt on `MapChanged`.
     crossable: Vec<bool>,
+    /// Per movement class, per border: whether that class can cross it, structures aside.
+    /// Derived from the ground, rebuilt on `MapChanged`.
+    crossable_by: Vec<Vec<bool>>,
 }
 
 /// Nobody.
@@ -63,7 +67,7 @@ pub const NOBODY: PerSide<u16> = PerSide {
 
 impl Territory {
     /// Every sector held by its starting holder, no momentum, nobody present.
-    pub fn new(map: &Map, mission: &Mission) -> Territory {
+    pub fn new(map: &Map, mission: &Mission, content: &Content) -> Territory {
         let mut starting = vec![Side::Defender; map.sectors.len()];
         for side in Side::BOTH {
             for s in mission.starting.of(side) {
@@ -82,6 +86,7 @@ impl Territory {
             momentum: 0.0,
             presence: vec![NOBODY; map.sectors.len()],
             crossable: supply::crossable(map),
+            crossable_by: supply::crossable_by(map, content),
             starting,
         }
     }
@@ -130,6 +135,12 @@ impl Territory {
         &self.crossable
     }
 
+    /// Per border, whether a unit of movement class `class` can cross it (structures aside:
+    /// the enemy's roadblock may be unseen).
+    pub fn crossable_by(&self, class: MovementClassId) -> &[bool] {
+        &self.crossable_by[class.index()]
+    }
+
     /// Per sector: whether its holder can reach one of its own starting sectors through
     /// sectors it holds, over borders soldiers can walk across.
     pub fn supplied(&self, map: &Map) -> Vec<bool> {
@@ -163,6 +174,7 @@ pub fn update(
 ) {
     if !map_changed.is_empty() {
         territory.crossable = supply::crossable(map);
+        territory.crossable_by = supply::crossable_by(map, content);
     }
     count_presence(&mut territory.presence, forces, map);
     let rules = content.territory();

@@ -14,7 +14,7 @@ pub use waves::{Waves, reinforce};
 use crate::core::clock::{Duration, Tick};
 use crate::core::events::{EventQueue, StartAssault};
 use crate::core::grid::{Cell, CellRect, Grid};
-use crate::core::ids::{SectorId, StructureDefId, UnitDefId};
+use crate::core::ids::{DoctrineId, SectorId, StructureDefId, UnitDefId};
 use crate::core::math::Vec2;
 use crate::forces::{PerSide, Side, SquadOrder};
 use crate::output::PresentationEvent;
@@ -44,7 +44,8 @@ pub struct Wave {
     pub groups: Vec<WaveGroup>,
 }
 
-/// A validated wave group: its unit and entry resolved. Always the attacker's.
+/// A validated wave group: its unit and entry resolved. Always the attacker's. Its order is
+/// `Hold` when a doctrine commands the attack.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WaveGroup {
     pub unit: UnitDefId,
@@ -101,6 +102,16 @@ pub struct Mission {
     pub waves: Vec<Wave>,
     /// Between waves at momentum 0.
     pub interval: Duration,
+    /// Who commands the attacker.
+    pub commander: CommanderKind,
+}
+
+/// Who commands the attacker: nobody (each wave group carries its own order), or the
+/// enemy commander playing a doctrine (plan M8, Decision 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CommanderKind {
+    Scripted,
+    Doctrine(DoctrineId),
 }
 
 impl Mission {

@@ -12,6 +12,7 @@ import movement from '../../../content/movement.json';
 import orders from '../../../content/orders.json';
 import structures from '../../../content/structures.json';
 import territory from '../../../content/territory.json';
+import doctrines from '../../../content/doctrines.json';
 import units from '../../../content/units.json';
 import weapons from '../../../content/weapons.json';
 import { type ContentDef, type MapDef, type MissionSetup, PLAYER } from '../bridge/protocol';
@@ -25,7 +26,7 @@ import { ToolHost } from './ToolHost';
 const SEED = 42n;
 /** Casts, not checks: TS widens JSON strings, so `"impassable"` or `"attacker"` can't be
  * matched against their unions at compile time. The sim validates everything it gets. */
-const CONTENT = { units, weapons, movement, combat, behavior, structures, orders, territory } as ContentDef;
+const CONTENT = { units, weapons, movement, combat, behavior, structures, orders, territory, doctrines } as ContentDef;
 /** River town in prep by default; `?mission=river-crossing`, `?mission=river-battle` or
  * `?mission=river-breach` starts a debug battle, both sides placed (the breach with waves
  * over North bridge). */

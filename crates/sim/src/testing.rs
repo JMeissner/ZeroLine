@@ -4,7 +4,7 @@ mod content;
 mod map;
 
 pub use content::{TestContent, shipped_content, shipped_content_def, shipped_territory};
-pub use map::TestMap;
+pub use map::{TestMap, two_axis};
 
 use crate::content::{Content, ContentDef};
 use crate::core::clock::{Duration, Tick};
@@ -13,7 +13,7 @@ use crate::core::grid::{Cell, Grid};
 use crate::core::math::{Scalar, Vec2, vec2};
 use crate::forces::{Agent, PerSide, Side, Squad, SquadOrder};
 use crate::map::{CellArea, Map, MapDef};
-use crate::mission::{Mission, Phase, Wave, WaveGroup};
+use crate::mission::{CommanderKind, Mission, Phase, Wave, WaveGroup};
 use crate::movement::flow_fields;
 use crate::orders::Command;
 use crate::output::TickOutput;
@@ -84,7 +84,8 @@ type WaveGroups = Vec<(String, u32, SquadOrder)>;
 /// unless `territory` gives some to the attacker, so a test without territory sees M5's
 /// rally behavior: the defender runs to its sector's rally point (sector A's is at the
 /// middle of the west edge, `TestMap`) or home when that's contested, the attacker home.
-/// No waves unless `waves` adds some. The world starts in the assault with the defender as
+/// No waves unless `waves` adds some, and nobody commands them unless `doctrine` says who.
+/// The world starts in the assault with the defender as
 /// the player, unless `prep` says otherwise.
 pub struct TestWorld {
     map: TestMap,
@@ -99,6 +100,8 @@ pub struct TestWorld {
     waves: Option<(Scalar, Vec<WaveGroups>)>,
     /// Budget and deployment area, for a world that starts in prep.
     prep: Option<(u32, CellArea)>,
+    /// The doctrine commanding the attacker (by id), if any.
+    doctrine: Option<String>,
 }
 
 impl TestWorld {
@@ -119,6 +122,7 @@ impl TestWorld {
             attacker_sectors: Vec::new(),
             waves: None,
             prep: None,
+            doctrine: None,
         }
     }
 
@@ -159,6 +163,12 @@ impl TestWorld {
             })
             .collect();
         self.waves = Some((interval, waves));
+        self
+    }
+
+    /// A doctrine (`"steamroller"`) commands the attacker. Its waves' groups should hold.
+    pub fn doctrine(mut self, id: &str) -> TestWorld {
+        self.doctrine = Some(id.to_owned());
         self
     }
 
@@ -226,6 +236,10 @@ impl TestWorld {
                 })
                 .collect();
         }
+        if let Some(id) = &self.doctrine {
+            let doctrine = content.doctrine_id(id).expect("a shipped doctrine");
+            mission.commander = CommanderKind::Doctrine(doctrine);
+        }
         let mut w = World::new(content, map, mission, self.seed);
         for (unit, side, order, agents) in self.squads {
             let unit = w.content.unit_id(&unit).expect("a test unit");
@@ -276,6 +290,7 @@ fn test_mission(
         },
         waves: Vec::new(),
         interval: Duration(1200),
+        commander: CommanderKind::Scripted,
     }
 }
 
@@ -323,4 +338,50 @@ pub fn summaries(
 /// Runs one full tick of `w`.
 pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     crate::pipeline::step(w, commands)
+}
+
+/// Places a structure of `id` for `side` with its top-left cell at `(x, y)`, unturned,
+/// as `map::build` does.
+pub fn place(w: &mut World, id: &str, side: Side, x: u32, y: u32) {
+    use crate::core::events::Build;
+    use crate::core::grid::CellRect;
+    let def = w.content.structure_id(id).unwrap();
+    let (width, height) = w.content.structure(def).size(false);
+    let mut builds = EventQueue::default();
+    builds.push(Build {
+        def,
+        side,
+        area: CellRect {
+            min: Cell { x, y },
+            max: Cell {
+                x: x + width - 1,
+                y: y + height - 1,
+            },
+        },
+    });
+    crate::map::build(
+        &mut w.map,
+        &w.content,
+        &builds,
+        &EventQueue::default(),
+        &EventQueue::default(),
+        &mut EventQueue::default(),
+    );
+}
+
+/// What `ai::decide` would read from `w` now.
+pub fn commander_reads(w: &World) -> crate::ai::Reads<'_> {
+    crate::ai::Reads {
+        forces: &w.forces,
+        rosters: &w.rosters,
+        zones: &w.zones,
+        vision: &w.vision,
+        territory: &w.territory,
+        map: &w.map,
+        mission: &w.mission,
+        content: &w.content,
+        phase: w.phase,
+        waves: w.waves,
+        clock: w.clock,
+    }
 }

@@ -80,3 +80,9 @@ export const DEPLOY_DIM = 0x07090b;
 export const DEPLOY_DIM_ALPHA = 0.5;
 /** The attacker's entry points in prep. */
 export const ENTRY_ARROW = 0xff8466;
+/** The enemy commander's plan (the intel arrow): in the attacker's color, so it reads as
+ * "theirs"; its opacity, a report's flash on top, and the reserve's thinner arrow. */
+export const INTEL = SIDE_TINT[1];
+export const INTEL_ALPHA = 0.55;
+export const INTEL_FLASH_ALPHA = 0.4;
+export const INTEL_RESERVE = 0xffc2a8;

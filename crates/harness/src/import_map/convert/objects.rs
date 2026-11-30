@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use sim::map::{CellArea, DestructibleDef, EntryDef, RallyPointDef};
+use sim::map::{CellArea, DestructibleDef, EntryDef, RallyPointDef, StagingPointDef};
 
 use super::Frame;
 use crate::import_map::report::{ImportProblem, ObjectIndex, ObjectRef, Place};
@@ -212,13 +212,15 @@ fn area(o: &Object, frame: &Frame, problems: &mut Vec<ImportProblem>) -> Option<
     })
 }
 
-/// The spawns layer: entries and rally points.
+/// The spawns layer: entries, rally points and staging points.
 pub struct Spawns {
     pub entries: Vec<EntryDef>,
     pub rally_points: Vec<RallyPointDef>,
+    pub staging_points: Vec<StagingPointDef>,
 }
 
-/// Points of class `entry` (where attackers enter) and `rally` (a sector's rally point).
+/// Points of class `entry` (where attackers enter), `rally` (a sector's rally point) and
+/// `staging` (where the attacker gathers before a push out of the sector).
 pub fn spawns(
     layer: Option<&Layer>,
     frame: &Frame,
@@ -230,6 +232,7 @@ pub fn spawns(
     let mut out = Spawns {
         entries: Vec::new(),
         rally_points: Vec::new(),
+        staging_points: Vec::new(),
     };
     for o in objects {
         let mut usable = check_object(o, Place::Spawns, &[], problems);
@@ -238,16 +241,16 @@ pub fn spawns(
         };
         let class = o.class();
         match class {
-            "entry" | "rally" => {}
-            "" => problem("has no type; set its class to entry or rally".into()),
+            "entry" | "rally" | "staging" => {}
+            "" => problem("has no type; set its class to entry, rally or staging".into()),
             other => problem(format!(
-                "unknown type \"{other}\"; spawns are of type entry or rally"
+                "unknown type \"{other}\"; spawns are of type entry, rally or staging"
             )),
         }
-        let what = if class == "rally" {
-            "rally points"
-        } else {
-            "entries"
+        let what = match class {
+            "rally" => "rally points",
+            "staging" => "staging points",
+            _ => "entries",
         };
         match o.shape() {
             Shape::Point => {}
@@ -276,10 +279,10 @@ pub fn spawns(
         };
         let at = sim::core::math::vec2(meters(o.x), meters(o.y));
         let name = o.name.clone();
-        if class == "rally" {
-            out.rally_points.push(RallyPointDef { name, at });
-        } else {
-            out.entries.push(EntryDef { name, at });
+        match class {
+            "rally" => out.rally_points.push(RallyPointDef { name, at }),
+            "staging" => out.staging_points.push(StagingPointDef { name, at }),
+            _ => out.entries.push(EntryDef { name, at }),
         }
     }
     out

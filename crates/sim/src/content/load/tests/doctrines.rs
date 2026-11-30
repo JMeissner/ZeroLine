@@ -1,0 +1,81 @@
+//! Checks of `doctrines.json`.
+
+use super::*;
+
+#[test]
+fn doctrine_ids_are_unique_and_there_is_one() {
+    let mut def = TestContent::new().build();
+    let first = def.doctrines[0].clone();
+    def.doctrines.push(first);
+    assert_eq!(
+        messages(&def),
+        ["doctrines[1]: id \"steamroller\" is used twice"]
+    );
+    def.doctrines.clear();
+    assert_eq!(messages(&def), ["content: no doctrines"]);
+}
+
+#[test]
+fn doctrine_times_and_sizes_are_checked() {
+    let mut def = TestContent::new().build();
+    let d = &mut def.doctrines[0];
+    d.period = 0.0;
+    d.staging.min = 130.0;
+    d.staging.size = 2.0;
+    d.attack.max = 5.0;
+    d.memory = -1.0;
+    assert_eq!(
+        messages(&def),
+        [
+            "doctrines[0]: period must be between 0.05 and 10, got 0",
+            "doctrines[0]: staging min (130) is more than max (120)",
+            "doctrines[0]: staging size must be between 4 and 120, got 2",
+            "doctrines[0]: attack max must be between 10 and 1200, got 5",
+            "doctrines[0]: memory must be between 0 and 600, got -1",
+        ]
+    );
+}
+
+#[test]
+fn doctrine_shares_and_weights_are_checked() {
+    let mut def = TestContent::new().build();
+    let d = &mut def.doctrines[0];
+    d.launch = -0.1;
+    d.reserve = 1.5;
+    d.commit.capture = 2.0;
+    d.spent = Scalar::NAN;
+    d.tie = 3.0;
+    assert_eq!(
+        messages(&def),
+        [
+            "doctrines[0]: launch must be between 0 and 1, got -0.1",
+            "doctrines[0]: reserve must be between 0 and 1, got 1.5",
+            "doctrines[0]: commit capture must be between 0 and 1, got 2",
+            "doctrines[0]: spent must be between 0 and 1, got NaN",
+            "doctrines[0]: tie must be between 0 and 1, got 3",
+        ]
+    );
+    let mut def = TestContent::new().build();
+    let w = &mut def.doctrines[0].weights;
+    w.depth = 11.0;
+    assert_eq!(
+        messages(&def),
+        ["doctrines[0]: weights depth must be between 0 and 10, got 11"]
+    );
+    let w = &mut def.doctrines[0].weights;
+    (w.weakness, w.depth, w.reach, w.persistence) = (0.0, 0.0, 0.0, 0.0);
+    assert_eq!(messages(&def), ["doctrines[0]: weights must not all be 0"]);
+}
+
+#[test]
+fn the_loaded_doctrine_counts_in_ticks() {
+    let content = Content::load(&shipped_content_def()).unwrap();
+    let id = content.doctrine_id("steamroller").expect("shipped");
+    let d = content.doctrine(id);
+    assert_eq!(d.name, "Steamroller");
+    assert_eq!(d.period.0, 20);
+    assert_eq!((d.staging_min.0, d.staging_max.0), (600, 2400));
+    assert_eq!(d.attack_max.0, 4800);
+    assert_eq!(d.memory.0, 1200);
+    assert!(content.doctrine_id("steamroler").is_none());
+}

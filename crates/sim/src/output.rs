@@ -55,6 +55,7 @@ pub fn snapshot(w: &World, view: View) -> Snapshot {
         mission: &w.mission,
         territory: &w.territory,
         waves: w.waves,
+        intel: w.commander.intel(),
     };
     pack(&sources, view)
 }
@@ -73,6 +74,7 @@ pub fn collect(events: &mut Events) -> TickOutput {
     events.hits.clear();
     events.deaths.clear();
     events.broke.clear();
+    events.commander.clear();
     TickOutput {
         events: events.out.drain().collect(),
     }

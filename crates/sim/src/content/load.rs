@@ -5,6 +5,7 @@ use std::fmt;
 
 mod behavior;
 mod combat;
+mod doctrines;
 mod structures;
 mod territory;
 #[cfg(test)]
@@ -46,6 +47,8 @@ pub enum ContentSubject {
     Structure(String),
     Orders,
     Territory,
+    /// By index in `doctrines.json`.
+    Doctrine(usize),
 }
 
 impl fmt::Display for ContentProblem {
@@ -61,6 +64,7 @@ impl fmt::Display for ContentProblem {
             ContentSubject::Structure(id) => write!(f, "structure \"{id}\": ")?,
             ContentSubject::Orders => write!(f, "orders: ")?,
             ContentSubject::Territory => write!(f, "territory: ")?,
+            ContentSubject::Doctrine(i) => write!(f, "doctrines[{i}]: ")?,
         }
         f.write_str(&self.problem)
     }
@@ -162,6 +166,7 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
     let structures = structures::structures(&def.structures, &mut problems);
     structures::orders(def.orders, &mut problems);
     territory::territory(&def.territory, &mut problems);
+    let doctrines = doctrines::doctrines(&def.doctrines, def.orders.zone.max_side, &mut problems);
     if def.structures.len() > usize::from(u16::MAX) {
         problems.push(ContentProblem {
             subject: ContentSubject::Content,
@@ -180,6 +185,7 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
             structures,
             orders: def.orders,
             territory: TerritoryRules::new(&def.territory),
+            doctrines,
         })
     } else {
         Err(problems)

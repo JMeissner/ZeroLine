@@ -175,3 +175,43 @@ fn the_countdown_is_none_in_prep_and_after_the_last_wave() {
     );
     assert_eq!(Waves::Done.arrived(4), 4);
 }
+
+#[test]
+fn a_group_without_an_order_arrives_toward_the_defenders_home() {
+    let row = ".".repeat(30);
+    let sectors = format!("{}{}{}", "A".repeat(10), "B".repeat(10), "C".repeat(10));
+    let map = TestMap::rows(&[row.as_str(); 10])
+        .sectors(&[sectors.as_str(); 10])
+        .entry("East", at(59.0, 9.0));
+    let wave: &[(&str, u32, SquadOrder)] = &[("soldier", 1, SquadOrder::Hold)];
+    let mut w = TestWorld::new()
+        .map(map)
+        .attacker_holds(&['C'])
+        .doctrine("steamroller")
+        .waves(60.0, &[wave, wave, wave])
+        .build();
+    // No forward sector: at the entry.
+    tick(&mut w);
+    assert!((newest(&w) - w.map.entries[0].at).length() < 4.0);
+    // A and B both taken long ago and clear: the deepest, nearest the defender's home.
+    let taken = Control {
+        holder: Side::Attacker,
+        since: Tick(0),
+        capture: 0.0,
+    };
+    w.territory.set(SectorId(1), taken, 0.0);
+    w.forces = crate::forces::Forces::default();
+    w.territory.recount(&w.forces, &w.map);
+    ticks_to_wave(&mut w, 5_000).unwrap();
+    let b = w.map.rally_point(SectorId(1));
+    assert!((newest(&w) - b).length() < 4.0, "{:?}", newest(&w));
+    assert_eq!(
+        w.forces.squads.iter().last().unwrap().1.order,
+        SquadOrder::Hold
+    );
+    w.territory.set(SectorId(0), taken, 0.0);
+    w.forces = crate::forces::Forces::default();
+    ticks_to_wave(&mut w, 5_000).unwrap();
+    let a = w.map.rally_point(SectorId(0));
+    assert!((newest(&w) - a).length() < 4.0, "{:?}", newest(&w));
+}

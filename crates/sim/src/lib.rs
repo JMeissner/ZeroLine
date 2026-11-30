@@ -3,8 +3,9 @@
 //! The public API is `Sim::new`, `step`, `catalog`, `snapshot` and `state_hash`. Commands
 //! are the only input; snapshots and presentation events the only output. A snapshot is
 //! fog-filtered for a `View`. See docs/architecture.md §2.4 and
-//! docs/plans/m7-territory-momentum.md.
+//! docs/plans/m8-enemy-commander.md.
 
+pub mod ai;
 pub mod behavior;
 pub mod combat;
 pub mod content;
@@ -168,6 +169,33 @@ impl Sim {
     /// Who holds each sector, and the momentum.
     pub fn territory(&self) -> &territory::Territory {
         &self.world.territory
+    }
+
+    /// The enemy commander's plan, as the defender knows it (the snapshot's intel).
+    pub fn intel(&self) -> ai::Intel {
+        self.world.commander.intel()
+    }
+
+    /// The scores of every candidate target as the enemy commander would weigh them now
+    /// (the AI debug channel, for `harness battle --explain`). Empty for a scripted attack.
+    pub fn explain(&self) -> Vec<ai::scoring::Scores> {
+        let w = &self.world;
+        ai::explain(
+            &w.commander,
+            &ai::Reads {
+                forces: &w.forces,
+                rosters: &w.rosters,
+                zones: &w.zones,
+                vision: &w.vision,
+                territory: &w.territory,
+                map: &w.map,
+                mission: &w.mission,
+                content: &w.content,
+                phase: w.phase,
+                waves: w.waves,
+                clock: w.clock,
+            },
+        )
     }
 
     /// The wave clock.

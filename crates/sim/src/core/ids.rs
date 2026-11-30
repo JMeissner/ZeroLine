@@ -36,7 +36,12 @@ pub fn key_from_parts<K: Key>(index: u32, version: u32) -> Option<K> {
 }
 
 /// A sector of the map: an index into `Sectors`, in the order the map file lists them.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// Reports name sectors by it, so it crosses to the client as a plain number.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct SectorId(pub u16);
 
 /// A bridge or building: an index into the map's destructibles, in file order. Commands
@@ -68,6 +73,16 @@ pub struct StructureDefId(pub u16);
 /// A weapon: an index into `Content`'s weapons, in `weapons.json` order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct WeaponDefId(pub u16);
+
+/// A doctrine: an index into `Content`'s doctrines, in `doctrines.json` order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct DoctrineId(pub u8);
+
+impl DoctrineId {
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
 
 /// A movement class: an index into `Content`'s classes, in `movement.json` order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]

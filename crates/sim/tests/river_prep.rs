@@ -1,7 +1,7 @@
 //! M6's done criterion on River town, in code: the shipped mission opens in prep, the
 //! shipped defense (`content/missions/river-town.defense.json`, a command log) buys a full
 //! defense within the budget, the defense stands before the assault, and the assault
-//! reaches every bridge. Invalid placements are rejected with a reason. Shipped content,
+//! reaches the bridge its first push names (M8: one axis at a time). Invalid placements are rejected with a reason. Shipped content,
 //! map and mission; only the public API.
 
 use sim::behavior::SquadStatus;
@@ -31,6 +31,7 @@ fn content() -> ContentDef {
         structures: serde_json::from_str(include_str!("../../../content/structures.json")).unwrap(),
         orders: serde_json::from_str(include_str!("../../../content/orders.json")).unwrap(),
         territory: serde_json::from_str(include_str!("../../../content/territory.json")).unwrap(),
+        doctrines: serde_json::from_str(include_str!("../../../content/doctrines.json")).unwrap(),
     }
 }
 
@@ -128,7 +129,7 @@ fn a_full_defense_fits_the_budget_and_stands_before_the_assault() {
 
 #[test]
 #[allow(clippy::cast_precision_loss)] // cell coordinates of a few hundred
-fn the_assault_starts_and_reaches_every_bridge() {
+fn the_assault_starts_and_reaches_the_bridge_it_masses_on() {
     let mut s = sim(SEED);
     let log = defense();
     play(&mut s, &log, START);
@@ -160,20 +161,48 @@ fn the_assault_starts_and_reaches_every_bridge() {
             )
         })
         .collect();
+    // The west-bank sector each bridge leads into.
+    let sector = |name: &str| {
+        s.map()
+            .sectors
+            .iter()
+            .find(|(_, sec)| sec.name == name)
+            .unwrap()
+            .0
+    };
+    let leads = [
+        sector("North crossing"),
+        sector("Old town"),
+        sector("Mill quarter"),
+    ];
+    let mut target = None;
     let mut contact = [false; 3];
-    for _ in 0..120 * TICKS_PER_SECOND {
+    for _ in 0..300 * TICKS_PER_SECOND {
         for e in s.step(&[]).events {
-            if let PresentationEvent::Shot { from, to, .. } = e {
-                for (i, b) in bridges.iter().enumerate() {
-                    contact[i] |= (from - *b).length() < 60.0 || (to - *b).length() < 60.0;
+            match e {
+                PresentationEvent::Intel {
+                    report: sim::ai::Report::Massing { sector, .. },
+                } => {
+                    target.get_or_insert(sector);
                 }
+                PresentationEvent::Shot { from, to, .. } => {
+                    for (i, b) in bridges.iter().enumerate() {
+                        contact[i] |= (from - *b).length() < 60.0 || (to - *b).length() < 60.0;
+                    }
+                }
+                _ => {}
             }
         }
-        if contact.iter().all(|c| *c) {
+        if let Some(t) = target
+            && let Some(i) = leads.iter().position(|&l| l == t)
+            && contact[i]
+        {
             break;
         }
     }
-    assert_eq!(contact, [true; 3]);
+    let target = target.expect("a first push");
+    let i = leads.iter().position(|&l| l == target).expect("a crossing");
+    assert!(contact[i], "no contact at {:?}", bridges[i]);
 }
 
 #[test]

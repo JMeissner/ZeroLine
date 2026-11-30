@@ -1,6 +1,7 @@
 //! `MissionSetup`: what a simulation starts from, besides content, map and seed. It names
 //! the player's side, each side's home (where its shaken squads go when it holds no safe
-//! sector), who holds which sector at the start, and the attack's waves; and it starts
+//! sector), who holds which sector at the start, the attack's waves and its doctrine; and it
+//! starts
 //! either straight in the assault (both sides placed: the debug and test battles,
 //! `content/debug/*.json`) or in prep (a budget, a deployment area and what's for sale:
 //! `content/missions/*.json`). `validate` turns it into the `Mission` the world keeps.
@@ -9,6 +10,8 @@ mod attack;
 mod territory;
 
 pub use attack::{Attack, MAX_WAVES, WAVE_SIDE, WaveDef, WaveGroupDef};
+
+use crate::mission::CommanderKind;
 
 use std::fmt;
 
@@ -193,6 +196,7 @@ impl MissionSetup {
                     },
                     waves: Vec::new(),
                     interval: Duration(0),
+                    commander: CommanderKind::Scripted,
                 };
                 (mission, groups)
             }
@@ -205,10 +209,17 @@ impl MissionSetup {
             .iter()
             .map(|g| u64::from(g.count) * u64::from(content.unit(g.unit).squad_size))
             .sum();
-        let (waves, interval) = attack::waves(&self.attack, placed, content, map)?;
+        let attack = attack::waves(&self.attack, placed, content, map)?;
+        if matches!(attack.commander, CommanderKind::Doctrine(_)) && starting.attacker.is_empty() {
+            return Err(FieldError::new(
+                "territory.attacker",
+                "a doctrine needs ground to stage on",
+            ));
+        }
         mission.starting = starting;
-        mission.waves = waves;
-        mission.interval = interval;
+        mission.waves = attack.waves;
+        mission.interval = attack.interval;
+        mission.commander = attack.commander;
         Ok((mission, groups))
     }
 }
@@ -280,6 +291,7 @@ fn prep_mission(
         },
         waves: Vec::new(),
         interval: Duration(0),
+        commander: CommanderKind::Scripted,
     })
 }
 
