@@ -82,9 +82,10 @@ Add the `Doctrine` trait, `CommanderView`, shared sector scoring, and *Steamroll
 ### M9: Abilities and command points
 Add command points, which build up during the assault. Add the ability runner with effect primitives, warning circles and cooldowns, the three player abilities as content, the targeting tool and the ability bar. Enemy artillery uses the same system, starting with *Steamroller*'s pre-bombardment of its target while a push gathers (moved here from M8).
 **Done when:** barrage, recon drone and air strike work from content alone, with telegraphs and costs. The enemy's artillery uses the same code path.
+**Plan:** [plans/m9-abilities.md](plans/m9-abilities.md)
 
 ### M10: Objectives, score and mission flow
-Add *Hold the line* and *Delay/demolish* (engineers wire the bridge; the player chooses when to blow it), win/lose, score tiers (Bronze → Diamond), and the screen flow: briefing → prep → assault → debrief. The debrief shows what broke and where. Restart takes one click.
+Add *Hold the line* and *Delay/demolish* (engineers wire the bridge; the player chooses when to blow it), a squad tool for the `advance` and `assault` orders (moved here from M8/M9), win/lose, score tiers (Bronze → Diamond), and the screen flow: briefing → prep → assault → debrief. The debrief shows what broke and where. Restart takes one click.
 **Done when:** both objectives can be played start to finish. Restarting takes under 3 seconds, and the debrief explains the loss.
 
 ### M11: Slice content and balance
@@ -121,3 +122,13 @@ Features that were planned for a milestone and moved out of the slice. Each one 
 Soldiers carry limited ammo: firing uses it, an empty weapon reloads, and a squad out of ammo stops firing. Supply refills ammo in supplied sectors, and a resupply ability (design-research §B.6) refills it in an area. The snapshot shows a squad that's low or out.
 **Why dropped:** M4 moved ammo to M7. M7 makes supply work through morale only ([plans/m7-territory-momentum.md](plans/m7-territory-momentum.md)), because a per-soldier resource and a resupply loop aren't needed to show the snowball.
 **Revisit:** after M12's playtest, if fights drag on or defenses never wear down.
+
+### Smoke
+A `Smoke { radius, seconds }` step: an effect that blocks sight and line of fire where it lies. The player can use it to screen a withdrawal. *Steamroller* lays it on the target before a push launches (design-research §B.5's "smoke screen before the assault").
+**Why dropped:** M4, M5 and M8 left it for M9. M9 ([plans/m9-abilities.md](plans/m9-abilities.md)) builds only the slice's three abilities. Smoke needs fog and `line_clear` to read effects, plus a doctrine rule for when to use it, and *Steamroller* is already telegraphed three ways (the gathering, the radio, the barrage).
+**Revisit:** in M11 if River town's attacker can't cross a defended bridge, or after M12's playtest. It's one `EffectKind` and one step on M9's runner.
+
+### Reinforcements in the assault
+Spending command points on a fresh squad during the assault: a reserve deploy at an own rally point (design-research §B.6, *Reserve deploy*).
+**Why dropped:** M6 and M7 left it for M9. M9's command points buy the slice's three abilities. A deploy needs its own rules (where a squad may arrive, what it costs next to a barrage) and competes with them for the same points.
+**Revisit:** after M12's playtest, if defenses run dry before the last wave. It's a `spawnSquad` step or a `deploy` order in the assault.

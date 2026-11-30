@@ -31,6 +31,11 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 mod_module_files = "warn"
 
+# The simulation's tests run long battles; unoptimized they take minutes. Optimize the
+# sim crate in test builds (debug assertions and overflow checks stay on).
+[profile.test.package.sim]
+opt-level = 2
+
 [profile.release]
 opt-level = 3
 lto = true
