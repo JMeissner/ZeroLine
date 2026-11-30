@@ -4,13 +4,13 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use sim::map::{CellArea, DestructibleDef, EntryDef};
+use sim::map::{CellArea, DestructibleDef, EntryDef, RallyPointDef};
 
 use super::Frame;
 use crate::import_map::report::{ImportProblem, ObjectIndex, ObjectRef, Place};
 use crate::import_map::tiled::{Layer, Object, Property, Shape};
 
-/// An entry point's position is rounded to this many meters, which is exact in binary,
+/// An entry's or rally point's position is rounded to this many meters, which is exact in binary,
 /// so it reads back identically everywhere.
 const ENTRY_STEP: f64 = 0.125;
 
@@ -212,39 +212,55 @@ fn area(o: &Object, frame: &Frame, problems: &mut Vec<ImportProblem>) -> Option<
     })
 }
 
-pub fn entries(
+/// The spawns layer: entries and rally points.
+pub struct Spawns {
+    pub entries: Vec<EntryDef>,
+    pub rally_points: Vec<RallyPointDef>,
+}
+
+/// Points of class `entry` (where attackers enter) and `rally` (a sector's rally point).
+pub fn spawns(
     layer: Option<&Layer>,
     frame: &Frame,
     index: &mut ObjectIndex,
     problems: &mut Vec<ImportProblem>,
-) -> Vec<EntryDef> {
+) -> Spawns {
     let objects = sorted(layer);
     check_names(&objects, Place::Spawns, problems);
-    let mut defs = Vec::new();
+    let mut out = Spawns {
+        entries: Vec::new(),
+        rally_points: Vec::new(),
+    };
     for o in objects {
         let mut usable = check_object(o, Place::Spawns, &[], problems);
         let mut problem = |message: String| {
             problems.push(ImportProblem::object(Place::Spawns, object_ref(o), message));
         };
-        match o.class() {
-            "entry" => {}
-            "" => problem("has no type; set its class to entry".into()),
+        let class = o.class();
+        match class {
+            "entry" | "rally" => {}
+            "" => problem("has no type; set its class to entry or rally".into()),
             other => problem(format!(
-                "unknown type \"{other}\"; spawns are of type entry"
+                "unknown type \"{other}\"; spawns are of type entry or rally"
             )),
         }
+        let what = if class == "rally" {
+            "rally points"
+        } else {
+            "entries"
+        };
         match o.shape() {
             Shape::Point => {}
             Shape::Rectangle => {
-                problem("is a rectangle; entries are points".into());
+                problem(format!("is a rectangle; {what} are points"));
                 usable = false;
             }
             Shape::Polygon(_) => {
-                problem("is a polygon; entries are points".into());
+                problem(format!("is a polygon; {what} are points"));
                 usable = false;
             }
-            Shape::Other(what) => {
-                problem(format!("is {what}; entries are points"));
+            Shape::Other(shape) => {
+                problem(format!("is {shape}; {what} are points"));
                 usable = false;
             }
         }
@@ -258,12 +274,15 @@ pub fn entries(
             let rounded = ((m / ENTRY_STEP).round() * ENTRY_STEP) as f32;
             rounded
         };
-        defs.push(EntryDef {
-            name: o.name.clone(),
-            at: sim::core::math::vec2(meters(o.x), meters(o.y)),
-        });
+        let at = sim::core::math::vec2(meters(o.x), meters(o.y));
+        let name = o.name.clone();
+        if class == "rally" {
+            out.rally_points.push(RallyPointDef { name, at });
+        } else {
+            out.entries.push(EntryDef { name, at });
+        }
     }
-    defs
+    out
 }
 
 fn property<'a>(o: &'a Object, name: &str) -> Option<&'a Property> {

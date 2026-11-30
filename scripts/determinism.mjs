@@ -6,7 +6,10 @@
 //   rebuilt; the two armies fight (fog, aim, hit rolls, deaths, blasts, cover, seats,
 //   morale, routs and cascades).
 // - river-town: the mission in prep with its shipped defense (deploys, zones, structures,
-//   the budget), then the assault (the attack spawns, mines go off) and contact.
+//   the budget), then the assault (the waves arrive, mines go off), contact everywhere and
+//   sectors changing hands.
+// - river-breach: no command log; North crossing falls and waves arrive at its rally point
+//   (territory, momentum, forward spawns).
 // Also reports the WASM step time, which includes passing the tick's events (shots) to JS.
 // Run `npm run build:wasm` first.
 import { spawnSync } from 'node:child_process';
@@ -28,7 +31,12 @@ const RUNS = [
   {
     mission: 'content/missions/river-town.json',
     commands: 'content/missions/river-town.defense.json',
-    ticks: 2400,
+    ticks: 6000,
+    budget: false,
+  },
+  {
+    mission: 'content/debug/river-breach.json',
+    ticks: 3000,
     budget: false,
   },
 ];
@@ -48,7 +56,8 @@ function hex(hash) {
 
 function nativeHashes(run) {
   const args = ['run', '--quiet', '-p', 'harness', '--release', '--', 'hash'];
-  args.push('--content', CONTENT, '--map', MAP, '--mission', run.mission, '--commands', run.commands);
+  args.push('--content', CONTENT, '--map', MAP, '--mission', run.mission);
+  if (run.commands) args.push('--commands', run.commands);
   args.push('--seed', String(SEED), '--ticks', String(run.ticks));
   const result = spawnSync('cargo', args, {
     cwd: root,
@@ -72,11 +81,12 @@ function content() {
     behavior: read(`${CONTENT}/behavior.json`),
     structures: read(`${CONTENT}/structures.json`),
     orders: read(`${CONTENT}/orders.json`),
+    territory: read(`${CONTENT}/territory.json`),
   };
 }
 
 function wasmRun(wasm, run) {
-  const log = read(run.commands);
+  const log = run.commands ? read(run.commands) : [];
   const sim = new wasm.SimHandle(content(), read(MAP), read(run.mission), SEED);
   const hashes = [hex(sim.stateHash())];
   const stepMs = [];
@@ -119,11 +129,11 @@ for (const run of RUNS) {
   const mean = stepMs.reduce((a, b) => a + b, 0) / stepMs.length;
   const worst = Math.max(...stepMs);
   const worstTick = stepMs.indexOf(worst);
-  const commandTicks = [...new Set(read(run.commands).map((e) => e.tick))];
+  const commandTicks = run.commands ? [...new Set(read(run.commands).map((e) => e.tick))] : [];
   const atCommands = commandTicks.map((t) => `tick ${t}: ${stepMs[t]?.toFixed(2)} ms`).join(', ');
-  console.log(`test:determinism: ${total}/${total} hashes match (${run.mission} on ${MAP}, ${run.commands}, tick 0–${run.ticks}, seed ${SEED}, ${startAgents} → ${agents} agents, up to ${mostShots} shots a tick)`);
+  console.log(`test:determinism: ${total}/${total} hashes match (${run.mission} on ${MAP}, ${run.commands ?? 'no commands'}, tick 0–${run.ticks}, seed ${SEED}, ${startAgents} → ${agents} agents, up to ${mostShots} shots a tick)`);
   console.log(`test:determinism: WASM step ${mean.toFixed(2)} ms mean, ${worst.toFixed(2)} ms worst (tick ${worstTick})`);
-  console.log(`test:determinism: WASM steps with commands: ${atCommands}`);
+  if (atCommands) console.log(`test:determinism: WASM steps with commands: ${atCommands}`);
   if (run.budget && mean > BUDGET_MS) {
     console.warn(`test:determinism: warning: mean step time is over the ${BUDGET_MS} ms budget`);
   }

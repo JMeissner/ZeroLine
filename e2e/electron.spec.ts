@@ -1,4 +1,5 @@
 import { _electron as electron, test } from '@playwright/test';
+import { expectBreach } from './expectBreach';
 import { expectGameScreen } from './expectGameScreen';
 import { expectPrep } from './expectPrep';
 
@@ -7,6 +8,18 @@ test('River town opens in prep in Electron; a squad is bought, sandbags refused,
   try {
     const window = await app.firstWindow();
     await expectPrep(window);
+  } finally {
+    await app.close();
+  }
+});
+
+test('A breach at North crossing in Electron: the sector falls, momentum rises', async () => {
+  test.setTimeout(120_000);
+  const app = await electron.launch({ args: ['desktop'] });
+  try {
+    const window = await app.firstWindow();
+    await window.goto('app://zeroline/index.html?mission=river-breach');
+    await expectBreach(window);
   } finally {
     await app.close();
   }

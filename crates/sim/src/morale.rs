@@ -6,7 +6,10 @@
 //! divided by the unit's `nerve`, and × `garrison` while some of its soldiers sit in a
 //! building. While its mean suppression is below `calm` it recovers `recovery` per second;
 //! a squad falling back or routed recovers only once it's out of the fight (no enemy squad
-//! in its sights), so a broken squad runs before it rallies.
+//! in its sights), so a broken squad runs before it rallies. Recovery is × `supply.supplied`
+//! for a squad whose centroid stands in a sector its side holds and that's supplied, and ×
+//! `supply.cut` anywhere else (an enemy sector, or an own sector that's cut off): supply
+//! decides how fast a line recovers between attacks (plan M7, Decision 5).
 //!
 //! `behavior::update_squads` reads morale to change state, and pushes the `Broke` events
 //! this reads later in the same tick: one writer each, and neither calls the other.
@@ -20,18 +23,25 @@ use crate::core::events::{Broke, Death, EventQueue};
 use crate::core::ids::SquadId;
 use crate::core::math::Scalar;
 use crate::forces::{Rosters, Squads};
+use crate::map::Map;
+use crate::territory::Territory;
 
 #[allow(clippy::cast_precision_loss)] // squad sizes are at most 50
+#[allow(clippy::too_many_arguments)] // the stores morale reads, spelled out
 pub fn update(
     squads: &mut Squads,
     rosters: &Rosters,
     stances: &Stances,
     combat: &Combat,
+    territory: &Territory,
+    map: &Map,
     content: &Content,
     deaths: &EventQueue<Death>,
     broke: &EventQueue<Broke>,
 ) {
     let rules = content.behavior();
+    let supply = content.territory();
+    let supplied = territory.supplied(map);
     let mut dead: SecondaryMap<SquadId, u32> = SecondaryMap::new();
     for d in deaths {
         if let Some(n) = dead.entry(d.squad) {
@@ -64,8 +74,17 @@ pub fn update(
             loss *= rules.garrison;
         }
         let fighting = squad.state.shaken() && !combat.candidates(id).is_empty();
+        let in_supply = centroid.is_some_and(|c| {
+            let sector = map.sectors.sector_at(c);
+            territory.holder(sector) == squad.side && supplied[sector.index()]
+        });
         let gain = if suppression < rules.calm && !fighting {
             rules.recovery
+                * if in_supply {
+                    supply.supplied
+                } else {
+                    supply.cut
+                }
         } else {
             0.0
         };

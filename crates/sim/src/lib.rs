@@ -3,7 +3,7 @@
 //! The public API is `Sim::new`, `step`, `catalog`, `snapshot` and `state_hash`. Commands
 //! are the only input; snapshots and presentation events the only output. A snapshot is
 //! fog-filtered for a `View`. See docs/architecture.md §2.4 and
-//! docs/plans/m6-prep-orders.md.
+//! docs/plans/m7-territory-momentum.md.
 
 pub mod behavior;
 pub mod combat;
@@ -19,6 +19,7 @@ pub mod orders;
 pub mod output;
 mod pipeline;
 pub mod setup;
+pub mod territory;
 #[cfg(test)]
 mod testing;
 pub mod vision;
@@ -53,7 +54,7 @@ impl Sim {
         let content = content::Content::load(content).map_err(SetupError::Content)?;
         let map = map::Map::load(map).map_err(SetupError::Map)?;
         let (mission, groups) = setup.validate(&content, &map).map_err(SetupError::Setup)?;
-        let mut w = World::new(content, map, mission, setup.rally, seed);
+        let mut w = World::new(content, map, mission, seed);
         forces::spawn_groups(
             &groups,
             "start.squads",
@@ -69,12 +70,13 @@ impl Sim {
             &w.map,
             &w.content,
             &w.forces.squads,
-            &w.rally,
+            &w.mission.home,
             &w.zones,
             &EventQueue::default(),
         );
         w.spatial.rebuild(w.forces.bodies(&w.content));
         w.rosters.rebuild(&w.forces.agents);
+        w.territory.recount(&w.forces, &w.map);
         vision::init(
             &mut w.vision,
             &w.map,
@@ -158,9 +160,19 @@ impl Sim {
         &self.world.combat
     }
 
-    /// Each side's rally point.
-    pub fn rally(&self) -> &forces::PerSide<core::math::Vec2> {
-        &self.world.rally
+    /// Each side's home: where its shaken squads go when it holds no safe sector.
+    pub fn home(&self) -> &forces::PerSide<core::math::Vec2> {
+        &self.world.mission.home
+    }
+
+    /// Who holds each sector, and the momentum.
+    pub fn territory(&self) -> &territory::Territory {
+        &self.world.territory
+    }
+
+    /// The wave clock.
+    pub fn waves(&self) -> mission::Waves {
+        self.world.waves
     }
 
     /// The loaded content (the harness and tests read weapon ranges from it).

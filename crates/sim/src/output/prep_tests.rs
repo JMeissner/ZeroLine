@@ -100,7 +100,10 @@ fn packs_the_documented_prep_bytes() {
     assert_eq!(field, [2, 1, 2, 10 | (10 << 16), 8 | (8 << 16), 8]);
     assert_eq!(
         bytes.len(),
-        structures + 2 * l.structure.stride as usize + fog_words * l.fog.stride as usize
+        structures
+            + 2 * l.structure.stride as usize
+            + l.sector.stride as usize
+            + fog_words * l.fog.stride as usize
     );
 }
 

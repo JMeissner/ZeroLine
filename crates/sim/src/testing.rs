@@ -1,20 +1,19 @@
 //! Test helpers: `TestMap`, `TestContent` and `TestWorld` builders, grown by each milestone.
 
+mod content;
 mod map;
 
+pub use content::{TestContent, shipped_content, shipped_content_def, shipped_territory};
 pub use map::TestMap;
 
-use crate::content::{
-    BehaviorDef, CombatDef, Content, ContentDef, MovementDef, OrdersDef, StructureDef, UnitDef,
-    WeaponDef,
-};
-use crate::core::clock::Tick;
+use crate::content::{Content, ContentDef};
+use crate::core::clock::{Duration, Tick};
 use crate::core::events::EventQueue;
 use crate::core::grid::{Cell, Grid};
 use crate::core::math::{Scalar, Vec2, vec2};
 use crate::forces::{Agent, PerSide, Side, Squad, SquadOrder};
 use crate::map::{CellArea, Map, MapDef};
-use crate::mission::{Mission, Phase};
+use crate::mission::{Mission, Phase, Wave, WaveGroup};
 use crate::movement::flow_fields;
 use crate::orders::Command;
 use crate::output::TickOutput;
@@ -25,11 +24,19 @@ pub fn at(x: Scalar, y: Scalar) -> Vec2 {
     vec2(x, y)
 }
 
-/// Rally points for tests that don't need them to be anywhere in particular.
-pub const RALLY: PerSide<Vec2> = PerSide {
+/// Homes for tests that don't need them to be anywhere in particular.
+pub const HOME: PerSide<Vec2> = PerSide {
     defender: Vec2 { x: 1.0, y: 1.0 },
     attacker: Vec2 { x: 3.0, y: 1.0 },
 };
+
+/// A territory where the defender holds every sector of `map` (for setups that don't care).
+pub fn defender_holds_all(map: &MapDef) -> PerSide<Vec<String>> {
+    PerSide {
+        defender: map.sectors.iter().map(|s| s.name.clone()).collect(),
+        attacker: Vec::new(),
+    }
+}
 
 /// A cell rectangle: top-left cell and size.
 pub fn rect(x: u32, y: u32, width: u32, height: u32) -> CellArea {
@@ -39,54 +46,6 @@ pub fn rect(x: u32, y: u32, width: u32, height: u32) -> CellArea {
         width,
         height,
     }
-}
-
-/// The shipped content (`content/{units,weapons,movement,combat,behavior,structures,
-/// orders}.json`), as read.
-pub fn shipped_content_def() -> ContentDef {
-    ContentDef {
-        units: serde_json::from_str(include_str!("../../../content/units.json"))
-            .expect("units.json parses"),
-        weapons: shipped_weapons(),
-        movement: shipped_movement(),
-        combat: shipped_combat(),
-        behavior: shipped_behavior(),
-        structures: shipped_structures(),
-        orders: shipped_orders(),
-    }
-}
-
-fn shipped_structures() -> Vec<StructureDef> {
-    serde_json::from_str(include_str!("../../../content/structures.json"))
-        .expect("structures.json parses")
-}
-
-fn shipped_orders() -> OrdersDef {
-    serde_json::from_str(include_str!("../../../content/orders.json")).expect("orders.json parses")
-}
-
-fn shipped_behavior() -> BehaviorDef {
-    serde_json::from_str(include_str!("../../../content/behavior.json"))
-        .expect("behavior.json parses")
-}
-
-fn shipped_movement() -> MovementDef {
-    serde_json::from_str(include_str!("../../../content/movement.json"))
-        .expect("movement.json parses")
-}
-
-fn shipped_weapons() -> Vec<WeaponDef> {
-    serde_json::from_str(include_str!("../../../content/weapons.json"))
-        .expect("weapons.json parses")
-}
-
-fn shipped_combat() -> CombatDef {
-    serde_json::from_str(include_str!("../../../content/combat.json")).expect("combat.json parses")
-}
-
-/// The shipped content, loaded.
-pub fn shipped_content() -> Content {
-    Content::load(&shipped_content_def()).expect("shipped content is valid")
 }
 
 /// The demo scenario (`content/debug/river-crossing.json`).
@@ -106,83 +65,38 @@ pub fn group(unit: &str, at: Vec2, count: u32) -> SquadGroup {
     }
 }
 
-/// Builds a `ContentDef` with the shipped movement classes (`foot`, `vehicle`), weapons and
-/// combat rules, and the units given: `TestContent::new().unit("soldier", "foot").build()`.
-/// Units have 4 soldiers at 2 m/s with a 0.4 m radius, 100 health, no armor, 140 m sight,
-/// a rifle, nerve 1, an 8 m cover search, cost 100, and can garrison; tests change what they
-/// need on the built def. Without any `unit`, there's one, `soldier`. The structures and
-/// order limits are the shipped ones.
-pub struct TestContent {
-    units: Vec<UnitDef>,
-}
-
-impl TestContent {
-    pub fn new() -> TestContent {
-        TestContent { units: Vec::new() }
-    }
-
-    pub fn unit(mut self, id: &str, movement: &str) -> TestContent {
-        let mut name = id.replace('_', " ");
-        if let Some(first) = name.get_mut(..1) {
-            first.make_ascii_uppercase();
-        }
-        self.units.push(UnitDef {
-            id: id.into(),
-            name,
-            squad_size: 4,
-            speed: 2.0,
-            movement: movement.into(),
-            radius: 0.4,
-            health: 100.0,
-            armor: 0,
-            sight: 140.0,
-            weapon: "rifle".into(),
-            nerve: 1.0,
-            cover: 8.0,
-            garrison: true,
-            cost: 100,
-        });
-        self
-    }
-
-    pub fn build(self) -> ContentDef {
-        let units = if self.units.is_empty() {
-            TestContent::new().unit("soldier", "foot").units
-        } else {
-            self.units
-        };
-        ContentDef {
-            units,
-            weapons: shipped_weapons(),
-            movement: shipped_movement(),
-            combat: shipped_combat(),
-            behavior: shipped_behavior(),
-            structures: shipped_structures(),
-            orders: shipped_orders(),
-        }
-    }
-}
-
 /// The shipped River town map (`content/maps/river-town.json`).
 pub fn river_town() -> MapDef {
     serde_json::from_str(include_str!("../../../content/maps/river-town.json"))
         .expect("river-town.json parses")
 }
 
+/// A test wave's groups: `(unit, count, order)`.
+type WaveGroups = Vec<(String, u32, SquadOrder)>;
+
 /// Builds a `World` by hand:
 /// `TestWorld::new().squad("soldier", Side::Defender, SquadOrder::Hold, &[at(10.0, 10.0)]).build()`.
 ///
 /// The default content has a foot unit `soldier` and a vehicle `jeep` (2 m/s, 1.5 m radius,
 /// no cover search, can't garrison);
-/// the default map is open, 25 × 25 cells of 2 m. The rally points default to the middle of
-/// the map's west edge (defender) and east edge (attacker). The world starts in the assault
-/// with the defender as the player, unless `prep` says otherwise.
+/// the default map is open, 25 × 25 cells of 2 m. The homes default to the middle of the
+/// map's west edge (defender) and east edge (attacker). Every sector is the defender's
+/// unless `territory` gives some to the attacker, so a test without territory sees M5's
+/// rally behavior: the defender runs to its sector's rally point (sector A's is at the
+/// middle of the west edge, `TestMap`) or home when that's contested, the attacker home.
+/// No waves unless `waves` adds some. The world starts in the assault with the defender as
+/// the player, unless `prep` says otherwise.
 pub struct TestWorld {
     map: TestMap,
     content: ContentDef,
     seed: u64,
     squads: Vec<(String, Side, SquadOrder, Vec<Vec2>)>,
-    rally: [Option<Vec2>; 2],
+    home: [Option<Vec2>; 2],
+    /// Sector keys the attacker holds at the start.
+    attacker_sectors: Vec<char>,
+    /// The wave interval (s) and the waves: `(unit, count, order)` per group, all from the
+    /// map's first entry.
+    waves: Option<(Scalar, Vec<WaveGroups>)>,
     /// Budget and deployment area, for a world that starts in prep.
     prep: Option<(u32, CellArea)>,
 }
@@ -201,7 +115,9 @@ impl TestWorld {
             content,
             seed: 1,
             squads: Vec::new(),
-            rally: [None; 2],
+            home: [None; 2],
+            attacker_sectors: Vec::new(),
+            waves: None,
             prep: None,
         }
     }
@@ -220,8 +136,29 @@ impl TestWorld {
         }
     }
 
-    pub fn rally(mut self, side: Side, at: Vec2) -> TestWorld {
-        self.rally[side as usize] = Some(at);
+    pub fn home(mut self, side: Side, at: Vec2) -> TestWorld {
+        self.home[side as usize] = Some(at);
+        self
+    }
+
+    /// The attacker holds the sectors with these keys at the start; the defender the rest.
+    pub fn attacker_holds(mut self, keys: &[char]) -> TestWorld {
+        self.attacker_sectors = keys.to_vec();
+        self
+    }
+
+    /// The attacker's waves, every `interval` s, each group `(unit, count, order)` arriving
+    /// at the map's first entry (or a forward sector).
+    pub fn waves(mut self, interval: Scalar, waves: &[&[(&str, u32, SquadOrder)]]) -> TestWorld {
+        let waves = waves
+            .iter()
+            .map(|w| {
+                w.iter()
+                    .map(|&(unit, count, order)| (unit.to_owned(), count, order))
+                    .collect()
+            })
+            .collect();
+        self.waves = Some((interval, waves));
         self
     }
 
@@ -259,12 +196,37 @@ impl TestWorld {
         let map = Map::load(&self.map.build()).expect("test map is valid");
         let bounds = map.bounds();
         let edge = |x: Scalar| vec2(x, bounds.height / 2.0);
-        let rally = PerSide {
-            defender: self.rally[0].unwrap_or_else(|| edge(1.0)),
-            attacker: self.rally[1].unwrap_or_else(|| edge(bounds.width - 1.0)),
+        let home = PerSide {
+            defender: self.home[0].unwrap_or_else(|| edge(1.0)),
+            attacker: self.home[1].unwrap_or_else(|| edge(bounds.width - 1.0)),
         };
-        let mission = test_mission(&content, &map, self.prep);
-        let mut w = World::new(content, map, mission, rally, self.seed);
+        let mut mission = test_mission(&content, &map, self.prep, home);
+        for (id, sector) in map.sectors.iter() {
+            let side = if self.attacker_sectors.contains(&sector.key) {
+                Side::Attacker
+            } else {
+                Side::Defender
+            };
+            mission.starting.of_mut(side).push(id);
+        }
+        if let Some((interval, waves)) = self.waves {
+            mission.interval = Duration::from_seconds(interval);
+            mission.waves = waves
+                .into_iter()
+                .map(|groups| Wave {
+                    groups: groups
+                        .into_iter()
+                        .map(|(unit, count, order)| WaveGroup {
+                            unit: content.unit_id(&unit).expect("a test unit"),
+                            count,
+                            entry: 0,
+                            order,
+                        })
+                        .collect(),
+                })
+                .collect();
+        }
+        let mut w = World::new(content, map, mission, self.seed);
         for (unit, side, order, agents) in self.squads {
             let unit = w.content.unit_id(&unit).expect("a test unit");
             let squad = w.forces.squads.spawn(Squad::new(unit, side, order));
@@ -280,7 +242,12 @@ impl TestWorld {
 
 /// A mission for a test world: the defender plays; in prep with the budget and area given
 /// (everything for sale), or in the assault.
-fn test_mission(content: &Content, map: &Map, prep: Option<(u32, CellArea)>) -> Mission {
+fn test_mission(
+    content: &Content,
+    map: &Map,
+    prep: Option<(u32, CellArea)>,
+    home: PerSide<Vec2>,
+) -> Mission {
     let (w, h) = (map.terrain.width(), map.terrain.height());
     let mut deploy = Grid::new(w, h, map.cell_size(), false);
     let (opens, budget) = match prep {
@@ -302,24 +269,31 @@ fn test_mission(content: &Content, map: &Map, prep: Option<(u32, CellArea)>) -> 
         deploy,
         units: content.units().map(|(id, _)| id).collect(),
         structures: content.structures().map(|(id, _)| id).collect(),
-        attack: Vec::new(),
+        home,
+        starting: PerSide {
+            defender: Vec::new(),
+            attacker: Vec::new(),
+        },
+        waves: Vec::new(),
+        interval: Duration(1200),
     }
 }
 
 /// Rebuilds the derived stores after a test changed the world by hand (orders, states,
-/// positions): flow fields, the spatial hash, rosters, and the fog.
+/// positions): flow fields, the spatial hash, rosters, presence, and the fog.
 pub fn refresh(w: &mut World) {
     flow_fields::update(
         &mut w.flow_fields,
         &w.map,
         &w.content,
         &w.forces.squads,
-        &w.rally,
+        &w.mission.home,
         &w.zones,
         &EventQueue::default(),
     );
     w.spatial.rebuild(w.forces.bodies(&w.content));
     w.rosters.rebuild(&w.forces.agents);
+    w.territory.recount(&w.forces, &w.map);
     crate::vision::init(
         &mut w.vision,
         &w.map,
@@ -341,7 +315,7 @@ pub fn summaries(
         fields: &w.flow_fields,
         map: &w.map,
         content: &w.content,
-        rally: &w.rally,
+        home: &w.mission.home,
         zones: &w.zones,
     })
 }

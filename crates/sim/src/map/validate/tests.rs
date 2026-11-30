@@ -1,7 +1,7 @@
 //! One small hand-written map per check.
 
 use super::*;
-use crate::map::def::{DestructibleDef, EntryDef, SectorDef};
+use crate::map::def::{DestructibleDef, EntryDef, RallyPointDef, SectorDef};
 use crate::testing::{TestMap, at, rect, river_town};
 
 /// The problems of `def`, as `(subject, message)` text.
@@ -273,6 +273,63 @@ fn entries() {
     let mut def = river().build();
     def.entries.clear();
     assert_problem(&def, "map", "has no entries");
+}
+
+#[test]
+fn rally_points_stand_on_lasting_dry_ground() {
+    let def = river()
+        .bridge("Bridge", rect(1, 1, 4, 2))
+        .building("Church", rect(0, 3, 1, 1), 2)
+        .rally('A', at(5.0, 7.0))
+        .rally('B', at(7.0, 3.0))
+        .build();
+    assert_eq!(
+        problems(&def),
+        [
+            "rally point \"Rally A\": is on water, at tile (2, 3)",
+            "rally point \"Rally B\": is on bridge \"Bridge\", at tile (3, 1)",
+        ]
+    );
+    let mut def = river()
+        .building("Church", rect(0, 3, 1, 1), 2)
+        .rally('A', at(1.0, 7.0))
+        .build();
+    def.rally_points[1].at = at(13.0, 1.0);
+    def.rally_points.push(RallyPointDef {
+        name: String::new(),
+        at: at(1.0, 1.0),
+    });
+    def.rally_points.push(RallyPointDef {
+        name: "Rally A".into(),
+        at: at(11.0, 1.0),
+    });
+    assert_problem(
+        &def,
+        "rally point \"Rally A\"",
+        "is on building \"Church\", at tile (0, 3)",
+    );
+    assert_problem(
+        &def,
+        "rally point \"Rally B\"",
+        "at (13, 1) m, outside the map (12 × 8 m)",
+    );
+    assert_problem(&def, "map", "a rally point has no name");
+    assert_problem(&def, "rally point \"Rally A\"", "name is used twice");
+}
+
+#[test]
+fn every_sector_has_one_rally_point() {
+    let mut def = river().bridge("Bridge", rect(1, 1, 4, 2)).build();
+    def.rally_points[1].at = at(1.0, 5.0);
+    def.rally_points[1].name = "Market".into();
+    def.rally_points[0].name = "Square".into();
+    assert_eq!(
+        problems(&def),
+        [
+            "sector \"Sector A\": has 2 rally points: Square, Market",
+            "sector \"Sector B\": has no rally point",
+        ]
+    );
 }
 
 #[test]

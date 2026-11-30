@@ -1,6 +1,6 @@
 //! Packing a snapshot for one `View`: agents and squads in store order (only what the
 //! viewer may see), destructibles in map order, the viewer's zones and the structures it
-//! may see in store order, then the viewer's fog. Visual states are derived here, never
+//! may see in store order, every sector in map order, then the viewer's fog. Visual states are derived here, never
 //! stored.
 
 use slotmap::SecondaryMap;
@@ -12,8 +12,9 @@ use crate::core::ids::SquadId;
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{Agent, Forces, PerSide, Side, Squad, SquadRef};
 use crate::map::{CellArea, DestructibleState, Map, StructureRef};
-use crate::mission::Phase;
-use crate::output::snapshot::{LAYOUT, NO_SIDE, Snapshot, View, Visual};
+use crate::mission::{Mission, Phase, Waves};
+use crate::output::snapshot::{LAYOUT, NO_SIDE, NO_WAVE, Snapshot, View, Visual};
+use crate::territory::{self, Territory};
 use crate::vision::Vision;
 use crate::zones::{self, ZoneRef, Zones};
 
@@ -26,12 +27,15 @@ pub struct Sources<'a> {
     pub map: &'a Map,
     pub vision: &'a Vision,
     pub content: &'a Content,
-    pub rally: &'a PerSide<Vec2>,
+    pub home: &'a PerSide<Vec2>,
     pub zones: &'a Zones,
     pub phase: Phase,
     /// The player's side, and its budget left.
     pub player: Side,
     pub budget: u32,
+    pub mission: &'a Mission,
+    pub territory: &'a Territory,
+    pub waves: Waves,
 }
 
 /// What the viewer sees of one squad.
@@ -75,6 +79,16 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
         View::Side { side } if side == src.player => src.budget,
         View::Side { .. } | View::All => 0,
     };
+    let waves = &src.mission.waves;
+    let next_wave = src
+        .waves
+        .ticks_to_next(
+            src.phase,
+            src.mission,
+            src.territory.momentum(),
+            src.content,
+        )
+        .unwrap_or(NO_WAVE);
     // The header, with the agent, squad, zone and structure counts patched in once known.
     for v in [
         LAYOUT.version,
@@ -88,6 +102,11 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
         budget,
         0,
         0,
+        src.map.sectors.len() as u32,
+        unit_byte(src.territory.momentum()),
+        src.waves.arrived(waves.len()) as u32,
+        waves.len() as u32,
+        next_wave,
     ] {
         word(&mut bytes, v);
     }
@@ -96,6 +115,7 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     buildings(src.map, view, &agents.held, &mut bytes);
     let zone_count = zone_records(src, view, &mut bytes);
     let structure_count = structure_records(src, view, &mut bytes);
+    sectors(src, &mut bytes);
     for &w in fog {
         word(&mut bytes, w);
     }
@@ -108,6 +128,31 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     patch(&mut bytes, LAYOUT.header.zone_count, zone_count);
     patch(&mut bytes, LAYOUT.header.structure_count, structure_count);
     Snapshot { bytes }
+}
+
+/// 0–1 as 0–255.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // clamped to 0–255
+fn unit_byte(v: Scalar) -> u32 {
+    (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u32
+}
+
+/// Each sector's state word, the same for every view.
+fn sectors(src: &Sources<'_>, bytes: &mut Vec<u8>) {
+    let t = src.territory;
+    let supplied = t.supplied(src.map);
+    let forward = territory::forward(t, &supplied, src.content, src.clock);
+    for (id, _) in src.map.sectors.iter() {
+        let c = t.control(id);
+        let i = id.index();
+        word(
+            bytes,
+            u32::from(c.holder as u8)
+                | (unit_byte(c.capture) << 8)
+                | (u32::from(t.contested(id)) << 16)
+                | (u32::from(supplied[i]) << 17)
+                | (u32::from(forward[i]) << 18),
+        );
+    }
 }
 
 /// A cell area's origin and size words.
@@ -245,7 +290,7 @@ fn squads(
             let centroid = summary.map_or(visible_centroid, |x| x.centroid);
             let status = summary.map_or(SquadStatus::Holding, |x| x.status);
             let target =
-                objective(squad, src.rally, src.zones, src.map).map_or(centroid, |d| d.point);
+                objective(squad, src.home, src.zones, src.map).map_or(centroid, |d| d.point);
             let morale = (squad.morale.clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
             (centroid, status, target, morale)
         } else {

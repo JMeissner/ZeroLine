@@ -56,6 +56,17 @@ pub struct ZoneRecord {
     pub squads: u32,
 }
 
+/// One sector record, read back. The same for every view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SectorRecord {
+    pub holder: Side,
+    /// × 255.
+    pub capture: u8,
+    pub contested: bool,
+    pub supplied: bool,
+    pub forward: bool,
+}
+
 /// One structure record, read back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StructureRecord {
@@ -119,9 +130,50 @@ impl Snapshot {
         self.zones_start() + self.count(LAYOUT.header.zone_count) * LAYOUT.zone.stride as usize
     }
 
-    fn fog_start(&self) -> usize {
+    fn sectors_start(&self) -> usize {
         self.structures_start()
             + self.count(LAYOUT.header.structure_count) * LAYOUT.structure.stride as usize
+    }
+
+    fn fog_start(&self) -> usize {
+        self.sectors_start()
+            + self.count(LAYOUT.header.sector_count) * LAYOUT.sector.stride as usize
+    }
+
+    /// Every sector, in map order.
+    #[allow(clippy::cast_possible_truncation)] // packed fields
+    pub fn sectors(&self) -> impl Iterator<Item = SectorRecord> + '_ {
+        let start = self.sectors_start();
+        (0..self.count(LAYOUT.header.sector_count)).map(move |i| {
+            let state = self.word(start + i * LAYOUT.sector.stride as usize);
+            SectorRecord {
+                holder: side_of(state as u8).expect("a packed holder"),
+                capture: (state >> 8) as u8,
+                contested: state & (1 << 16) != 0,
+                supplied: state & (1 << 17) != 0,
+                forward: state & (1 << 18) != 0,
+            }
+        })
+    }
+
+    /// The attacker's momentum, × 255.
+    pub fn momentum(&self) -> u32 {
+        self.word(LAYOUT.header.momentum as usize)
+    }
+
+    /// Waves arrived, and in total.
+    pub fn waves(&self) -> (u32, u32) {
+        (
+            self.word(LAYOUT.header.waves_arrived as usize),
+            self.word(LAYOUT.header.waves_total as usize),
+        )
+    }
+
+    /// Ticks to the next wave at the current momentum; `None` when none is coming (or in
+    /// prep, before the first).
+    pub fn next_wave(&self) -> Option<u32> {
+        let v = self.word(LAYOUT.header.next_wave as usize);
+        (v != crate::output::snapshot::NO_WAVE).then_some(v)
     }
 
     /// The phase: `Prep`, or the assault (its start tick isn't packed: `Tick(0)`).

@@ -17,10 +17,17 @@ fn map() -> Map {
     .unwrap()
 }
 
-fn rally() -> PerSide<Vec2> {
+fn home() -> PerSide<Vec2> {
     PerSide {
         defender: vec2(1.0, 1.0),
         attacker: vec2(19.0, 3.0),
+    }
+}
+
+fn territory() -> PerSide<Vec<String>> {
+    PerSide {
+        defender: vec!["Sector W".into()],
+        attacker: vec!["Sector E".into()],
     }
 }
 
@@ -29,7 +36,7 @@ fn error(setup: &MissionSetup) -> String {
 }
 
 fn battle(squads: Vec<SquadGroup>) -> MissionSetup {
-    MissionSetup::assault(squads, rally())
+    MissionSetup::assault(squads, home(), territory())
 }
 
 fn prep() -> Prep {
@@ -38,14 +45,30 @@ fn prep() -> Prep {
         deploy: vec!["Sector W".into()],
         units: vec!["rifle_squad".into(), "mg_team".into()],
         structures: vec!["sandbags".into()],
-        attack: vec![group("mg_team", vec2(17.0, 3.0), 1)],
+    }
+}
+
+/// One wave of one MG team from the east entry, assaulting the west.
+fn attack() -> Attack {
+    Attack {
+        interval: 60.0,
+        waves: vec![WaveDef {
+            groups: vec![WaveGroupDef {
+                unit: "mg_team".into(),
+                count: 1,
+                from: "East".into(),
+                order: SquadOrder::Assault { to: vec2(2.0, 2.0) },
+            }],
+        }],
     }
 }
 
 fn mission(prep: Prep) -> MissionSetup {
     MissionSetup {
         player: Side::Defender,
-        rally: rally(),
+        home: home(),
+        territory: territory(),
+        attack: attack(),
         start: Start::Prep(prep),
     }
 }
@@ -84,7 +107,18 @@ fn the_shipped_mission_parses_and_is_valid() {
     assert_eq!(mission.deploy_sectors.len(), 5);
     assert_eq!(mission.units.len(), 4);
     assert_eq!(mission.structures.len(), 3);
-    assert_ne!(mission.attack, []);
+    assert_eq!(mission.waves.len(), 4);
+    assert_eq!(mission.interval.0, 90 * 20);
+    assert_eq!(mission.starting.defender.len(), 5);
+    assert_eq!(mission.starting.attacker.len(), 3);
+    // The first wave: M6's attack, at 70% (it arrives from the entries, concentrated).
+    let content = shipped_content();
+    let first: u32 = mission.waves[0]
+        .groups
+        .iter()
+        .map(|g| g.count * content.unit(g.unit).squad_size)
+        .sum();
+    assert_eq!(first, 294);
     // West of the river, not east of it.
     assert!(
         *mission
@@ -196,24 +230,105 @@ fn errors_name_the_group_and_field() {
 }
 
 #[test]
-fn rally_points_must_be_on_ground_everyone_can_enter() {
+fn homes_must_be_on_ground_everyone_can_enter() {
     let mut s = battle(vec![group("rifle_squad", vec2(1.0, 1.0), 1)]);
     assert!(s.validate(&shipped_content(), &map()).is_ok());
-    s.rally.attacker = vec2(13.0, 3.0);
+    s.home.attacker = vec2(13.0, 3.0);
     assert_eq!(
         error(&s),
-        "setup.rally.attacker: Vehicle can't stand on ford"
+        "setup.home.attacker: Vehicle can't stand on ford"
     );
-    s.rally.attacker = vec2(9.0, 1.0);
+    s.home.attacker = vec2(9.0, 1.0);
     assert_eq!(
         error(&s),
-        "setup.rally.attacker: On foot can't stand on water"
+        "setup.home.attacker: On foot can't stand on water"
     );
-    s.rally.defender = vec2(-1.0, 1.0);
+    s.home.defender = vec2(-1.0, 1.0);
+    assert_eq!(error(&s), "setup.home.defender: (-1, 1) is outside the map");
+}
+
+#[test]
+fn every_sector_is_named_once() {
+    let s = battle(vec![]);
+    let (m, _) = s.validate(&shipped_content(), &map()).unwrap();
+    assert_eq!(m.starting.defender, [crate::core::ids::SectorId(0)]);
+    assert_eq!(m.starting.attacker, [crate::core::ids::SectorId(1)]);
+
+    let mut s = battle(vec![]);
+    s.territory.attacker.push("Sector W".into());
+    assert_eq!(error(&s), "setup.territory: \"Sector W\" is named twice");
+    let mut s = battle(vec![]);
+    s.territory.attacker.clear();
+    assert_eq!(error(&s), "setup.territory: \"Sector E\" has no holder");
+    let mut s = battle(vec![]);
+    s.territory.attacker.push("East town".into());
     assert_eq!(
         error(&s),
-        "setup.rally.defender: (-1, 1) is outside the map"
+        "setup.territory.attacker[1]: no sector named \"East town\""
     );
+}
+
+#[test]
+fn the_attack_is_checked() {
+    let (m, _) = mission(prep())
+        .validate(&shipped_content(), &map())
+        .unwrap();
+    assert_eq!(m.waves.len(), 1);
+    assert_eq!(m.waves[0].groups[0].entry, 1);
+    assert_eq!(m.interval.0, 1200);
+
+    let check = |change: &dyn Fn(&mut Attack)| {
+        let mut s = mission(prep());
+        change(&mut s.attack);
+        error(&s)
+    };
+    assert_eq!(
+        check(&|a| a.interval = 5.0),
+        "setup.attack.interval: must be between 10 and 1200, got 5"
+    );
+    assert_eq!(
+        check(&|a| a.waves[0].groups[0].from = "Rail yard".into()),
+        "setup.attack.waves[0].groups[0].from: no entry named \"Rail yard\""
+    );
+    assert_eq!(
+        check(&|a| a.waves[0].groups[0].order = SquadOrder::Hold),
+        "setup.attack.waves[0].groups[0].order: a wave needs moveTo or assault"
+    );
+    assert_eq!(
+        check(&|a| a.waves[0].groups[0].unit = "tank".into()),
+        "setup.attack.waves[0].groups[0].unit: unknown unit \"tank\""
+    );
+    assert_eq!(
+        check(&|a| a.waves[0].groups[0].count = 0),
+        "setup.attack.waves[0].groups[0].count: must be at least 1"
+    );
+    assert_eq!(
+        check(&|a| a.waves[0].groups[0].count = 1000),
+        "setup.attack.waves[0].groups[0].at: not enough room for 4000 agents within 200 m"
+    );
+    assert_eq!(
+        check(&|a| a.waves = vec![a.waves[0].clone(); MAX_WAVES + 1]),
+        "setup.attack.waves: at most 1000 waves, got 1001"
+    );
+    // A battle's placed squads count too.
+    let mut s = battle(vec![group("rifle_squad", vec2(1.0, 1.0), 2000)]);
+    s.attack = attack();
+    assert_eq!(
+        error(&s),
+        "setup.attack: 20004 agents with the placed squads is more than the maximum of 20000"
+    );
+}
+
+#[test]
+fn the_attack_defaults_to_none() {
+    let json = r#"{ "player": "defender",
+        "home": { "defender": { "x": 1, "y": 1 }, "attacker": { "x": 19, "y": 3 } },
+        "territory": { "defender": ["Sector W"], "attacker": ["Sector E"] },
+        "start": { "kind": "assault", "squads": [] } }"#;
+    let s: MissionSetup = serde_json::from_str(json).unwrap();
+    assert_eq!(s.attack, Attack::default());
+    let (m, _) = s.validate(&shipped_content(), &map()).unwrap();
+    assert_eq!(m.waves, []);
 }
 
 #[test]
@@ -223,7 +338,6 @@ fn a_prep_mission_is_checked() {
         .unwrap();
     assert_eq!(groups, []);
     assert_eq!(m.opens, Phase::Prep);
-    assert_eq!(m.attack.len(), 1);
     assert!(m.can_deploy(crate::map::cell_rect(crate::testing::rect(0, 0, 6, 2))));
     assert!(!m.can_deploy(crate::map::cell_rect(crate::testing::rect(5, 0, 2, 1))));
 
@@ -256,18 +370,6 @@ fn a_prep_mission_is_checked() {
     assert_eq!(
         error(&mission(p)),
         "setup.start.budget: must be at most 1000000, got 5000000"
-    );
-    let mut p = prep();
-    p.attack[0].side = Side::Defender;
-    assert_eq!(
-        error(&mission(p)),
-        "setup.start.attack[0].side: the attack is the attacker's, got defender"
-    );
-    let mut p = prep();
-    p.attack[0].count = 1000;
-    assert_eq!(
-        error(&mission(p)),
-        "setup.start.attack[0].at: not enough room for 4000 agents within 200 m"
     );
 }
 

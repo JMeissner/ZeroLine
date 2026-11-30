@@ -26,7 +26,7 @@ Exactly these four, with these names. Any other layer is an error.
 | `terrain` | tile layer | One terrain tile per cell, placed as is (not flipped or rotated). No empty cells. |
 | `sectors` | object layer | Polygons or rectangles, each with a unique name and no class. Together they cover every cell exactly once (a cell belongs to the shape its center lies in). At most 62. |
 | `destructibles` | object layer | Unrotated rectangles snapped to the grid. Class `bridge` with property `hp` (float), or class `building` with `hp` (float) and `capacity` (int). Unique names. |
-| `spawns` | object layer | Points of class `entry`: where attackers enter. Unique names. |
+| `spawns` | object layer | Points of class `entry`: where attackers enter. Points of class `rally`: each sector's rally point, exactly one per sector (it belongs to the sector it lies in). Unique names across both. |
 
 The terrain tiles (`terrain.png`, one 8 × 8 px tile each): open, road, forest, water, ford, hill. Each tile's `terrain` property names its kind.
 
@@ -40,10 +40,11 @@ The importer reports every problem in one run, by layer, object name, object ID 
 - a bridge has water under it, is longer than it is wide, and reaches walkable land at both short ends;
 - no building stands on water or a ford; destructibles don't overlap;
 - entries are inside the map, on walkable ground;
+- every sector has exactly one rally point, inside the map, on ground that stays walkable for every unit (not water, a ford, a bridge or a building). Shaken squads of the side holding the sector run there, and once the attacker has taken it, its waves arrive there;
 - every sector can be reached on foot from an entry, with all bridges intact.
 
 These checks are `sim::map::validate`, the same function the game runs on every map it loads.
 
 ## River town
 
-`river-town.tmj`: 320 × 200 tiles (640 × 400 m). Attackers come from the east; the defender holds the west bank. Three bridges (North, Town, Mill), a ford south of Mill bridge, eight sectors. A blockout for testing the pipeline and movement; the layout is tuned in M7 and M11.
+`river-town.tmj`: 320 × 200 tiles (640 × 400 m). Attackers come from the east; the defender holds the west bank. Three bridges (North, Town, Mill), a ford south of Mill bridge, eight sectors, each with its rally point: the west bank's on open ground well back from the river, the east bank's near the entries (so a squad shaken east of the river runs back the way it came). A blockout for testing the pipeline and movement; the layout is tuned in M11.

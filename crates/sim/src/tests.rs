@@ -3,6 +3,7 @@
 mod behavior;
 mod matchups;
 mod prep;
+mod territory;
 
 use super::*;
 use crate::core::ids::DestructibleId;
@@ -31,6 +32,7 @@ fn small_setup() -> MissionSetup {
             defender: vec2(2.0, 20.0),
             attacker: vec2(62.0, 20.0),
         },
+        crate::testing::defender_holds_all(&small_map()),
     )
 }
 

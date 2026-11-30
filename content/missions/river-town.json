@@ -1,21 +1,46 @@
 {
   "player": "defender",
-  "rally": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
+  "home": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
+  "territory": {
+    "defender": ["West road", "North crossing", "Old town", "Church hill", "Mill quarter"],
+    "attacker": ["East fields", "East suburb", "South woods"]
+  },
+  "attack": {
+    "interval": 90,
+    "waves": [
+      { "groups": [
+        { "unit": "rifle_squad", "count": 6, "from": "North road", "order": { "kind": "assault", "to": { "x": 340, "y": 52 } } },
+        { "unit": "assault_squad", "count": 2, "from": "North road", "order": { "kind": "assault", "to": { "x": 340, "y": 52 } } },
+        { "unit": "rifle_squad", "count": 6, "from": "Main road", "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
+        { "unit": "assault_squad", "count": 3, "from": "Main road", "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
+        { "unit": "light_armor", "count": 2, "from": "Main road", "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
+        { "unit": "rifle_squad", "count": 6, "from": "Forest track", "order": { "kind": "assault", "to": { "x": 340, "y": 290 } } },
+        { "unit": "assault_squad", "count": 2, "from": "Forest track", "order": { "kind": "assault", "to": { "x": 340, "y": 290 } } },
+        { "unit": "rifle_squad", "count": 4, "from": "Forest track", "order": { "kind": "assault", "to": { "x": 350, "y": 340 } } }
+      ] },
+      { "groups": [
+        { "unit": "rifle_squad", "count": 2, "from": "North road", "order": { "kind": "assault", "to": { "x": 300, "y": 52 } } },
+        { "unit": "rifle_squad", "count": 2, "from": "Main road", "order": { "kind": "assault", "to": { "x": 300, "y": 200 } } },
+        { "unit": "assault_squad", "count": 2, "from": "Forest track", "order": { "kind": "assault", "to": { "x": 320, "y": 300 } } }
+      ] },
+      { "groups": [
+        { "unit": "rifle_squad", "count": 2, "from": "North road", "order": { "kind": "assault", "to": { "x": 260, "y": 60 } } },
+        { "unit": "assault_squad", "count": 2, "from": "Main road", "order": { "kind": "assault", "to": { "x": 260, "y": 190 } } },
+        { "unit": "light_armor", "count": 1, "from": "Main road", "order": { "kind": "assault", "to": { "x": 260, "y": 190 } } },
+        { "unit": "rifle_squad", "count": 2, "from": "Forest track", "order": { "kind": "assault", "to": { "x": 280, "y": 300 } } }
+      ] },
+      { "groups": [
+        { "unit": "assault_squad", "count": 2, "from": "North road", "order": { "kind": "assault", "to": { "x": 200, "y": 100 } } },
+        { "unit": "rifle_squad", "count": 3, "from": "Main road", "order": { "kind": "assault", "to": { "x": 200, "y": 200 } } },
+        { "unit": "rifle_squad", "count": 2, "from": "Forest track", "order": { "kind": "assault", "to": { "x": 200, "y": 300 } } }
+      ] }
+    ]
+  },
   "start": {
     "kind": "prep",
     "budget": 2000,
     "deploy": ["West road", "Church hill", "North crossing", "Old town", "Mill quarter"],
     "units": ["rifle_squad", "mg_team", "at_team", "engineers"],
-    "structures": ["sandbags", "roadblock", "minefield"],
-    "attack": [
-      { "unit": "rifle_squad", "side": "attacker", "at": { "x": 560, "y": 52 }, "count": 9, "order": { "kind": "assault", "to": { "x": 340, "y": 52 } } },
-      { "unit": "assault_squad", "side": "attacker", "at": { "x": 610, "y": 52 }, "count": 3, "order": { "kind": "assault", "to": { "x": 340, "y": 52 } } },
-      { "unit": "rifle_squad", "side": "attacker", "at": { "x": 540, "y": 200 }, "count": 8, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
-      { "unit": "assault_squad", "side": "attacker", "at": { "x": 590, "y": 200 }, "count": 4, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
-      { "unit": "light_armor", "side": "attacker", "at": { "x": 625, "y": 200 }, "count": 3, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
-      { "unit": "rifle_squad", "side": "attacker", "at": { "x": 540, "y": 282 }, "count": 8, "order": { "kind": "assault", "to": { "x": 340, "y": 290 } } },
-      { "unit": "assault_squad", "side": "attacker", "at": { "x": 590, "y": 282 }, "count": 3, "order": { "kind": "assault", "to": { "x": 340, "y": 290 } } },
-      { "unit": "rifle_squad", "side": "attacker", "at": { "x": 520, "y": 350 }, "count": 5, "order": { "kind": "assault", "to": { "x": 350, "y": 340 } } }
-    ]
+    "structures": ["sandbags", "roadblock", "minefield"]
   }
 }

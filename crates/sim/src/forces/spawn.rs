@@ -159,9 +159,11 @@ mod tests {
         groups: Vec<SquadGroup>,
         seed: u64,
     ) -> Result<(Forces, Map), FieldError> {
-        let map = Map::load(&map.clone().build()).unwrap();
+        let def = map.clone().build();
+        let map = Map::load(&def).unwrap();
         let content = shipped_content();
-        let setup = MissionSetup::assault(groups, crate::testing::RALLY);
+        let territory = crate::testing::defender_holds_all(&def);
+        let setup = MissionSetup::assault(groups, crate::testing::HOME, territory);
         let (_, groups) = setup.validate(&content, &map)?;
         let mut forces = Forces::default();
         spawn_groups(

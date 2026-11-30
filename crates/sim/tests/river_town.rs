@@ -14,11 +14,26 @@ use sim::{Command, ContentDef, MapDef, MissionSetup, Order, Sim, View};
 
 const SEED: u64 = 42;
 /// On the main road, behind each side's lines (as in the debug setups).
-const RALLY: PerSide<Vec2> = PerSide {
+const HOME: PerSide<Vec2> = PerSide {
     defender: Vec2 { x: 150.0, y: 201.0 },
     attacker: Vec2 { x: 600.0, y: 201.0 },
 };
 const TICKS_PER_SECOND: u32 = 20;
+
+/// River town's sectors: the west bank the defender's, the east bank the attacker's.
+fn territory() -> PerSide<Vec<String>> {
+    let names = |list: &[&str]| list.iter().map(|s| (*s).to_owned()).collect();
+    PerSide {
+        defender: names(&[
+            "West road",
+            "North crossing",
+            "Old town",
+            "Church hill",
+            "Mill quarter",
+        ]),
+        attacker: names(&["East fields", "East suburb", "South woods"]),
+    }
+}
 
 /// The shipped content, with harmless demolitions: these scenarios are about movement
 /// (rerouting, wading ashore), and a blast would kill the squads they watch. The blast
@@ -32,6 +47,7 @@ fn content() -> ContentDef {
         behavior: serde_json::from_str(include_str!("../../../content/behavior.json")).unwrap(),
         structures: serde_json::from_str(include_str!("../../../content/structures.json")).unwrap(),
         orders: serde_json::from_str(include_str!("../../../content/orders.json")).unwrap(),
+        territory: serde_json::from_str(include_str!("../../../content/territory.json")).unwrap(),
     };
     content.combat.demolition.damage = 0.0;
     content.combat.demolition.suppression = 0.0;
@@ -43,7 +59,7 @@ fn river_town() -> MapDef {
 }
 
 fn sim(groups: Vec<SquadGroup>) -> Sim {
-    let setup = MissionSetup::assault(groups, RALLY);
+    let setup = MissionSetup::assault(groups, HOME, territory());
     Sim::new(&content(), &river_town(), &setup, SEED).unwrap()
 }
 
@@ -86,11 +102,13 @@ fn run(sim: &mut Sim, seconds: u32, mut each: impl FnMut(&Sim) -> Vec<Command>) 
     let mut commands = Vec::new();
     for _ in 0..seconds * TICKS_PER_SECOND {
         let out = sim.step(&commands);
+        // Nobody fights: only blasts, and the attackers taking the empty sectors they cross.
         assert!(
             out.events.iter().all(|e| matches!(
                 e,
                 sim::PresentationEvent::Demolished { .. }
                     | sim::PresentationEvent::Explosion { .. }
+                    | sim::PresentationEvent::SectorTaken { .. }
             )),
             "{:?}",
             out.events

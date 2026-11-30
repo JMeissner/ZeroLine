@@ -6,7 +6,8 @@ use crate::content::{Content, Look, Prefers, StructureEffect};
 use crate::core::hash::Fnv1a;
 use crate::forces::{Side, SquadOrder, SquadRef};
 use crate::map::{DestructibleKind, DestructibleState, GroundKind, Map, StructureState};
-use crate::mission::{Mission, Phase};
+use crate::mission::{Mission, Phase, Waves};
+use crate::territory::Rally;
 use crate::world::World;
 use crate::zones::ZoneRef;
 
@@ -14,8 +15,10 @@ use crate::zones::ZoneRef;
 /// Derived stores (the spatial hash, rosters, the ground and sight grids, flow fields,
 /// squad statuses, occupancy) are left out; everything they come from is in, and so are the
 /// fog, the aims, the squads' states and morale and the stances, which depend on earlier
-/// ticks; and the phase, the budget, the zones and the structures. The map, the content
-/// and the mission are in too, so the tick-0 hash catches a file that loads differently.
+/// ticks; and the phase, the budget, the zones, the structures, each sector's control, the
+/// momentum and the wave clock. Presence and crossable borders are derived and left out.
+/// The map, the content and the mission are in too, so the tick-0 hash catches a file that
+/// loads differently.
 pub fn state_hash(w: &World) -> u64 {
     let mut h = Fnv1a::default();
     let (state, inc) = w.rng.fingerprint();
@@ -23,11 +26,15 @@ pub fn state_hash(w: &World) -> u64 {
     hash_content(&mut h, &w.content);
     hash_map(&mut h, &w.map);
     hash_mission(&mut h, &w.mission);
-    for side in Side::BOTH {
-        let at = w.rally.get(side);
-        h.f32(at.x).f32(at.y);
-    }
     hash_prep(&mut h, w);
+    for c in w.territory.controls() {
+        h.u8(c.holder as u8).u32(c.since.0).f32(c.capture);
+    }
+    h.f32(w.territory.momentum());
+    match w.waves {
+        Waves::Coming { next, progress } => h.u8(0).u16(next).f32(progress),
+        Waves::Done => h.u8(1),
+    };
     hash_squads(&mut h, w);
     for (id, a) in w.forces.agents.iter() {
         let squad = SquadRef::of(a.squad);
@@ -134,6 +141,18 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
         .f32(b.contact_suppression)
         .u32(b.contact_memory.0)
         .f32(b.cover_distance);
+    let territory = content.territory();
+    h.f32(territory.capture_rate)
+        .u32(territory.capture_soldiers)
+        .f32(territory.outnumber)
+        .f32(territory.capture_decay)
+        .u32(territory.establish.0)
+        .f32(territory.supplied)
+        .f32(territory.cut)
+        .f32(territory.momentum_taken)
+        .f32(territory.momentum_retaken)
+        .f32(territory.momentum_decay)
+        .f32(territory.wave_speedup);
 }
 
 fn hash_map(h: &mut Fnv1a, map: &Map) {
@@ -182,20 +201,41 @@ fn hash_mission(h: &mut Fnv1a, m: &Mission) {
     for s in &m.structures {
         h.u16(s.0);
     }
-    for g in &m.attack {
-        h.u16(g.unit.0)
-            .u8(g.side as u8)
-            .f32(g.at.x)
-            .f32(g.at.y)
-            .u32(g.count);
-        match g.order {
-            SquadOrder::Hold => h.u8(0),
-            SquadOrder::MoveTo { to } => h.u8(1).f32(to.x).f32(to.y),
-            SquadOrder::Assault { to } => h.u8(2).f32(to.x).f32(to.y),
-            SquadOrder::Garrison { building } => h.u8(3).u16(building.0),
-            SquadOrder::HoldZone { zone } => h.u8(4).u32(zone.index).u32(zone.version),
-        };
+    for side in Side::BOTH {
+        let at = m.home.get(side);
+        h.f32(at.x).f32(at.y);
+        for s in m.starting.of(side) {
+            h.u16(s.0);
+        }
+        h.u8(0xff);
     }
+    h.u32(m.interval.0);
+    for wave in &m.waves {
+        h.u32(u32::try_from(wave.groups.len()).unwrap_or(u32::MAX));
+        for g in &wave.groups {
+            h.u16(g.unit.0)
+                .u32(g.count)
+                .u32(u32::try_from(g.entry).unwrap_or(u32::MAX));
+            hash_order(h, g.order);
+        }
+    }
+}
+
+fn hash_order(h: &mut Fnv1a, order: SquadOrder) {
+    match order {
+        SquadOrder::Hold => h.u8(0),
+        SquadOrder::MoveTo { to } => h.u8(1).f32(to.x).f32(to.y),
+        SquadOrder::Assault { to } => h.u8(2).f32(to.x).f32(to.y),
+        SquadOrder::Garrison { building } => h.u8(3).u16(building.0),
+        SquadOrder::HoldZone { zone } => h.u8(4).u32(zone.index).u32(zone.version),
+    };
+}
+
+fn hash_rally(h: &mut Fnv1a, to: Rally) {
+    match to {
+        Rally::Sector(s) => h.u8(0).u16(s.0),
+        Rally::Home => h.u8(1),
+    };
 }
 
 fn id_bits(id: crate::core::ids::AgentId) -> u64 {
@@ -242,21 +282,29 @@ fn hash_squads(h: &mut Fnv1a, w: &World) {
     for (id, s) in w.forces.squads.iter() {
         let r = SquadRef::of(id);
         h.u32(r.index).u32(r.version).u16(s.unit.0).u8(s.side as u8);
-        match s.order {
-            SquadOrder::Hold => h.u8(0),
-            SquadOrder::MoveTo { to } => h.u8(1).f32(to.x).f32(to.y),
-            SquadOrder::Assault { to } => h.u8(2).f32(to.x).f32(to.y),
-            SquadOrder::Garrison { building } => h.u8(3).u16(building.0),
-            SquadOrder::HoldZone { zone } => h.u8(4).u32(zone.index).u32(zone.version),
-        };
+        hash_order(h, s.order);
         match s.state {
-            SquadState::Holding => h.u8(0),
-            SquadState::Advancing => h.u8(1),
-            SquadState::InContact { until } => h.u8(2).u32(until.0),
-            SquadState::Assaulting => h.u8(3),
-            SquadState::FallingBack { since } => h.u8(4).u32(since.0),
-            SquadState::Routed { since } => h.u8(5).u32(since.0),
-        };
+            SquadState::Holding => {
+                h.u8(0);
+            }
+            SquadState::Advancing => {
+                h.u8(1);
+            }
+            SquadState::InContact { until } => {
+                h.u8(2).u32(until.0);
+            }
+            SquadState::Assaulting => {
+                h.u8(3);
+            }
+            SquadState::FallingBack { since, to } => {
+                h.u8(4).u32(since.0);
+                hash_rally(h, to);
+            }
+            SquadState::Routed { since, to } => {
+                h.u8(5).u32(since.0);
+                hash_rally(h, to);
+            }
+        }
         h.f32(s.morale);
     }
     for (id, stance) in w.behavior.stances.iter() {

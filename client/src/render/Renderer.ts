@@ -21,9 +21,9 @@ import { DeploymentLayer } from './DeploymentLayer';
 import { type Layer, type Marks, NO_MARKS } from './Layer';
 import { alphaAt } from './interpolate';
 import { OverlayLayer } from './OverlayLayer';
-import { SectorLayer } from './SectorLayer';
 import { StructureLayer } from './StructureLayer';
 import { TerrainLayer } from './TerrainLayer';
+import { TerritoryLayer } from './TerritoryLayer';
 import { ZoneLayer } from './ZoneLayer';
 
 const BACKGROUND = 0x1b2016;
@@ -36,11 +36,11 @@ export type RendererOptions = {
 type Latest = { snapshot: Snapshot; tickMs: number; receivedAtMs: number };
 
 /** The map and the view of it, once `showMap` was called. */
-type Shown = { bounds: Size; camera: Camera; layers: Layer[]; effects: EffectLayer };
+type Shown = { bounds: Size; camera: Camera; layers: Layer[]; effects: EffectLayer; territory: TerritoryLayer };
 
 /**
  * The battlefield canvas. Owns the Pixi app and the camera; draws its layers in order
- * (terrain, structures, sectors, deployment area, zones, fog, agents, effects, overlay)
+ * (terrain, structures, territory, deployment area, zones, fog, agents, effects, overlay)
  * under the camera. Nothing is drawn
  * before `showMap`, so a map the sim rejected is never drawn.
  */
@@ -87,10 +87,11 @@ export class Renderer {
     }
     const effects = new EffectLayer(catalog);
     const sectors = decodeSectors(map);
+    const territory = new TerritoryLayer(map, sectors);
     const layers = [
       new TerrainLayer(map, decodeTerrain(map)),
       new StructureLayer(map, catalog),
-      new SectorLayer(map, sectors),
+      territory,
       new DeploymentLayer(map, sectors, catalog),
       new ZoneLayer(map),
       new FogLayer(catalog.sightGrid),
@@ -101,7 +102,7 @@ export class Renderer {
     this.world.removeChildren();
     this.world.addChild(...layers.map((l) => l.container));
     const bounds = { width: map.width * map.cellSize, height: map.height * map.cellSize };
-    this.shown = { bounds, camera: fit(this.viewport, bounds), layers, effects };
+    this.shown = { bounds, camera: fit(this.viewport, bounds), layers, effects, territory };
     this.world.visible = true;
     this.applyCamera();
   }
@@ -111,9 +112,12 @@ export class Renderer {
     this.latest = { snapshot, tickMs, receivedAtMs: performance.now() };
   }
 
-  /** The events of the steps behind the snapshot at `tick`: tracers, blasts, deaths. */
+  /** The events of the steps behind the snapshot at `tick`: tracers, blasts, deaths, and
+   * sectors changing hands. */
   addEvents(events: readonly TickEvents[], tick: number, tickMs: number): void {
-    if (events.length > 0) this.shown?.effects.add(events, tick, tickMs);
+    if (events.length === 0) return;
+    this.shown?.effects.add(events, tick, tickMs);
+    this.shown?.territory.addEvents(events);
   }
 
   /** What the active tool has selected (highlighted; a squad with its order drawn) and

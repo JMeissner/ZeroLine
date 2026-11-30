@@ -1,18 +1,19 @@
-//! The packed snapshot (v5). The layout is defined **only here**; the client reads it from
+//! The packed snapshot (v6). The layout is defined **only here**; the client reads it from
 //! `SnapshotLayout::CURRENT` (sent over by the worker), never from its own copy.
 //!
 //! Little-endian, every field 4-byte aligned, so the client can read it through typed-array
 //! views without copying. Sections follow each other: header, agents, squads,
-//! destructibles, zones, structures, fog.
+//! destructibles, zones, structures, sectors, fog.
 //!
 //! | Section       | Record                                                             | Bytes |
 //! |---------------|--------------------------------------------------------------------|-------|
-//! | header        | version, tick, agent count, squad count, destructible count, viewer (0 defender, 1 attacker, 255 all), fog words, phase (0 prep, 1 assault), the viewer's budget (0 for `All` and a side without one), zone count, structure count (u32) | 44 |
+//! | header        | version, tick, agent count, squad count, destructible count, viewer (0 defender, 1 attacker, 255 all), fog words, phase (0 prep, 1 assault), the viewer's budget (0 for `All` and a side without one), zone count, structure count, sector count, momentum × 255, waves arrived, waves in total, ticks to the next wave at the current momentum (`u32::MAX` when none is coming, or in prep) (u32) | 64 |
 //! | agent         | `prev_x`, `prev_y`, x, y (f32); style (u32): side bits 0–7, visual state 8–11 (0 steady, 1 suppressed, 2 pinned, 3 routing), seated bit 12, squad slot index 16–31 | 20 |
 //! | squad         | ref index, ref version (u32); info (u32): unit bits 0–15, side 16–23, status 24–31; strength (u32): alive bits 0–15, mean suppression × 255 bits 16–23, morale × 255 bits 24–31 (own squads; 0 for enemies); centroid x, y, target x, y (f32) | 32 |
 //! | destructible  | state (u32): destroyed bit 0, holder's side bits 8–15 (255 none), seated soldiers bits 16–31 | 4 |
 //! | zone          | ref index, ref version (u32); origin (u32): x bits 0–15, y 16–31; size (u32): width bits 0–15, height 16–31 (cells); squads holding it (u32) | 20 |
 //! | structure     | ref index, ref version (u32); info (u32): def bits 0–15, side 16–23; origin, size (as a zone's); mines left (u32) | 24 |
+//! | sector        | state (u32), in map order: holder bits 0–7, capture × 255 bits 8–15, contested bit 16, supplied bit 17, forward bit 18 | 4 |
 //! | fog           | one bit per sight cell, row by row (bit `i % 32` of word `i / 32`): the viewer sees it | 4 per word |
 //!
 //! The snapshot is **fog-filtered** for its `View`: it holds the viewer's own agents and the
@@ -29,6 +30,9 @@
 //!
 //! Zones are the viewer's own only (all of them for `View::All`). Structures: the viewer's
 //! own always; an enemy's only with a cell in sight, and an enemy minefield never.
+//!
+//! Territory is public (plan M7, Decision 11): every view carries every sector's word, the
+//! momentum and the wave clock. It says which sector the enemy is in, not where.
 
 mod pack;
 mod read;
@@ -41,6 +45,7 @@ use serde::{Deserialize, Serialize};
 use crate::forces::Side;
 
 pub use pack::Sources;
+pub use read::SectorRecord;
 
 /// How an agent is drawn: derived from its suppression and its squad's state when packing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +69,9 @@ impl Visual {
         .find(|v| *v as u8 == code)
     }
 }
+
+/// The next-wave header value when no wave is coming.
+pub const NO_WAVE: u32 = u32::MAX;
 
 /// The side code of "nobody" in a destructible's state word.
 pub(crate) const NO_SIDE: u32 = 255;
@@ -107,6 +115,7 @@ pub struct SnapshotLayout {
     pub destructible: DestructibleLayout,
     pub zone: ZoneLayout,
     pub structure: StructureLayout,
+    pub sector: SectorLayout,
     pub fog: FogLayout,
 }
 
@@ -126,6 +135,11 @@ pub struct HeaderLayout {
     pub budget: u32,
     pub zone_count: u32,
     pub structure_count: u32,
+    pub sector_count: u32,
+    pub momentum: u32,
+    pub waves_arrived: u32,
+    pub waves_total: u32,
+    pub next_wave: u32,
 }
 
 /// Offsets within one agent record.
@@ -193,6 +207,15 @@ pub struct StructureLayout {
     pub charges: u32,
 }
 
+/// Offsets within one sector record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct SectorLayout {
+    pub stride: u32,
+    pub state: u32,
+}
+
 /// The fog section: `fogWords` words of `stride` bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -203,9 +226,9 @@ pub struct FogLayout {
 
 impl SnapshotLayout {
     pub const CURRENT: SnapshotLayout = SnapshotLayout {
-        version: 5,
+        version: 6,
         header: HeaderLayout {
-            bytes: 44,
+            bytes: 64,
             version: 0,
             tick: 4,
             agent_count: 8,
@@ -217,6 +240,11 @@ impl SnapshotLayout {
             budget: 32,
             zone_count: 36,
             structure_count: 40,
+            sector_count: 44,
+            momentum: 48,
+            waves_arrived: 52,
+            waves_total: 56,
+            next_wave: 60,
         },
         agent: AgentLayout {
             stride: 20,
@@ -257,6 +285,10 @@ impl SnapshotLayout {
             origin: 12,
             size: 16,
             charges: 20,
+        },
+        sector: SectorLayout {
+            stride: 4,
+            state: 0,
         },
         fog: FogLayout { stride: 4 },
     };

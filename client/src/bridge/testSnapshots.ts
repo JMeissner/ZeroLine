@@ -5,6 +5,7 @@ import {
   type DestructibleView,
   decodeSnapshot,
   type Phase,
+  type SectorView,
   type Side,
   type Snapshot,
   type SquadStatus,
@@ -13,13 +14,14 @@ import {
   VISUALS,
   type Viewer,
   type Visual,
+  type WavesView,
   type ZoneView,
 } from './snapshot';
 
 export const TEST_LAYOUT: SnapshotLayout = {
-  version: 5,
+  version: 6,
   header: {
-    bytes: 44,
+    bytes: 64,
     version: 0,
     tick: 4,
     agentCount: 8,
@@ -31,6 +33,11 @@ export const TEST_LAYOUT: SnapshotLayout = {
     budget: 32,
     zoneCount: 36,
     structureCount: 40,
+    sectorCount: 44,
+    momentum: 48,
+    wavesArrived: 52,
+    wavesTotal: 56,
+    nextWave: 60,
   },
   agent: { stride: 20, prevX: 0, prevY: 4, x: 8, y: 12, style: 16 },
   squad: {
@@ -47,6 +54,7 @@ export const TEST_LAYOUT: SnapshotLayout = {
   destructible: { stride: 4, state: 0 },
   zone: { stride: 20, index: 0, version: 4, origin: 8, size: 12, squads: 16 },
   structure: { stride: 24, index: 0, version: 4, info: 8, origin: 12, size: 16, charges: 20 },
+  sector: { stride: 4, state: 0 },
   fog: { stride: 4 },
 };
 
@@ -91,19 +99,26 @@ export type TestWorld = {
   budget?: number;
   zones?: ZoneView[];
   structures?: StructureView[];
+  sectors?: SectorView[];
+  /** 0–1, default 0. */
+  momentum?: number;
+  /** Default none: 0 of 0, none coming. */
+  waves?: WavesView;
 };
 
 export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOUT): ArrayBuffer {
   const { agents = [], squads = [], viewer = 'all', fog = [], phase = 'assault', budget = 0 } = world;
-  const { zones = [], structures = [] } = world;
+  const { zones = [], structures = [], sectors = [], momentum = 0 } = world;
+  const waves = world.waves ?? { arrived: 0, total: 0, nextInTicks: undefined };
   const destroyed: DestructibleView[] =
     world.destructibles ?? (world.destroyed ?? []).map((d) => ({ destroyed: d, holder: undefined, seated: 0 }));
-  const { header, agent, squad, destructible, zone, structure } = layout;
+  const { header, agent, squad, destructible, zone, structure, sector } = layout;
   const squadsAt = header.bytes + agents.length * agent.stride;
   const destructiblesAt = squadsAt + squads.length * squad.stride;
   const zonesAt = destructiblesAt + destroyed.length * destructible.stride;
   const structuresAt = zonesAt + zones.length * zone.stride;
-  const fogAt = structuresAt + structures.length * structure.stride;
+  const sectorsAt = structuresAt + structures.length * structure.stride;
+  const fogAt = sectorsAt + sectors.length * sector.stride;
   const buffer = new ArrayBuffer(fogAt + fog.length * layout.fog.stride);
   const view = new DataView(buffer);
   view.setUint32(header.version, layout.version, true);
@@ -117,6 +132,11 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   view.setUint32(header.budget, budget, true);
   view.setUint32(header.zoneCount, zones.length, true);
   view.setUint32(header.structureCount, structures.length, true);
+  view.setUint32(header.sectorCount, sectors.length, true);
+  view.setUint32(header.momentum, Math.round(momentum * 255), true);
+  view.setUint32(header.wavesArrived, waves.arrived, true);
+  view.setUint32(header.wavesTotal, waves.total, true);
+  view.setUint32(header.nextWave, waves.nextInTicks ?? 0xffffffff, true);
   const area = (at: number, origin: number, size: number, a: CellArea) => {
     view.setUint32(at + origin, (a.x | (a.y << 16)) >>> 0, true);
     view.setUint32(at + size, (a.width | (a.height << 16)) >>> 0, true);
@@ -164,6 +184,15 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
     view.setUint32(at + structure.info, (s.def | (s.side << 16)) >>> 0, true);
     area(at, structure.origin, structure.size, s.area);
     view.setUint32(at + structure.charges, s.charges, true);
+  });
+  sectors.forEach((s, i) => {
+    const state =
+      s.holder |
+      (Math.round(s.capture * 255) << 8) |
+      ((s.contested ? 1 : 0) << 16) |
+      ((s.supplied ? 1 : 0) << 17) |
+      ((s.forward ? 1 : 0) << 18);
+    view.setUint32(sectorsAt + i * sector.stride + sector.state, state >>> 0, true);
   });
   fog.forEach((w, i) => view.setUint32(fogAt + i * layout.fog.stride, w >>> 0, true));
   return buffer;

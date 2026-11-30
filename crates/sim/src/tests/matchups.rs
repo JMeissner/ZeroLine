@@ -68,7 +68,8 @@ fn size(unit: &str) -> usize {
 }
 
 /// A defender `west` at `WEST` and an attacker `east` `distance` m east of it, both
-/// holding, on `map` (an open strip by default).
+/// holding, on `map` (an open strip by default). Supply is off (× 1 either way): these
+/// battles measure the combat, and the attacker stands in the defender's sector.
 pub(super) fn setup(map: TestMap, west: &str, east: &str, distance: Scalar, seed: u64) -> World {
     let spacing = |unit: &str| if unit == "light_armor" { 4.0 } else { 2.0 };
     let place = |unit: &str, x: Scalar| -> Vec<Vec2> {
@@ -80,6 +81,10 @@ pub(super) fn setup(map: TestMap, west: &str, east: &str, distance: Scalar, seed
     TestWorld::shipped()
         .seed(seed)
         .map(map)
+        .tune(|c| {
+            c.territory.supply.supplied = 1.0;
+            c.territory.supply.cut = 1.0;
+        })
         .squad(west, Side::Defender, SquadOrder::Hold, &place(west, WEST))
         .squad(
             east,
@@ -292,7 +297,7 @@ fn fire_slows_an_advancing_squad() {
         &w.map,
         &w.content,
         &w.forces.squads,
-        &w.rally,
+        &w.mission.home,
         &w.zones,
         &EventQueue::default(),
     );

@@ -1,7 +1,8 @@
 //! `MapDef`: the map file format (`content/maps/*.json`), written by `harness import-map`.
 //!
 //! Grids are stored as rows of one-character symbols, with the legend in the file, so a
-//! map stays readable and diffable. Everything is in cells except entry points (meters).
+//! map stays readable and diffable. Everything is in cells except entry and rally points
+//! (meters).
 //! `validate` (in `validate.rs`) checks all of it; nothing here has logic.
 
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,9 @@ pub struct MapDef {
     pub destructibles: Vec<DestructibleDef>,
     /// Where attackers enter the map.
     pub entries: Vec<EntryDef>,
+    /// One per sector: where shaken squads of the side holding it run to, and where waves
+    /// arrive once the attacker has taken it.
+    pub rally_points: Vec<RallyPointDef>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,6 +108,16 @@ pub struct CellArea {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct EntryDef {
+    pub name: String,
+    /// In meters.
+    pub at: Vec2,
+}
+
+/// A sector's rally point. It belongs to the sector it lies in.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct RallyPointDef {
     pub name: String,
     /// In meters.
     pub at: Vec2,

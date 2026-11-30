@@ -70,6 +70,23 @@ pub struct PerSide<T> {
     pub attacker: T,
 }
 
+impl<T> PerSide<T> {
+    /// The value of `side`, by reference.
+    pub fn of(&self, side: Side) -> &T {
+        match side {
+            Side::Defender => &self.defender,
+            Side::Attacker => &self.attacker,
+        }
+    }
+
+    pub fn of_mut(&mut self, side: Side) -> &mut T {
+        match side {
+            Side::Defender => &mut self.defender,
+            Side::Attacker => &mut self.attacker,
+        }
+    }
+}
+
 impl<T: Copy> PerSide<T> {
     pub fn get(&self, side: Side) -> T {
         match side {

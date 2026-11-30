@@ -14,7 +14,7 @@ fn steer_once(w: &mut World) {
         &w.flow_fields,
         &w.map,
         &w.content,
-        &w.rally,
+        &w.mission.home,
         &w.zones,
         &w.rosters,
     );
@@ -35,7 +35,7 @@ fn set_state(w: &mut World, state: SquadState) {
         &w.map,
         &w.content,
         &w.forces.squads,
-        &w.rally,
+        &w.mission.home,
         &w.zones,
         &crate::core::events::EventQueue::default(),
     );
@@ -125,9 +125,15 @@ fn a_pinned_soldier_stands_still_unless_his_squad_runs() {
         .build();
     suppress(&mut w, 0.9);
     assert_eq!(desired_after(&mut w, 1), Vec2::ZERO);
-    // Routed: it runs to the attackers' rally point at the east edge, at rout speed,
+    // Routed: it runs to the attackers' home at the east edge, at rout speed,
     // ignoring the suppression slowdown.
-    set_state(&mut w, SquadState::Routed { since: Tick(0) });
+    set_state(
+        &mut w,
+        SquadState::Routed {
+            since: Tick(0),
+            to: crate::territory::Rally::Home,
+        },
+    );
     let want = desired_after(&mut w, 1);
     let run = 2.0 * w.content.behavior().rout_speed;
     assert!((want.length() - run).abs() < 1e-3, "{want:?}");

@@ -144,6 +144,32 @@
                  "width":0,
                  "x":124,
                  "y":36
+                }, 
+                {
+                 "height":0,
+                 "id":6,
+                 "name":"West square",
+                 "opacity":1,
+                 "point":true,
+                 "rotation":0,
+                 "type":"rally",
+                 "visible":true,
+                 "width":0,
+                 "x":20,
+                 "y":44
+                }, 
+                {
+                 "height":0,
+                 "id":7,
+                 "name":"East square",
+                 "opacity":1,
+                 "point":true,
+                 "rotation":0,
+                 "type":"rally",
+                 "visible":true,
+                 "width":0,
+                 "x":100,
+                 "y":28
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -152,7 +178,7 @@
          "y":0
         }],
  "nextlayerid":5,
- "nextobjectid":6,
+ "nextobjectid":8,
  "orientation":"orthogonal",
  "properties":[
         {

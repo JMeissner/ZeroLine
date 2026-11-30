@@ -1,5 +1,5 @@
 //! The flow-field cache: one field per `(goal, movement class)` that some squad's objective
-//! needs (`behavior::objective`: its order's target, its building, its zone, or its rally
+//! needs (`behavior::objective`: its order's target, its building, its zone, or the rally
 //! point),
 //! plus one escape field per class. Derived data: not hashed, and only this module
 //! writes it.
@@ -111,12 +111,12 @@ impl FlowFields {
 /// The field a squad's objective needs, if any.
 pub fn key_of(
     squad: &Squad,
-    rally: &PerSide<Vec2>,
+    home: &PerSide<Vec2>,
     zones: &Zones,
     content: &Content,
     map: &Map,
 ) -> Option<FieldKey> {
-    objective(squad, rally, zones, map).map(|d| FieldKey {
+    objective(squad, home, zones, map).map(|d| FieldKey {
         goal: d.goal,
         class: content.unit(squad.unit).movement,
     })
@@ -130,7 +130,7 @@ pub fn update(
     map: &Map,
     content: &Content,
     squads: &Squads,
-    rally: &PerSide<Vec2>,
+    home: &PerSide<Vec2>,
     zones: &Zones,
     changes: &EventQueue<MapChanged>,
 ) {
@@ -151,7 +151,7 @@ pub fn update(
     let mut needed: BTreeMap<FieldKey, u32> = BTreeMap::new();
     for key in squads
         .iter()
-        .filter_map(|(_, s)| key_of(s, rally, zones, content, map))
+        .filter_map(|(_, s)| key_of(s, home, zones, content, map))
     {
         *needed.entry(key).or_default() += 1;
     }

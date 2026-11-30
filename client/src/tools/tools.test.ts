@@ -38,7 +38,7 @@ const CATALOG: Catalog = {
     { id: 'sandbags', name: 'Sandbag position', cost: 20, width: 4, height: 1, effect: 'ground', on: ['open'] },
   ],
   sightGrid: { width: 1, height: 1, cellSize: 4 },
-  mission: { player: 'defender', budget: 1000, deploy: [0], units: [0], structures: [0] },
+  mission: { player: 'defender', budget: 1000, deploy: [0], units: [0], structures: [0], waves: 0, waveInterval: 60 },
 };
 
 /** A 100 × 100 cell map of 2 m; the player deploys west of x = 50 cells (100 m). */

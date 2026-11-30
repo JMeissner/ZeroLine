@@ -1,6 +1,10 @@
 {
   "player": "defender",
-  "rally": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
+  "home": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
+  "territory": {
+    "defender": ["West road", "North crossing", "Old town", "Church hill", "Mill quarter"],
+    "attacker": ["East fields", "East suburb", "South woods"]
+  },
   "start": { "kind": "assault", "squads": [
     { "unit": "rifle_squad", "side": "defender", "at": { "x": 326, "y": 194 }, "count": 2, "order": { "kind": "garrison", "building": 5 } },
     { "unit": "rifle_squad", "side": "defender", "at": { "x": 349, "y": 194 }, "count": 2, "order": { "kind": "garrison", "building": 6 } },

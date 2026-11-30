@@ -59,7 +59,7 @@ fn importing_is_deterministic() {
 }
 
 /// A 5 × 2 Tiled map built in memory: open ground with a river in columns 2–3, one sector
-/// covering everything, a bridge, one entry. Tweak it, then look at `problems()`.
+/// covering everything, a bridge, one entry, one rally point. Tweak it, then look at `problems()`.
 struct TiledFixture {
     map: Value,
     tileset: Value,
@@ -98,7 +98,8 @@ impl TiledFixture {
                           "properties": [{ "name": "hp", "type": "float", "value": 100 }] }
                     ] },
                     { "name": "spawns", "type": "objectgroup", "objects": [
-                        { "id": 3, "name": "Gate", "type": "entry", "point": true, "x": 4, "y": 4 }
+                        { "id": 3, "name": "Gate", "type": "entry", "point": true, "x": 4, "y": 4 },
+                        { "id": 4, "name": "Camp", "type": "rally", "point": true, "x": 36, "y": 4 }
                     ] }
                 ]
             }),
@@ -278,7 +279,7 @@ fn an_unknown_type() {
     // Tiled 1.9 wrote the class as `class`.
     assert_reports(
         &f,
-        "spawns › \"Back door\" (#11): unknown type \"exit\"; spawns are of type entry",
+        "spawns › \"Back door\" (#11): unknown type \"exit\"; spawns are of type entry or rally",
     );
 }
 
@@ -354,6 +355,27 @@ fn gaps_and_overlaps_between_sectors() {
             "sectors › \"All\" (#1) and \"East\" (#10): overlap in 2 cells, first at tile (2, 0)",
         ]
     );
+}
+
+#[test]
+fn rally_points() {
+    let mut f = TiledFixture::new();
+    *f.at("/layers/3/objects/1/x") = json!(20); // on the river, beside the bridge
+    *f.at("/layers/3/objects/1/y") = json!(12);
+    let f = f.object(
+        3,
+        json!({ "id": 12, "name": "Yard", "type": "rally", "x": 4, "y": 4, "width": T, "height": T }),
+    );
+    assert_eq!(
+        f.problems(),
+        [
+            "spawns › \"Camp\" (#4): is on water, at tile (2, 1)",
+            "spawns › \"Yard\" (#12): is a rectangle; rally points are points",
+        ]
+    );
+    let mut f = TiledFixture::new();
+    f.at("/layers/3/objects").as_array_mut().unwrap().pop();
+    assert_eq!(f.problems(), ["sectors › \"All\" (#1): has no rally point"]);
 }
 
 #[test]

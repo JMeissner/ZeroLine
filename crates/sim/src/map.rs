@@ -1,5 +1,6 @@
 //! The map store: base terrain, sectors and their borders, destructibles, entry points,
-//! the player's structures, and the ground grid derived from them.
+//! each sector's rally point, the player's structures, and the ground grid derived from
+//! them.
 //!
 //! Loaded once from a validated `MapDef`. Everything at load is integer work on grids
 //! (polygons were already rasterized by the importer), so it's identical on every target.
@@ -18,7 +19,7 @@ mod terrain;
 mod validate;
 
 pub use build::build;
-pub use def::{CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, SectorDef};
+pub use def::{CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef, SectorDef};
 pub use demolish::demolish;
 pub use destructibles::{Destructible, DestructibleKind, DestructibleState, cell_rect};
 pub use rows::{symbol_char, write_rows};
@@ -30,7 +31,7 @@ pub use validate::{MAX_SIDE, MapProblem, MapSubject, validate};
 
 use crate::content::Content;
 use crate::core::grid::{Cell, Grid};
-use crate::core::ids::{DestructibleId, StructureId};
+use crate::core::ids::{DestructibleId, SectorId, StructureId};
 use crate::core::math::{Bounds, Scalar, Vec2};
 
 #[derive(Clone, Debug)]
@@ -43,6 +44,8 @@ pub struct Map {
     /// Where soldiers sit in each building. Static.
     seats: Seats,
     pub entries: Vec<Entry>,
+    /// One per sector, in sector order. Static.
+    rally_points: Vec<RallyPoint>,
     /// Written only by `build` (and `demolish`: a structure goes with its bridge).
     structures: Structures,
     /// Derived from `terrain`, `destructibles` and `structures`. Rebuilt by `demolish` and
@@ -53,6 +56,13 @@ pub struct Map {
 /// Where attackers enter the map.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
+    pub name: String,
+    pub at: Vec2,
+}
+
+/// A sector's rally point.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RallyPoint {
     pub name: String,
     pub at: Vec2,
 }
@@ -70,6 +80,16 @@ impl Map {
 
     pub fn cell_size(&self) -> Scalar {
         self.terrain.cell_size()
+    }
+
+    /// The rally point of `sector`.
+    pub fn rally_point(&self, sector: SectorId) -> Vec2 {
+        self.rally_points[sector.index()].at
+    }
+
+    /// Every sector's rally point, in sector order.
+    pub fn rally_points(&self) -> &[RallyPoint] {
+        &self.rally_points
     }
 
     pub fn destructible(&self, id: DestructibleId) -> &Destructible {
@@ -174,7 +194,6 @@ impl Map {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::ids::SectorId;
     use crate::core::math::vec2;
     use crate::testing::river_town;
 
@@ -197,6 +216,10 @@ mod tests {
             }
         );
         assert_eq!(map.entries.len(), 3);
+        assert_eq!(map.rally_points().len(), 8);
+        for (id, _) in map.sectors.iter() {
+            assert_eq!(map.sectors.sector_at(map.rally_point(id)), id);
+        }
     }
 
     #[test]

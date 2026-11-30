@@ -4,7 +4,9 @@
 use crate::orders::Command;
 use crate::output::TickOutput;
 use crate::world::World;
-use crate::{behavior, combat, forces, map, mission, morale, movement, orders, output, vision};
+use crate::{
+    behavior, combat, forces, map, mission, morale, movement, orders, output, territory, vision,
+};
 
 #[allow(clippy::too_many_lines)] // one call per system, in order: the table of contents
 pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
@@ -25,10 +27,18 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     );
     mission::start_assault(
         &mut w.phase,
+        &w.events.start_assault,
+        w.clock,
+        &mut w.events.out,
+    );
+    // Last tick's territory: the momentum, and the forward sectors waves may arrive at.
+    mission::reinforce(
+        &mut w.waves,
+        w.phase,
         &w.mission,
+        &w.territory,
         &w.content,
         &w.map,
-        &w.events.start_assault,
         w.clock,
         &mut w.rng,
         &mut w.forces,
@@ -89,8 +99,9 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             stances: &w.behavior.stances,
             map: &w.map,
             content: &w.content,
-            rally: &w.rally,
+            home: &w.mission.home,
             zones: &w.zones,
+            territory: &w.territory,
             clock: w.clock,
         },
         &mut w.events.broke,
@@ -110,7 +121,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.map,
         &w.content,
         &w.forces.squads,
-        &w.rally,
+        &w.mission.home,
         &w.zones,
         &w.events.map_changed,
     );
@@ -121,7 +132,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.flow_fields,
         &w.map,
         &w.content,
-        &w.rally,
+        &w.mission.home,
         &w.zones,
         &w.rosters,
     );
@@ -155,6 +166,8 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.rosters,
         &w.behavior.stances,
         &w.combat,
+        &w.territory,
+        &w.map,
         &w.content,
         &w.events.deaths,
         &w.events.broke,
@@ -173,6 +186,16 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.flow_fields,
         &w.map,
         &w.content,
+    );
+    // After movement, so presence counts where soldiers are now.
+    territory::update(
+        &mut w.territory,
+        &w.forces,
+        &w.map,
+        &w.content,
+        w.clock,
+        &w.events.map_changed,
+        &mut w.events.out,
     );
 
     w.spatial.rebuild(w.forces.bodies(&w.content));

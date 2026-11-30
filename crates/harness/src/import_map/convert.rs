@@ -1,5 +1,5 @@
 //! Tiled → `MapDef`: the tile layer becomes terrain rows, the object layers become sectors,
-//! destructibles and entries. Checks everything that is about Tiled itself (layers, tile
+//! destructibles, entries and rally points. Checks everything that is about Tiled itself (layers, tile
 //! properties, shapes); the simulation's validator checks the rest.
 
 mod objects;
@@ -104,7 +104,7 @@ pub fn convert(
     let sectors = sectors::sectors(layers.sectors, &frame, &mut index, &mut problems);
     let destructibles =
         objects::destructibles(layers.destructibles, &frame, &mut index, &mut problems);
-    let entries = objects::entries(layers.spawns, &frame, &mut index, &mut problems);
+    let spawns = objects::spawns(layers.spawns, &frame, &mut index, &mut problems);
 
     let def = terrain.map(|terrain| MapDef {
         name,
@@ -122,7 +122,8 @@ pub fn convert(
         sectors: sectors.defs,
         sector_grid: sectors.grid,
         destructibles,
-        entries,
+        entries: spawns.entries,
+        rally_points: spawns.rally_points,
     });
     Conversion {
         def,

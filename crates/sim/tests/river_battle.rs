@@ -13,8 +13,23 @@ use sim::vision::line_clear;
 use sim::{Command, ContentDef, MapDef, MissionSetup, Order, PresentationEvent, Sim, View};
 
 const TICKS_PER_SECOND: u32 = 20;
+
+/// River town's sectors: the west bank the defender's, the east bank the attacker's.
+fn territory() -> PerSide<Vec<String>> {
+    let names = |list: &[&str]| list.iter().map(|s| (*s).to_owned()).collect();
+    PerSide {
+        defender: names(&[
+            "West road",
+            "North crossing",
+            "Old town",
+            "Church hill",
+            "Mill quarter",
+        ]),
+        attacker: names(&["East fields", "East suburb", "South woods"]),
+    }
+}
 /// On the main road, behind each side's lines (as in the debug setups).
-const RALLY: PerSide<Vec2> = PerSide {
+const HOME: PerSide<Vec2> = PerSide {
     defender: Vec2 { x: 150.0, y: 201.0 },
     attacker: Vec2 { x: 600.0, y: 201.0 },
 };
@@ -28,6 +43,7 @@ fn content() -> ContentDef {
         behavior: serde_json::from_str(include_str!("../../../content/behavior.json")).unwrap(),
         structures: serde_json::from_str(include_str!("../../../content/structures.json")).unwrap(),
         orders: serde_json::from_str(include_str!("../../../content/orders.json")).unwrap(),
+        territory: serde_json::from_str(include_str!("../../../content/territory.json")).unwrap(),
     }
 }
 
@@ -292,7 +308,8 @@ fn the_forest_hides_a_squad_deep_in_it() {
             holding("rifle_squad", Side::Defender, vec2(370.0, 320.0)),
             holding("rifle_squad", Side::Attacker, vec2(470.0, 320.0)),
         ],
-        RALLY,
+        HOME,
+        territory(),
     );
     let mut s = sim(&setup, 1);
     let seen = |s: &Sim| alive_in(s, View::of(Side::Defender), Side::Attacker);
@@ -339,7 +356,8 @@ fn blowing_the_bridge_under_a_column_kills_the_soldiers_on_it() {
             },
             ..holding("rifle_squad", Side::Attacker, vec2(470.0, 200.0))
         }],
-        RALLY,
+        HOME,
+        territory(),
     );
     let mut s = sim(&setup, 1);
     let town_bridge = s

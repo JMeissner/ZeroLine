@@ -31,7 +31,7 @@ const CATALOG: Catalog = {
   ],
   structures: [{ id: 'sandbags', name: 'Sandbag position', cost: 20, width: 4, height: 1, effect: 'ground', on: ['open'] }],
   sightGrid: { width: 4, height: 1, cellSize: 4 },
-  mission: { player: 'defender', budget: 2000, deploy: [0], units: [1, 0], structures: [0] },
+  mission: { player: 'defender', budget: 2000, deploy: [0], units: [1, 0], structures: [0], waves: 4, waveInterval: 90 },
 };
 const ARMOR: TestSquad = { ref: { index: 1, version: 1 }, side: Side.Attacker, unit: 0, status: 'moving', centroid: [12, 3], target: [2, 3] };
 
@@ -75,6 +75,7 @@ describe('the client wiring', () => {
       events: [],
       mission: undefined,
       notice: undefined,
+      news: undefined,
     });
     sim = new FakeSimClient();
     battlefield = new FakeBattlefield();
@@ -343,6 +344,42 @@ describe('the client wiring', () => {
     snapshot(40);
     expect(screen.queryByTestId('prep-panel')).toBeNull();
     expect(screen.getByTestId('assault-bar')).toHaveTextContent('Assault 00:02');
+  });
+
+  it('shows the waves, the countdown and the momentum in the assault bar', () => {
+    ready();
+    const held = { holder: Side.Defender, capture: 0, contested: false, supplied: true, forward: false };
+    snapshot(40, [], [], { sectors: [held], momentum: 0, waves: { arrived: 2, total: 4, nextInTicks: 960 } });
+    expect(screen.getByTestId('assault-clock')).toHaveTextContent('Assault 00:02 · Wave 2/4 · next 0:48');
+    expect(screen.getByTestId('momentum')).toHaveAttribute('data-momentum', '0');
+    expect(screen.getByRole('meter', { name: 'Momentum' })).toHaveAttribute('aria-valuenow', '0');
+    // A sector falls: the countdown jumps, the meter rises and pulses.
+    snapshot(41, [], [], { sectors: [held], momentum: 0.25, waves: { arrived: 2, total: 4, nextInTicks: 760 } });
+    expect(screen.getByTestId('assault-clock')).toHaveTextContent('Wave 2/4 · next 0:38');
+    expect(screen.getByTestId('momentum')).toHaveAttribute('data-momentum', '25');
+    expect(screen.getByTestId('momentum')).toHaveClass('rising');
+    // The last wave in: no countdown.
+    snapshot(42, [], [], { sectors: [held], momentum: 0.25, waves: { arrived: 4, total: 4, nextInTicks: undefined } });
+    expect(screen.getByTestId('assault-clock')).toHaveTextContent('Wave 4/4');
+    expect(screen.getByTestId('assault-clock')).not.toHaveTextContent('next');
+  });
+
+  it('tells the front moving in the assault bar, for four seconds', () => {
+    vi.useFakeTimers();
+    ready();
+    const sector = (holder: Side) => ({ holder, capture: 0, contested: false, supplied: true, forward: false });
+    const world: TestWorld = { viewer: Side.Defender, sectors: [sector(Side.Defender)] };
+    snapshot(40, [], [], world);
+    snapshot(60, [{ kind: 'sectorTaken', sector: 0, by: 'attacker' }], [], { ...world, sectors: [sector(Side.Attacker)] });
+    expect(screen.getByTestId('news')).toHaveTextContent('Sector A lost');
+    act(() => vi.advanceTimersByTime(4100));
+    expect(screen.queryByTestId('news')).toBeNull();
+    snapshot(80, [{ kind: 'sectorTaken', sector: 0, by: 'defender' }], [], world);
+    expect(screen.getByTestId('news')).toHaveTextContent('Sector A retaken');
+    snapshot(81, [{ kind: 'waveArrived', wave: 1 }], [], world);
+    expect(screen.getByTestId('news')).toHaveTextContent('Wave 2 arrived');
+    // And in the panel's event log.
+    expect(screen.getByTestId('events')).toHaveTextContent('Sector A retaken');
   });
 
   it('shows the reason when the simulation fails, and draws no map', () => {

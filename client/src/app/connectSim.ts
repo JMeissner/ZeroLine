@@ -1,11 +1,12 @@
 import type { Catalog, MapDef, PresentationEvent, SquadRef, TickEvents } from '../bridge/protocol';
 import type { SimClient, SimEvent, Unsubscribe } from '../bridge/SimClient';
 import { Side, type Snapshot, type SquadView, sideOf, type Viewer } from '../bridge/snapshot';
+import { newsText } from './territoryText';
 import { type BattleView, type MissionView, NO_SQUADS, type PaletteItem, type PerSide, type SquadCounts, type ViewModel } from '../state/store';
 
 /** How many events the panel lists. */
 export const EVENT_LOG_LENGTH = 8;
-/** How long a refused order's reason stays up, ms. */
+/** How long a refused order's reason, or news of the front, stays up, ms. */
 export const NOTICE_MS = 4000;
 /** The simulation's fixed rate (architecture §2.2): a game second, for the shot rate. */
 const TICKS_PER_SECOND = 20;
@@ -19,7 +20,10 @@ export type Battlefield = {
 };
 
 /** The store setters this wiring uses. */
-export type SimSink = Pick<ViewModel, 'setSim' | 'setSquads' | 'setBattle' | 'setEvents' | 'setMission' | 'setNotice'>;
+export type SimSink = Pick<
+  ViewModel,
+  'setSim' | 'setSquads' | 'setBattle' | 'setEvents' | 'setMission' | 'setNotice' | 'setNews'
+>;
 
 /** Called with every snapshot, once the catalog is known (the tools use it). */
 export type SnapshotListener = (snapshot: Snapshot, catalog: Catalog) => void;
@@ -28,7 +32,8 @@ export type SnapshotListener = (snapshot: Snapshot, catalog: Catalog) => void;
  * Feeds simulation events into the battlefield and the view-model store. The map is drawn
  * on `ready`, once the sim has accepted it, so a rejected map is never drawn. The phase and
  * the budget come from the snapshots (the sim is the only source of truth); a refused
- * order's reason is shown for `NOTICE_MS`.
+ * order's reason is shown for `NOTICE_MS`, and so is news of the front (a sector changing
+ * hands, a wave arriving).
  */
 export function connectSim(
   client: SimClient,
@@ -52,6 +57,16 @@ export function connectSim(
       if (notices === mine) view.setNotice(undefined);
     }, NOTICE_MS);
   };
+  let newsCount = 0;
+  const news = (text: string) => {
+    const mine = ++newsCount;
+    view.setNews(text);
+    setTimeout(() => {
+      if (newsCount === mine) view.setNews(undefined);
+    }, NOTICE_MS);
+  };
+  /** Each sector's holder in the first snapshot: the mission's starting ground. */
+  let starting: Side[] | undefined;
   return client.onMessage((event: SimEvent) => {
     switch (event.kind) {
       case 'ready':
@@ -91,9 +106,16 @@ export function connectSim(
           return (unit !== undefined && catalog?.units[unit]?.name) || 'Squad';
         };
         for (const squad of snapshot.squads) units.set(refKey(squad.ref), squad.unit);
+        starting ??= snapshot.sectors.map((s) => s.holder);
+        const ground = starting;
+        const told = event.events
+          .flatMap((t) => t.events)
+          .flatMap((e) => newsText(e, map, snapshot.viewer, ground) ?? []);
+        const latest = told.at(-1);
+        if (latest) news(latest);
         const lines = event.events
           .flatMap((t) => t.events)
-          .flatMap((e) => eventText(e, map, name, snapshot.viewer) ?? []);
+          .flatMap((e) => eventText(e, map, name, snapshot.viewer) ?? newsText(e, map, snapshot.viewer, ground) ?? []);
         if (lines.length > 0) {
           log = [...log, ...lines].slice(-EVENT_LOG_LENGTH);
           view.setEvents(log);
@@ -138,8 +160,17 @@ export class MissionTracker {
     const seconds = this.since === undefined ? 0 : Math.floor((snapshot.tick - this.since) / TICKS_PER_SECOND);
     const shown = this.shown;
     const zones = snapshot.zones.length;
+    const { arrived, total, nextInTicks } = snapshot.waves;
+    const nextSeconds = nextInTicks === undefined ? undefined : Math.ceil(nextInTicks / TICKS_PER_SECOND);
     const same =
-      shown?.phase === snapshot.phase && shown.budget === snapshot.budget && shown.assaultSeconds === seconds && shown.zones === zones;
+      shown?.phase === snapshot.phase &&
+      shown.budget === snapshot.budget &&
+      shown.assaultSeconds === seconds &&
+      shown.zones === zones &&
+      shown.momentum === snapshot.momentum &&
+      shown.waves.arrived === arrived &&
+      shown.waves.total === total &&
+      shown.waves.nextSeconds === nextSeconds;
     if (same) return undefined;
     this.shown = {
       phase: snapshot.phase,
@@ -149,6 +180,8 @@ export class MissionTracker {
       structures: this.structures,
       assaultSeconds: seconds,
       zones,
+      momentum: snapshot.momentum,
+      waves: { arrived, total, nextSeconds },
     };
     return this.shown;
   }
@@ -233,6 +266,8 @@ export function eventText(
     case 'shot':
     case 'killed':
     case 'explosion':
+    case 'sectorTaken': // told as news of the front (`newsText`)
+    case 'waveArrived':
       return undefined;
   }
 }

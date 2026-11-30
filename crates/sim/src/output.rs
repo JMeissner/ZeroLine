@@ -9,8 +9,9 @@ pub use events::PresentationEvent;
 pub use hash::state_hash;
 pub use snapshot::{
     AgentLayout, AgentRecord, DestructibleLayout, DestructibleRecord, FogLayout, HeaderLayout,
-    Snapshot, SnapshotLayout, Sources, SquadLayout, SquadRecord, StructureLayout, StructureRecord,
-    View, Visual, ZoneLayout, ZoneRecord, pack, side_of,
+    NO_WAVE, SectorLayout, SectorRecord, Snapshot, SnapshotLayout, Sources, SquadLayout,
+    SquadRecord, StructureLayout, StructureRecord, View, Visual, ZoneLayout, ZoneRecord, pack,
+    side_of,
 };
 
 use serde::Serialize;
@@ -35,7 +36,7 @@ pub fn snapshot(w: &World, view: View) -> Snapshot {
         fields: &w.flow_fields,
         map: &w.map,
         content: &w.content,
-        rally: &w.rally,
+        home: &w.mission.home,
         zones: &w.zones,
     });
     let sources = Sources {
@@ -46,11 +47,14 @@ pub fn snapshot(w: &World, view: View) -> Snapshot {
         map: &w.map,
         vision: &w.vision,
         content: &w.content,
-        rally: &w.rally,
+        home: &w.mission.home,
         zones: &w.zones,
         phase: w.phase,
         player: w.mission.player,
         budget: w.economy.budget(),
+        mission: &w.mission,
+        territory: &w.territory,
+        waves: w.waves,
     };
     pack(&sources, view)
 }

@@ -126,7 +126,7 @@ impl ObjectIndex {
             }
             MapSubject::Sector(name) => (Place::Sectors, name),
             MapSubject::Destructible(name) => (Place::Destructibles, name),
-            MapSubject::Entry(name) => (Place::Spawns, name),
+            MapSubject::Entry(name) | MapSubject::RallyPoint(name) => (Place::Spawns, name),
         };
         let objects = self.find(place, name);
         let message = if objects.is_empty() {

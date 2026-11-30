@@ -30,6 +30,7 @@ fn content() -> ContentDef {
         behavior: serde_json::from_str(include_str!("../../../content/behavior.json")).unwrap(),
         structures: serde_json::from_str(include_str!("../../../content/structures.json")).unwrap(),
         orders: serde_json::from_str(include_str!("../../../content/orders.json")).unwrap(),
+        territory: serde_json::from_str(include_str!("../../../content/territory.json")).unwrap(),
     }
 }
 
@@ -140,7 +141,8 @@ fn the_assault_starts_and_reaches_every_bridge() {
             since: sim::Tick(START)
         }
     );
-    assert!(s.agent_count() > defenders + 400);
+    // The first wave of the attack (the rest come later).
+    assert!(s.agent_count() > defenders + 250);
 
     // Contact at a bridge: a shot fired from or at a point within 60 m of it.
     let bridges: Vec<Vec2> = ["North bridge", "Town bridge", "Mill bridge"]

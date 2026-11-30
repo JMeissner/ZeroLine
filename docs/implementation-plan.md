@@ -72,6 +72,7 @@ Add the `Phase` enum, the command pipeline with validation and rejection feedbac
 ### M7: Territory and momentum
 Add sector control, forward rally points, supply, and the momentum meter. Render the territory wash over the map.
 **Done when:** a sector that falls visibly changes color, enemy reinforcements arrive from it faster, and momentum speeds up the next wave. A scenario test shows a sector retaken early stopping the snowball.
+**Plan:** [plans/m7-territory-momentum.md](plans/m7-territory-momentum.md)
 
 ### M8: Enemy commander
 Add the `Doctrine` trait, `CommanderView`, shared sector scoring, and *Steamroller* (waves, axis choice, reserve commitment). Add telegraphing: visible staging, pre-bombardment, and radio-chatter events in the UI. Add the three enemy unit types.
@@ -108,3 +109,14 @@ The riskiest questions are answered early:
 - whether combat reads well as dots (M4–M5)
 - whether territory recreates the snowball of an infection (M7)
 - whether the AI is legible (M8)
+
+---
+
+## Dropped, implement later
+
+Features that were planned for a milestone and moved out of the slice. Each one says where it came from and what it needs.
+
+### Ammo & Reloading
+Soldiers carry limited ammo: firing uses it, an empty weapon reloads, and a squad out of ammo stops firing. Supply refills ammo in supplied sectors, and a resupply ability (design-research §B.6) refills it in an area. The snapshot shows a squad that's low or out.
+**Why dropped:** M4 moved ammo to M7. M7 makes supply work through morale only ([plans/m7-territory-momentum.md](plans/m7-territory-momentum.md)), because a per-soldier resource and a resupply loop aren't needed to show the snowball.
+**Revisit:** after M12's playtest, if fights drag on or defenses never wear down.

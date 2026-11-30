@@ -299,3 +299,57 @@ fn loaded_behavior_counts_in_ticks() {
     assert!(content.combat().pinned(0.7));
     assert!(!content.combat().pinned(0.69));
 }
+
+#[test]
+fn capture_values_are_checked() {
+    let mut def = TestContent::new().build();
+    def.territory.capture.seconds = 0.0;
+    def.territory.capture.soldiers = 101;
+    def.territory.capture.outnumber = 0.5;
+    def.territory.capture.decay = 2.0;
+    assert_eq!(
+        messages(&def),
+        [
+            "territory: capture seconds must be between 1 and 600, got 0",
+            "territory: capture soldiers must be between 1 and 100, got 101",
+            "territory: capture outnumber must be between 1 and 10, got 0.5",
+            "territory: capture decay must be between 0 and 1, got 2",
+        ]
+    );
+}
+
+#[test]
+fn establish_supply_and_momentum_are_checked() {
+    let mut def = TestContent::new().build();
+    def.territory.establish = -5.0;
+    def.territory.supply.cut = 12.0;
+    def.territory.supply.supplied = Scalar::NAN;
+    def.territory.momentum.taken = 2.0;
+    def.territory.momentum.retaken = -0.1;
+    def.territory.momentum.decay = 1.5;
+    def.territory.momentum.wave_speedup = 11.0;
+    assert_eq!(
+        messages(&def),
+        [
+            "territory: establish must be between 0 and 600, got -5",
+            "territory: supply supplied must be between 0 and 10, got NaN",
+            "territory: supply cut must be between 0 and 10, got 12",
+            "territory: momentum taken must be between 0 and 1, got 2",
+            "territory: momentum retaken must be between 0 and 1, got -0.1",
+            "territory: momentum decay must be between 0 and 1, got 1.5",
+            "territory: momentum waveSpeedup must be between 0 and 10, got 11",
+        ]
+    );
+}
+
+#[test]
+fn loaded_territory_counts_in_ticks() {
+    let content = Content::load(&shipped_content_def()).unwrap();
+    let t = content.territory();
+    assert_eq!(t.establish.0, 1200);
+    assert_eq!(t.capture_soldiers, 4);
+    assert!((t.capture_rate - 1.0 / 400.0).abs() < 1e-7);
+    assert!((t.capture_decay - 0.05 / 20.0).abs() < 1e-7);
+    assert!((t.momentum_decay - 0.002 / 20.0).abs() < 1e-9);
+    assert!((t.supplied - 1.5).abs() < 1e-6);
+}

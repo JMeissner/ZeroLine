@@ -146,13 +146,36 @@ describe('decodeSnapshot', () => {
     expect(decodeSnapshot(packSnapshot(0, {}), TEST_LAYOUT).phase).toBe('assault');
   });
 
+  it('reads the sectors, the momentum and the waves after the structures (v6)', () => {
+    const sectors = [
+      { holder: Side.Defender, capture: 0, contested: false, supplied: true, forward: false },
+      { holder: Side.Attacker, capture: 128 / 255, contested: true, supplied: false, forward: true },
+    ];
+    const buffer = packSnapshot(5, {
+      viewer: Side.Defender,
+      structures: [{ ref: { index: 1, version: 1 }, def: 0, side: Side.Defender, area: { x: 1, y: 2, width: 1, height: 4 }, charges: 0 }],
+      sectors,
+      momentum: 0.5,
+      waves: { arrived: 2, total: 4, nextInTicks: 960 },
+      fog: [3],
+    });
+    const s = decodeSnapshot(buffer, TEST_LAYOUT);
+    expect(s.sectors).toEqual(sectors);
+    expect(s.momentum).toBeCloseTo(128 / 255);
+    expect(s.waves).toEqual({ arrived: 2, total: 4, nextInTicks: 960 });
+    expect(Array.from(s.fog)).toEqual([3]);
+    // None coming.
+    const done = decodeSnapshot(packSnapshot(0, { waves: { arrived: 4, total: 4, nextInTicks: undefined } }), TEST_LAYOUT);
+    expect(done.waves.nextInTicks).toBeUndefined();
+  });
+
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 6 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 5.*version 6/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 7 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 6.*version 7/);
   });
 
   it('rejects a truncated snapshot', () => {
-    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 50);
-    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 68/);
+    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 70);
+    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 88/);
   });
 });

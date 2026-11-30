@@ -1,11 +1,13 @@
 //! The content file formats (`content/units.json`, `weapons.json`, `movement.json`,
-//! `combat.json`, `behavior.json`, `structures.json`, `orders.json`), as read.
+//! `combat.json`, `behavior.json`, `structures.json`, `orders.json`, `territory.json`), as
+//! read.
 //!
 //! JSON refers to other definitions by string `id`. `Content::load` validates all of it and
 //! turns the ids into index newtypes; nothing here has logic.
 
 mod behavior;
 mod structures;
+mod territory;
 
 pub use behavior::{
     BehaviorDef, BreakDef, CascadeDef, ContactDef, CoverSearchDef, FallBackDef, MoraleDef, RoutDef,
@@ -13,6 +15,7 @@ pub use behavior::{
 pub use structures::{
     BlastDef, OrdersDef, StructureDef, StructureEffectDef, StructureSize, ZoneDef,
 };
+pub use territory::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 
 use serde::{Deserialize, Serialize};
 
@@ -22,7 +25,8 @@ use crate::map::GroundKind;
 /// Everything the simulation reads from `content/`. The harness, the determinism script and
 /// the client each assemble it from the files:
 /// `{ units: units.json, weapons: weapons.json, movement: movement.json, combat: combat.json,
-/// behavior: behavior.json, structures: structures.json, orders: orders.json }`.
+/// behavior: behavior.json, structures: structures.json, orders: orders.json,
+/// territory: territory.json }`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
@@ -34,6 +38,7 @@ pub struct ContentDef {
     pub behavior: BehaviorDef,
     pub structures: Vec<StructureDef>,
     pub orders: OrdersDef,
+    pub territory: TerritoryDef,
 }
 
 /// One kind of squad. Side-neutral: the setup says which side a squad is on.

@@ -1,19 +1,22 @@
-//! The mission, validated (`MissionSetup::validate`), and the phase it's in. The only
-//! writer of the phase: `start_assault` turns prep into the assault and spawns the attack.
+//! The mission, validated (`MissionSetup::validate`), the phase it's in, and the wave clock.
+//! `start_assault` is the only writer of the phase: it turns prep into the assault.
+//! `reinforce` is the only writer of the wave clock (`Waves`): it spawns the attacker's
+//! waves, the first when the assault starts, the next ones as the clock comes due.
 //!
-//! The phase changes only two things: which commands `orders` accepts, and when the attack
-//! spawns. Every other system runs the same in prep and in the assault, so deployed squads
-//! walk to their zones and take their posts before the enemy comes.
+//! The phase changes only two things: which commands `orders` accepts, and whether the
+//! waves come. Every other system runs the same in prep and in the assault, so deployed
+//! squads walk to their zones and take their posts before the enemy comes.
 
-use crate::content::Content;
-use crate::core::clock::Tick;
+mod waves;
+
+pub use waves::{Waves, reinforce};
+
+use crate::core::clock::{Duration, Tick};
 use crate::core::events::{EventQueue, StartAssault};
 use crate::core::grid::{Cell, CellRect, Grid};
 use crate::core::ids::{SectorId, StructureDefId, UnitDefId};
 use crate::core::math::Vec2;
-use crate::core::rng::Rng;
-use crate::forces::{Forces, Side, SquadOrder};
-use crate::map::Map;
+use crate::forces::{PerSide, Side, SquadOrder};
 use crate::output::PresentationEvent;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +34,35 @@ impl Phase {
         match self {
             Phase::Prep => 0,
             Phase::Assault { .. } => 1,
+        }
+    }
+}
+
+/// One wave of the attack: its groups, spawned together.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Wave {
+    pub groups: Vec<WaveGroup>,
+}
+
+/// A validated wave group: its unit and entry resolved. Always the attacker's.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WaveGroup {
+    pub unit: UnitDefId,
+    pub count: u32,
+    /// Index into the map's entries.
+    pub entry: usize,
+    pub order: SquadOrder,
+}
+
+impl WaveGroup {
+    /// The group, arriving at `at`.
+    pub fn at(&self, at: Vec2) -> Group {
+        Group {
+            unit: self.unit,
+            side: crate::setup::WAVE_SIDE,
+            at,
+            count: self.count,
+            order: self.order,
         }
     }
 }
@@ -61,8 +93,14 @@ pub struct Mission {
     pub deploy: Grid<bool>,
     pub units: Vec<UnitDefId>,
     pub structures: Vec<StructureDefId>,
-    /// Spawned when the assault starts.
-    pub attack: Vec<Group>,
+    /// Each side's rear: where its shaken squads go when it holds no safe sector.
+    pub home: PerSide<Vec2>,
+    /// The sectors each side holds at the start: supply's sources.
+    pub starting: PerSide<Vec<SectorId>>,
+    /// The attacker's waves, in order.
+    pub waves: Vec<Wave>,
+    /// Between waves at momentum 0.
+    pub interval: Duration,
 }
 
 impl Mission {
@@ -86,26 +124,17 @@ impl Mission {
 }
 
 /// Starts the assault if it was asked for (`orders` accepts the request only in prep):
-/// switches the phase, spawns the mission's attack, and pushes `AssaultStarted`.
-#[allow(clippy::too_many_arguments)] // the stores starting the assault touches, spelled out
+/// switches the phase and pushes `AssaultStarted`. The first wave comes with `reinforce`.
 pub fn start_assault(
     phase: &mut Phase,
-    mission: &Mission,
-    content: &Content,
-    map: &Map,
     requests: &EventQueue<StartAssault>,
     clock: Tick,
-    rng: &mut Rng,
-    forces: &mut Forces,
     out: &mut EventQueue<PresentationEvent>,
 ) {
     if requests.is_empty() || *phase != Phase::Prep {
         return;
     }
     *phase = Phase::Assault { since: clock };
-    // The room for the attack was checked at load, on a map without structures; a group
-    // that no longer fits spawns what it can.
-    let _ = crate::forces::spawn_groups(&mission.attack, "start.attack", content, map, rng, forces);
     out.push(PresentationEvent::AssaultStarted);
 }
 
@@ -113,21 +142,7 @@ pub fn start_assault(
 mod tests {
     use super::*;
     use crate::core::events::EventQueue;
-    use crate::core::math::vec2;
-    use crate::testing::{TestWorld, at};
-
-    fn attack(w: &mut crate::world::World) {
-        let unit = w.content.unit_id("soldier").unwrap();
-        w.mission.attack = vec![Group {
-            unit,
-            side: Side::Attacker,
-            at: at(40.0, 25.0),
-            count: 2,
-            order: SquadOrder::MoveTo {
-                to: vec2(5.0, 25.0),
-            },
-        }];
-    }
+    use crate::testing::TestWorld;
 
     fn run(w: &mut crate::world::World, requested: bool, clock: Tick) -> Vec<PresentationEvent> {
         let mut requests = EventQueue::default();
@@ -135,39 +150,24 @@ mod tests {
             requests.push(StartAssault);
         }
         let mut out = EventQueue::default();
-        start_assault(
-            &mut w.phase,
-            &w.mission,
-            &w.content,
-            &w.map,
-            &requests,
-            clock,
-            &mut w.rng,
-            &mut w.forces,
-            &mut out,
-        );
+        start_assault(&mut w.phase, &requests, clock, &mut out);
         out.drain().collect()
     }
 
     #[test]
-    fn starting_the_assault_spawns_the_attack_once() {
+    fn starting_the_assault_switches_the_phase_once() {
         let mut w = TestWorld::new()
             .prep(1000, crate::testing::rect(0, 0, 10, 25))
             .build();
-        attack(&mut w);
         assert_eq!(w.phase, Phase::Prep);
         assert_eq!(run(&mut w, false, Tick(3)), []);
-        assert_eq!(w.forces.squads.len(), 0);
         assert_eq!(
             run(&mut w, true, Tick(4)),
             [PresentationEvent::AssaultStarted]
         );
         assert_eq!(w.phase, Phase::Assault { since: Tick(4) });
-        assert_eq!(w.forces.squads.len(), 2);
-        assert_eq!(w.forces.agents.len(), 8);
         // A second request does nothing (`orders` rejects it before it gets here).
         assert_eq!(run(&mut w, true, Tick(5)), []);
-        assert_eq!(w.forces.squads.len(), 2);
         assert_eq!(w.phase, Phase::Assault { since: Tick(4) });
     }
 

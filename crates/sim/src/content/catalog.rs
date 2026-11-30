@@ -40,7 +40,7 @@ pub struct CatalogStructure {
     pub on: Vec<String>,
 }
 
-/// What the player may do in prep.
+/// What the player may do in prep, and the attack that comes.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
@@ -55,6 +55,10 @@ pub struct CatalogMission {
     pub units: Vec<u16>,
     /// Indices into `structures`: the structures for sale.
     pub structures: Vec<u16>,
+    /// How many waves the attack has.
+    pub waves: u32,
+    /// Seconds between waves at momentum 0.
+    pub wave_interval: Scalar,
 }
 
 /// The size of the sight grid: one fog bit per cell, row by row.
@@ -167,6 +171,8 @@ impl Catalog {
                 deploy: mission.deploy_sectors.iter().map(|s| s.0).collect(),
                 units: mission.units.iter().map(|u| u.0).collect(),
                 structures: mission.structures.iter().map(|s| s.0).collect(),
+                waves: u32::try_from(mission.waves.len()).unwrap_or(u32::MAX),
+                wave_interval: mission.interval.seconds(),
             },
         }
     }
@@ -209,5 +215,7 @@ mod tests {
         assert_eq!(json["mission"]["budget"], 1500);
         assert_eq!(json["mission"]["player"], "defender");
         assert_eq!(json["mission"]["units"].as_array().unwrap().len(), 6);
+        assert_eq!(json["mission"]["waves"], 0);
+        assert_eq!(json["mission"]["waveInterval"], 60.0);
     }
 }

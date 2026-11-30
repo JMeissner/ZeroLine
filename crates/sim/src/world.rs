@@ -9,15 +9,15 @@ use crate::core::events::{
     Broke, Build, Clear, Death, Demolish, Deploy, EventQueue, Explosion, Hit, MapChanged,
     MineSpent, StartAssault, Withdraw,
 };
-use crate::core::math::Vec2;
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
 use crate::economy::Economy;
-use crate::forces::{Forces, PerSide, Rosters};
+use crate::forces::{Forces, Rosters};
 use crate::map::Map;
-use crate::mission::{Mission, Phase};
+use crate::mission::{Mission, Phase, Waves};
 use crate::movement::FlowFields;
 use crate::output::PresentationEvent;
+use crate::territory::Territory;
 use crate::vision::Vision;
 use crate::zones::Zones;
 
@@ -34,6 +34,10 @@ pub struct World {
     pub mission: Mission,
     /// Written only by `mission::start_assault`.
     pub phase: Phase,
+    /// The wave clock. Written only by `mission::reinforce`.
+    pub waves: Waves,
+    /// Who holds each sector, and the momentum. Written only by `territory::update`.
+    pub territory: Territory,
     /// The prep budget. Spent and refunded only by `orders`.
     pub economy: Economy,
     /// The zones the players drew. Written only by `orders`.
@@ -41,8 +45,6 @@ pub struct World {
     pub forces: Forces,
     /// Each soldier's stance. Written only by `behavior::update_agents`.
     pub behavior: Behavior,
-    /// Where each side's broken squads run to. Static, from the setup.
-    pub rally: PerSide<Vec2>,
     /// The fog per side. Written only by `vision`.
     pub vision: Vision,
     /// Aims and candidate targets. Written only by `combat`.
@@ -79,29 +81,25 @@ impl World {
     /// Empty forces on `map`, in the mission's opening phase with its budget. Spawning
     /// happens in `Sim::new`. The spatial hash's cells fit the widest separation query (two
     /// of the largest bodies plus the gap), and are never finer than the map's own cells.
-    pub fn new(
-        content: Content,
-        map: Map,
-        mission: Mission,
-        rally: PerSide<Vec2>,
-        seed: u64,
-    ) -> World {
+    pub fn new(content: Content, map: Map, mission: Mission, seed: u64) -> World {
         let reach = 2.0 * content.max_radius() + content.steering().separation_gap;
         let spatial = SpatialHash::new(map.bounds(), reach.max(map.cell_size()));
         let flow_fields = FlowFields::new(&content, &map);
         let vision = Vision::new(&map, &content);
+        let territory = Territory::new(&map, &mission);
         World {
             clock: Tick::default(),
             rng: Rng::new(seed, RNG_STREAM),
             content,
             map,
             phase: mission.opens,
+            waves: Waves::new(&mission),
+            territory,
             economy: Economy::new(mission.budget),
             mission,
             zones: Zones::default(),
             forces: Forces::default(),
             behavior: Behavior::default(),
-            rally,
             vision,
             combat: Combat::default(),
             rosters: Rosters::default(),

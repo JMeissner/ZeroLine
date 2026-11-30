@@ -35,7 +35,7 @@ async function agents(page: Page): Promise<number> {
 
 /** M6's prep, by hand: River town opens in prep with the budget; a rifle squad dragged into
  * a zone west of Town bridge costs 100 and draws a zone; sandbags in the river are refused
- * with the sim's reason; starting the assault brings the attack. */
+ * with the sim's reason; starting the assault brings the attack's first wave (M7). */
 export async function expectPrep(page: Page): Promise<void> {
   const badge = page.getByTestId('sim-status');
   await expect(badge).toHaveAttribute('data-state', 'running');
@@ -66,6 +66,7 @@ export async function expectPrep(page: Page): Promise<void> {
   // The attack comes.
   await page.getByRole('button', { name: 'Start assault' }).click();
   await expect(page.getByTestId('assault-bar')).toContainText('Assault');
+  await expect(page.getByTestId('assault-bar')).toContainText('Wave 1/4');
   await expect(page.getByTestId('prep-panel')).toHaveCount(0);
   await expect.poll(() => agents(page), { timeout: ATTACK_WITHIN_MS }).toBeGreaterThan(100);
 }

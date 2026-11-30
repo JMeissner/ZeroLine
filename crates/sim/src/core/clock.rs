@@ -33,6 +33,12 @@ impl Duration {
         // `as` saturates on overflow and maps NaN to 0, identically on every target.
         Duration((seconds.max(0.0) / TICK_SECONDS + 0.5) as u32)
     }
+
+    /// In seconds.
+    #[allow(clippy::cast_precision_loss)] // durations are far below 2^24 ticks
+    pub fn seconds(self) -> Scalar {
+        self.0 as Scalar * TICK_SECONDS
+    }
 }
 
 impl Add<Duration> for Tick {

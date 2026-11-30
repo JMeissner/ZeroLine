@@ -1,19 +1,25 @@
 //! `MissionSetup`: what a simulation starts from, besides content, map and seed. It names
-//! the player's side and each side's rally point, and starts either straight in the assault
-//! (both sides placed: the debug and test battles, `content/debug/*.json`) or in prep (a
-//! budget, a deployment area, what's for sale, and the attack that comes:
+//! the player's side, each side's home (where its shaken squads go when it holds no safe
+//! sector), who holds which sector at the start, and the attack's waves; and it starts
+//! either straight in the assault (both sides placed: the debug and test battles,
+//! `content/debug/*.json`) or in prep (a budget, a deployment area and what's for sale:
 //! `content/missions/*.json`). `validate` turns it into the `Mission` the world keeps.
+
+mod attack;
+mod territory;
+
+pub use attack::{Attack, MAX_WAVES, WAVE_SIDE, WaveDef, WaveGroupDef};
 
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
 use crate::content::{Content, ContentProblem};
+use crate::core::clock::Duration;
 use crate::core::grid::Grid;
 use crate::core::ids::{SectorId, StructureDefId, UnitDefId};
 use crate::core::math::Vec2;
-use crate::core::rng::Rng;
-use crate::forces::{Forces, PerSide, Side, SquadOrder};
+use crate::forces::{PerSide, Side, SquadOrder};
 use crate::map::{Map, MapProblem};
 use crate::mission::{Group, Mission, Phase};
 
@@ -28,9 +34,15 @@ pub const MAX_BUDGET: u32 = 1_000_000;
 pub struct MissionSetup {
     /// The side `PlayerId(0)` commands.
     pub player: Side,
-    /// Where each side's broken and falling-back squads go, m. On ground every movement
-    /// class can enter. (M7 replaces it with rally points per sector.)
-    pub rally: PerSide<Vec2>,
+    /// Each side's rear, m: where its shaken squads go when it holds no sector that's safe.
+    /// On ground every movement class can enter.
+    pub home: PerSide<Vec2>,
+    /// Sector names: who holds what at the start (each side's starting sectors). Every
+    /// sector is named exactly once.
+    pub territory: PerSide<Vec<String>>,
+    /// The attacker's waves; none by default.
+    #[serde(default)]
+    pub attack: Attack,
     pub start: Start,
 }
 
@@ -56,8 +68,6 @@ pub struct Prep {
     pub units: Vec<String>,
     /// Structure ids for sale.
     pub structures: Vec<String>,
-    /// Spawned when the assault starts (M8 replaces it with the AI's plan).
-    pub attack: Vec<SquadGroup>,
 }
 
 /// `count` squads of one unit, spawned around `at`, all with the same order.
@@ -124,11 +134,17 @@ fn lines<T: fmt::Display>(f: &mut fmt::Formatter<'_>, items: &[T]) -> fmt::Resul
 impl std::error::Error for SetupError {}
 
 impl MissionSetup {
-    /// A battle with both sides placed, the player on the defender's side.
-    pub fn assault(squads: Vec<SquadGroup>, rally: PerSide<Vec2>) -> MissionSetup {
+    /// A battle with both sides placed and no waves, the player on the defender's side.
+    pub fn assault(
+        squads: Vec<SquadGroup>,
+        home: PerSide<Vec2>,
+        territory: PerSide<Vec<String>>,
+    ) -> MissionSetup {
         MissionSetup {
             player: Side::Defender,
-            rally,
+            home,
+            territory,
+            attack: Attack::default(),
             start: Start::Assault { squads },
         }
     }
@@ -141,16 +157,18 @@ impl MissionSetup {
         }
     }
 
-    /// Checks the rally points, then the start, against the content and the map, and
-    /// returns the mission and the groups to spawn now. Whether there's room for a group
-    /// is checked by spawning it (`forces::spawn_groups`), the attack on a scratch copy.
+    /// Checks the homes, the territory, the start and the attack against the content and
+    /// the map, and returns the mission and the groups to spawn now. Whether there's room
+    /// for a group is checked by spawning it (`forces::spawn_groups`), each wave on a
+    /// scratch copy at its entries.
     pub fn validate(
         &self,
         content: &Content,
         map: &Map,
     ) -> Result<(Mission, Vec<Group>), FieldError> {
-        self.rally_points(content, map)?;
-        match &self.start {
+        territory::home(&self.home, content, map)?;
+        let starting = territory::starting(&self.territory, map)?;
+        let (mut mission, groups) = match &self.start {
             Start::Assault { squads } => {
                 let groups = groups(squads, "start.squads", content, map)?;
                 let mission = Mission {
@@ -168,49 +186,36 @@ impl MissionSetup {
                     ),
                     units: Vec::new(),
                     structures: Vec::new(),
-                    attack: Vec::new(),
+                    home: self.home,
+                    starting: PerSide {
+                        defender: Vec::new(),
+                        attacker: Vec::new(),
+                    },
+                    waves: Vec::new(),
+                    interval: Duration(0),
                 };
-                Ok((mission, groups))
+                (mission, groups)
             }
-            Start::Prep(prep) => {
-                let mission = prep_mission(self.player, prep, content, map)?;
-                let mut scratch = Forces::default();
-                crate::forces::spawn_groups(
-                    &mission.attack,
-                    "start.attack",
-                    content,
-                    map,
-                    &mut Rng::new(0, 0),
-                    &mut scratch,
-                )?;
-                Ok((mission, Vec::new()))
-            }
-        }
-    }
-
-    fn rally_points(&self, content: &Content, map: &Map) -> Result<(), FieldError> {
-        for side in Side::BOTH {
-            let at = self.rally.get(side);
-            let field = format!("rally.{}", side.name());
-            let Some(kind) = map.ground_kind_at(at) else {
-                return Err(FieldError::new(
-                    field,
-                    format!("({}, {}) is outside the map", at.x, at.y),
-                ));
-            };
-            if let Some((_, class)) = content.classes().find(|(_, c)| !c.passable(kind)) {
-                return Err(FieldError::new(
-                    field,
-                    format!("{} can't stand on {}", class.name, kind.name()),
-                ));
-            }
-        }
-        Ok(())
+            Start::Prep(prep) => (
+                prep_mission(self.player, self.home, prep, content, map)?,
+                Vec::new(),
+            ),
+        };
+        let placed: u64 = groups
+            .iter()
+            .map(|g| u64::from(g.count) * u64::from(content.unit(g.unit).squad_size))
+            .sum();
+        let (waves, interval) = attack::waves(&self.attack, placed, content, map)?;
+        mission.starting = starting;
+        mission.waves = waves;
+        mission.interval = interval;
+        Ok((mission, groups))
     }
 }
 
 fn prep_mission(
     player: Side,
+    home: PerSide<Vec2>,
     prep: &Prep,
     content: &Content,
     map: &Map,
@@ -254,20 +259,6 @@ fn prep_mission(
         })?;
         structures.push(s);
     }
-    let enemy = player.other();
-    for (i, g) in prep.attack.iter().enumerate() {
-        if g.side != enemy {
-            return Err(FieldError::new(
-                format!("start.attack[{i}].side"),
-                format!(
-                    "the attack is the {}'s, got {}",
-                    enemy.name(),
-                    g.side.name()
-                ),
-            ));
-        }
-    }
-    let attack = groups(&prep.attack, "start.attack", content, map)?;
     let grid = map.sectors.grid();
     let cells = grid
         .as_slice()
@@ -282,7 +273,13 @@ fn prep_mission(
         deploy_sectors,
         units,
         structures,
-        attack,
+        home,
+        starting: PerSide {
+            defender: Vec::new(),
+            attacker: Vec::new(),
+        },
+        waves: Vec::new(),
+        interval: Duration(0),
     })
 }
 

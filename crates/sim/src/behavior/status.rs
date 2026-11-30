@@ -85,7 +85,7 @@ pub struct Picture<'a> {
     pub fields: &'a FlowFields,
     pub map: &'a Map,
     pub content: &'a Content,
-    pub rally: &'a PerSide<Vec2>,
+    pub home: &'a PerSide<Vec2>,
     pub zones: &'a Zones,
 }
 
@@ -112,7 +112,7 @@ pub fn summarize(p: &Picture<'_>) -> SecondaryMap<SquadId, SquadSummary> {
         }
         if matches!(squad.state, SquadState::Advancing | SquadState::Assaulting) {
             let field =
-                key_of(squad, p.rally, p.zones, p.content, p.map).and_then(|k| p.fields.get(&k));
+                key_of(squad, p.home, p.zones, p.content, p.map).and_then(|k| p.fields.get(&k));
             let class = p.content.class_of(squad.unit);
             let routed = p.map.cell_at(agent.pos).is_some_and(|cell| {
                 class.passable(p.map.ground().get(cell).kind())

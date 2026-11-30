@@ -5,6 +5,7 @@
 //! the things they need (the size, the grids) are broken.
 
 mod placement;
+mod rally;
 mod reach;
 #[cfg(test)]
 mod tests;
@@ -38,6 +39,7 @@ pub enum MapSubject {
     Sector(String),
     Destructible(String),
     Entry(String),
+    RallyPoint(String),
 }
 
 impl MapProblem {
@@ -57,6 +59,7 @@ impl fmt::Display for MapProblem {
             MapSubject::Sector(name) => write!(f, "sector \"{name}\": ")?,
             MapSubject::Destructible(name) => write!(f, "destructible \"{name}\": ")?,
             MapSubject::Entry(name) => write!(f, "entry \"{name}\": ")?,
+            MapSubject::RallyPoint(name) => write!(f, "rally point \"{name}\": ")?,
         }
         f.write_str(&self.problem)
     }
@@ -107,6 +110,7 @@ pub(super) fn load(def: &MapDef) -> Result<Map, Vec<MapProblem>> {
     let ground = derive_ground(&terrain, &destructibles, &[]);
     placement::bridges_and_buildings(&destructibles, &terrain, &ground, &mut problems);
     let entries = placement::entries(def, &destructibles, &ground, &mut problems);
+    let rally_points = rally::rally_points(def, &sectors, &destructibles, &ground, &mut problems);
     if shaped {
         reach::check_reachable(&sectors, &ground, &entries, &mut problems);
     }
@@ -119,6 +123,7 @@ pub(super) fn load(def: &MapDef) -> Result<Map, Vec<MapProblem>> {
             seats: crate::map::Seats::new(&destructibles),
             destructibles,
             entries,
+            rally_points,
             structures: crate::map::Structures::default(),
             ground,
         })

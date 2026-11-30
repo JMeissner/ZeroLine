@@ -47,9 +47,11 @@ fn packs_the_documented_bytes() {
     let w = |v: u32| v.to_le_bytes().to_vec();
     let f = |v: f32| v.to_le_bytes().to_vec();
     let expected: Vec<u8> = [
-        // header: version 5, tick 7, 3 agents, 2 squads, 1 destructible, view all, no fog,
-        // the assault, no budget, no zones, no structures
-        w(5), w(7), w(3), w(2), w(1), w(255), w(0), w(1), w(0), w(0), w(0),
+        // header: version 6, tick 7, 3 agents, 2 squads, 1 destructible, view all, no fog,
+        // the assault, no budget, no zones, no structures, 1 sector, no momentum, no waves
+        // (0 of 0, none coming)
+        w(6), w(7), w(3), w(2), w(1), w(255), w(0), w(1), w(0), w(0), w(0),
+        w(1), w(0), w(0), w(0), w(u32::MAX),
         // agent 0: prev (1, 2), pos (1.5, 2.5), attacker, squad slot 1
         f(1.0), f(2.0), f(1.5), f(2.5), w(1 | (1 << 16)),
         // agents 1 and 2: defenders in squad slot 2
@@ -62,6 +64,8 @@ fn packs_the_documented_bytes() {
         w(2), w(1), w(1), w(2 | (255 << 24)), f(0.0), f(0.25), f(0.0), f(0.25),
         // the bridge, intact, held by nobody
         w(255 << 8),
+        // the one sector: the defender's, no capture, contested, supplied, not forward
+        w((1 << 16) | (1 << 17)),
     ]
     .concat();
     assert_eq!(bytes, expected);
@@ -74,7 +78,11 @@ fn layout_matches_what_pack_writes() {
     let bytes = s.as_bytes();
     assert_eq!(
         bytes.len(),
-        (l.header.bytes + 3 * l.agent.stride + 2 * l.squad.stride + l.destructible.stride) as usize
+        (l.header.bytes
+            + 3 * l.agent.stride
+            + 2 * l.squad.stride
+            + l.destructible.stride
+            + l.sector.stride) as usize
     );
     let word =
         |at: u32| u32::from_le_bytes(bytes[at as usize..at as usize + 4].try_into().unwrap());
@@ -97,6 +105,20 @@ fn layout_matches_what_pack_writes() {
     assert_eq!(squads[1].alive, 2);
     assert_eq!(s.view(), View::All);
     assert_eq!(s.fog(), Vec::<u32>::new());
+    let sectors: Vec<SectorRecord> = s.sectors().collect();
+    assert_eq!(
+        sectors,
+        [SectorRecord {
+            holder: Side::Defender,
+            capture: 0,
+            contested: true,
+            supplied: true,
+            forward: false,
+        }]
+    );
+    assert_eq!(s.momentum(), 0);
+    assert_eq!(s.waves(), (0, 0));
+    assert_eq!(s.next_wave(), None);
 }
 
 /// A defender looks east along a strip; a wall of forest hides the far end.
@@ -258,7 +280,10 @@ fn agents_carry_their_visual_state_and_squads_their_morale() {
     w.forces.agents.get_mut(ids[2]).unwrap().suppression = 0.4;
     let squads: Vec<_> = w.forces.squads.iter().map(|(id, _)| id).collect();
     let s = w.forces.squads.get_mut(squads[1]).unwrap();
-    s.state = SquadState::Routed { since: Tick(0) };
+    s.state = SquadState::Routed {
+        since: Tick(0),
+        to: crate::territory::Rally::Home,
+    };
     s.morale = 0.1;
     w.forces.squads.get_mut(squads[0]).unwrap().morale = 0.5;
 
@@ -348,4 +373,47 @@ fn an_enemy_garrison_shows_only_as_far_as_it_is_seen() {
     sit(&mut w, ids[1], other);
     let seen = record(&w, View::of(Side::Defender));
     assert_eq!((seen.holder, seen.seated), (None, 0));
+}
+
+#[test]
+fn territory_is_the_same_in_every_view_and_forward_waits_for_establish() {
+    use crate::core::ids::SectorId;
+    use crate::territory::Control;
+    let row = format!("{}{}", "A".repeat(15), "B".repeat(15));
+    let map = TestMap::open(30, 10).sectors(&[row.as_str(); 10]);
+    let mut w = TestWorld::new()
+        .map(map)
+        .attacker_holds(&['B'])
+        .squad("soldier", Side::Defender, SquadOrder::Hold, &[at(5.0, 5.0)])
+        .build();
+    let taken = Control {
+        holder: Side::Attacker,
+        since: Tick(0),
+        capture: 0.0,
+    };
+    w.territory.set(SectorId(0), taken, 0.5);
+    let words =
+        |w: &World, view: View| -> Vec<SectorRecord> { snapshot_for(w, view).sectors().collect() };
+    let defender = words(&w, View::of(Side::Defender));
+    assert_eq!(defender, words(&w, View::of(Side::Attacker)));
+    assert_eq!(defender, words(&w, View::All));
+    assert_eq!(defender[0].holder, Side::Attacker);
+    // A defender still stands in it: not forward.
+    assert!(!defender[0].forward);
+    assert_eq!(snapshot_for(&w, View::of(Side::Defender)).momentum(), 128);
+    w.forces = crate::forces::Forces::default();
+    w.territory.recount(&w.forces, &w.map);
+    // Clear, but taken at tick 0 and the snapshot is at tick 7: not established yet.
+    assert!(!words(&w, View::All)[0].forward);
+    let establish = w.content.territory().establish;
+    let mut later = w.clone();
+    later.clock = Tick(0) + establish;
+    let s = super::snapshot(&later, View::All);
+    let sectors: Vec<SectorRecord> = s.sectors().collect();
+    assert!(sectors[0].forward);
+    assert!(sectors[0].supplied);
+    assert!(
+        !sectors[1].forward,
+        "the attacker's own start is never forward"
+    );
 }

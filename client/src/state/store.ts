@@ -49,6 +49,17 @@ export type MissionView = {
   assaultSeconds: number;
   /** The viewer's zones. */
   zones: number;
+  /** The attacker's momentum, 0–1. */
+  momentum: number;
+  waves: WavesInfo;
+};
+
+/** The attack's waves, as the assault bar shows them. */
+export type WavesInfo = {
+  arrived: number;
+  total: number;
+  /** Game seconds to the next wave at the current momentum; undefined when none is coming. */
+  nextSeconds: number | undefined;
 };
 
 export type SquadCounts = { total: number } & Record<SquadStatus, number>;
@@ -106,6 +117,9 @@ export type ViewModel = {
   mission: MissionView | undefined;
   /** Why the player's last command was refused, for a few seconds. */
   notice: string | undefined;
+  /** A sector changing hands or a wave arriving (`North crossing lost`), for a few
+   * seconds. */
+  news: string | undefined;
   setSim: (sim: SimView) => void;
   setFps: (fps: number) => void;
   setZoom: (zoom: number) => void;
@@ -117,6 +131,7 @@ export type ViewModel = {
   setEvents: (events: string[]) => void;
   setMission: (mission: MissionView) => void;
   setNotice: (notice: string | undefined) => void;
+  setNews: (news: string | undefined) => void;
 };
 
 export const NO_SQUADS: SquadCounts = {
@@ -147,6 +162,7 @@ export const useViewModel = create<ViewModel>()((set) => ({
   events: [],
   mission: undefined,
   notice: undefined,
+  news: undefined,
   setSim: (sim) => set({ sim }),
   setFps: (fps) => set({ fps }),
   setZoom: (zoom) => set({ zoom }),
@@ -158,4 +174,5 @@ export const useViewModel = create<ViewModel>()((set) => ({
   setEvents: (events) => set({ events }),
   setMission: (mission) => set({ mission }),
   setNotice: (notice) => set({ notice }),
+  setNews: (news) => set({ news }),
 }));

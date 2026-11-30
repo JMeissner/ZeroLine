@@ -361,6 +361,7 @@ fn a_routed_squad_fires_no_shot() {
         let s = w.forces.squads.get_mut(rifles).unwrap();
         s.state = crate::behavior::SquadState::Routed {
             since: crate::core::clock::Tick(0),
+            to: crate::territory::Rally::Home,
         };
         s.morale = 0.0;
     });

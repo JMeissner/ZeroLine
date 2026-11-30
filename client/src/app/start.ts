@@ -5,11 +5,13 @@ import { createRoot } from 'react-dom/client';
 import behavior from '../../../content/behavior.json';
 import combat from '../../../content/combat.json';
 import riverBattle from '../../../content/debug/river-battle.json';
+import riverBreach from '../../../content/debug/river-breach.json';
 import riverCrossing from '../../../content/debug/river-crossing.json';
 import riverTown from '../../../content/missions/river-town.json';
 import movement from '../../../content/movement.json';
 import orders from '../../../content/orders.json';
 import structures from '../../../content/structures.json';
+import territory from '../../../content/territory.json';
 import units from '../../../content/units.json';
 import weapons from '../../../content/weapons.json';
 import { type ContentDef, type MapDef, type MissionSetup, PLAYER } from '../bridge/protocol';
@@ -23,13 +25,15 @@ import { ToolHost } from './ToolHost';
 const SEED = 42n;
 /** Casts, not checks: TS widens JSON strings, so `"impassable"` or `"attacker"` can't be
  * matched against their unions at compile time. The sim validates everything it gets. */
-const CONTENT = { units, weapons, movement, combat, behavior, structures, orders } as ContentDef;
-/** River town in prep by default; `?mission=river-crossing` or `?mission=river-battle`
- * starts a debug battle, both sides placed. */
+const CONTENT = { units, weapons, movement, combat, behavior, structures, orders, territory } as ContentDef;
+/** River town in prep by default; `?mission=river-crossing`, `?mission=river-battle` or
+ * `?mission=river-breach` starts a debug battle, both sides placed (the breach with waves
+ * over North bridge). */
 const MISSIONS: Record<string, unknown> = {
   'river-town': riverTown,
   'river-crossing': riverCrossing,
   'river-battle': riverBattle,
+  'river-breach': riverBreach,
 };
 /** How often the frame rate is copied into the store. */
 const FPS_SAMPLE_MS = 500;

@@ -1,5 +1,5 @@
 //! Where moving squads stop: formation slots, derived from the squads' objectives each tick
-//! (`behavior::objective`: an order's target, or the rally point), never stored.
+//! (`behavior::objective`: an order's target, or a rally point), never stored.
 //!
 //! Squads headed for the same cell share its flow field, but each gets its own slot around
 //! the target: the first in setup (store) order at the target itself, the rest on hex
@@ -66,7 +66,7 @@ pub struct Arrivals {
 
 /// What `Arrivals` reads besides the squads.
 pub struct Bearings<'a> {
-    pub rally: &'a PerSide<Vec2>,
+    pub home: &'a PerSide<Vec2>,
     pub zones: &'a Zones,
     /// How many soldiers each squad has.
     pub rosters: &'a Rosters,
@@ -77,11 +77,11 @@ pub struct Bearings<'a> {
 impl Arrivals {
     #[allow(clippy::cast_precision_loss)] // squad sizes are at most 50
     pub fn new(squads: &Squads, g: &Bearings<'_>) -> Arrivals {
-        let (rally, content, map) = (g.rally, g.content, g.map);
+        let (home, content, map) = (g.home, g.content, g.map);
         // Squads by target cell, in store order.
         let mut groups: BTreeMap<Cell, Vec<(SquadId, Vec2)>> = BTreeMap::new();
         for (id, squad) in squads.iter() {
-            if let Some(d) = objective(squad, rally, g.zones, map)
+            if let Some(d) = objective(squad, home, g.zones, map)
                 && let Goal::Cell(cell) = d.goal
             {
                 groups.entry(cell).or_default().push((id, d.point));
@@ -205,14 +205,14 @@ pub fn clear(map: &Map, class: &MovementClass, from: Vec2, to: Vec2) -> bool {
 mod tests {
     use super::*;
     use crate::forces::{Side, Squad, SquadOrder};
-    use crate::testing::{RALLY, TestMap, at, shipped_content};
+    use crate::testing::{HOME, TestMap, at, shipped_content};
 
     fn arrivals(squads: &Squads, content: &Content, map: &Map) -> Arrivals {
         let (zones, rosters) = (Zones::default(), Rosters::default());
         Arrivals::new(
             squads,
             &Bearings {
-                rally: &RALLY,
+                home: &HOME,
                 zones: &zones,
                 rosters: &rosters,
                 content,

@@ -140,6 +140,20 @@ pub enum Start {                                   // JSON tagged by "kind"
 
 `validate` turns it into the `Mission` the world keeps (ids resolved, the deployment area as a per-cell lookup). A mission in prep places no squads: everything the player has, they bought. `catalog()` gains each unit's cost, the structures, and the mission's rules; `Sim::phase()` and `Sim::budget()` serve the harness and tests. See docs/plans/m6-prep-orders.md.
 
+**As built (M7):** the setup's `rally` became `home` (each side's rear, where its shaken squads go when it holds no safe sector), and it gained who holds what at the start and the attacker's waves (`Prep.attack` is gone):
+
+```rust
+pub struct MissionSetup {
+    pub player: Side,
+    pub home: PerSide<Vec2>,
+    pub territory: PerSide<Vec<String>>,   // sector names; every sector named exactly once
+    #[serde(default)] pub attack: Attack,  // { interval: s, waves: [{ groups: [{ unit, count, from, order }] }] }
+    pub start: Start,
+}
+```
+
+A wave group comes `from` a map entry with a `moveTo` or `assault` order; the placed squads and every wave together stay under `MAX_AGENTS`, and each wave must fit at its entries. `Mission` keeps each side's starting sectors, the waves (units and entries resolved) and the interval. `catalog()` gains the mission's wave count and interval; `Sim::territory()`, `Sim::waves()` and `Sim::home()` serve the harness and tests. See docs/plans/m7-territory-momentum.md.
+
 ---
 
 ## 3. Simulation core: the tick pipeline
@@ -217,6 +231,21 @@ map::demolish                 as in M5; structures on a blown bridge fall with i
   the withdrawn squads (SquadWithdrawn)
 ```
 
+**As built (M7).** Two new lines; the attack moved from `start_assault` to the wave clock:
+
+```
+orders::apply                 as in M6
+mission::start_assault        the phase only; AssaultStarted
+mission::reinforce            the wave clock (last tick's momentum); a due wave spawns at its
+                              entries or a forward sector; WaveArrived
+forces::deploy … movement::move_agents    as in M6 (update_squads picks where a shaken squad
+                              runs; morale's recovery follows supply)
+territory::update             presence from the new positions; capture; holders; momentum;
+                              SectorTaken; crossable borders on MapChanged
+```
+
+`territory::update` runs after movement, so presence sees where soldiers are now; `update_squads`, `morale` and `reinforce` read last tick's territory, as they read last tick's rosters.
+
 ---
 
 ## 4. Simulation core in detail
@@ -288,7 +317,9 @@ Each module exposes **data types** and **system functions** through its module f
 | Squad orders | `orders` | `Command`s only |
 | Flow fields (derived cache) | `movement::flow_fields` | rebuilt from orders and `MapChanged` |
 | Rosters, spatial hash (derived) | rebuilt at the end of every tick | — |
-| Sector ownership, momentum | `territory` | — |
+| Sector ownership, capture progress, momentum | `territory::update` | — (presence is derived from the agents each tick; crossable borders from the ground on `MapChanged`) |
+| Wave clock | `mission::reinforce` | reads the phase and last tick's momentum and forward sectors |
+| Where a shaken squad runs (`Rally` in its state) | `behavior::update_squads` | reads last tick's territory (`territory::rally_pick`) |
 | Budget, command points | `economy` | `orders` spends through `economy`'s API |
 | Map destructibles, ground grid | `map::demolish` | `Demolish` events (debug command now; abilities, engineers later); emits `MapChanged` |
 | Phase | `mission::start_assault` | `StartAssault` request (from `orders`, accepted only in prep) |
@@ -360,6 +391,8 @@ Readable visual states (huddled, routing) are *computed* when the snapshot is bu
 **Rule 5: the game phase is also an enum.** `Phase::Prep { .. } | Phase::Assault { .. } | Phase::Resolved { outcome }`. `orders::apply` checks commands against the phase. There are no `is_prep_phase` checks scattered through the systems.
 
 **As built (M6):** `enum Phase { Prep, Assault { since: Tick } }` in `mission.rs` (M10 adds `Resolved`). Only `orders` (which commands it accepts) and `mission::start_assault` (when the attack spawns) look at it. The whole pipeline runs in prep: deployed squads walk to their zones, take their posts and their seats before the enemy comes, which is the player's first proof that the plan works; a prep tick with the River town defense standing costs well under a millisecond. A mission that starts in the assault starts in `Assault { since: Tick(0) }`.
+
+**As built (M7):** territory follows rules 1 and 2. `Territory` stores each sector's `Control { holder, since, capture }` and the attacker's momentum (0–1); presence (soldiers per sector and side, not counting falling-back or routed squads) and which borders soldiers can walk across are derived, and `contested`, `safe`, supplied and forward are computed when asked, never stored. A shaken squad's state names where it runs: `FallingBack { since, to: Rally }`, `Routed { since, to: Rally }`, with `enum Rally { Sector(SectorId), Home }`, picked when it starts falling back or breaks and kept until its side loses that sector. The wave clock is `enum Waves { Coming { next, progress }, Done }`.
 
 Zones follow rules 1 and 2: a squad holds a zone by its order (`SquadOrder::HoldZone { zone }`); its *share* of the zone (a strip as long as its squad size is a part of the zone's total) and its soldiers' slots in it are derived each tick, never stored.
 
@@ -433,6 +466,7 @@ struct ProbeAndExploit { /* … */ }
   - *Fog* lives on a sight grid at twice the map's cell size (4 m); a sight cell blocks if 2 of its 4 ground cells do. Each squad looks from one eye (the member nearest its centroid) out to its unit's sight (more on a hill), by symmetric shadowcasting with integer slopes. Squads cast over 4 ticks into a side's `next` grid, which then replaces `current`, so visibility lags by at most 200 ms. Eyes in the same sight cell with the same reach cast once. The fog is state and is hashed.
   - *Line of fire* between two soldiers: Bresenham between their 2 m cells, end cells excluded, walked from the lower cell index, so it's symmetric. A soldier at a wood's edge sees out and is seen; one cell deeper he's hidden.
   - *Combat:* squads rank up to three enemy squads they can hurt, see and reach every 0.5 s; soldiers aim at a visible member in their own range and line of fire. See docs/plans/m4-vision-combat.md.
+- **As built (M7): rally points and crossable borders.** Every sector has exactly one rally point (`MapDef.rallyPoints`, authored in Tiled; validated on open ground, never on water, a ford, a bridge or a building). A border is *crossable* when at least one pair of cells across it is walkable; over a river that's only at a bridge or a ford, so blowing a bridge can cut a sector off. A sector is *supplied* when its holder can reach one of its own starting sectors through sectors it holds, over crossable borders (a search over the sectors).
 - **Flow fields** are cached per *(goal, movement class)* and rebuilt only when `MapChanged` touches them. Steering and separation use the spatial hash.
 - **As built (M6): structures are part of the derived ground.** `Ground` gains `Structure { id, kind }`, stamped over the terrain and the destructibles for structures that change the ground (sandbags, roadblocks: new ground kinds with their own rows in the movement, cover and sight tables). Every system that reads ground by kind handles them with no change: a roadblock is impassable to vehicles, so their flow fields route round it; sandbags are cover, so the cover search picks them. Minefields don't change the ground; `combat::mines` reads them from the structures store. A zone is another multi-cell flow-field goal (`Goal::Zone`: its passable cells).
 
@@ -445,7 +479,7 @@ Maps are drawn in **Tiled** and converted by `harness import-map <file.tmj>` int
 | `terrain` | tile layer (CSV) | terrain grid: open, road, forest, water, ford, hill |
 | `sectors` | object layer, polygons and rectangles | sector grid, rasterized by the importer (cell center inside); adjacency is derived by the simulation at load |
 | `destructibles` | object layer, grid-snapped rectangles | bridges and garrisonable buildings, with properties (`hp`, `capacity`). Their rectangle is their only shape; the terrain under them is what's left when they're destroyed |
-| `spawns` | object layer, points | the attackers' entry points (rally points join in M7) |
+| `spawns` | object layer, points | class `entry`: the attackers' entry points; class `rally`: each sector's rally point (exactly one per sector) |
 | `objectives` | object layer | objective markers (hold zones, demolition targets), from M10 |
 
 The importer does the geometry, so the simulation only ever sees grids. `MapDef` stores grids as rows of one-character symbols with the legend in the file, so a map stays readable and diffable. **All semantic validation lives in `sim::map::validate`** (sizes, legend, sector contiguity, destructible placement, a bridge spans water and reaches land at both ends, entries on walkable ground, every sector reachable on foot). `Sim::new` runs it on every map it gets, and the importer runs the same function and adds only the checks about Tiled itself (layer names, tile properties, shapes, snapping). The importer reports every problem in one run, located by layer, object name, object ID and tile, and writes nothing if there is any. See `maps-src/README.md`.
@@ -478,6 +512,7 @@ These are enforced by code review, a small `clippy` configuration, and the deter
 - **As built (M4):** the snapshot (v3) is packed for a `View`: the viewer's own agents and the enemies its side sees, enemy squads only with a visible member (status `unknown`, no target), and a fog section (one bit per sight cell). The client picks the view with a `setView` message to the worker (not a `Command`: it isn't game state). New events: `shot` (sent even from hidden shooters: muzzle flashes are seen and heard), `killed`, `explosion`, `squadDestroyed`. The worker stamps each step's events with its tick (`{ tick, events }[]`), and reports the total agent count with each snapshot.
 - **As built (M5):** snapshot v4. An agent's style carries its visual state (bits 8–11: steady, suppressed, pinned, routing; derived when packing) and whether it's seated (bit 12). A squad's status gains `inContact`, `assaulting`, `fallingBack`, `routed`, `garrisoned` and `pinned`; an enemy squad shows `routed` or `pinned` when it is (visible from across the field) and `unknown` otherwise. The strength word carries an own squad's morale (bits 24–31). A destructible's state word carries who holds it and how many sit inside (an enemy garrison only as far as it's seen). New orders `debugAssault` and `debugGarrison`; new events `squadBroke`, `squadRallied`, `garrisoned` (sent to both sides until per-viewer filtering; the client logs only its own side's).
 - **As built (M6):** snapshot v5. The header gains the phase (0 prep, 1 assault), the viewer's budget (0 for `All`), and zone and structure counts; two sections follow the destructibles: zones (the viewer's own: ref, area as u16 pairs, squads holding it) and structures (ref, def and side, area, mines left: the viewer's own, an enemy's only with a cell in sight, an enemy minefield never). New orders `deploy`, `send` (to a `Place`: an existing zone, a new zone, or a building), `withdraw`, `eraseZone`, `build`, `removeStructure`, `startAssault`; units and structures are named by catalog index. New events `assaultStarted`, `squadWithdrawn`. Rejections are short and name the thing (`Outside your deployment area`, `Not enough budget: needs 120, 80 left`, `Sandbag position can't go on water`); checks run phase, ownership, for sale, place, budget, and nothing is spent on a rejected command.
+- **As built (M7):** snapshot v6. The header (64 bytes) gains the sector count, the momentum × 255, waves arrived and in total, and the ticks to the next wave at the current momentum (`u32::MAX` when none is coming, or in prep); it's derived when packing, so it jumps when a sector falls. A sector section follows the structures: one word per sector (holder bits 0–7, capture × 255 bits 8–15, contested 16, supplied 17, forward 18), the same for every view (territory says which sector the enemy is in, not where). An own shaken squad's target is its rally point. New events `sectorTaken { sector, by }` and `waveArrived { wave }`, sent to both sides.
 - **Snapshots are fog-filtered per viewer.** The client never receives enemies it shouldn't see.
 - **Debug channel (dev builds only):** flow fields, line-of-sight rays, sector scores and AI utility values, for overlay rendering. This is essential for tuning AI legibility.
 
@@ -521,6 +556,8 @@ The same principles as the simulation apply:
 - **The app phase is one discriminated union,** not a set of booleans: `{ kind: 'prep', … } | { kind: 'assault', … }`.
 
 **As built (M6):** the phase comes from the snapshot (the sim is the only source of truth): the prep panel shows in prep, the assault bar in the assault; the app's own screen union (`loading | running | failed`) stays until M10 adds briefing and debrief. Tools (`client/src/tools/`): `SelectTool` (the default: click an own squad, zone or structure; with a squad, click a zone or building or drag a new zone to send it; Delete sells back or erases), `DeployTool` (a unit from the palette: drag a new zone, click a zone or a building), `BuildTool` (a structure: footprint snapped to cells, R turns it), and the debug `MoveSquadTool` and `DemolishTool`. `Tool` has `onPointerDown/Move/Up`, `onKey`, `update` and `preview(): { selection, shape }`; the shape (a dragged zone, a footprint) carries a hint, `ok` or `blocked`, from the two checks the client can make (deployment area, budget). The hint is never the rule: the sim decides, and its reason is shown for 4 s. `ToolHost` (in `app/`) passes the preview to the renderer as `Marks`; `ZoneLayer`, `StructureLayer` and `DeploymentLayer` draw zones, structures and the dimmed area outside the deployment sectors.
+
+**As built (M7):** `TerritoryLayer` replaces M2's debug `SectorLayer`: each sector washed in its holder's side color (shapes built once from the sector grid's row runs; only tint and alpha change), the taker's color over it as capture progresses, a contested sector's wash pulsing, a flash in the new holder's color for 1.5 s when a sector changes hands (from `sectorTaken`), the front line (borders between sectors different sides hold) bold and the other borders thin, the viewer's flags at its rally points (dimmed when cut off) and chevrons at the attacker's forward spawn points. The pure parts (`render/territory.ts`) are tested without Pixi. The assault bar shows `Assault 04:12 · Wave 2/4 · next 0:48` and a momentum meter that pulses when momentum rises; news of the front (`North crossing lost`, `retaken`, `taken`, `Wave 3 arrived`, read from the viewer's side) shows there for 4 s (`app/territoryText.ts`, the store's `news`).
 
 ---
 

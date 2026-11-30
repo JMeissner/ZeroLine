@@ -126,7 +126,7 @@ fn a_squad_ordered_across_the_map_arrives_and_settles() {
     let arrivals = crate::behavior::Arrivals::new(
         &w.forces.squads,
         &crate::behavior::Bearings {
-            rally: &w.rally,
+            home: &w.mission.home,
             zones: &w.zones,
             rosters: &w.rosters,
             content: &w.content,

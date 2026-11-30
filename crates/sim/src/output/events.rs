@@ -31,7 +31,7 @@ pub enum PresentationEvent {
     Explosion { at: Vec2, radius: Scalar },
     /// A squad's last soldier died.
     SquadDestroyed { squad: SquadRef },
-    /// A squad broke and runs for its rally point, from `at` (its centroid). Sent to both
+    /// A squad broke and runs for a rally point, from `at` (its centroid). Sent to both
     /// sides (until M9's per-viewer filtering).
     SquadBroke {
         squad: SquadRef,
@@ -50,4 +50,8 @@ pub enum PresentationEvent {
     AssaultStarted,
     /// A squad was sold back in prep.
     SquadWithdrawn { squad: SquadRef },
+    /// `by` took the sector (an index into the map's sectors). Sent to both sides.
+    SectorTaken { sector: u16, by: Side },
+    /// Wave `wave` (counted from 0) of the attack arrived. Sent to both sides.
+    WaveArrived { wave: u16 },
 }

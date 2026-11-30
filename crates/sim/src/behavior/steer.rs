@@ -5,7 +5,7 @@
 //! - Seated, it walks to its seat in the building (pinned: it keeps still).
 //! - On ground its class can't enter (a blown bridge, a building it just left), it wades
 //!   toward the nearest cell it can, whatever its squad does.
-//! - Routed, it runs along the rally field at `rout.speed` × its speed, ignoring
+//! - Routed, it runs along its rally field at `rout.speed` × its speed, ignoring
 //!   suppression and pinning: panic beats huddling.
 //! - Pinned, it wants nothing.
 //! - Posted, it walks to its post and eases to a stop there.
@@ -84,7 +84,7 @@ pub fn steer(
     fields: &FlowFields,
     map: &Map,
     content: &Content,
-    rally: &PerSide<Vec2>,
+    home: &PerSide<Vec2>,
     zones: &Zones,
     rosters: &Rosters,
 ) {
@@ -92,7 +92,7 @@ pub fn steer(
     let arrivals = Arrivals::new(
         squads,
         &Bearings {
-            rally,
+            home,
             zones,
             rosters,
             content,
@@ -102,8 +102,8 @@ pub fn steer(
     let mut plans: SecondaryMap<SquadId, Plan<'_>> = SecondaryMap::new();
     for (id, squad) in squads.iter() {
         let unit = content.unit(squad.unit);
-        let field = || key_of(squad, rally, zones, content, map).and_then(|k| fields.get(&k));
-        let aim = match destination(squad, rally, zones, map) {
+        let field = || key_of(squad, home, zones, content, map).and_then(|k| fields.get(&k));
+        let aim = match destination(squad, home, zones, map) {
             None => Aim::Stand,
             Some(Destination {
                 goal: Goal::Building(_),

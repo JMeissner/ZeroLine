@@ -7,7 +7,7 @@ use super::*;
 fn a_squad_that_loses_most_of_its_men_breaks_and_runs_without_firing() {
     let mut w = TestWorld::shipped()
         .map(strip())
-        .rally(Side::Attacker, vec2(298.0, MID))
+        .home(Side::Attacker, vec2(298.0, MID))
         .squad(
             "rifle_squad",
             Side::Defender,
@@ -32,7 +32,7 @@ fn a_squad_that_loses_most_of_its_men_breaks_and_runs_without_firing() {
     step(&mut w, &[]);
     assert_eq!(w.forces.agents.of_squad(attackers).count(), 4);
     let start = centroid(&w, attackers).unwrap();
-    let rally = w.rally.attacker;
+    let rally = w.mission.home.attacker;
     let mut broke = None;
     let mut fired_routed = 0;
     for tick in 1..15 * TICKS_PER_SECOND {
@@ -118,7 +118,15 @@ fn a_routed_squad_rallies_after_a_while_and_goes_back_to_its_order() {
         .build();
     let squad = squads_of(&w, Side::Attacker)[0];
     let now = w.clock;
-    set(&mut w, squad, 0.2, SquadState::Routed { since: now });
+    set(
+        &mut w,
+        squad,
+        0.2,
+        SquadState::Routed {
+            since: now,
+            to: crate::territory::Rally::Home,
+        },
+    );
     let rout = w.content.behavior().rout_for.0;
     let mut rallied = None;
     for tick in 0..40 * TICKS_PER_SECOND {

@@ -1,7 +1,8 @@
 //! Where a squad is going: one place, so arrival slots, flow fields, steering, statuses and
 //! the snapshot can't disagree about it.
 //!
-//! - Routed or falling back: its side's rally point.
+//! - Routed or falling back: the rally point its state names (a sector's, or its side's
+//!   home).
 //! - Garrisoning: the building (a multi-cell goal: the cells next to it).
 //! - Holding a zone: the zone (a multi-cell goal: its cells), headed for its middle.
 //! - Moving or assaulting: its order's target.
@@ -15,6 +16,7 @@ use crate::core::math::{Scalar, Vec2, vec2};
 use crate::forces::{PerSide, Squad, SquadOrder};
 use crate::map::Map;
 use crate::movement::Goal;
+use crate::territory::Rally;
 use crate::zones::Zones;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -26,12 +28,16 @@ pub struct Destination {
 /// Where the squad is headed, paused or not.
 pub fn objective(
     squad: &Squad,
-    rally: &PerSide<Vec2>,
+    home: &PerSide<Vec2>,
     zones: &Zones,
     map: &Map,
 ) -> Option<Destination> {
-    if squad.state.shaken() {
-        return to_point(rally.get(squad.side), map);
+    if let Some(to) = squad.state.rally() {
+        let point = match to {
+            Rally::Sector(sector) => map.rally_point(sector),
+            Rally::Home => home.get(squad.side),
+        };
+        return to_point(point, map);
     }
     match squad.order {
         SquadOrder::Hold => None,
@@ -61,14 +67,14 @@ pub fn objective(
 /// Where the squad is moving now: its objective, unless it has stopped.
 pub fn destination(
     squad: &Squad,
-    rally: &PerSide<Vec2>,
+    home: &PerSide<Vec2>,
     zones: &Zones,
     map: &Map,
 ) -> Option<Destination> {
     if squad.state.stopped() {
         None
     } else {
-        objective(squad, rally, zones, map)
+        objective(squad, home, zones, map)
     }
 }
 
@@ -113,16 +119,27 @@ mod tests {
     }
 
     #[test]
-    fn shaken_squads_go_to_their_rally_point() {
+    fn shaken_squads_go_to_their_rally_point_or_home() {
         let map = map();
         let order = SquadOrder::MoveTo { to: at(20.0, 20.0) };
-        for state in [
-            SquadState::Routed { since: Tick(0) },
-            SquadState::FallingBack { since: Tick(0) },
-        ] {
-            let d = destination(&squad(order, state), &RALLY, &Zones::default(), &map).unwrap();
-            assert_eq!(d.point, RALLY.attacker);
-            assert_eq!(d.goal, Goal::Cell(Cell { x: 29, y: 15 }));
+        for to in [Rally::Home, Rally::Sector(crate::core::ids::SectorId(0))] {
+            for state in [
+                SquadState::Routed { since: Tick(0), to },
+                SquadState::FallingBack { since: Tick(0), to },
+            ] {
+                let d = destination(&squad(order, state), &RALLY, &Zones::default(), &map).unwrap();
+                match to {
+                    Rally::Home => {
+                        assert_eq!(d.point, RALLY.attacker);
+                        assert_eq!(d.goal, Goal::Cell(Cell { x: 29, y: 15 }));
+                    }
+                    // The test map's one sector: its rally point is at the west edge.
+                    Rally::Sector(_) => {
+                        assert_eq!(d.point, at(1.0, 29.0));
+                        assert_eq!(d.goal, Goal::Cell(Cell { x: 0, y: 14 }));
+                    }
+                }
+            }
         }
     }
 

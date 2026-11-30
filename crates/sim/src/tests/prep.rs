@@ -175,7 +175,10 @@ fn a_squad_that_falls_back_returns_to_its_share_and_holds_there() {
     {
         let s = w.forces.squads.get_mut(squad).unwrap();
         s.morale = 0.4;
-        s.state = SquadState::FallingBack { since: w.clock };
+        s.state = SquadState::FallingBack {
+            since: w.clock,
+            to: crate::territory::Rally::Home,
+        };
     }
     // It goes toward the rally point at the west edge…
     let start = w.rosters.get(squad).unwrap().centroid;

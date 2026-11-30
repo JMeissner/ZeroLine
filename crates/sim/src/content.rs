@@ -1,5 +1,5 @@
-//! Content: units, weapons, movement classes, combat and behavior rules, structures and
-//! order limits, validated once at load, read-only afterwards.
+//! Content: units, weapons, movement classes, combat and behavior rules, structures, order
+//! limits and the territory rules, validated once at load, read-only afterwards.
 //!
 //! `ContentDef` is the raw JSON. `Content::load` checks all of it (collecting every
 //! problem) and turns string ids into index newtypes assigned in file order.
@@ -7,6 +7,7 @@
 mod catalog;
 pub mod defs;
 mod load;
+mod territory;
 
 pub use catalog::{
     Catalog, CatalogClass, CatalogMission, CatalogStructure, CatalogUnit, CatalogWeapon,
@@ -18,7 +19,9 @@ pub use defs::{
     MovementClassDef, MovementDef, OrdersDef, PerGround, Prefers, RoutDef, SteeringDef,
     StructureDef, StructureEffectDef, StructureSize, SuppressionDef, UnitDef, WeaponDef, ZoneDef,
 };
+pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 pub use load::{ContentProblem, ContentSubject};
+pub use territory::TerritoryRules;
 
 use crate::core::clock::{Duration, TICK_SECONDS};
 use crate::core::ids::{MovementClassId, StructureDefId, UnitDefId, WeaponDefId};
@@ -35,6 +38,7 @@ pub struct Content {
     behavior: BehaviorRules,
     structures: Vec<StructureKind>,
     orders: OrdersDef,
+    territory: TerritoryRules,
 }
 
 /// A validated unit definition.
@@ -362,6 +366,17 @@ impl Content {
     /// The limits of the player's orders.
     pub fn orders(&self) -> &OrdersDef {
         &self.orders
+    }
+
+    /// How sectors are taken, supply and momentum.
+    pub fn territory(&self) -> &TerritoryRules {
+        &self.territory
+    }
+
+    /// Replaces the territory rules (tests that tune them).
+    #[cfg(test)]
+    pub fn set_territory(&mut self, rules: TerritoryRules) {
+        self.territory = rules;
     }
 
     /// The largest body radius of any unit. Sizes the spatial hash and separation queries.

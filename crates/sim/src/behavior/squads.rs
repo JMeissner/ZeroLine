@@ -10,9 +10,10 @@ use crate::core::clock::Tick;
 use crate::core::events::{Broke, EventQueue};
 use crate::core::ids::SquadId;
 use crate::core::math::{Scalar, Vec2};
-use crate::forces::{PerSide, Rosters, SquadOrder, SquadRef, Squads};
+use crate::forces::{PerSide, Rosters, Side, SquadOrder, SquadRef, Squads};
 use crate::map::Map;
 use crate::output::PresentationEvent;
+use crate::territory::{Rally, Territory, rally_pick};
 use crate::zones::{self, Zones};
 
 /// What `update_squads` reads besides the squads.
@@ -22,12 +23,15 @@ pub struct Reads<'a> {
     pub stances: &'a Stances,
     pub map: &'a Map,
     pub content: &'a Content,
-    pub rally: &'a PerSide<Vec2>,
+    pub home: &'a PerSide<Vec2>,
     pub zones: &'a Zones,
+    /// Last tick's territory: where shaken squads may run.
+    pub territory: &'a Territory,
     pub clock: Tick,
 }
 
-/// Moves every squad with soldiers to its next state. A squad that breaks pushes `Broke`
+/// Moves every squad with soldiers to its next state; a squad that starts falling back or
+/// breaks picks where it runs (`territory::rally_pick`). A squad that breaks pushes `Broke`
 /// (for the morale cascade) and `SquadBroke`; one that stops falling back or running pushes
 /// `SquadRallied`; one that settles into its building pushes `Garrisoned`.
 pub fn update_squads(
@@ -40,7 +44,7 @@ pub fn update_squads(
     let arrivals = Arrivals::new(
         squads,
         &Bearings {
-            rally: r.rally,
+            home: r.home,
             zones: r.zones,
             rosters: r.rosters,
             content: r.content,
@@ -103,6 +107,8 @@ pub fn update_squads(
             soldiers: u32::try_from(roster.members.len()).expect("squads are small"),
             seated: u32::try_from(seated).expect("squads are small"),
             seats_left,
+            rally: rally_pick(r.territory, r.map, squad.side, roster.centroid),
+            kept: kept(squad.state, squad.side, r.territory),
         };
         let next = next_state(squad.state, &context, rules);
         let (squad_ref, side) = (SquadRef::of(id), squad.side);
@@ -136,6 +142,15 @@ pub fn update_squads(
             });
         }
         squads.get_mut(id).expect("listed above").state = next;
+    }
+}
+
+/// Whether `side` still holds the sector a shaken squad runs to (true for home, and for a
+/// squad that isn't shaken).
+fn kept(state: SquadState, side: Side, territory: &Territory) -> bool {
+    match state.rally() {
+        Some(Rally::Sector(s)) => territory.holder(s) == side,
+        Some(Rally::Home) | None => true,
     }
 }
 

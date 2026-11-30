@@ -6,11 +6,12 @@ use std::fmt;
 mod behavior;
 mod combat;
 mod structures;
+mod territory;
 #[cfg(test)]
 mod tests;
 
 use crate::content::defs::{ContentDef, Cost, MovementClassDef, SteeringDef};
-use crate::content::{BehaviorRules, CombatRules, Content, MovementClass, Unit};
+use crate::content::{BehaviorRules, CombatRules, Content, MovementClass, TerritoryRules, Unit};
 use crate::core::ids::{MovementClassId, WeaponDefId};
 use crate::core::math::Scalar;
 use crate::map::GroundKind;
@@ -44,6 +45,7 @@ pub enum ContentSubject {
     Behavior,
     Structure(String),
     Orders,
+    Territory,
 }
 
 impl fmt::Display for ContentProblem {
@@ -58,6 +60,7 @@ impl fmt::Display for ContentProblem {
             ContentSubject::Behavior => write!(f, "behavior: ")?,
             ContentSubject::Structure(id) => write!(f, "structure \"{id}\": ")?,
             ContentSubject::Orders => write!(f, "orders: ")?,
+            ContentSubject::Territory => write!(f, "territory: ")?,
         }
         f.write_str(&self.problem)
     }
@@ -158,6 +161,7 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
     let units = units(def, &mut problems);
     let structures = structures::structures(&def.structures, &mut problems);
     structures::orders(def.orders, &mut problems);
+    territory::territory(&def.territory, &mut problems);
     if def.structures.len() > usize::from(u16::MAX) {
         problems.push(ContentProblem {
             subject: ContentSubject::Content,
@@ -175,6 +179,7 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
             behavior: BehaviorRules::new(&def.behavior),
             structures,
             orders: def.orders,
+            territory: TerritoryRules::new(&def.territory),
         })
     } else {
         Err(problems)

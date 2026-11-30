@@ -14,7 +14,8 @@
 //!   tick casts a quarter), at the contact tick.
 //! - `combat/fire/<agents>`: one tick of aiming and firing at the contact tick.
 //! - `behavior/update_squads/<squads>`, `behavior/update_agents/<agents>`,
-//!   `morale/update/<squads>`: one tick of each at the contact tick. `update_agents` starts
+//!   `morale/update/<squads>`, `territory/update/<agents>`: one tick of each at the contact
+//!   tick (territory's budget: ≤ 0.05 ms native). `update_agents` starts
 //!   from no stances, so every soldier of every stopped squad searches for cover at once
 //!   (the cover search's worst case).
 //! - `flow_field/build/<class>`: one field across River town; `flow_field/escape/<class>`
@@ -54,6 +55,7 @@ fn content() -> ContentDef {
         behavior: serde_json::from_str(include_str!("../../../content/behavior.json")).unwrap(),
         structures: serde_json::from_str(include_str!("../../../content/structures.json")).unwrap(),
         orders: serde_json::from_str(include_str!("../../../content/orders.json")).unwrap(),
+        territory: serde_json::from_str(include_str!("../../../content/territory.json")).unwrap(),
     }
 }
 
@@ -228,27 +230,34 @@ fn tick(c: &mut Criterion) {
     group.finish();
 }
 
-/// One tick of the mines, with a column of attackers spawned on the ford's minefield.
+/// One tick of the mines: the River town mission's map once its defense stands (the
+/// minefield before the ford), with a column of attackers from a battle placed on it.
 fn mines(group: &mut criterion::BenchmarkGroup<'_, criterion::measurement::WallTime>) {
-    let mut setup = mission();
-    if let sim::Start::Prep(prep) = &mut setup.start {
-        prep.attack = serde_json::from_value(serde_json::json!([
+    let sim = defended(&mission(), 600);
+    let column: MissionSetup = serde_json::from_value(serde_json::json!({
+        "player": "defender",
+        "home": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
+        "territory": {
+            "defender": ["West road", "North crossing", "Old town", "Church hill", "Mill quarter"],
+            "attacker": ["East fields", "East suburb", "South woods"]
+        },
+        "start": { "kind": "assault", "squads": [
             { "unit": "rifle_squad", "side": "attacker", "at": { "x": 374, "y": 340 },
               "count": 20, "order": { "kind": "hold" } }
-        ]))
-        .unwrap();
-    }
-    let sim = defended(&setup, 601);
+        ] }
+    }))
+    .unwrap();
+    let column = Sim::new(&content(), &river_town(), &column, 42).expect("valid setup");
     let content = Content::load(&content()).unwrap();
     let mut spatial = SpatialHash::new(sim.map().bounds(), 4.0);
-    spatial.rebuild(sim.forces().bodies(&content));
+    spatial.rebuild(column.forces().bodies(&content));
     let mut rng = Rng::new(1, 1);
     let (mut explosions, mut spent) = (EventQueue::default(), EventQueue::default());
-    group.bench_function(BenchmarkId::new("mines", sim.agent_count()), |b| {
+    group.bench_function(BenchmarkId::new("mines", column.agent_count()), |b| {
         b.iter(|| {
             sim::combat::mines(
                 sim.map(),
-                sim.forces(),
+                column.forces(),
                 &spatial,
                 &content,
                 &mut rng,
@@ -271,8 +280,9 @@ fn behavior(c: &mut Criterion, contact: &Sim, content: &Content, rosters: &Roste
         stances: contact.stances(),
         map,
         content,
-        rally: contact.rally(),
+        home: contact.home(),
         zones: contact.zones(),
+        territory: contact.territory(),
         clock: contact.tick(),
     };
     let mut group = c.benchmark_group("behavior");
@@ -323,10 +333,34 @@ fn behavior(c: &mut Criterion, contact: &Sim, content: &Content, rosters: &Roste
                     rosters,
                     contact.stances(),
                     contact.combat(),
+                    contact.territory(),
+                    map,
                     content,
                     &EventQueue::default(),
                     &EventQueue::default(),
                 );
+            },
+            BatchSize::SmallInput,
+        );
+    });
+    group.finish();
+
+    let mut group = c.benchmark_group("territory");
+    group.bench_function(BenchmarkId::new("update", forces.agents.len()), |b| {
+        b.iter_batched_ref(
+            || contact.territory().clone(),
+            |territory| {
+                let mut out = EventQueue::default();
+                sim::territory::update(
+                    territory,
+                    forces,
+                    map,
+                    content,
+                    contact.tick(),
+                    &EventQueue::default(),
+                    &mut out,
+                );
+                black_box(out.len())
             },
             BatchSize::SmallInput,
         );

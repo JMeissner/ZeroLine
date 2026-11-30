@@ -69,6 +69,8 @@ fn run(w: &mut World, deaths: &[Death], broke: &[Broke]) {
         &w.rosters,
         &w.behavior.stances,
         &w.combat,
+        &w.territory,
+        &w.map,
         &w.content,
         &d,
         &b,
@@ -135,8 +137,22 @@ fn suppression_drains_and_calm_recovers() {
     let before = morale(&w);
     run(&mut w, &[], &[]);
     let after = morale(&w);
-    let expected = before[0] + b.recovery - b.calm * 0.5 * b.suppression;
+    // In its own sector, supplied: recovery × `supply.supplied`.
+    let supplied = w.content.territory().supplied;
+    let expected = before[0] + b.recovery * supplied - b.calm * 0.5 * b.suppression;
     assert!((after[0] - expected).abs() < 1e-6);
+}
+
+#[test]
+fn supply_speeds_recovery_and_being_cut_off_slows_it() {
+    // The defenders stand in their own sector, the attacker in the defender's.
+    let mut w = world();
+    set_morale(&mut w, 0.5);
+    run(&mut w, &[], &[]);
+    let (b, t) = (w.content.behavior().clone(), w.content.territory().clone());
+    let m = morale(&w);
+    assert!((m[0] - (0.5 + b.recovery * t.supplied)).abs() < 1e-6);
+    assert!((m[2] - (0.5 + b.recovery * t.cut)).abs() < 1e-6);
 }
 
 #[test]
