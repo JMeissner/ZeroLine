@@ -1,13 +1,17 @@
 //! The content file formats (`content/units.json`, `weapons.json`, `movement.json`,
-//! `combat.json`, `behavior.json`), as read.
+//! `combat.json`, `behavior.json`, `structures.json`, `orders.json`), as read.
 //!
 //! JSON refers to other definitions by string `id`. `Content::load` validates all of it and
 //! turns the ids into index newtypes; nothing here has logic.
 
 mod behavior;
+mod structures;
 
 pub use behavior::{
     BehaviorDef, BreakDef, CascadeDef, ContactDef, CoverSearchDef, FallBackDef, MoraleDef, RoutDef,
+};
+pub use structures::{
+    BlastDef, OrdersDef, StructureDef, StructureEffectDef, StructureSize, ZoneDef,
 };
 
 use serde::{Deserialize, Serialize};
@@ -18,7 +22,7 @@ use crate::map::GroundKind;
 /// Everything the simulation reads from `content/`. The harness, the determinism script and
 /// the client each assemble it from the files:
 /// `{ units: units.json, weapons: weapons.json, movement: movement.json, combat: combat.json,
-/// behavior: behavior.json }`.
+/// behavior: behavior.json, structures: structures.json, orders: orders.json }`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
@@ -28,6 +32,8 @@ pub struct ContentDef {
     pub movement: MovementDef,
     pub combat: CombatDef,
     pub behavior: BehaviorDef,
+    pub structures: Vec<StructureDef>,
+    pub orders: OrdersDef,
 }
 
 /// One kind of squad. Side-neutral: the setup says which side a squad is on.
@@ -59,6 +65,8 @@ pub struct UnitDef {
     pub cover: Scalar,
     /// Whether the squad can be ordered into a building.
     pub garrison: bool,
+    /// What one squad costs in prep (and, later, to the enemy and as reinforcements).
+    pub cost: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -93,6 +101,8 @@ pub struct PerGround<T> {
     pub bridge: T,
     pub rubble: T,
     pub building: T,
+    pub sandbags: T,
+    pub roadblock: T,
 }
 
 /// A movement cost per kind of ground.
@@ -111,6 +121,8 @@ impl<T: Copy> PerGround<T> {
             GroundKind::Bridge => self.bridge,
             GroundKind::Rubble => self.rubble,
             GroundKind::Building => self.building,
+            GroundKind::Sandbags => self.sandbags,
+            GroundKind::Roadblock => self.roadblock,
         }
     }
 }
@@ -302,7 +314,7 @@ mod tests {
 
     #[test]
     fn a_cost_table_needs_every_kind() {
-        let missing = r#"{ "open": 1, "road": 1, "forest": 1, "water": 1, "ford": 1, "hill": 1, "bridge": 1, "rubble": 1 }"#;
+        let missing = r#"{ "open": 1, "road": 1, "forest": 1, "water": 1, "ford": 1, "hill": 1, "bridge": 1, "rubble": 1, "building": 1, "sandbags": 1 }"#;
         assert!(serde_json::from_str::<GroundCosts>(missing).is_err());
     }
 }

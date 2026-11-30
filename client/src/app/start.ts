@@ -1,14 +1,18 @@
 // Wires the client together: simulation → battlefield + store → UI, UI → simulation, and
-// clicks → tools → commands.
+// pointer input → tools → commands.
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import behavior from '../../../content/behavior.json';
 import combat from '../../../content/combat.json';
+import riverBattle from '../../../content/debug/river-battle.json';
 import riverCrossing from '../../../content/debug/river-crossing.json';
+import riverTown from '../../../content/missions/river-town.json';
 import movement from '../../../content/movement.json';
+import orders from '../../../content/orders.json';
+import structures from '../../../content/structures.json';
 import units from '../../../content/units.json';
 import weapons from '../../../content/weapons.json';
-import type { ContentDef, MapDef, Setup } from '../bridge/protocol';
+import { type ContentDef, type MapDef, type MissionSetup, PLAYER } from '../bridge/protocol';
 import { WorkerSimClient } from '../bridge/WorkerSimClient';
 import { Renderer } from '../render/Renderer';
 import { useViewModel } from '../state/store';
@@ -19,11 +23,19 @@ import { ToolHost } from './ToolHost';
 const SEED = 42n;
 /** Casts, not checks: TS widens JSON strings, so `"impassable"` or `"attacker"` can't be
  * matched against their unions at compile time. The sim validates everything it gets. */
-const CONTENT = { units, weapons, movement, combat, behavior } as ContentDef;
-const SETUP = riverCrossing as Setup;
+const CONTENT = { units, weapons, movement, combat, behavior, structures, orders } as ContentDef;
+/** River town in prep by default; `?mission=river-crossing` or `?mission=river-battle`
+ * starts a debug battle, both sides placed. */
+const MISSIONS: Record<string, unknown> = {
+  'river-town': riverTown,
+  'river-crossing': riverCrossing,
+  'river-battle': riverBattle,
+};
 /** How often the frame rate is copied into the store. */
 const FPS_SAMPLE_MS = 500;
 const LEFT = 0;
+/** Keys the active tool gets. */
+const TOOL_KEYS = new Set(['Escape', 'r', 'R', 'Delete', 'Backspace']);
 
 export async function start(): Promise<void> {
   const battlefield = requireElement('battlefield');
@@ -40,6 +52,7 @@ export async function start(): Promise<void> {
         sim.setView(view);
         useViewModel.getState().setView(view);
       },
+      onStart: () => sim.send([{ player: PLAYER, order: { kind: 'startAssault' } }]),
     }),
   );
 
@@ -49,19 +62,40 @@ export async function start(): Promise<void> {
   tools.host = host;
   connectSim(sim, map, view, renderer, (snapshot, catalog) => host.update(snapshot, catalog));
 
-  // Left-click belongs to the active tool; right/middle-drag, wheel and keys to the camera.
+  // The left button belongs to the active tool; right/middle-drag, wheel and keys to the
+  // camera. Moves go to the tool too, for drags and a structure's footprint.
+  const worldAt = (event: PointerEvent) => {
+    const rect = battlefield.getBoundingClientRect();
+    return renderer.screenToWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top });
+  };
   battlefield.addEventListener('pointerdown', (event) => {
     if (event.button !== LEFT) return;
-    const rect = battlefield.getBoundingClientRect();
-    const at = renderer.screenToWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top });
+    const at = worldAt(event);
     if (at) host.pointerDown(at, { shift: event.shiftKey });
   });
+  battlefield.addEventListener('pointermove', (event) => {
+    const at = worldAt(event);
+    if (at) host.pointerMove(at);
+  });
+  window.addEventListener('pointerup', (event) => {
+    if (event.button !== LEFT) return;
+    const at = worldAt(event);
+    if (at) host.pointerUp(at);
+  });
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') host.key(event.key);
+    if (!TOOL_KEYS.has(event.key) || event.target instanceof HTMLInputElement) return;
+    host.key(event.key);
   });
 
-  sim.start(CONTENT, map, SETUP, SEED);
+  sim.start(CONTENT, map, missionFromUrl(), SEED);
   setInterval(() => view.setFps(renderer.fps()), FPS_SAMPLE_MS);
+}
+
+/** The mission the URL names (`?mission=…`), River town by default. A cast, like the
+ * content above. */
+function missionFromUrl(): MissionSetup {
+  const name = new URLSearchParams(window.location.search).get('mission') ?? 'river-town';
+  return (MISSIONS[name] ?? riverTown) as MissionSetup;
 }
 
 /** River town, in its own chunk (it's about 130 KB). A cast, like the content above. */

@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import type { View } from '../bridge/protocol';
 import type { SquadStatus } from '../bridge/snapshot';
-import { type SelectionView, type SquadCounts, type ToolChoice, useViewModel } from '../state/store';
+import { type SquadCounts, type SquadSelection, type ToolChoice, useViewModel } from '../state/store';
 
 const STATUS_TEXT: Record<SquadStatus, string> = {
   holding: 'holding',
@@ -18,7 +19,7 @@ const STATUS_TEXT: Record<SquadStatus, string> = {
 
 /** One line of the selection: `Rifle squad · defender · in contact · 7/10 · morale 0.62 ·
  * suppression 0.40`. An enemy squad's morale isn't known, so it's left out. */
-export function selectionText(s: SelectionView): string {
+export function selectionText(s: SquadSelection): string {
   const parts = [s.unit, s.side, STATUS_TEXT[s.status], `${s.alive}/${s.size}`];
   if (s.own) parts.push(`morale ${s.morale.toFixed(2)}`);
   parts.push(`suppression ${s.suppression.toFixed(2)}`);
@@ -40,7 +41,7 @@ export function countsText(c: SquadCounts): string {
   ].join(' · ');
 }
 
-const TOOLS: { kind: ToolChoice; label: string }[] = [
+const TOOLS: { kind: 'move' | 'demolish'; label: string }[] = [
   { kind: 'move', label: 'Move' },
   { kind: 'demolish', label: 'Blow up' },
 ];
@@ -64,8 +65,20 @@ function sameView(a: View, b: View): boolean {
 
 const count = (n: number) => n.toLocaleString('en-US');
 
-/** Debug tools and readouts for M3–M5. The real HUD comes with prep (M6). */
+/** Debug tools and readouts, collapsed behind a toggle so the prep panel has room. */
 export function DebugPanel({ onTool, onView }: DebugPanelProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="debug-panel" data-testid="debug-panel">
+      <button type="button" className="toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Debug
+      </button>
+      {open && <DebugReadouts onTool={onTool} onView={onView} />}
+    </div>
+  );
+}
+
+function DebugReadouts({ onTool, onView }: DebugPanelProps) {
   const running = useViewModel((vm) => vm.sim.kind === 'running');
   const tool = useViewModel((vm) => vm.tool);
   const view = useViewModel((vm) => vm.view);
@@ -75,10 +88,10 @@ export function DebugPanel({ onTool, onView }: DebugPanelProps) {
   const events = useViewModel((vm) => vm.events);
 
   return (
-    <div className="debug-panel" data-testid="debug-panel">
+    <>
       <div className="tools" role="group" aria-label="Tools">
         {TOOLS.map(({ kind, label }) => (
-          <button key={kind} type="button" aria-pressed={tool.kind === kind} disabled={!running} onClick={() => onTool(kind)}>
+          <button key={kind} type="button" aria-pressed={tool.kind === kind} disabled={!running} onClick={() => onTool({ kind })}>
             {label}
           </button>
         ))}
@@ -92,7 +105,7 @@ export function DebugPanel({ onTool, onView }: DebugPanelProps) {
       </div>
       {tool.kind === 'move' && (
         <div data-testid="selection">
-          {selection ? selectionText(selection) : 'click a squad'}
+          {selection?.kind === 'squad' ? selectionText(selection) : 'click a squad'}
         </div>
       )}
       <div
@@ -119,6 +132,6 @@ export function DebugPanel({ onTool, onView }: DebugPanelProps) {
           <li key={`${i}:${line}`}>{line}</li>
         ))}
       </ol>
-    </div>
+    </>
   );
 }

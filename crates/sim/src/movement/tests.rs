@@ -123,7 +123,16 @@ fn a_squad_ordered_across_the_map_arrives_and_settles() {
     let s = summary.values().next().unwrap();
     assert_eq!(s.status, SquadStatus::Arrived);
     let first = w.forces.squads.iter().next().unwrap().0;
-    let arrivals = crate::behavior::Arrivals::new(&w.forces.squads, &w.rally, &w.content, &w.map);
+    let arrivals = crate::behavior::Arrivals::new(
+        &w.forces.squads,
+        &crate::behavior::Bearings {
+            rally: &w.rally,
+            zones: &w.zones,
+            rosters: &w.rosters,
+            content: &w.content,
+            map: &w.map,
+        },
+    );
     let arrival = arrivals.slot(first).unwrap().radius;
     assert!((s.centroid - to).length() < arrival, "{:?}", s.centroid);
     // Settled: nobody is still walking.

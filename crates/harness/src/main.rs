@@ -24,9 +24,9 @@ enum Command {
         /// Map JSON, for example content/maps/river-town.json.
         #[arg(long)]
         map: PathBuf,
-        /// Setup JSON, for example content/debug/river-crossing.json.
+        /// Mission JSON, for example content/debug/river-crossing.json.
         #[arg(long)]
-        setup: PathBuf,
+        mission: PathBuf,
         /// A command log (`[{ "tick": …, "command": … }]`), applied at its ticks.
         #[arg(long)]
         commands: Option<PathBuf>,
@@ -35,7 +35,7 @@ enum Command {
         #[arg(long)]
         ticks: u32,
     },
-    /// Run one setup over many seeds and print who won (one line per seed, then a summary).
+    /// Run one mission over many seeds and print who won (one line per seed, then a summary).
     Battle {
         /// The content directory (units, weapons, movement and combat JSON), e.g. content.
         #[arg(long)]
@@ -43,13 +43,17 @@ enum Command {
         /// Map JSON, for example content/maps/river-town.json.
         #[arg(long)]
         map: PathBuf,
-        /// Setup JSON, for example content/debug/river-battle.json.
+        /// Mission JSON, for example content/debug/river-battle.json.
         #[arg(long)]
-        setup: PathBuf,
+        mission: PathBuf,
+        /// A command log applied on every seed, for example the defense a mission's prep
+        /// buys (content/missions/river-town.defense.json).
+        #[arg(long)]
+        commands: Option<PathBuf>,
         /// A seed or an inclusive range, for example 1..50.
         #[arg(long, default_value = "1..20", value_parser = battle::parse_seeds)]
         seeds: std::ops::RangeInclusive<u64>,
-        /// Game seconds before a battle counts as a draw.
+        /// Game seconds of the assault before a battle counts as a draw.
         #[arg(long, default_value_t = 300)]
         seconds: u32,
     },
@@ -71,12 +75,12 @@ fn main() -> ExitCode {
         Command::Hash {
             content,
             map,
-            setup,
+            mission,
             commands,
             seed,
             ticks,
         } => {
-            let replay = hash::Replay::load(&content, &map, &setup, commands.as_deref(), seed);
+            let replay = hash::Replay::load(&content, &map, &mission, commands.as_deref(), seed);
             let result = replay
                 .map_err(Into::into)
                 .and_then(|replay| hash::print_hashes(&replay, ticks));
@@ -91,10 +95,18 @@ fn main() -> ExitCode {
         Command::Battle {
             content,
             map,
-            setup,
+            mission,
+            commands,
             seeds,
             seconds,
-        } => match battle::run(&content, &map, &setup, seeds, seconds) {
+        } => match battle::run(
+            &content,
+            &map,
+            &mission,
+            commands.as_deref(),
+            seeds,
+            seconds,
+        ) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("{e}");

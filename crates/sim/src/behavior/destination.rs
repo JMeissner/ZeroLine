@@ -3,6 +3,7 @@
 //!
 //! - Routed or falling back: its side's rally point.
 //! - Garrisoning: the building (a multi-cell goal: the cells next to it).
+//! - Holding a zone: the zone (a multi-cell goal: its cells), headed for its middle.
 //! - Moving or assaulting: its order's target.
 //! - Holding: nowhere.
 //!
@@ -14,6 +15,7 @@ use crate::core::math::{Scalar, Vec2, vec2};
 use crate::forces::{PerSide, Squad, SquadOrder};
 use crate::map::Map;
 use crate::movement::Goal;
+use crate::zones::Zones;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Destination {
@@ -22,12 +24,25 @@ pub struct Destination {
 }
 
 /// Where the squad is headed, paused or not.
-pub fn objective(squad: &Squad, rally: &PerSide<Vec2>, map: &Map) -> Option<Destination> {
+pub fn objective(
+    squad: &Squad,
+    rally: &PerSide<Vec2>,
+    zones: &Zones,
+    map: &Map,
+) -> Option<Destination> {
     if squad.state.shaken() {
         return to_point(rally.get(squad.side), map);
     }
     match squad.order {
         SquadOrder::Hold => None,
+        SquadOrder::HoldZone { zone } => {
+            let (id, z) = zones.lookup(zone)?;
+            let (min, max) = crate::zones::bounds(z.area, map.cell_size());
+            Some(Destination {
+                point: (min + max) * 0.5,
+                goal: Goal::Zone(id),
+            })
+        }
         SquadOrder::MoveTo { to } | SquadOrder::Assault { to } => to_point(to, map),
         SquadOrder::Garrison { building } => {
             let area = map.intact_building(building)?.area;
@@ -44,11 +59,16 @@ pub fn objective(squad: &Squad, rally: &PerSide<Vec2>, map: &Map) -> Option<Dest
 }
 
 /// Where the squad is moving now: its objective, unless it has stopped.
-pub fn destination(squad: &Squad, rally: &PerSide<Vec2>, map: &Map) -> Option<Destination> {
+pub fn destination(
+    squad: &Squad,
+    rally: &PerSide<Vec2>,
+    zones: &Zones,
+    map: &Map,
+) -> Option<Destination> {
     if squad.state.stopped() {
         None
     } else {
-        objective(squad, rally, map)
+        objective(squad, rally, zones, map)
     }
 }
 
@@ -69,6 +89,7 @@ mod tests {
     use crate::forces::Side;
     use crate::map::Map;
     use crate::testing::{TestMap, at, rect};
+    use crate::zones::Zones;
 
     fn map() -> Map {
         Map::load(
@@ -99,7 +120,7 @@ mod tests {
             SquadState::Routed { since: Tick(0) },
             SquadState::FallingBack { since: Tick(0) },
         ] {
-            let d = destination(&squad(order, state), &RALLY, &map).unwrap();
+            let d = destination(&squad(order, state), &RALLY, &Zones::default(), &map).unwrap();
             assert_eq!(d.point, RALLY.attacker);
             assert_eq!(d.goal, Goal::Cell(Cell { x: 29, y: 15 }));
         }
@@ -111,17 +132,23 @@ mod tests {
         let house = SquadOrder::Garrison {
             building: DestructibleId(0),
         };
-        let d = destination(&squad(house, SquadState::Advancing), &RALLY, &map).unwrap();
+        let d = destination(
+            &squad(house, SquadState::Advancing),
+            &RALLY,
+            &Zones::default(),
+            &map,
+        )
+        .unwrap();
         assert_eq!(d.goal, Goal::Building(DestructibleId(0)));
         assert_eq!(d.point, at(24.0, 24.0));
         let hold = squad(SquadOrder::Hold, SquadState::Holding);
-        assert_eq!(destination(&hold, &RALLY, &map), None);
+        assert_eq!(destination(&hold, &RALLY, &Zones::default(), &map), None);
         // Stopped on the way: no destination, but the objective stays.
         let order = SquadOrder::MoveTo { to: at(20.0, 20.0) };
         let paused = squad(order, SquadState::InContact { until: Tick(9) });
-        assert_eq!(destination(&paused, &RALLY, &map), None);
+        assert_eq!(destination(&paused, &RALLY, &Zones::default(), &map), None);
         assert_eq!(
-            objective(&paused, &RALLY, &map).map(|d| d.point),
+            objective(&paused, &RALLY, &Zones::default(), &map).map(|d| d.point),
             Some(at(20.0, 20.0))
         );
     }
@@ -146,7 +173,12 @@ mod tests {
             building: DestructibleId(0),
         };
         assert_eq!(
-            destination(&squad(house, SquadState::Advancing), &RALLY, &map),
+            destination(
+                &squad(house, SquadState::Advancing),
+                &RALLY,
+                &Zones::default(),
+                &map
+            ),
             None
         );
     }

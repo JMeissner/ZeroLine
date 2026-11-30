@@ -1,5 +1,6 @@
 //! The flow-field cache: one field per `(goal, movement class)` that some squad's objective
-//! needs (`behavior::objective`: its order's target, its building, or its rally point),
+//! needs (`behavior::objective`: its order's target, its building, its zone, or its rally
+//! point),
 //! plus one escape field per class. Derived data: not hashed, and only this module
 //! writes it.
 //!
@@ -13,13 +14,14 @@ use crate::behavior::objective;
 use crate::content::Content;
 use crate::core::events::{EventQueue, MapChanged};
 use crate::core::grid::{Cell, Grid};
-use crate::core::ids::{DestructibleId, MovementClassId};
+use crate::core::ids::{DestructibleId, MovementClassId, ZoneId};
 use crate::core::math::Vec2;
 use crate::forces::{PerSide, Squad, Squads};
 use crate::map::{GroundKind, Map, seats};
 use crate::movement::costs::StepCosts;
 use crate::movement::escape::Escape;
 use crate::movement::flow_field::FlowField;
+use crate::zones::Zones;
 
 /// The most stale fields rebuilt in one tick (a build is about 2 ms native).
 const REBUILDS_PER_TICK: usize = 2;
@@ -30,6 +32,9 @@ pub enum Goal {
     Cell(Cell),
     /// The cells next to a building, so each soldier walks to the nearest door.
     Building(DestructibleId),
+    /// The cells of a zone, so each soldier walks to its nearest edge. A zone's area never
+    /// changes and its ID is never reused, so the field stays right while it's needed.
+    Zone(ZoneId),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -107,10 +112,11 @@ impl FlowFields {
 pub fn key_of(
     squad: &Squad,
     rally: &PerSide<Vec2>,
+    zones: &Zones,
     content: &Content,
     map: &Map,
 ) -> Option<FieldKey> {
-    objective(squad, rally, map).map(|d| FieldKey {
+    objective(squad, rally, zones, map).map(|d| FieldKey {
         goal: d.goal,
         class: content.unit(squad.unit).movement,
     })
@@ -125,6 +131,7 @@ pub fn update(
     content: &Content,
     squads: &Squads,
     rally: &PerSide<Vec2>,
+    zones: &Zones,
     changes: &EventQueue<MapChanged>,
 ) {
     let touched = touched_classes(fields, map, changes);
@@ -144,7 +151,7 @@ pub fn update(
     let mut needed: BTreeMap<FieldKey, u32> = BTreeMap::new();
     for key in squads
         .iter()
-        .filter_map(|(_, s)| key_of(s, rally, content, map))
+        .filter_map(|(_, s)| key_of(s, rally, zones, content, map))
     {
         *needed.entry(key).or_default() += 1;
     }
@@ -154,7 +161,7 @@ pub fn update(
     for key in needed.keys() {
         cache.entry(*key).or_insert_with(|| {
             *builds += 1;
-            build(key, map, costs)
+            build(key, map, zones, costs)
         });
     }
 
@@ -162,13 +169,13 @@ pub fn update(
     // Most-used first; the sort is stable, so ties stay in key order.
     queue.sort_by_key(|k| std::cmp::Reverse(needed[k]));
     for key in queue.into_iter().take(REBUILDS_PER_TICK) {
-        cache.insert(key, build(&key, map, costs));
+        cache.insert(key, build(&key, map, zones, costs));
         stale.remove(&key);
         *builds += 1;
     }
 }
 
-fn build(key: &FieldKey, map: &Map, costs: &[StepCosts]) -> FlowField {
+fn build(key: &FieldKey, map: &Map, zones: &Zones, costs: &[StepCosts]) -> FlowField {
     let costs = &costs[key.class.index()];
     let ground = map.ground();
     match key.goal {
@@ -180,6 +187,14 @@ fn build(key: &FieldKey, map: &Map, costs: &[StepCosts]) -> FlowField {
                 .filter(|&c| costs.passable(ground.get(c).kind()))
                 .collect();
             FlowField::build(&doors, ground, costs)
+        }
+        Goal::Zone(zone) => {
+            let cells: Vec<Cell> = zones.get(zone).map_or_else(Vec::new, |z| {
+                crate::map::structures::cells(z.rect())
+                    .filter(|&c| costs.passable(ground.get(c).kind()))
+                    .collect()
+            });
+            FlowField::build(&cells, ground, costs)
         }
     }
 }

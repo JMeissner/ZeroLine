@@ -3,14 +3,16 @@
 //! The public API is `Sim::new`, `step`, `catalog`, `snapshot` and `state_hash`. Commands
 //! are the only input; snapshots and presentation events the only output. A snapshot is
 //! fog-filtered for a `View`. See docs/architecture.md §2.4 and
-//! docs/plans/m5-behavior-morale.md.
+//! docs/plans/m6-prep-orders.md.
 
 pub mod behavior;
 pub mod combat;
 pub mod content;
 pub mod core;
+pub mod economy;
 pub mod forces;
 pub mod map;
+pub mod mission;
 pub mod morale;
 pub mod movement;
 pub mod orders;
@@ -21,13 +23,15 @@ pub mod setup;
 mod testing;
 pub mod vision;
 mod world;
+pub mod zones;
 
 pub use crate::content::{Catalog, ContentDef};
 pub use crate::core::clock::Tick;
 pub use crate::map::MapDef;
-pub use crate::orders::{Command, Order, PlayerId, ScheduledCommand};
+pub use crate::mission::Phase;
+pub use crate::orders::{Command, Order, Place, PlayerId, ScheduledCommand};
 pub use crate::output::{PresentationEvent, Snapshot, SnapshotLayout, TickOutput, View};
-pub use crate::setup::{Setup, SetupError};
+pub use crate::setup::{MissionSetup, SetupError, Start};
 
 use crate::core::events::EventQueue;
 use crate::world::World;
@@ -38,19 +42,27 @@ pub struct Sim {
 }
 
 impl Sim {
-    /// Checks the content, the map and the setup (in that order), then spawns the squads.
+    /// Checks the content, the map and the mission (in that order), then spawns the squads
+    /// a battle starts with (none for a mission that starts in prep).
     pub fn new(
         content: &ContentDef,
         map: &MapDef,
-        setup: &Setup,
+        setup: &MissionSetup,
         seed: u64,
     ) -> Result<Sim, SetupError> {
         let content = content::Content::load(content).map_err(SetupError::Content)?;
         let map = map::Map::load(map).map_err(SetupError::Map)?;
-        setup.validate(&content, &map).map_err(SetupError::Setup)?;
-        let mut w = World::new(content, map, setup.rally, seed);
-        forces::spawn_groups(setup, &w.content, &w.map, &mut w.rng, &mut w.forces)
-            .map_err(SetupError::Setup)?;
+        let (mission, groups) = setup.validate(&content, &map).map_err(SetupError::Setup)?;
+        let mut w = World::new(content, map, mission, setup.rally, seed);
+        forces::spawn_groups(
+            &groups,
+            "start.squads",
+            &w.content,
+            &w.map,
+            &mut w.rng,
+            &mut w.forces,
+        )
+        .map_err(SetupError::Setup)?;
         // Fields for the setup's orders, so the first snapshot's statuses are right.
         movement::flow_fields::update(
             &mut w.flow_fields,
@@ -58,6 +70,7 @@ impl Sim {
             &w.content,
             &w.forces.squads,
             &w.rally,
+            &w.zones,
             &EventQueue::default(),
         );
         w.spatial.rebuild(w.forces.bodies(&w.content));
@@ -78,9 +91,14 @@ impl Sim {
         pipeline::step(&mut self.world, commands)
     }
 
-    /// Display data for the client: units, weapons, movement classes, the sight grid.
+    /// Display data for the client: units, weapons, movement classes, structures, the
+    /// sight grid, and the mission's rules.
     pub fn catalog(&self) -> Catalog {
-        Catalog::new(&self.world.content, self.world.vision.info())
+        Catalog::new(
+            &self.world.content,
+            self.world.vision.info(),
+            &self.world.mission,
+        )
     }
 
     /// The world as `view` may see it.
@@ -95,6 +113,26 @@ impl Sim {
 
     pub fn tick(&self) -> Tick {
         self.world.clock
+    }
+
+    /// Prep, or the assault and when it started.
+    pub fn phase(&self) -> Phase {
+        self.world.phase
+    }
+
+    /// The player's budget left.
+    pub fn budget(&self) -> u32 {
+        self.world.economy.budget()
+    }
+
+    /// The mission's rules.
+    pub fn mission(&self) -> &mission::Mission {
+        &self.world.mission
+    }
+
+    /// The zones, read-only.
+    pub fn zones(&self) -> &zones::Zones {
+        &self.world.zones
     }
 
     pub fn agent_count(&self) -> usize {

@@ -1,0 +1,12 @@
+[
+  { "id": "sandbags", "name": "Sandbag position", "cost": 20,
+    "size": { "width": 4, "height": 1 }, "on": ["open", "road", "hill", "rubble", "bridge"],
+    "effect": { "kind": "ground", "ground": "sandbags" } },
+  { "id": "roadblock", "name": "Roadblock", "cost": 40,
+    "size": { "width": 5, "height": 1 }, "on": ["open", "road", "bridge"],
+    "effect": { "kind": "ground", "ground": "roadblock" } },
+  { "id": "minefield", "name": "Minefield", "cost": 80,
+    "size": { "width": 8, "height": 8 }, "on": ["open", "road", "forest", "hill", "ford"],
+    "effect": { "kind": "mines", "charges": 8, "chance": 0.2,
+                "blast": { "radius": 3, "damage": 120, "suppression": 0.8 } } }
+]

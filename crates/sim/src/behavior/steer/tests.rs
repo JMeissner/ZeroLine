@@ -15,6 +15,8 @@ fn steer_once(w: &mut World) {
         &w.map,
         &w.content,
         &w.rally,
+        &w.zones,
+        &w.rosters,
     );
 }
 
@@ -34,6 +36,7 @@ fn set_state(w: &mut World, state: SquadState) {
         &w.content,
         &w.forces.squads,
         &w.rally,
+        &w.zones,
         &crate::core::events::EventQueue::default(),
     );
 }

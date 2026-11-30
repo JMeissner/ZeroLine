@@ -128,6 +128,18 @@ Everything else is private. The client, the harness and future netcode all use t
 
 **As built (M4):** `snapshot(&self, view: View)`, with `View::Side { side } | View::All`. Players are mapped to sides only in M6 (with the mission), so until then the view names a side; `View::All` (no fog) is for debug, the harness and tests. `catalog()` also lists the weapons and the sight grid's size.
 
+**As built (M6):** `Sim::new(&ContentDef, &MapDef, &MissionSetup, seed)`. A `MissionSetup` names the player's side (`PlayerId(0)` commands it), each side's rally point, and how it starts:
+
+```rust
+pub struct MissionSetup { pub player: Side, pub rally: PerSide<Vec2>, pub start: Start }
+pub enum Start {                                   // JSON tagged by "kind"
+    Assault { squads: Vec<SquadGroup> },           // debug and test battles: both sides placed
+    Prep(Prep),                                    // budget, deploy sectors, units and structures
+}                                                  //   for sale, the attack that comes
+```
+
+`validate` turns it into the `Mission` the world keeps (ids resolved, the deployment area as a per-cell lookup). A mission in prep places no squads: everything the player has, they bought. `catalog()` gains each unit's cost, the structures, and the mission's rules; `Sim::phase()` and `Sim::budget()` serve the harness and tests. See docs/plans/m6-prep-orders.md.
+
 ---
 
 ## 3. Simulation core: the tick pipeline
@@ -190,6 +202,20 @@ then: spatial hash and rosters rebuilt, clock advanced, presentation events coll
 ```
 
 `update_squads` runs before the flow fields, so a squad that breaks gets its rally field the same tick; it reads last tick's candidates and aims, so contact lags by at most a tick plus the scan interval.
+
+**As built (M6).** Prep runs inside the simulation, through the same pipeline; the phase only decides which commands `orders` accepts and when the attack spawns. New lines at the top:
+
+```
+orders::apply                 commands → orders, zones, budget; StartAssault, Deploy, Withdraw,
+                              Build, Clear, Demolish requests; rejections
+mission::start_assault        the phase; spawns the mission's attack; AssaultStarted
+forces::deploy                spawns bought squads on their slots (zone) or at a door (building)
+combat::mines                 mines under enemy soldiers (start-of-tick positions) → Explosion, MineSpent
+map::build                    structures placed, removed, spent; MapChanged
+map::demolish                 as in M5; structures on a blown bridge fall with it
+… vision::update … movement::move_agents as in M5, with forces::despawn_dead also removing
+  the withdrawn squads (SquadWithdrawn)
+```
 
 ---
 
@@ -265,6 +291,11 @@ Each module exposes **data types** and **system functions** through its module f
 | Sector ownership, momentum | `territory` | — |
 | Budget, command points | `economy` | `orders` spends through `economy`'s API |
 | Map destructibles, ground grid | `map::demolish` | `Demolish` events (debug command now; abilities, engineers later); emits `MapChanged` |
+| Phase | `mission::start_assault` | `StartAssault` request (from `orders`, accepted only in prep) |
+| Prep budget | `economy` (`spend`, `refund`) | `orders` spends and refunds through it, nothing else |
+| Zones | `orders` | `Command`s only (`deploy`/`send` with a new zone, `eraseZone`) |
+| Structures | `map::build` (and `map::demolish`, for those on a blown bridge) | `Build`, `Clear` requests from `orders`; `MineSpent` from `combat::mines`; emits `MapChanged` |
+| Bought and sold squads | `forces::deploy` spawns, `forces::despawn_dead` removes | `Deploy`, `Withdraw` requests from `orders` |
 
 - Events are **typed queues** (`EventQueue<Hit>`, `EventQueue<Death>`, …) stored in `World.events`. They're filled and read in pipeline order and cleared at the end of the tick. They're not callbacks: nothing runs "somewhere else" when an event is emitted.
 - "Why did this agent die?" has exactly one place to look (`apply_hits`), and the `Hit` event says who caused it.
@@ -327,6 +358,10 @@ Readable visual states (huddled, routing) are *computed* when the snapshot is bu
 **Rule 4: mission variation is data, not branches.** `night`, `storm` and `mud` are **modifiers** applied once at mission load. Each is a pure function that changes the definitions (§4.5). Systems never check which mission they're in.
 
 **Rule 5: the game phase is also an enum.** `Phase::Prep { .. } | Phase::Assault { .. } | Phase::Resolved { outcome }`. `orders::apply` checks commands against the phase. There are no `is_prep_phase` checks scattered through the systems.
+
+**As built (M6):** `enum Phase { Prep, Assault { since: Tick } }` in `mission.rs` (M10 adds `Resolved`). Only `orders` (which commands it accepts) and `mission::start_assault` (when the attack spawns) look at it. The whole pipeline runs in prep: deployed squads walk to their zones, take their posts and their seats before the enemy comes, which is the player's first proof that the plan works; a prep tick with the River town defense standing costs well under a millisecond. A mission that starts in the assault starts in `Assault { since: Tick(0) }`.
+
+Zones follow rules 1 and 2: a squad holds a zone by its order (`SquadOrder::HoldZone { zone }`); its *share* of the zone (a strip as long as its squad size is a part of the zone's total) and its soldiers' slots in it are derived each tick, never stored.
 
 ### 4.5 Content is data; modifiers change data
 
@@ -399,6 +434,7 @@ struct ProbeAndExploit { /* … */ }
   - *Line of fire* between two soldiers: Bresenham between their 2 m cells, end cells excluded, walked from the lower cell index, so it's symmetric. A soldier at a wood's edge sees out and is seen; one cell deeper he's hidden.
   - *Combat:* squads rank up to three enemy squads they can hurt, see and reach every 0.5 s; soldiers aim at a visible member in their own range and line of fire. See docs/plans/m4-vision-combat.md.
 - **Flow fields** are cached per *(goal, movement class)* and rebuilt only when `MapChanged` touches them. Steering and separation use the spatial hash.
+- **As built (M6): structures are part of the derived ground.** `Ground` gains `Structure { id, kind }`, stamped over the terrain and the destructibles for structures that change the ground (sandbags, roadblocks: new ground kinds with their own rows in the movement, cover and sight tables). Every system that reads ground by kind handles them with no change: a roadblock is impassable to vehicles, so their flow fields route round it; sandbags are cover, so the cover search picks them. Minefields don't change the ground; `combat::mines` reads them from the structures store. A zone is another multi-cell flow-field goal (`Goal::Zone`: its passable cells).
 
 ### 4.9 Map authoring: Tiled + importer
 
@@ -441,6 +477,7 @@ These are enforced by code review, a small `clippy` configuration, and the deter
 - **As built (M3):** `Command { player: PlayerId, order: Order }`, with `Order` tagged by `kind` (`debugMoveSquad`, `debugDemolish`). The client names a squad by `SquadRef { index, version }` (its slotmap key split into two `u32`s, so no `bigint`); a stale or invented ref is rejected. `step` returns `TickOutput { events }`; the worker passes the commands it got between wake-ups to the next step and sends the events of all its steps with the snapshot. The snapshot (v2) has sections for agents, squads (ref, unit, side, status, centroid, target) and destructibles; `SnapshotLayout` is nested (`header`, `agent`, `squad`, `destructible`).
 - **As built (M4):** the snapshot (v3) is packed for a `View`: the viewer's own agents and the enemies its side sees, enemy squads only with a visible member (status `unknown`, no target), and a fog section (one bit per sight cell). The client picks the view with a `setView` message to the worker (not a `Command`: it isn't game state). New events: `shot` (sent even from hidden shooters: muzzle flashes are seen and heard), `killed`, `explosion`, `squadDestroyed`. The worker stamps each step's events with its tick (`{ tick, events }[]`), and reports the total agent count with each snapshot.
 - **As built (M5):** snapshot v4. An agent's style carries its visual state (bits 8–11: steady, suppressed, pinned, routing; derived when packing) and whether it's seated (bit 12). A squad's status gains `inContact`, `assaulting`, `fallingBack`, `routed`, `garrisoned` and `pinned`; an enemy squad shows `routed` or `pinned` when it is (visible from across the field) and `unknown` otherwise. The strength word carries an own squad's morale (bits 24–31). A destructible's state word carries who holds it and how many sit inside (an enemy garrison only as far as it's seen). New orders `debugAssault` and `debugGarrison`; new events `squadBroke`, `squadRallied`, `garrisoned` (sent to both sides until per-viewer filtering; the client logs only its own side's).
+- **As built (M6):** snapshot v5. The header gains the phase (0 prep, 1 assault), the viewer's budget (0 for `All`), and zone and structure counts; two sections follow the destructibles: zones (the viewer's own: ref, area as u16 pairs, squads holding it) and structures (ref, def and side, area, mines left: the viewer's own, an enemy's only with a cell in sight, an enemy minefield never). New orders `deploy`, `send` (to a `Place`: an existing zone, a new zone, or a building), `withdraw`, `eraseZone`, `build`, `removeStructure`, `startAssault`; units and structures are named by catalog index. New events `assaultStarted`, `squadWithdrawn`. Rejections are short and name the thing (`Outside your deployment area`, `Not enough budget: needs 120, 80 left`, `Sandbag position can't go on water`); checks run phase, ownership, for sale, place, budget, and nothing is spent on a rejected command.
 - **Snapshots are fog-filtered per viewer.** The client never receives enemies it shouldn't see.
 - **Debug channel (dev builds only):** flow fields, line-of-sight rays, sector scores and AI utility values, for overlay rendering. This is essential for tuning AI legibility.
 
@@ -482,6 +519,8 @@ The same principles as the simulation apply:
   - `Tool { onPointer…, preview, commit(): Command | null }`: a new interaction is a new tool.
 - **Single direction of data:** snapshot → view-model store → UI, and snapshot → renderer. User input → tool → `Command` → simulation. The simulation is the only source of truth.
 - **The app phase is one discriminated union,** not a set of booleans: `{ kind: 'prep', … } | { kind: 'assault', … }`.
+
+**As built (M6):** the phase comes from the snapshot (the sim is the only source of truth): the prep panel shows in prep, the assault bar in the assault; the app's own screen union (`loading | running | failed`) stays until M10 adds briefing and debrief. Tools (`client/src/tools/`): `SelectTool` (the default: click an own squad, zone or structure; with a squad, click a zone or building or drag a new zone to send it; Delete sells back or erases), `DeployTool` (a unit from the palette: drag a new zone, click a zone or a building), `BuildTool` (a structure: footprint snapped to cells, R turns it), and the debug `MoveSquadTool` and `DemolishTool`. `Tool` has `onPointerDown/Move/Up`, `onKey`, `update` and `preview(): { selection, shape }`; the shape (a dragged zone, a footprint) carries a hint, `ok` or `blocked`, from the two checks the client can make (deployment area, budget). The hint is never the rule: the sim decides, and its reason is shown for 4 s. `ToolHost` (in `app/`) passes the preview to the renderer as `Marks`; `ZoneLayer`, `StructureLayer` and `DeploymentLayer` draw zones, structures and the dimmed area outside the deployment sectors.
 
 ---
 

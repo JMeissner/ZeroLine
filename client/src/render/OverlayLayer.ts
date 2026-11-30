@@ -29,7 +29,8 @@ export class OverlayLayer implements Layer {
     this.container.addChild(this.graphics);
   }
 
-  update({ snapshot, selected, camera }: Frame): void {
+  update({ snapshot, marks, camera }: Frame): void {
+    const selected = marks.squad;
     const g = this.graphics.clear();
     const px = 1 / camera.zoom;
     snapshot?.destructibles.forEach((d, i) => this.held(g, d, i, px));

@@ -10,7 +10,7 @@ use sim::forces::{PerSide, Side, SquadOrder};
 use sim::map::{GroundKind, Map};
 use sim::output::SquadRecord;
 use sim::setup::SquadGroup;
-use sim::{Command, ContentDef, MapDef, Order, Setup, Sim, View};
+use sim::{Command, ContentDef, MapDef, MissionSetup, Order, Sim, View};
 
 const SEED: u64 = 42;
 /// On the main road, behind each side's lines (as in the debug setups).
@@ -30,6 +30,8 @@ fn content() -> ContentDef {
         movement: serde_json::from_str(include_str!("../../../content/movement.json")).unwrap(),
         combat: serde_json::from_str(include_str!("../../../content/combat.json")).unwrap(),
         behavior: serde_json::from_str(include_str!("../../../content/behavior.json")).unwrap(),
+        structures: serde_json::from_str(include_str!("../../../content/structures.json")).unwrap(),
+        orders: serde_json::from_str(include_str!("../../../content/orders.json")).unwrap(),
     };
     content.combat.demolition.damage = 0.0;
     content.combat.demolition.suppression = 0.0;
@@ -41,10 +43,7 @@ fn river_town() -> MapDef {
 }
 
 fn sim(groups: Vec<SquadGroup>) -> Sim {
-    let setup = Setup {
-        squads: groups,
-        rally: RALLY,
-    };
+    let setup = MissionSetup::assault(groups, RALLY);
     Sim::new(&content(), &river_town(), &setup, SEED).unwrap()
 }
 

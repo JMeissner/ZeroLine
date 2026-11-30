@@ -6,10 +6,33 @@
 //! newtypes.
 
 use serde::{Deserialize, Serialize};
+use slotmap::{Key, KeyData};
 
 slotmap::new_key_type! {
     pub struct AgentId;
     pub struct SquadId;
+    /// A zone the player drew (`zones`).
+    pub struct ZoneId;
+    /// A placed structure (`map::Structures`).
+    pub struct StructureId;
+}
+
+/// A slotmap key split into two `u32`s (index, version), so it crosses to JS without a
+/// `bigint`. The first key of a store is `(1, 1)`.
+#[allow(clippy::cast_possible_truncation)] // splitting the u64 is the point
+pub fn key_parts<K: Key>(key: K) -> (u32, u32) {
+    let ffi = key.data().as_ffi();
+    (ffi as u32, (ffi >> 32) as u32)
+}
+
+/// The key `(index, version)` names, if it's one a store could have handed out. Whether it
+/// is still alive is up to the store.
+pub fn key_from_parts<K: Key>(index: u32, version: u32) -> Option<K> {
+    let key = K::from(KeyData::from_ffi(
+        (u64::from(version) << 32) | u64::from(index),
+    ));
+    // `from_ffi` forces the version odd; an even one was invented.
+    (key_parts(key) == (index, version)).then_some(key)
 }
 
 /// A sector of the map: an index into `Sectors`, in the order the map file lists them.
@@ -25,9 +48,22 @@ pub struct SectorId(pub u16);
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct DestructibleId(pub u16);
 
-/// A unit definition: an index into `Content`'s units, in `units.json` order.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// A unit definition: an index into `Content`'s units, in `units.json` order. Commands
+/// name units by it, as the catalog lists them.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct UnitDefId(pub u16);
+
+/// A structure definition: an index into `Content`'s structures, in `structures.json` order.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct StructureDefId(pub u16);
 
 /// A weapon: an index into `Content`'s weapons, in `weapons.json` order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -50,6 +86,12 @@ impl DestructibleId {
 }
 
 impl UnitDefId {
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
+
+impl StructureDefId {
     pub fn index(self) -> usize {
         usize::from(self.0)
     }

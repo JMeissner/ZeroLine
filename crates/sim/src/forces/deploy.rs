@@ -1,0 +1,171 @@
+//! Deploying: spawning the squads bought in prep where they'll stand. A squad sent to a
+//! zone spawns on its slots in its share (squads already in the zone then walk to their
+//! narrower shares; squads bought into it in the same tick all spawn on their final
+//! shares); one sent into a building spawns around a door and walks in.
+
+use crate::content::Content;
+use crate::core::events::{Deploy, EventQueue};
+use crate::core::grid::Cell;
+use crate::core::ids::SquadId;
+use crate::core::math::{Vec2, vec2};
+use crate::core::rng::Rng;
+use crate::forces::spawn::Flood;
+use crate::forces::{Agent, Forces, Squad, SquadOrder};
+use crate::map::{Map, seats};
+use crate::zones::{self, Zones};
+
+/// Spawns each requested squad, in request order: first every squad (so the shares of a
+/// zone count every squad bought into it this tick), then their soldiers.
+pub fn deploy(
+    requests: &EventQueue<Deploy>,
+    zones: &Zones,
+    content: &Content,
+    map: &Map,
+    rng: &mut Rng,
+    forces: &mut Forces,
+) {
+    if requests.is_empty() {
+        return;
+    }
+    let mut spawned: Vec<(SquadId, &Deploy)> = Vec::with_capacity(requests.len());
+    for d in requests {
+        let placeable = match d.order {
+            SquadOrder::HoldZone { zone } => zones.find(zone).is_some(),
+            SquadOrder::Garrison { building } => map.intact_building(building).is_some(),
+            SquadOrder::Hold | SquadOrder::MoveTo { .. } | SquadOrder::Assault { .. } => false,
+        };
+        if placeable {
+            spawned.push((forces.squads.spawn(Squad::new(d.unit, d.side, d.order)), d));
+        }
+    }
+    for (squad, d) in spawned {
+        let unit = content.unit(d.unit);
+        let points = match d.order {
+            SquadOrder::HoldZone { zone } => {
+                let zone = zones.find(zone).expect("checked above");
+                let shares = zones::shares_of(zone, zones, &forces.squads, content);
+                let share = shares
+                    .iter()
+                    .find(|(id, _)| *id == squad)
+                    .map(|&(_, s)| s)
+                    .expect("the squad holds its zone");
+                let class = content.class_of(d.unit);
+                let spacing = content.spacing_of(d.unit);
+                zones::slots(share, unit.squad_size, spacing, map, class)
+            }
+            SquadOrder::Garrison { building } => {
+                at_door(map, content, d.unit, building, rng).unwrap_or_default()
+            }
+            SquadOrder::Hold | SquadOrder::MoveTo { .. } | SquadOrder::Assault { .. } => {
+                unreachable!("only zones and buildings are deployed to")
+            }
+        };
+        if points.is_empty() {
+            // Nowhere to stand after all (a building with no door its class can use).
+            forces.squads.remove(squad);
+            continue;
+        }
+        spawn(forces, squad, &points, unit.health, rng);
+    }
+}
+
+fn spawn(forces: &mut Forces, squad: SquadId, points: &[Vec2], health: f32, rng: &mut Rng) {
+    for &p in points {
+        forces
+            .agents
+            .spawn(Agent::new(squad, p, rng.angle(), health));
+    }
+}
+
+/// A squad's spawn points around the first door of `building` its class can stand on: one
+/// per free cell, nearest first, with a seeded jitter of up to a quarter cell.
+fn at_door(
+    map: &Map,
+    content: &Content,
+    unit: crate::core::ids::UnitDefId,
+    building: crate::core::ids::DestructibleId,
+    rng: &mut Rng,
+) -> Option<Vec<Vec2>> {
+    let class = content.class_of(unit);
+    let ground = map.ground();
+    let area = map.intact_building(building)?.area;
+    let door: Cell = seats::ring(area, ground.width(), ground.height())
+        .into_iter()
+        .find(|&c| class.passable(ground.get(c).kind()))?;
+    let size = content.unit(unit).squad_size as usize;
+    let cells: Vec<Cell> = Flood::new(ground, door, class, map.cell_size())
+        .take(size)
+        .collect();
+    let points = cells
+        .into_iter()
+        .map(|c| {
+            let jitter = vec2(rng.range_f32(-0.25, 0.25), rng.range_f32(-0.25, 0.25));
+            map.cell_center(c) + jitter * map.cell_size()
+        })
+        .collect();
+    Some(points)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::events::Deploy;
+    use crate::core::ids::DestructibleId;
+    use crate::forces::Side;
+    use crate::testing::{TestMap, TestWorld, rect};
+    use crate::zones::{Zone, ZoneRef};
+
+    #[test]
+    fn a_squad_deployed_into_a_zone_spawns_on_its_slots() {
+        let mut w = TestWorld::shipped().map(TestMap::open(60, 30)).build();
+        let zone = w.zones.insert(Zone {
+            side: Side::Defender,
+            area: rect(10, 10, 20, 2),
+        });
+        let mut q = EventQueue::default();
+        q.push(Deploy {
+            unit: w.content.unit_id("rifle_squad").unwrap(),
+            side: Side::Defender,
+            order: SquadOrder::HoldZone {
+                zone: ZoneRef::of(zone),
+            },
+        });
+        deploy(&q, &w.zones, &w.content, &w.map, &mut w.rng, &mut w.forces);
+        assert_eq!(w.forces.squads.len(), 1);
+        let points: Vec<Vec2> = w.forces.agents.iter().map(|(_, a)| a.pos).collect();
+        assert_eq!(points.len(), 10);
+        for (i, p) in points.iter().enumerate() {
+            assert!(
+                (20.0..=60.0).contains(&p.x) && (20.0..=24.0).contains(&p.y),
+                "{p:?}"
+            );
+            for q in &points[i + 1..] {
+                assert!((*p - *q).length() >= 1.6, "{p:?} {q:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_squad_deployed_into_a_building_spawns_at_its_door() {
+        let map = TestMap::open(30, 30).building("House", rect(10, 10, 4, 4), 12);
+        let mut w = TestWorld::shipped().map(map).build();
+        let mut q = EventQueue::default();
+        q.push(Deploy {
+            unit: w.content.unit_id("mg_team").unwrap(),
+            side: Side::Defender,
+            order: SquadOrder::Garrison {
+                building: DestructibleId(0),
+            },
+        });
+        deploy(&q, &w.zones, &w.content, &w.map, &mut w.rng, &mut w.forces);
+        assert_eq!(w.forces.agents.len(), 4);
+        for (_, a) in w.forces.agents.iter() {
+            let d = (a.pos - crate::core::math::vec2(24.0, 24.0)).length();
+            assert!(d < 12.0, "{:?}", a.pos);
+            assert_ne!(
+                w.map.ground_kind_at(a.pos),
+                Some(crate::map::GroundKind::Building)
+            );
+        }
+    }
+}

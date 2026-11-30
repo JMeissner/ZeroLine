@@ -1,0 +1,21 @@
+{
+  "player": "defender",
+  "rally": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
+  "start": {
+    "kind": "prep",
+    "budget": 2000,
+    "deploy": ["West road", "Church hill", "North crossing", "Old town", "Mill quarter"],
+    "units": ["rifle_squad", "mg_team", "at_team", "engineers"],
+    "structures": ["sandbags", "roadblock", "minefield"],
+    "attack": [
+      { "unit": "rifle_squad", "side": "attacker", "at": { "x": 560, "y": 52 }, "count": 9, "order": { "kind": "assault", "to": { "x": 340, "y": 52 } } },
+      { "unit": "assault_squad", "side": "attacker", "at": { "x": 610, "y": 52 }, "count": 3, "order": { "kind": "assault", "to": { "x": 340, "y": 52 } } },
+      { "unit": "rifle_squad", "side": "attacker", "at": { "x": 540, "y": 200 }, "count": 8, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
+      { "unit": "assault_squad", "side": "attacker", "at": { "x": 590, "y": 200 }, "count": 4, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
+      { "unit": "light_armor", "side": "attacker", "at": { "x": 625, "y": 200 }, "count": 3, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
+      { "unit": "rifle_squad", "side": "attacker", "at": { "x": 540, "y": 282 }, "count": 8, "order": { "kind": "assault", "to": { "x": 340, "y": 290 } } },
+      { "unit": "assault_squad", "side": "attacker", "at": { "x": 590, "y": 282 }, "count": 3, "order": { "kind": "assault", "to": { "x": 340, "y": 290 } } },
+      { "unit": "rifle_squad", "side": "attacker", "at": { "x": 520, "y": 350 }, "count": 5, "order": { "kind": "assault", "to": { "x": 350, "y": 340 } } }
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-import type { Catalog, Command, ContentDef, MapDef, Setup, SimStatus, Speed, TickEvents, View } from './protocol';
+import type { Catalog, Command, ContentDef, MapDef, MissionSetup, SimStatus, Speed, TickEvents, View } from './protocol';
 import type { Snapshot } from './snapshot';
 
 export type Unsubscribe = () => void;
@@ -20,7 +20,7 @@ export type SimEvent =
 
 /** The client's only way to talk to the simulation. */
 export interface SimClient {
-  start(content: ContentDef, map: MapDef, setup: Setup, seed: bigint): void;
+  start(content: ContentDef, map: MapDef, mission: MissionSetup, seed: bigint): void;
   setSpeed(speed: Speed): void;
   /** Which side's picture the next snapshots show. */
   setView(view: View): void;

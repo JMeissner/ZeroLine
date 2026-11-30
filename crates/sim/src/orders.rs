@@ -1,34 +1,56 @@
-//! Orders: turns `Command`s into changes. The only writer of squad orders; demolition is
-//! requested from `map::demolish` with a `Demolish` event. Every command that can't be
-//! applied comes back as `CommandRejected`, with a reason; nothing fails silently.
+//! Orders: turns `Command`s into changes. The only writer of squad orders and zones, and
+//! the only spender of the budget (through `Economy`). Everything else is requested from
+//! the system that owns it: `StartAssault` from `mission`, `Deploy` and `Withdraw` from
+//! `forces`, `Build` and `Clear` from `map::build`, `Demolish` from `map::demolish`.
+//!
+//! Every command that can't be applied comes back as `CommandRejected`, with a short reason
+//! that names the thing; nothing fails silently, and nothing is spent. Checks run in this
+//! order, so the reason is the one a player expects: phase, ownership, for sale, place,
+//! budget.
 
 mod command;
+mod prep;
+mod squads;
+#[cfg(test)]
+mod tests;
 
-pub use command::{Command, Order, PlayerId, ScheduledCommand, due};
+pub use command::{Command, Order, Place, PlayerId, ScheduledCommand, due};
 
 use crate::content::{Content, Unit};
-use crate::core::events::{Demolish, EventQueue};
 use crate::core::ids::DestructibleId;
 use crate::core::math::Vec2;
-use crate::forces::{SquadOrder, SquadRef, Squads};
+use crate::economy::Economy;
+use crate::forces::{Side, SquadOrder, SquadRef, Squads};
 use crate::map::{DestructibleKind, DestructibleState, Map};
+use crate::mission::{Mission, Phase};
 use crate::output::PresentationEvent;
 use crate::world::Events;
+use crate::zones::Zones;
 
 /// How many players there are. The slice has one.
 const PLAYERS: u8 = 1;
 
+/// What `apply` reads.
+pub struct Reads<'a> {
+    pub content: &'a Content,
+    pub map: &'a Map,
+    pub mission: &'a Mission,
+    pub phase: Phase,
+}
+
+/// What `apply` writes: orders, zones and the budget directly; the rest as requests.
+pub struct Writes<'a> {
+    pub squads: &'a mut Squads,
+    pub zones: &'a mut Zones,
+    pub economy: &'a mut Economy,
+    pub events: &'a mut Events,
+}
+
 /// Applies `commands` in order.
-pub fn apply(
-    commands: &[Command],
-    content: &Content,
-    map: &Map,
-    squads: &mut Squads,
-    events: &mut Events,
-) {
+pub fn apply(commands: &[Command], r: &Reads<'_>, w: &mut Writes<'_>) {
     for command in commands {
-        if let Err(reason) = apply_one(command, content, map, squads, &mut events.demolish) {
-            events.out.push(PresentationEvent::CommandRejected {
+        if let Err(reason) = apply_one(command, r, w) {
+            w.events.out.push(PresentationEvent::CommandRejected {
                 reason,
                 command: command.clone(),
             });
@@ -36,63 +58,98 @@ pub fn apply(
     }
 }
 
-fn apply_one(
-    command: &Command,
-    content: &Content,
-    map: &Map,
-    squads: &mut Squads,
-    demolish: &mut EventQueue<Demolish>,
-) -> Result<(), String> {
+fn apply_one(command: &Command, r: &Reads<'_>, w: &mut Writes<'_>) -> Result<(), String> {
     if command.player.0 >= PLAYERS {
         return Err(format!("unknown player {}", command.player.0));
     }
+    // The slice's one player commands the mission's player side.
+    let side = r.mission.player;
     match command.order {
         Order::DebugMoveSquad { squad, to } => {
-            move_to(squad, to, content, map, squads, |to| SquadOrder::MoveTo {
-                to,
-            })?;
+            move_to(squad, to, r, w.squads, |to| SquadOrder::MoveTo { to })?;
         }
         Order::DebugAssault { squad, to } => {
-            move_to(squad, to, content, map, squads, |to| SquadOrder::Assault {
-                to,
-            })?;
+            move_to(squad, to, r, w.squads, |to| SquadOrder::Assault { to })?;
         }
         Order::DebugGarrison { squad, building } => {
-            let id = squads.find(squad).ok_or("no such squad")?;
-            let squad = squads.get_mut(id).expect("found above");
-            can_garrison(content.unit(squad.unit), building, map)?;
+            let id = w.squads.find(squad).ok_or("no such squad")?;
+            let squad = w.squads.get_mut(id).expect("found above");
+            can_garrison(r.content.unit(squad.unit), building, r.map)?;
             squad.order = SquadOrder::Garrison { building };
         }
         Order::DebugDemolish { target } => {
-            let d = map
+            let d = r
+                .map
                 .find_destructible(target)
                 .ok_or_else(|| format!("no such destructible: {}", target.0))?;
-            let requested = demolish.iter().any(|r| r.target == target);
+            let requested = w.events.demolish.iter().any(|q| q.target == target);
             if d.state == DestructibleState::Destroyed || requested {
                 return Err(format!("{} is already destroyed", d.name));
             }
-            demolish.push(Demolish { target });
+            w.events
+                .demolish
+                .push(crate::core::events::Demolish { target });
+        }
+        Order::Deploy { unit, to } => prep::deploy(unit, to, side, r, w)?,
+        Order::Send { squad, to } => squads::send(squad, to, side, r, w)?,
+        Order::Withdraw { squad } => prep::withdraw(squad, side, r, w)?,
+        Order::EraseZone { zone } => squads::erase_zone(zone, side, r, w)?,
+        Order::Build {
+            structure,
+            at,
+            turned,
+        } => prep::build(structure, at, turned, side, r, w)?,
+        Order::RemoveStructure { structure } => prep::remove_structure(structure, side, r, w)?,
+        Order::StartAssault => {
+            in_prep(r, w)?;
+            w.events
+                .start_assault
+                .push(crate::core::events::StartAssault);
         }
     }
     Ok(())
+}
+
+/// Whether it's still prep: the phase says so, and no command before this one in the same
+/// tick started the assault.
+fn prep_now(r: &Reads<'_>, w: &Writes<'_>) -> bool {
+    r.phase == Phase::Prep && w.events.start_assault.is_empty()
+}
+
+/// Fails with the phase reason unless it's prep.
+fn in_prep(r: &Reads<'_>, w: &Writes<'_>) -> Result<(), String> {
+    if prep_now(r, w) {
+        Ok(())
+    } else {
+        Err("The assault has started".into())
+    }
+}
+
+/// Fails unless `side` is the player's.
+fn own(side: Side, player: Side, what: &str) -> Result<(), String> {
+    if side == player {
+        Ok(())
+    } else {
+        Err(format!("Not your {what}"))
+    }
 }
 
 /// Orders `squad` to a point: `to` must be on ground its class can enter.
 fn move_to(
     squad: SquadRef,
     to: Vec2,
-    content: &Content,
-    map: &Map,
+    r: &Reads<'_>,
     squads: &mut Squads,
     order: impl FnOnce(Vec2) -> SquadOrder,
 ) -> Result<(), String> {
     let id = squads.find(squad).ok_or("no such squad")?;
-    let kind = map
+    let kind = r
+        .map
         .ground_kind_at(to)
         .ok_or("the target is outside the map")?;
     let squad = squads.get_mut(id).expect("found above");
-    let unit = content.unit(squad.unit);
-    if !content.class(unit.movement).passable(kind) {
+    let unit = r.content.unit(squad.unit);
+    if !r.content.class(unit.movement).passable(kind) {
         return Err(format!("{} can't go there: {}", unit.name, kind.name()));
     }
     squad.order = order(to);
@@ -116,210 +173,4 @@ pub fn can_garrison(unit: &Unit, building: DestructibleId, map: &Map) -> Result<
         return Err(format!("{} can't garrison", unit.name));
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::ids::DestructibleId;
-    use crate::core::math::{Vec2, vec2};
-    use crate::forces::{Side, SquadRef};
-    use crate::testing::{TestMap, TestWorld, at, rect};
-    use crate::world::World;
-
-    fn world() -> World {
-        let map = TestMap::rows(&["..~~..", "..~~..", "..ff..", "......"])
-            .bridge("North bridge", rect(1, 0, 4, 1))
-            .building("Shed", rect(5, 3, 1, 1), 2);
-        TestWorld::new()
-            .map(map)
-            .squad("soldier", Side::Attacker, SquadOrder::Hold, &[at(1.0, 5.0)])
-            .squad("jeep", Side::Defender, SquadOrder::Hold, &[at(11.0, 5.0)])
-            .build()
-    }
-
-    fn refs(w: &World) -> Vec<SquadRef> {
-        w.forces
-            .squads
-            .iter()
-            .map(|(id, _)| SquadRef::of(id))
-            .collect()
-    }
-
-    fn rejections(w: &mut World, commands: &[Command]) -> Vec<String> {
-        apply(
-            commands,
-            &w.content,
-            &w.map,
-            &mut w.forces.squads,
-            &mut w.events,
-        );
-        w.events
-            .out
-            .drain()
-            .map(|e| match e {
-                PresentationEvent::CommandRejected { reason, .. } => reason,
-                other => panic!("unexpected {other:?}"),
-            })
-            .collect()
-    }
-
-    fn move_squad(squad: SquadRef, to: Vec2) -> Command {
-        Command::new(Order::DebugMoveSquad { squad, to })
-    }
-
-    fn blow(target: u16) -> Command {
-        Command::new(Order::DebugDemolish {
-            target: DestructibleId(target),
-        })
-    }
-
-    #[test]
-    fn a_valid_move_changes_exactly_one_squad() {
-        let mut w = world();
-        let [soldier, jeep] = refs(&w)[..] else {
-            unreachable!()
-        };
-        assert_eq!(
-            rejections(&mut w, &[move_squad(soldier, at(9.0, 7.0))]),
-            [] as [String; 0]
-        );
-        let orders: Vec<SquadOrder> = w.forces.squads.iter().map(|(_, s)| s.order).collect();
-        assert_eq!(
-            orders,
-            [SquadOrder::MoveTo { to: at(9.0, 7.0) }, SquadOrder::Hold]
-        );
-        let _ = jeep;
-    }
-
-    #[test]
-    fn each_rejection_has_a_reason() {
-        let mut w = world();
-        let [soldier, jeep] = refs(&w)[..] else {
-            unreachable!()
-        };
-        let mut wrong_player = move_squad(soldier, at(1.0, 1.0));
-        wrong_player.player = PlayerId(3);
-        let stale = SquadRef {
-            version: soldier.version + 2,
-            ..soldier
-        };
-        let reasons = rejections(
-            &mut w,
-            &[
-                wrong_player,
-                move_squad(stale, at(1.0, 1.0)),
-                move_squad(soldier, at(12.5, 1.0)),
-                move_squad(soldier, vec2(f32::NAN, 1.0)),
-                move_squad(jeep, at(5.0, 5.0)),
-                move_squad(soldier, at(5.0, 3.0)),
-                blow(17),
-                blow(0),
-                blow(0),
-            ],
-        );
-        assert_eq!(
-            reasons,
-            [
-                "unknown player 3",
-                "no such squad",
-                "the target is outside the map",
-                "the target is outside the map",
-                "Jeep can't go there: ford",
-                "Soldier can't go there: water",
-                "no such destructible: 17",
-                "North bridge is already destroyed",
-            ]
-        );
-        assert_eq!(w.events.demolish.len(), 1);
-        assert!(
-            w.forces
-                .squads
-                .iter()
-                .all(|(_, s)| s.order == SquadOrder::Hold)
-        );
-    }
-
-    #[test]
-    fn assault_and_garrison_orders() {
-        let mut w = world();
-        let [soldier, jeep] = refs(&w)[..] else {
-            unreachable!()
-        };
-        let garrison = |squad, building| {
-            Command::new(Order::DebugGarrison {
-                squad,
-                building: DestructibleId(building),
-            })
-        };
-        let assault = Command::new(Order::DebugAssault {
-            squad: soldier,
-            to: at(9.0, 7.0),
-        });
-        assert_eq!(rejections(&mut w, &[assault]), [] as [String; 0]);
-        let first = w.forces.squads.iter().next().unwrap().1.order;
-        assert_eq!(first, SquadOrder::Assault { to: at(9.0, 7.0) });
-        let reasons = rejections(
-            &mut w,
-            &[
-                garrison(soldier, 0),
-                garrison(soldier, 7),
-                garrison(jeep, 1),
-                garrison(soldier, 1),
-            ],
-        );
-        assert_eq!(
-            reasons,
-            [
-                "North bridge is not a building",
-                "no such building: 7",
-                "Jeep can't garrison",
-            ]
-        );
-        let first = w.forces.squads.iter().next().unwrap().1.order;
-        assert_eq!(
-            first,
-            SquadOrder::Garrison {
-                building: DestructibleId(1)
-            }
-        );
-        // Destroyed.
-        w.events.demolish.push(Demolish {
-            target: DestructibleId(1),
-        });
-        crate::map::demolish(
-            &mut w.map,
-            &w.content,
-            &w.events.demolish,
-            &mut w.events.map_changed,
-            &mut w.events.explosions,
-            &mut w.events.out,
-        );
-        w.events.out.clear();
-        assert_eq!(
-            rejections(&mut w, &[garrison(soldier, 1)]),
-            ["Shed is destroyed"]
-        );
-    }
-
-    #[test]
-    fn rejections_carry_the_command() {
-        let mut w = world();
-        let command = blow(9);
-        apply(
-            std::slice::from_ref(&command),
-            &w.content,
-            &w.map,
-            &mut w.forces.squads,
-            &mut w.events,
-        );
-        let events: Vec<_> = w.events.out.drain().collect();
-        assert_eq!(
-            events,
-            [PresentationEvent::CommandRejected {
-                reason: "no such destructible: 9".into(),
-                command
-            }]
-        );
-    }
 }

@@ -37,10 +37,16 @@ body {
   color: #ff8a7a;
 }
 
-.speed-control {
+.bottom-right {
   position: absolute;
   right: 12px;
   bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.speed-control {
   display: flex;
   gap: 2px;
   padding: 2px;
@@ -122,4 +128,102 @@ body {
   padding: 0;
   list-style: none;
   color: #b9bfae;
+}
+
+.debug-panel .toggle {
+  align-self: flex-start;
+}
+
+.prep-panel,
+.assault-bar {
+  border-radius: 4px;
+  background: rgb(0 0 0 / 55%);
+  font: 13px system-ui, sans-serif;
+}
+
+.prep-panel {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 260px;
+  padding: 10px;
+}
+
+.prep-panel .budget {
+  font: 600 15px ui-monospace, monospace;
+}
+
+.prep-panel .palette {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.prep-panel button {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 8%);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.prep-panel .palette-item {
+  display: flex;
+  justify-content: space-between;
+}
+
+.prep-panel .palette-item .cost {
+  font-family: ui-monospace, monospace;
+  color: #e6d28a;
+}
+
+.prep-panel button:hover:not(:disabled, [aria-pressed='true']) {
+  background: rgb(255 255 255 / 16%);
+}
+
+.prep-panel button[aria-pressed='true'] {
+  background: #d8dccf;
+  color: #11140f;
+}
+
+.prep-panel button[aria-pressed='true'] .cost {
+  color: #5a4a10;
+}
+
+.prep-panel button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.prep-panel .start {
+  background: #a8452f;
+  font-weight: 600;
+  text-align: center;
+}
+
+.prep-panel .start:hover {
+  background: #c25239 !important;
+}
+
+.notice {
+  min-height: 1.2em;
+  color: #b9bfae;
+  font-size: 12px;
+}
+
+.notice.refused {
+  color: #ff9a86;
+}
+
+.assault-bar {
+  display: flex;
+  gap: 10px;
+  padding: 5px 10px;
+  font: 600 13px ui-monospace, monospace;
 }

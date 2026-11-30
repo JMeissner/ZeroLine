@@ -1,9 +1,9 @@
-//! Terrain kinds, and the ground grid derived from terrain plus destructibles.
+//! Terrain kinds, and the ground grid derived from terrain, destructibles and structures.
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::grid::{Cell, Grid};
-use crate::core::ids::DestructibleId;
+use crate::core::grid::{Cell, CellRect, Grid};
+use crate::core::ids::{DestructibleId, StructureId};
 use crate::map::destructibles::{Destructible, DestructibleKind, DestructibleState};
 
 /// The base terrain of a cell: what's there when nothing stands on it.
@@ -47,8 +47,9 @@ impl Terrain {
     }
 }
 
-/// What actually covers a cell right now. Derived from the terrain and the destructibles'
-/// state; never stored on its own. Movement cost, sight and cover derive from it (M3, M4).
+/// What actually covers a cell right now. Derived from the terrain, the destructibles' state
+/// and the structures; never stored on its own. Movement cost, sight and cover derive from
+/// it (M3, M4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ground {
     Terrain(Terrain),
@@ -56,6 +57,11 @@ pub enum Ground {
     Building(DestructibleId),
     /// What a destroyed building leaves.
     Rubble,
+    /// A structure that changes the ground (sandbags, a roadblock): `kind` is its ground.
+    Structure {
+        id: StructureId,
+        kind: GroundKind,
+    },
 }
 
 impl Ground {
@@ -77,6 +83,7 @@ impl Ground {
             Ground::Bridge(_) => GroundKind::Bridge,
             Ground::Rubble => GroundKind::Rubble,
             Ground::Building(_) => GroundKind::Building,
+            Ground::Structure { kind, .. } => kind,
         }
     }
 }
@@ -94,10 +101,12 @@ pub enum GroundKind {
     Bridge = 6,
     Rubble = 7,
     Building = 8,
+    Sandbags = 9,
+    Roadblock = 10,
 }
 
 impl GroundKind {
-    pub const COUNT: usize = 9;
+    pub const COUNT: usize = 11;
     pub const ALL: [GroundKind; GroundKind::COUNT] = [
         GroundKind::Open,
         GroundKind::Road,
@@ -108,6 +117,8 @@ impl GroundKind {
         GroundKind::Bridge,
         GroundKind::Rubble,
         GroundKind::Building,
+        GroundKind::Sandbags,
+        GroundKind::Roadblock,
     ];
 
     /// The name used in content files and messages (`"ford"`, `"bridge"`, …).
@@ -122,7 +133,13 @@ impl GroundKind {
             GroundKind::Bridge => "bridge",
             GroundKind::Rubble => "rubble",
             GroundKind::Building => "building",
+            GroundKind::Sandbags => "sandbags",
+            GroundKind::Roadblock => "roadblock",
         }
+    }
+
+    pub fn from_name(name: &str) -> Option<GroundKind> {
+        GroundKind::ALL.into_iter().find(|k| k.name() == name)
     }
 
     pub fn index(self) -> usize {
@@ -130,9 +147,22 @@ impl GroundKind {
     }
 }
 
-/// The ground grid: the terrain, with each destructible stamped over its area.
-/// A destroyed bridge stamps nothing, so the water under it shows through.
-pub fn derive_ground(terrain: &Grid<Terrain>, destructibles: &[Destructible]) -> Grid<Ground> {
+/// A structure's mark on the ground: its area and the kind of ground it makes there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stamp {
+    pub id: StructureId,
+    pub area: CellRect,
+    pub kind: GroundKind,
+}
+
+/// The ground grid: the terrain, with each destructible stamped over its area, then each
+/// structure that changes the ground. A destroyed bridge stamps nothing, so the water under
+/// it shows through.
+pub fn derive_ground(
+    terrain: &Grid<Terrain>,
+    destructibles: &[Destructible],
+    stamps: &[Stamp],
+) -> Grid<Ground> {
     let mut ground = Grid::new(
         terrain.width(),
         terrain.height(),
@@ -155,6 +185,16 @@ pub fn derive_ground(terrain: &Grid<Terrain>, destructibles: &[Destructible]) ->
         for y in d.area.min.y..=d.area.max.y {
             for x in d.area.min.x..=d.area.max.x {
                 *ground.get_mut(Cell { x, y }) = stamp;
+            }
+        }
+    }
+    for s in stamps {
+        for y in s.area.min.y..=s.area.max.y {
+            for x in s.area.min.x..=s.area.max.x {
+                *ground.get_mut(Cell { x, y }) = Ground::Structure {
+                    id: s.id,
+                    kind: s.kind,
+                };
             }
         }
     }
@@ -214,7 +254,7 @@ mod tests {
             DestructibleState::Intact { hp: 10.0 },
         );
         let id = DestructibleId(0);
-        let ground = derive_ground(&strip(), std::slice::from_ref(&intact));
+        let ground = derive_ground(&strip(), std::slice::from_ref(&intact), &[]);
         assert_eq!(
             row(&ground),
             [
@@ -230,8 +270,8 @@ mod tests {
             state: DestructibleState::Destroyed,
             ..intact
         };
-        let ground = derive_ground(&strip(), &[destroyed]);
-        assert_eq!(row(&ground), row(&derive_ground(&strip(), &[])));
+        let ground = derive_ground(&strip(), &[destroyed], &[]);
+        assert_eq!(row(&ground), row(&derive_ground(&strip(), &[], &[])));
         assert!(!ground.get(Cell { x: 1, y: 0 }).walkable());
     }
 
@@ -239,7 +279,7 @@ mod tests {
     fn a_building_blocks_until_it_becomes_rubble() {
         let kind = DestructibleKind::Building { capacity: 4 };
         let intact = destructible(kind, rect(3, 3), DestructibleState::Intact { hp: 1.0 });
-        let ground = derive_ground(&strip(), &[intact]);
+        let ground = derive_ground(&strip(), &[intact], &[]);
         assert_eq!(
             *ground.get(Cell { x: 3, y: 0 }),
             Ground::Building(DestructibleId(0))
@@ -247,7 +287,7 @@ mod tests {
         assert!(!ground.get(Cell { x: 3, y: 0 }).walkable());
 
         let destroyed = destructible(kind, rect(3, 3), DestructibleState::Destroyed);
-        let ground = derive_ground(&strip(), &[destroyed]);
+        let ground = derive_ground(&strip(), &[destroyed], &[]);
         assert_eq!(*ground.get(Cell { x: 3, y: 0 }), Ground::Rubble);
         assert!(ground.get(Cell { x: 3, y: 0 }).walkable());
     }

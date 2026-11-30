@@ -13,6 +13,7 @@ use crate::core::math::{Scalar, Vec2};
 use crate::forces::{Agents, PerSide, SquadOrder, Squads};
 use crate::map::Map;
 use crate::movement::flow_fields::{FlowFields, key_of};
+use crate::zones::Zones;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -85,6 +86,7 @@ pub struct Picture<'a> {
     pub map: &'a Map,
     pub content: &'a Content,
     pub rally: &'a PerSide<Vec2>,
+    pub zones: &'a Zones,
 }
 
 /// Every squad's centroid and status, in one pass over the agents.
@@ -109,7 +111,8 @@ pub fn summarize(p: &Picture<'_>) -> SecondaryMap<SquadId, SquadSummary> {
             tally.seated += 1;
         }
         if matches!(squad.state, SquadState::Advancing | SquadState::Assaulting) {
-            let field = key_of(squad, p.rally, p.content, p.map).and_then(|k| p.fields.get(&k));
+            let field =
+                key_of(squad, p.rally, p.zones, p.content, p.map).and_then(|k| p.fields.get(&k));
             let class = p.content.class_of(squad.unit);
             let routed = p.map.cell_at(agent.pos).is_some_and(|cell| {
                 class.passable(p.map.ground().get(cell).kind())
@@ -133,7 +136,9 @@ pub fn summarize(p: &Picture<'_>) -> SecondaryMap<SquadId, SquadSummary> {
             _ if t.seated > 0 => SquadStatus::Garrisoned,
             SquadState::Holding => match squad.order {
                 SquadOrder::MoveTo { .. } | SquadOrder::Assault { .. } => SquadStatus::Arrived,
-                SquadOrder::Hold | SquadOrder::Garrison { .. } => SquadStatus::Holding,
+                SquadOrder::Hold | SquadOrder::Garrison { .. } | SquadOrder::HoldZone { .. } => {
+                    SquadStatus::Holding
+                }
             },
             SquadState::InContact { .. } => SquadStatus::InContact,
             SquadState::Advancing | SquadState::Assaulting if lost => SquadStatus::NoRoute,

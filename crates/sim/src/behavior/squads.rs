@@ -1,7 +1,7 @@
 //! `update_squads`: the only writer of squad states. Builds each squad's context, runs the
 //! state machine (`next_state`), and reports breaking, rallying and taking a building.
 
-use crate::behavior::Arrivals;
+use crate::behavior::arrival::{Arrivals, Bearings, Share};
 use crate::behavior::stances::{Occupancy, Stance, Stances};
 use crate::behavior::state::{SquadContext, SquadState, next_state};
 use crate::combat::{Aim, Combat};
@@ -9,10 +9,11 @@ use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::events::{Broke, EventQueue};
 use crate::core::ids::SquadId;
-use crate::core::math::Vec2;
+use crate::core::math::{Scalar, Vec2};
 use crate::forces::{PerSide, Rosters, SquadOrder, SquadRef, Squads};
 use crate::map::Map;
 use crate::output::PresentationEvent;
+use crate::zones::{self, Zones};
 
 /// What `update_squads` reads besides the squads.
 pub struct Reads<'a> {
@@ -22,6 +23,7 @@ pub struct Reads<'a> {
     pub map: &'a Map,
     pub content: &'a Content,
     pub rally: &'a PerSide<Vec2>,
+    pub zones: &'a Zones,
     pub clock: Tick,
 }
 
@@ -35,7 +37,16 @@ pub fn update_squads(
     out: &mut EventQueue<PresentationEvent>,
 ) {
     let occupancy = Occupancy::new(r.stances, squads, r.rosters, r.map);
-    let arrivals = Arrivals::new(squads, r.rally, r.content, r.map);
+    let arrivals = Arrivals::new(
+        squads,
+        &Bearings {
+            rally: r.rally,
+            zones: r.zones,
+            rosters: r.rosters,
+            content: r.content,
+            map: r.map,
+        },
+    );
     let rules = r.content.behavior();
     let ids: Vec<SquadId> = squads.iter().map(|(id, _)| id).collect();
     for id in ids {
@@ -43,14 +54,24 @@ pub fn update_squads(
         let Some(roster) = r.rosters.get(id) else {
             continue;
         };
-        // Arrived when its centroid is inside its slot. Once holding, a looser radius: its
-        // soldiers have spread to their posts, and it shouldn't start walking again.
-        let arrived = match (squad.order.to(), arrivals.slot(id)) {
-            (Some(_), Some(slot)) if !squad.state.shaken() => {
-                let reach = if squad.state == SquadState::Holding {
-                    slot.radius
-                        + r.content.spacing_of(squad.unit)
-                        + r.content.unit(squad.unit).cover_search
+        // Arrived when its centroid is inside its slot (or its share of the zone). Once
+        // holding, a looser reach: its soldiers have spread to their posts, and it shouldn't
+        // start walking again.
+        let holding = squad.state == SquadState::Holding;
+        let slack = r.content.spacing_of(squad.unit) + r.content.unit(squad.unit).cover_search;
+        let arrived = match (squad.order, arrivals.slot(id), arrivals.share(id)) {
+            _ if squad.state.shaken() => false,
+            (SquadOrder::HoldZone { .. }, _, Some(share)) => {
+                let margin = if holding {
+                    slack
+                } else {
+                    r.content.spacing_of(squad.unit)
+                };
+                in_share(share, roster.centroid, margin, r.map.cell_size())
+            }
+            (order, Some(slot), _) if order.to().is_some() => {
+                let reach = if holding {
+                    slot.radius + slack
                 } else {
                     slot.radius
                 };
@@ -116,4 +137,10 @@ pub fn update_squads(
         }
         squads.get_mut(id).expect("listed above").state = next;
     }
+}
+
+/// Whether `p` is inside the share's area grown by `margin` m.
+fn in_share(share: &Share, p: Vec2, margin: Scalar, cell_size: Scalar) -> bool {
+    let (min, max) = zones::bounds(share.area, cell_size);
+    p.x >= min.x - margin && p.x <= max.x + margin && p.y >= min.y - margin && p.y <= max.y + margin
 }

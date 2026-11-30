@@ -5,6 +5,7 @@ use std::fmt;
 
 mod behavior;
 mod combat;
+mod structures;
 #[cfg(test)]
 mod tests;
 
@@ -22,6 +23,8 @@ const ARMOR: (u32, u32) = (0, 3);
 const SIGHT: (Scalar, Scalar) = (1.0, 500.0);
 const NERVE: (Scalar, Scalar) = (0.1, 10.0);
 const COVER_SEARCH: (Scalar, Scalar) = (0.0, 30.0);
+/// What a unit or a structure may cost.
+const PRICE: (u32, u32) = (0, 100_000);
 
 /// One thing wrong with the content, and what it's about.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,6 +42,8 @@ pub enum ContentSubject {
     Steering,
     Combat,
     Behavior,
+    Structure(String),
+    Orders,
 }
 
 impl fmt::Display for ContentProblem {
@@ -51,6 +56,8 @@ impl fmt::Display for ContentProblem {
             ContentSubject::Steering => write!(f, "steering: ")?,
             ContentSubject::Combat => write!(f, "combat: ")?,
             ContentSubject::Behavior => write!(f, "behavior: ")?,
+            ContentSubject::Structure(id) => write!(f, "structure \"{id}\": ")?,
+            ContentSubject::Orders => write!(f, "orders: ")?,
         }
         f.write_str(&self.problem)
     }
@@ -149,6 +156,14 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
     combat::combat(&def.combat, &mut problems);
     behavior::behavior(&def.behavior, &mut problems);
     let units = units(def, &mut problems);
+    let structures = structures::structures(&def.structures, &mut problems);
+    structures::orders(def.orders, &mut problems);
+    if def.structures.len() > usize::from(u16::MAX) {
+        problems.push(ContentProblem {
+            subject: ContentSubject::Content,
+            problem: "too many structures".into(),
+        });
+    }
 
     if problems.is_empty() {
         Ok(Content {
@@ -158,6 +173,8 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
             steering: def.movement.steering,
             combat: CombatRules::new(&def.combat),
             behavior: BehaviorRules::new(&def.behavior),
+            structures,
+            orders: def.orders,
         })
     } else {
         Err(problems)
@@ -219,6 +236,7 @@ fn units(def: &ContentDef, problems: &mut Vec<ContentProblem>) -> Vec<Unit> {
         r.between("sight", unit.sight, SIGHT);
         r.between("nerve", unit.nerve, NERVE);
         r.between("cover", unit.cover, COVER_SEARCH);
+        r.between_u32("cost", unit.cost, PRICE);
         let movement = def
             .movement
             .classes
@@ -251,6 +269,7 @@ fn units(def: &ContentDef, problems: &mut Vec<ContentProblem>) -> Vec<Unit> {
             nerve: unit.nerve,
             cover_search: unit.cover,
             garrison: unit.garrison,
+            cost: unit.cost,
         });
     }
     units

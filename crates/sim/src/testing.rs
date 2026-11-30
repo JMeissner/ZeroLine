@@ -5,16 +5,20 @@ mod map;
 pub use map::TestMap;
 
 use crate::content::{
-    BehaviorDef, CombatDef, Content, ContentDef, MovementDef, UnitDef, WeaponDef,
+    BehaviorDef, CombatDef, Content, ContentDef, MovementDef, OrdersDef, StructureDef, UnitDef,
+    WeaponDef,
 };
+use crate::core::clock::Tick;
 use crate::core::events::EventQueue;
+use crate::core::grid::{Cell, Grid};
 use crate::core::math::{Scalar, Vec2, vec2};
 use crate::forces::{Agent, PerSide, Side, Squad, SquadOrder};
 use crate::map::{CellArea, Map, MapDef};
+use crate::mission::{Mission, Phase};
 use crate::movement::flow_fields;
 use crate::orders::Command;
 use crate::output::TickOutput;
-use crate::setup::{Setup, SquadGroup};
+use crate::setup::{MissionSetup, SquadGroup};
 use crate::world::World;
 
 pub fn at(x: Scalar, y: Scalar) -> Vec2 {
@@ -37,7 +41,8 @@ pub fn rect(x: u32, y: u32, width: u32, height: u32) -> CellArea {
     }
 }
 
-/// The shipped content (`content/{units,weapons,movement,combat,behavior}.json`), as read.
+/// The shipped content (`content/{units,weapons,movement,combat,behavior,structures,
+/// orders}.json`), as read.
 pub fn shipped_content_def() -> ContentDef {
     ContentDef {
         units: serde_json::from_str(include_str!("../../../content/units.json"))
@@ -46,7 +51,18 @@ pub fn shipped_content_def() -> ContentDef {
         movement: shipped_movement(),
         combat: shipped_combat(),
         behavior: shipped_behavior(),
+        structures: shipped_structures(),
+        orders: shipped_orders(),
     }
+}
+
+fn shipped_structures() -> Vec<StructureDef> {
+    serde_json::from_str(include_str!("../../../content/structures.json"))
+        .expect("structures.json parses")
+}
+
+fn shipped_orders() -> OrdersDef {
+    serde_json::from_str(include_str!("../../../content/orders.json")).expect("orders.json parses")
 }
 
 fn shipped_behavior() -> BehaviorDef {
@@ -74,7 +90,7 @@ pub fn shipped_content() -> Content {
 }
 
 /// The demo scenario (`content/debug/river-crossing.json`).
-pub fn river_crossing() -> Setup {
+pub fn river_crossing() -> MissionSetup {
     serde_json::from_str(include_str!("../../../content/debug/river-crossing.json"))
         .expect("river-crossing.json parses")
 }
@@ -93,9 +109,9 @@ pub fn group(unit: &str, at: Vec2, count: u32) -> SquadGroup {
 /// Builds a `ContentDef` with the shipped movement classes (`foot`, `vehicle`), weapons and
 /// combat rules, and the units given: `TestContent::new().unit("soldier", "foot").build()`.
 /// Units have 4 soldiers at 2 m/s with a 0.4 m radius, 100 health, no armor, 140 m sight,
-/// a rifle, nerve 1, an 8 m cover search, and can garrison; tests change what they need on
-/// the built def. Without any `unit`, there's one,
-/// `soldier`.
+/// a rifle, nerve 1, an 8 m cover search, cost 100, and can garrison; tests change what they
+/// need on the built def. Without any `unit`, there's one, `soldier`. The structures and
+/// order limits are the shipped ones.
 pub struct TestContent {
     units: Vec<UnitDef>,
 }
@@ -124,6 +140,7 @@ impl TestContent {
             nerve: 1.0,
             cover: 8.0,
             garrison: true,
+            cost: 100,
         });
         self
     }
@@ -140,6 +157,8 @@ impl TestContent {
             movement: shipped_movement(),
             combat: shipped_combat(),
             behavior: shipped_behavior(),
+            structures: shipped_structures(),
+            orders: shipped_orders(),
         }
     }
 }
@@ -156,13 +175,16 @@ pub fn river_town() -> MapDef {
 /// The default content has a foot unit `soldier` and a vehicle `jeep` (2 m/s, 1.5 m radius,
 /// no cover search, can't garrison);
 /// the default map is open, 25 × 25 cells of 2 m. The rally points default to the middle of
-/// the map's west edge (defender) and east edge (attacker).
+/// the map's west edge (defender) and east edge (attacker). The world starts in the assault
+/// with the defender as the player, unless `prep` says otherwise.
 pub struct TestWorld {
     map: TestMap,
     content: ContentDef,
     seed: u64,
     squads: Vec<(String, Side, SquadOrder, Vec<Vec2>)>,
     rally: [Option<Vec2>; 2],
+    /// Budget and deployment area, for a world that starts in prep.
+    prep: Option<(u32, CellArea)>,
 }
 
 impl TestWorld {
@@ -180,7 +202,14 @@ impl TestWorld {
             seed: 1,
             squads: Vec::new(),
             rally: [None; 2],
+            prep: None,
         }
+    }
+
+    /// Starts in prep, with `budget`, deploying in `area`, everything for sale.
+    pub fn prep(mut self, budget: u32, area: CellArea) -> TestWorld {
+        self.prep = Some((budget, area));
+        self
     }
 
     /// With the shipped content (`rifle_squad`, `mg_team`, …) instead of the test units.
@@ -234,7 +263,8 @@ impl TestWorld {
             defender: self.rally[0].unwrap_or_else(|| edge(1.0)),
             attacker: self.rally[1].unwrap_or_else(|| edge(bounds.width - 1.0)),
         };
-        let mut w = World::new(content, map, rally, self.seed);
+        let mission = test_mission(&content, &map, self.prep);
+        let mut w = World::new(content, map, mission, rally, self.seed);
         for (unit, side, order, agents) in self.squads {
             let unit = w.content.unit_id(&unit).expect("a test unit");
             let squad = w.forces.squads.spawn(Squad::new(unit, side, order));
@@ -248,6 +278,34 @@ impl TestWorld {
     }
 }
 
+/// A mission for a test world: the defender plays; in prep with the budget and area given
+/// (everything for sale), or in the assault.
+fn test_mission(content: &Content, map: &Map, prep: Option<(u32, CellArea)>) -> Mission {
+    let (w, h) = (map.terrain.width(), map.terrain.height());
+    let mut deploy = Grid::new(w, h, map.cell_size(), false);
+    let (opens, budget) = match prep {
+        Some((budget, area)) => {
+            for y in area.y..(area.y + area.height).min(h) {
+                for x in area.x..(area.x + area.width).min(w) {
+                    *deploy.get_mut(Cell { x, y }) = true;
+                }
+            }
+            (Phase::Prep, budget)
+        }
+        None => (Phase::Assault { since: Tick(0) }, 0),
+    };
+    Mission {
+        player: Side::Defender,
+        opens,
+        budget,
+        deploy_sectors: Vec::new(),
+        deploy,
+        units: content.units().map(|(id, _)| id).collect(),
+        structures: content.structures().map(|(id, _)| id).collect(),
+        attack: Vec::new(),
+    }
+}
+
 /// Rebuilds the derived stores after a test changed the world by hand (orders, states,
 /// positions): flow fields, the spatial hash, rosters, and the fog.
 pub fn refresh(w: &mut World) {
@@ -257,6 +315,7 @@ pub fn refresh(w: &mut World) {
         &w.content,
         &w.forces.squads,
         &w.rally,
+        &w.zones,
         &EventQueue::default(),
     );
     w.spatial.rebuild(w.forces.bodies(&w.content));
@@ -283,6 +342,7 @@ pub fn summaries(
         map: &w.map,
         content: &w.content,
         rally: &w.rally,
+        zones: &w.zones,
     })
 }
 

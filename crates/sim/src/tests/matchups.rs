@@ -27,7 +27,7 @@ enum Outcome {
 }
 
 #[derive(Debug, Default)]
-struct Battle {
+pub(super) struct Battle {
     seconds: u32,
     shots: [u32; 2],
     left: [usize; 2],
@@ -69,7 +69,7 @@ fn size(unit: &str) -> usize {
 
 /// A defender `west` at `WEST` and an attacker `east` `distance` m east of it, both
 /// holding, on `map` (an open strip by default).
-fn setup(map: TestMap, west: &str, east: &str, distance: Scalar, seed: u64) -> World {
+pub(super) fn setup(map: TestMap, west: &str, east: &str, distance: Scalar, seed: u64) -> World {
     let spacing = |unit: &str| if unit == "light_armor" { 4.0 } else { 2.0 };
     let place = |unit: &str, x: Scalar| -> Vec<Vec2> {
         line(x, MID, size(unit))
@@ -121,7 +121,7 @@ pub(super) fn standing(w: &World, side: Side) -> bool {
         .any(|(_, s)| s.side == side && !s.state.routed())
 }
 
-fn alive(w: &World, side: Side) -> usize {
+pub(super) fn alive(w: &World, side: Side) -> usize {
     w.forces
         .agents
         .iter()
@@ -130,7 +130,7 @@ fn alive(w: &World, side: Side) -> usize {
 }
 
 /// Wins per outcome over `SEEDS` seeds: `[defender, attacker, draw]`, and the battles.
-fn tally(mut make: impl FnMut(u64) -> World, seconds: u32) -> ([u32; 3], Vec<Battle>) {
+pub(super) fn tally(mut make: impl FnMut(u64) -> World, seconds: u32) -> ([u32; 3], Vec<Battle>) {
     let mut wins = [0; 3];
     let mut battles = Vec::new();
     for seed in 1..=SEEDS {
@@ -146,7 +146,7 @@ fn tally(mut make: impl FnMut(u64) -> World, seconds: u32) -> ([u32; 3], Vec<Bat
 }
 
 #[allow(clippy::cast_precision_loss)]
-fn share(n: u32) -> Scalar {
+pub(super) fn share(n: u32) -> Scalar {
     n as Scalar / SEEDS as Scalar
 }
 
@@ -293,6 +293,7 @@ fn fire_slows_an_advancing_squad() {
         &w.content,
         &w.forces.squads,
         &w.rally,
+        &w.zones,
         &EventQueue::default(),
     );
     let (mut calm, mut rattled) = (Vec::new(), Vec::new());

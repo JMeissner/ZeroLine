@@ -1,6 +1,7 @@
 //! Packing a snapshot for one `View`: agents and squads in store order (only what the
-//! viewer may see), destructibles in map order, then the viewer's fog. Visual states are
-//! derived here, never stored.
+//! viewer may see), destructibles in map order, the viewer's zones and the structures it
+//! may see in store order, then the viewer's fog. Visual states are derived here, never
+//! stored.
 
 use slotmap::SecondaryMap;
 
@@ -10,9 +11,11 @@ use crate::core::clock::Tick;
 use crate::core::ids::SquadId;
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{Agent, Forces, PerSide, Side, Squad, SquadRef};
-use crate::map::{DestructibleState, Map};
+use crate::map::{CellArea, DestructibleState, Map, StructureRef};
+use crate::mission::Phase;
 use crate::output::snapshot::{LAYOUT, NO_SIDE, Snapshot, View, Visual};
 use crate::vision::Vision;
+use crate::zones::{self, ZoneRef, Zones};
 
 /// What a snapshot is packed from.
 pub struct Sources<'a> {
@@ -24,6 +27,11 @@ pub struct Sources<'a> {
     pub vision: &'a Vision,
     pub content: &'a Content,
     pub rally: &'a PerSide<Vec2>,
+    pub zones: &'a Zones,
+    pub phase: Phase,
+    /// The player's side, and its budget left.
+    pub player: Side,
+    pub budget: u32,
 }
 
 /// What the viewer sees of one squad.
@@ -63,7 +71,11 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
             + destructibles * LAYOUT.destructible.stride as usize
             + fog.len() * LAYOUT.fog.stride as usize,
     );
-    // The header, with the agent and squad counts patched in once known.
+    let budget = match view {
+        View::Side { side } if side == src.player => src.budget,
+        View::Side { .. } | View::All => 0,
+    };
+    // The header, with the agent, squad, zone and structure counts patched in once known.
     for v in [
         LAYOUT.version,
         src.clock.0,
@@ -72,12 +84,18 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
         destructibles as u32,
         view.code(),
         fog.len() as u32,
+        src.phase.code(),
+        budget,
+        0,
+        0,
     ] {
         word(&mut bytes, v);
     }
     let agents = agents(src, view, &mut bytes);
     let squads = squads(src, view, &agents.seen, &mut bytes);
     buildings(src.map, view, &agents.held, &mut bytes);
+    let zone_count = zone_records(src, view, &mut bytes);
+    let structure_count = structure_records(src, view, &mut bytes);
     for &w in fog {
         word(&mut bytes, w);
     }
@@ -87,7 +105,67 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     };
     patch(&mut bytes, LAYOUT.header.agent_count, agents.count);
     patch(&mut bytes, LAYOUT.header.squad_count, squads);
+    patch(&mut bytes, LAYOUT.header.zone_count, zone_count);
+    patch(&mut bytes, LAYOUT.header.structure_count, structure_count);
     Snapshot { bytes }
+}
+
+/// A cell area's origin and size words.
+fn area_words(bytes: &mut Vec<u8>, a: CellArea) {
+    word(bytes, (a.x & 0xffff) | (a.y << 16));
+    word(bytes, (a.width & 0xffff) | (a.height << 16));
+}
+
+/// The viewer's zones (every zone for `View::All`), with how many squads hold each.
+fn zone_records(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> u32 {
+    let mut count = 0;
+    for (id, holders) in zones::holder_counts(src.zones, &src.forces.squads) {
+        let zone = src.zones.get(id).expect("a live zone");
+        if matches!(view, View::Side { side } if side != zone.side) {
+            continue;
+        }
+        let r = ZoneRef::of(id);
+        word(bytes, r.index);
+        word(bytes, r.version);
+        area_words(bytes, zone.area);
+        word(bytes, holders);
+        count += 1;
+    }
+    count
+}
+
+/// The structures the viewer may see: its own; an enemy's with a cell in sight, unless
+/// it's a minefield.
+fn structure_records(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> u32 {
+    let mut count = 0;
+    for (id, s) in src.map.structures().iter() {
+        let visible = match view {
+            View::All => true,
+            View::Side { side } if side == s.side => true,
+            View::Side { side } => {
+                src.content.structure(s.def).mines().is_none()
+                    && crate::map::structures::cells(s.area)
+                        .any(|c| src.vision.sees(side, src.map.cell_center(c)))
+            }
+        };
+        if !visible {
+            continue;
+        }
+        let r = StructureRef::of(id);
+        word(bytes, r.index);
+        word(bytes, r.version);
+        word(bytes, u32::from(s.def.0) | (u32::from(s.side as u8) << 16));
+        let area = CellArea {
+            x: s.area.min.x,
+            y: s.area.min.y,
+            width: s.area.max.x - s.area.min.x + 1,
+            height: s.area.max.y - s.area.min.y + 1,
+        };
+        area_words(bytes, area);
+        word(bytes, s.charges());
+        count += 1;
+    }
+    count
 }
 
 fn word(bytes: &mut Vec<u8>, v: u32) {
@@ -166,7 +244,8 @@ fn squads(
         let (centroid, status, target, morale) = if own {
             let centroid = summary.map_or(visible_centroid, |x| x.centroid);
             let status = summary.map_or(SquadStatus::Holding, |x| x.status);
-            let target = objective(squad, src.rally, src.map).map_or(centroid, |d| d.point);
+            let target =
+                objective(squad, src.rally, src.zones, src.map).map_or(centroid, |d| d.point);
             let morale = (squad.morale.clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
             (centroid, status, target, morale)
         } else {

@@ -10,6 +10,10 @@
 //!
 //! Without slots, fifty squads sent to one point crush into a line along the road they came
 //! in on, and only the first ever arrives.
+//!
+//! A squad holding a zone gets its share of the zone instead (`zones::shares`), and one slot
+//! per soldier spread over it (`zones::slots`): its k-th soldier in store order stands on
+//! its k-th slot.
 
 use std::collections::BTreeMap;
 
@@ -18,11 +22,12 @@ use slotmap::SecondaryMap;
 use crate::behavior::destination::objective;
 use crate::content::{Content, MovementClass};
 use crate::core::grid::Cell;
-use crate::core::ids::SquadId;
-use crate::core::math::{Scalar, TAU, Vec2};
-use crate::forces::{PerSide, Squads};
-use crate::map::Map;
+use crate::core::ids::{SquadId, ZoneId};
+use crate::core::math::{Scalar, Vec2};
+use crate::forces::{PerSide, Rosters, SquadOrder, Squads};
+use crate::map::{CellArea, Map};
 use crate::movement::Goal;
+use crate::zones::{self, Zones, hex_points};
 
 /// One squad's place in the formation at its target.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -37,21 +42,46 @@ pub struct Slot {
     pub formation: Scalar,
 }
 
-pub struct Arrivals {
-    slots: SecondaryMap<SquadId, Slot>,
+/// A squad's part of the zone it holds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Share {
+    pub zone: ZoneId,
+    /// Its strip of the zone.
+    pub area: CellArea,
+    /// Where each soldier stands, by its index in the squad (store order).
+    pub slots: Vec<Vec2>,
 }
 
-/// The furthest ring tried before a formation gives up on finding room (then the rest share
-/// the target).
-const MAX_RINGS: u32 = 12;
+impl Share {
+    /// The slot of the squad's `k`-th soldier (the last slot for a soldier beyond them).
+    pub fn slot(&self, k: usize) -> Option<Vec2> {
+        self.slots.get(k).or(self.slots.last()).copied()
+    }
+}
+
+pub struct Arrivals {
+    slots: SecondaryMap<SquadId, Slot>,
+    shares: SecondaryMap<SquadId, Share>,
+}
+
+/// What `Arrivals` reads besides the squads.
+pub struct Bearings<'a> {
+    pub rally: &'a PerSide<Vec2>,
+    pub zones: &'a Zones,
+    /// How many soldiers each squad has.
+    pub rosters: &'a Rosters,
+    pub content: &'a Content,
+    pub map: &'a Map,
+}
 
 impl Arrivals {
     #[allow(clippy::cast_precision_loss)] // squad sizes are at most 50
-    pub fn new(squads: &Squads, rally: &PerSide<Vec2>, content: &Content, map: &Map) -> Arrivals {
+    pub fn new(squads: &Squads, g: &Bearings<'_>) -> Arrivals {
+        let (rally, content, map) = (g.rally, g.content, g.map);
         // Squads by target cell, in store order.
         let mut groups: BTreeMap<Cell, Vec<(SquadId, Vec2)>> = BTreeMap::new();
         for (id, squad) in squads.iter() {
-            if let Some(d) = objective(squad, rally, map)
+            if let Some(d) = objective(squad, rally, g.zones, map)
                 && let Goal::Cell(cell) = d.goal
             {
                 groups.entry(cell).or_default().push((id, d.point));
@@ -94,13 +124,68 @@ impl Arrivals {
                 slots.insert(id, slot);
             }
         }
-        Arrivals { slots }
+        Arrivals {
+            slots,
+            shares: shares(squads, g.zones, g.rosters, content, map),
+        }
     }
 
     /// The slot of a squad headed for a point.
     pub fn slot(&self, squad: SquadId) -> Option<&Slot> {
         self.slots.get(squad)
     }
+
+    /// The share of a squad holding a zone.
+    pub fn share(&self, squad: SquadId) -> Option<&Share> {
+        self.shares.get(squad)
+    }
+}
+
+/// Every zone holder's share and slots. `rosters` says how many soldiers each squad has (a
+/// squad without a roster yet has its full size).
+pub fn shares(
+    squads: &Squads,
+    zones: &Zones,
+    rosters: &Rosters,
+    content: &Content,
+    map: &Map,
+) -> SecondaryMap<SquadId, Share> {
+    let mut holders: SecondaryMap<ZoneId, Vec<(SquadId, u32)>> = SecondaryMap::new();
+    for (id, squad) in squads.iter() {
+        if let SquadOrder::HoldZone { zone } = squad.order
+            && let Some(zone) = zones.find(zone)
+            && let Some(list) = holders.entry(zone)
+        {
+            let size = content.unit(squad.unit).squad_size;
+            list.or_default().push((id, size));
+        }
+    }
+    let mut out = SecondaryMap::new();
+    for (zone, list) in &holders {
+        let area = zones.get(zone).expect("a live zone").area;
+        for (id, share) in zones::shares(area, list) {
+            let unit = squads.get(id).expect("a holder").unit;
+            let count = rosters.get(id).map_or(content.unit(unit).squad_size, |r| {
+                u32::try_from(r.members.len()).expect("squads are small")
+            });
+            let slots = zones::slots(
+                share,
+                count,
+                content.spacing_of(unit),
+                map,
+                content.class_of(unit),
+            );
+            out.insert(
+                id,
+                Share {
+                    zone,
+                    area: share,
+                    slots,
+                },
+            );
+        }
+    }
+    out
 }
 
 /// Whether the straight line from `from` to `to` stays on ground `class` can enter.
@@ -116,29 +201,25 @@ pub fn clear(map: &Map, class: &MovementClass, from: Vec2, to: Vec2) -> bool {
     })
 }
 
-/// The target, then hex rings around it, `spacing` apart, in a fixed order.
-fn hex_points(center: Vec2, spacing: Scalar) -> impl Iterator<Item = Vec2> {
-    std::iter::once(center).chain((1..=MAX_RINGS).flat_map(move |ring| {
-        (0..6).flat_map(move |side| {
-            #[allow(clippy::cast_precision_loss)] // small counts
-            let corner = |s: u32| Vec2::from_angle(TAU * s as Scalar / 6.0);
-            let (a, b) = (corner(side), corner(side + 1));
-            (0..ring).map(move |step| {
-                #[allow(clippy::cast_precision_loss)]
-                let t = step as Scalar / ring as Scalar;
-                #[allow(clippy::cast_precision_loss)]
-                let r = ring as Scalar * spacing;
-                center + a.lerp(b, t) * r
-            })
-        })
-    }))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::forces::{Side, Squad, SquadOrder};
     use crate::testing::{RALLY, TestMap, at, shipped_content};
+
+    fn arrivals(squads: &Squads, content: &Content, map: &Map) -> Arrivals {
+        let (zones, rosters) = (Zones::default(), Rosters::default());
+        Arrivals::new(
+            squads,
+            &Bearings {
+                rally: &RALLY,
+                zones: &zones,
+                rosters: &rosters,
+                content,
+                map,
+            },
+        )
+    }
 
     fn moving(unit: &str, to: Vec2, content: &Content) -> Squad {
         Squad::new(
@@ -155,7 +236,7 @@ mod tests {
         let mut squads = Squads::default();
         let rifles = squads.spawn(moving("rifle_squad", at(10.0, 10.0), &content));
         let armor = squads.spawn(moving("light_armor", at(50.0, 50.0), &content));
-        let a = Arrivals::new(&squads, &RALLY, &content, &map);
+        let a = arrivals(&squads, &content, &map);
         let slot = a.slot(rifles).unwrap();
         assert_eq!(slot.point, at(10.0, 10.0));
         // 1.6 m × √10 / 2
@@ -174,7 +255,7 @@ mod tests {
         let ids: Vec<SquadId> = (0..7)
             .map(|_| squads.spawn(moving("rifle_squad", at(26.0, 36.0), &content)))
             .collect();
-        let a = Arrivals::new(&squads, &RALLY, &content, &map);
+        let a = arrivals(&squads, &content, &map);
         let points: Vec<Vec2> = ids.iter().map(|&id| a.slot(id).unwrap().point).collect();
         assert_eq!(points[0], at(26.0, 36.0));
         for (i, p) in points.iter().enumerate() {

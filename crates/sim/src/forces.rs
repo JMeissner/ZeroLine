@@ -6,18 +6,22 @@
 //! - `behavior` writes agent `heading` and `desired` (and the stances, in its own store).
 //! - `movement` writes agent `prev_pos` and `pos`.
 //! - `forces::apply_hits` writes agent `health` and `suppression`.
-//! - `forces` spawns agents and squads; `forces::despawn_dead` removes them.
+//! - `forces` spawns agents and squads (`spawn_groups` for a battle's groups and the
+//!   mission's attack, `deploy` for squads bought in prep); `forces::despawn_dead` removes
+//!   the dead and the withdrawn.
 //!
 //! `Rosters` (members, centroid, extent and eye per squad) is derived, rebuilt every tick.
 
 mod agents;
 mod damage;
+mod deploy;
 mod rosters;
 mod spawn;
 mod squads;
 
 pub use agents::{Agent, Agents};
 pub use damage::{apply_hits, despawn_dead};
+pub use deploy::deploy;
 pub use rosters::{Roster, Rosters};
 pub use spawn::spawn_groups;
 pub use squads::{Squad, SquadOrder, SquadRef, Squads};
@@ -39,6 +43,15 @@ pub enum Side {
 
 impl Side {
     pub const BOTH: [Side; 2] = [Side::Defender, Side::Attacker];
+
+    /// The enemy.
+    #[must_use]
+    pub fn other(self) -> Side {
+        match self {
+            Side::Defender => Side::Attacker,
+            Side::Attacker => Side::Defender,
+        }
+    }
 
     pub fn name(self) -> &'static str {
         match self {

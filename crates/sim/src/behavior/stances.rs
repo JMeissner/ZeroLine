@@ -7,14 +7,16 @@
 
 use slotmap::SecondaryMap;
 
+use crate::behavior::arrival;
 use crate::behavior::cover::{self, Search};
 use crate::combat::{Aim, Combat};
 use crate::content::Content;
-use crate::core::grid::Cell;
+use crate::core::grid::{Cell, CellRect};
 use crate::core::ids::{AgentId, DestructibleId, SquadId};
 use crate::core::math::Vec2;
 use crate::forces::{Forces, Rosters, Side, Squad, SquadOrder, Squads};
 use crate::map::{Map, seats};
+use crate::zones::Zones;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Stance {
@@ -145,54 +147,17 @@ impl Occupancy {
     }
 }
 
-fn id(i: usize) -> DestructibleId {
-    DestructibleId(u16::try_from(i).expect("maps have fewer than 65,536 destructibles"))
-}
-
-/// Whether a soldier of `squad` may stay in (or take) a seat in `building`: the squad is
-/// garrisoning it, isn't shaken, and it still stands.
-fn may_sit(squad: &Squad, building: DestructibleId, map: &Map) -> bool {
-    squad.order == SquadOrder::Garrison { building }
-        && !squad.state.shaken()
-        && map.intact_building(building).is_some()
-}
-
-/// One tick of stances, in agent store order:
-/// - Seated soldiers whose squad stopped garrisoning (a new order, or it broke) or whose
-///   building fell become `Free`; so do posted soldiers whose squad moves again.
-/// - A seated soldier with nothing to shoot at, while his squad has an enemy in its sights,
-///   moves to the free seat nearest that enemy, if it's nearer than his own: a garrison
-///   refills the wall it's fighting from.
-/// - A soldier of a garrisoning squad standing next to its building takes the lowest free
-///   seat.
-/// - A free soldier of a stopped squad picks a post with cover (`cover::post`), and keeps
-///   it until the squad moves again.
-pub fn update_agents(
+/// A seated soldier with nothing to shoot at, while his squad has an enemy in its sights,
+/// moves to the free seat nearest that enemy, if it's nearer than his own.
+fn refill_walls(
     stances: &mut Stances,
+    occupancy: &mut Occupancy,
     forces: &Forces,
     rosters: &Rosters,
     combat: &Combat,
     map: &Map,
     content: &Content,
 ) {
-    stances
-        .stances
-        .retain(|id, _| forces.agents.get(id).is_some());
-    for (id, a) in forces.agents.iter() {
-        let Some(squad) = forces.squads.get(a.squad) else {
-            continue;
-        };
-        let keep = match stances.get(id) {
-            Stance::Free => true,
-            Stance::Posted { .. } => squad.state.stopped(),
-            Stance::Seated { building, .. } => may_sit(squad, building, map),
-        };
-        if !keep {
-            stances.set(id, Stance::Free);
-        }
-    }
-
-    let mut occupancy = Occupancy::new(stances, &forces.squads, rosters, map);
     let rules = content.combat();
     for (id, a) in forces.agents.iter() {
         let Stance::Seated { building, seat } = stances.get(id) else {
@@ -220,6 +185,114 @@ pub fn update_agents(
             stances.set(id, Stance::Seated { building, seat: to });
         }
     }
+}
+
+/// The slot and the share of every soldier whose squad holds its zone (and is holding
+/// there, not on its way or in contact).
+fn zone_slots(
+    forces: &Forces,
+    zones: &Zones,
+    rosters: &Rosters,
+    content: &Content,
+    map: &Map,
+) -> SecondaryMap<AgentId, (Vec2, CellRect)> {
+    let mut out = SecondaryMap::new();
+    if zones.is_empty() {
+        return out;
+    }
+    let shares = arrival::shares(&forces.squads, zones, rosters, content, map);
+    let mut index: SecondaryMap<SquadId, usize> = SecondaryMap::new();
+    for (id, a) in forces.agents.iter() {
+        // The soldier's index in his squad, in store order.
+        let k = index.entry(a.squad).map_or(0, |e| {
+            let k = e.or_insert(0);
+            *k += 1;
+            *k - 1
+        });
+        let holding = forces.squads.get(a.squad).is_some_and(|s| {
+            matches!(s.order, SquadOrder::HoldZone { .. })
+                && s.state == crate::behavior::SquadState::Holding
+        });
+        if holding
+            && let Some(share) = shares.get(a.squad)
+            && let Some(slot) = share.slot(k)
+        {
+            out.insert(id, (slot, crate::map::cell_rect(share.area)));
+        }
+    }
+    out
+}
+
+fn id(i: usize) -> DestructibleId {
+    DestructibleId(u16::try_from(i).expect("maps have fewer than 65,536 destructibles"))
+}
+
+/// Whether a soldier of `squad` may stay in (or take) a seat in `building`: the squad is
+/// garrisoning it, isn't shaken, and it still stands.
+fn may_sit(squad: &Squad, building: DestructibleId, map: &Map) -> bool {
+    squad.order == SquadOrder::Garrison { building }
+        && !squad.state.shaken()
+        && map.intact_building(building).is_some()
+}
+
+/// One tick of stances, in agent store order:
+/// - Seated soldiers whose squad stopped garrisoning (a new order, or it broke) or whose
+///   building fell become `Free`; so do posted soldiers whose squad moves again.
+/// - A seated soldier with nothing to shoot at, while his squad has an enemy in its sights,
+///   moves to the free seat nearest that enemy, if it's nearer than his own: a garrison
+///   refills the wall it's fighting from.
+/// - A soldier of a garrisoning squad standing next to its building takes the lowest free
+///   seat.
+/// - A free soldier of a stopped squad picks a post with cover (`cover::post`), and keeps
+///   it until the squad moves again. A soldier of a squad holding its zone looks for it
+///   around his slot (`arrival::shares`), so the line the player drew is the line that
+///   fights; when his slot moves (a squad joined the zone, or left it), he leaves a post
+///   that's now out of its reach and picks a new one.
+pub fn update_agents(
+    stances: &mut Stances,
+    forces: &Forces,
+    rosters: &Rosters,
+    combat: &Combat,
+    map: &Map,
+    content: &Content,
+    zones: &Zones,
+) {
+    stances
+        .stances
+        .retain(|id, _| forces.agents.get(id).is_some());
+    let slots = zone_slots(forces, zones, rosters, content, map);
+    for (id, a) in forces.agents.iter() {
+        let Some(squad) = forces.squads.get(a.squad) else {
+            continue;
+        };
+        let keep = match stances.get(id) {
+            Stance::Free => true,
+            // A soldier holding a zone keeps his post only inside his share.
+            Stance::Posted { post } => {
+                squad.state.stopped()
+                    && slots.get(id).is_none_or(|&(_, share)| {
+                        map.cell_at(post)
+                            .is_some_and(|c| crate::map::structures::contains(share, c))
+                    })
+            }
+            Stance::Seated { building, .. } => may_sit(squad, building, map),
+        };
+        if !keep {
+            stances.set(id, Stance::Free);
+        }
+    }
+
+    let mut occupancy = Occupancy::new(stances, &forces.squads, rosters, map);
+    let rules = content.combat();
+    refill_walls(
+        stances,
+        &mut occupancy,
+        forces,
+        rosters,
+        combat,
+        map,
+        content,
+    );
     let mut posts: SecondaryMap<SquadId, Vec<Cell>> = SecondaryMap::new();
     for (id, a) in forces.agents.iter() {
         if let Stance::Posted { post } = stances.get(id)
@@ -251,12 +324,14 @@ pub fn update_agents(
         if !squad.state.stopped() || unit.cover_search <= 0.0 {
             continue;
         }
+        let slot = slots.get(id).copied();
         let search = Search {
             map,
             class,
             rules,
             radius: unit.cover_search,
             per_meter: content.behavior().cover_distance,
+            within: slot.map(|(_, share)| share),
         };
         let Some(taken) = posts
             .entry(a.squad)
@@ -264,10 +339,13 @@ pub fn update_agents(
         else {
             continue;
         };
-        if let Some(cell) = cover::post(&search, a.pos, taken) {
+        // Holding its zone: around his slot. Otherwise (and in contact on the way): where
+        // he stands.
+        let around = slot.map_or(a.pos, |(at, _)| at);
+        if let Some(cell) = cover::post(&search, around, taken) {
             taken.push(cell);
-            let post = if map.cell_at(a.pos) == Some(cell) {
-                a.pos
+            let post = if map.cell_at(around) == Some(cell) {
+                around
             } else {
                 map.cell_center(cell)
             };

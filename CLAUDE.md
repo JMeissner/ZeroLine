@@ -26,7 +26,7 @@ Dependencies point one way: `content → sim → sim-wasm → client/bridge → 
 
 ## Architecture essentials
 
-- **The simulation's only input is `Command`s; its only outputs are `Snapshot`s and `PresentationEvent`s.** The public API is `Sim::new(content, map, setup, seed)`, `step(commands) -> TickOutput`, `catalog`, `snapshot`, `state_hash`.
+- **The simulation's only input is `Command`s; its only outputs are `Snapshot`s and `PresentationEvent`s.** The public API is `Sim::new(content, map, mission, seed)`, `step(commands) -> TickOutput`, `catalog`, `snapshot`, `state_hash`.
 - **The tick is `crates/sim/src/pipeline.rs`:** one function calling the systems in a fixed order. A new system is a new module plus one line there.
 - **`World` is data only.** Systems are free functions that take only the stores they need, never `&mut World`.
 - **One writer per piece of state.** Other modules request changes through typed events (`EventQueue<Hit>`, …), cleared every tick.
@@ -70,19 +70,22 @@ npm run check              all of the above (run before calling work done)
 cargo bench                tick performance (budget: ≤ 12 ms per tick in WASM at 3,000 agents)
 ```
 
-A replay is seed + content + map + setup + command log. `harness hash` prints its state hash per tick (what `test:determinism` runs natively):
+A replay is seed + content + map + mission + command log. `harness hash` prints its state hash per tick (what `test:determinism` runs natively):
 
 ```
 cargo run -p harness --release -- hash --content content --map content/maps/river-town.json \
-  --setup content/debug/river-crossing.json --commands content/debug/river-crossing.commands.json \
+  --mission content/debug/river-crossing.json --commands content/debug/river-crossing.commands.json \
   --seed 42 --ticks 1000
 ```
 
-`harness battle` runs one setup over many seeds and prints who won (the tuning loop for combat content):
+`harness battle` runs one mission over many seeds and prints who won (the tuning loop for combat content); `--commands` plays a command log on every seed, such as a mission's defense, and the outcome counts from the start of the assault:
 
 ```
 cargo run -p harness --release -- battle --content content --map content/maps/river-town.json \
-  --setup content/debug/river-battle.json --seeds 1..20 --seconds 300
+  --mission content/debug/river-battle.json --seeds 1..20 --seconds 300
+cargo run -p harness --release -- battle --content content --map content/maps/river-town.json \
+  --mission content/missions/river-town.json --commands content/missions/river-town.defense.json \
+  --seeds 1..20 --seconds 600
 ```
 
 ## Working agreements

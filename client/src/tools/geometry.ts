@@ -1,0 +1,48 @@
+// Cells under the pointer: drags snapped to cell rectangles, footprints at a cell. Pure.
+import type { Cell, CellArea, Vec2 } from '../bridge/protocol';
+
+/** A drag shorter than this many cells is a click. */
+export const DRAG_CELLS = 1.5;
+
+export function cellOf(at: Vec2, cellSize: number): Cell {
+  return { x: Math.floor(at.x / cellSize), y: Math.floor(at.y / cellSize) };
+}
+
+/** Whether the pointer moved far enough from `from` to `to` to be a drag. */
+export function isDrag(from: Vec2, to: Vec2, cellSize: number): boolean {
+  return Math.hypot(to.x - from.x, to.y - from.y) >= DRAG_CELLS * cellSize;
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+
+/** The cells a drag from `a` to `b` covers, both ends included, whichever way it went,
+ * clipped to the map (`width × height` cells). */
+export function dragArea(a: Vec2, b: Vec2, cellSize: number, width: number, height: number): CellArea {
+  const p = cellOf(a, cellSize);
+  const q = cellOf(b, cellSize);
+  const x0 = clamp(Math.min(p.x, q.x), 0, width - 1);
+  const y0 = clamp(Math.min(p.y, q.y), 0, height - 1);
+  const x1 = clamp(Math.max(p.x, q.x), 0, width - 1);
+  const y1 = clamp(Math.max(p.y, q.y), 0, height - 1);
+  return { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
+}
+
+/** A `width × height` footprint centered on the cell under `at`. Its top-left cell is
+ * what a `build` names. */
+export function footprintAt(at: Vec2, width: number, height: number, cellSize: number): CellArea {
+  const c = cellOf(at, cellSize);
+  return { x: c.x - Math.floor((width - 1) / 2), y: c.y - Math.floor((height - 1) / 2), width, height };
+}
+
+export function areaContains(area: CellArea, cell: Cell): boolean {
+  return cell.x >= area.x && cell.x < area.x + area.width && cell.y >= area.y && cell.y < area.y + area.height;
+}
+
+/** Whether every cell of `area` passes `test` (false for cells off the map's edge). */
+export function everyCell(area: CellArea, test: (x: number, y: number) => boolean): boolean {
+  if (area.x < 0 || area.y < 0) return false;
+  for (let y = area.y; y < area.y + area.height; y++) {
+    for (let x = area.x; x < area.x + area.width; x++) if (!test(x, y)) return false;
+  }
+  return true;
+}

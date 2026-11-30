@@ -1,27 +1,63 @@
-//! `Setup`: the scenario a simulation starts from, besides content, map and seed: groups of
-//! squads, where they stand and what they're told, and each side's rally point. Loaded from
-//! `content/debug/*.json`; M6 turns it into `MissionSetup`.
+//! `MissionSetup`: what a simulation starts from, besides content, map and seed. It names
+//! the player's side and each side's rally point, and starts either straight in the assault
+//! (both sides placed: the debug and test battles, `content/debug/*.json`) or in prep (a
+//! budget, a deployment area, what's for sale, and the attack that comes:
+//! `content/missions/*.json`). `validate` turns it into the `Mission` the world keeps.
 
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
 use crate::content::{Content, ContentProblem};
+use crate::core::grid::Grid;
+use crate::core::ids::{SectorId, StructureDefId, UnitDefId};
 use crate::core::math::Vec2;
-use crate::forces::{PerSide, Side, SquadOrder};
+use crate::core::rng::Rng;
+use crate::forces::{Forces, PerSide, Side, SquadOrder};
 use crate::map::{Map, MapProblem};
+use crate::mission::{Group, Mission, Phase};
 
 /// The most agents a setup may ask for (the slice targets 3,000; the engine aims for 10,000).
 pub const MAX_AGENTS: u32 = 20_000;
+/// The largest prep budget.
+pub const MAX_BUDGET: u32 = 1_000_000;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
-pub struct Setup {
-    pub squads: Vec<SquadGroup>,
+pub struct MissionSetup {
+    /// The side `PlayerId(0)` commands.
+    pub player: Side,
     /// Where each side's broken and falling-back squads go, m. On ground every movement
     /// class can enter. (M7 replaces it with rally points per sector.)
     pub rally: PerSide<Vec2>,
+    pub start: Start,
+}
+
+/// How the mission starts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum Start {
+    /// Debug and test battles: both sides placed, the assault running from tick 0.
+    Assault { squads: Vec<SquadGroup> },
+    /// A mission: the player buys a defense, then starts the assault.
+    Prep(Prep),
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct Prep {
+    pub budget: u32,
+    /// Sector names: where the player may deploy and build.
+    pub deploy: Vec<String>,
+    /// Unit ids for sale.
+    pub units: Vec<String>,
+    /// Structure ids for sale.
+    pub structures: Vec<String>,
+    /// Spawned when the assault starts (M8 replaces it with the AI's plan).
+    pub attack: Vec<SquadGroup>,
 }
 
 /// `count` squads of one unit, spawned around `at`, all with the same order.
@@ -48,7 +84,7 @@ pub enum SetupError {
 }
 
 /// A setup value that's wrong, and what's wrong with it. `field` is a path such as
-/// `squads[2].unit`.
+/// `start.squads[2].unit`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldError {
     pub field: String,
@@ -56,10 +92,10 @@ pub struct FieldError {
 }
 
 impl FieldError {
-    pub fn group(index: usize, field: &str, problem: String) -> FieldError {
+    pub fn new(field: impl Into<String>, problem: impl Into<String>) -> FieldError {
         FieldError {
-            field: format!("squads[{index}].{field}"),
-            problem,
+            field: field.into(),
+            problem: problem.into(),
         }
     }
 }
@@ -87,231 +123,240 @@ fn lines<T: fmt::Display>(f: &mut fmt::Formatter<'_>, items: &[T]) -> fmt::Resul
 
 impl std::error::Error for SetupError {}
 
-impl Setup {
-    /// Checks every group and the rally points against the content and the map. Whether
-    /// there's room to spawn a group is checked while spawning (`forces::spawn_groups`).
-    pub fn validate(&self, content: &Content, map: &Map) -> Result<(), FieldError> {
-        for side in Side::BOTH {
-            let at = self.rally.get(side);
-            let field = || format!("rally.{}", side.name());
-            let Some(kind) = map.ground_kind_at(at) else {
-                return Err(FieldError {
-                    field: field(),
-                    problem: format!("({}, {}) is outside the map", at.x, at.y),
-                });
-            };
-            if let Some((_, class)) = content.classes().find(|(_, c)| !c.passable(kind)) {
-                return Err(FieldError {
-                    field: field(),
-                    problem: format!("{} can't stand on {}", class.name, kind.name()),
-                });
+impl MissionSetup {
+    /// A battle with both sides placed, the player on the defender's side.
+    pub fn assault(squads: Vec<SquadGroup>, rally: PerSide<Vec2>) -> MissionSetup {
+        MissionSetup {
+            player: Side::Defender,
+            rally,
+            start: Start::Assault { squads },
+        }
+    }
+
+    /// The squads a battle starts with (none for a mission that starts in prep).
+    pub fn squads(&self) -> &[SquadGroup] {
+        match &self.start {
+            Start::Assault { squads } => squads,
+            Start::Prep(_) => &[],
+        }
+    }
+
+    /// Checks the rally points, then the start, against the content and the map, and
+    /// returns the mission and the groups to spawn now. Whether there's room for a group
+    /// is checked by spawning it (`forces::spawn_groups`), the attack on a scratch copy.
+    pub fn validate(
+        &self,
+        content: &Content,
+        map: &Map,
+    ) -> Result<(Mission, Vec<Group>), FieldError> {
+        self.rally_points(content, map)?;
+        match &self.start {
+            Start::Assault { squads } => {
+                let groups = groups(squads, "start.squads", content, map)?;
+                let mission = Mission {
+                    player: self.player,
+                    opens: Phase::Assault {
+                        since: crate::core::clock::Tick(0),
+                    },
+                    budget: 0,
+                    deploy_sectors: Vec::new(),
+                    deploy: Grid::new(
+                        map.terrain.width(),
+                        map.terrain.height(),
+                        map.cell_size(),
+                        false,
+                    ),
+                    units: Vec::new(),
+                    structures: Vec::new(),
+                    attack: Vec::new(),
+                };
+                Ok((mission, groups))
+            }
+            Start::Prep(prep) => {
+                let mission = prep_mission(self.player, prep, content, map)?;
+                let mut scratch = Forces::default();
+                crate::forces::spawn_groups(
+                    &mission.attack,
+                    "start.attack",
+                    content,
+                    map,
+                    &mut Rng::new(0, 0),
+                    &mut scratch,
+                )?;
+                Ok((mission, Vec::new()))
             }
         }
-        let mut total: u64 = 0;
-        for (i, group) in self.squads.iter().enumerate() {
-            let Some(unit) = content.unit_id(&group.unit) else {
-                return Err(FieldError::group(
-                    i,
-                    "unit",
-                    format!("unknown unit \"{}\"", group.unit),
+    }
+
+    fn rally_points(&self, content: &Content, map: &Map) -> Result<(), FieldError> {
+        for side in Side::BOTH {
+            let at = self.rally.get(side);
+            let field = format!("rally.{}", side.name());
+            let Some(kind) = map.ground_kind_at(at) else {
+                return Err(FieldError::new(
+                    field,
+                    format!("({}, {}) is outside the map", at.x, at.y),
                 ));
             };
-            if group.count == 0 {
-                return Err(FieldError::group(i, "count", "must be at least 1".into()));
-            }
-            let Some(kind) = map.ground_kind_at(group.at) else {
-                return Err(FieldError::group(
-                    i,
-                    "at",
-                    format!("({}, {}) is outside the map", group.at.x, group.at.y),
-                ));
-            };
-            let class = content.class_of(unit);
-            if !class.passable(kind) {
-                return Err(FieldError::group(
-                    i,
-                    "at",
+            if let Some((_, class)) = content.classes().find(|(_, c)| !c.passable(kind)) {
+                return Err(FieldError::new(
+                    field,
                     format!("{} can't stand on {}", class.name, kind.name()),
                 ));
             }
-            if let Some(to) = group.order.to()
-                && map.ground_kind_at(to).is_none()
-            {
-                return Err(FieldError::group(
-                    i,
-                    "order.to",
-                    format!("({}, {}) is outside the map", to.x, to.y),
-                ));
-            }
-            if let SquadOrder::Garrison { building } = group.order {
-                crate::orders::can_garrison(content.unit(unit), building, map)
-                    .map_err(|problem| FieldError::group(i, "order.building", problem))?;
-            }
-            total += u64::from(group.count) * u64::from(content.unit(unit).squad_size);
-        }
-        if total > u64::from(MAX_AGENTS) {
-            return Err(FieldError {
-                field: "squads".into(),
-                problem: format!("{total} agents is more than the maximum of {MAX_AGENTS}"),
-            });
         }
         Ok(())
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::math::vec2;
-    use crate::map::MapSubject;
-    use crate::testing::{RALLY, TestMap, group, river_crossing, shipped_content};
-
-    fn map() -> Map {
-        let rows = ["....~~....", "....~~ff.."];
-        Map::load(
-            &TestMap::rows(&rows)
-                .building("Hut", crate::testing::rect(8, 0, 2, 1), 2)
-                .build(),
-        )
-        .unwrap()
+fn prep_mission(
+    player: Side,
+    prep: &Prep,
+    content: &Content,
+    map: &Map,
+) -> Result<Mission, FieldError> {
+    if prep.budget > MAX_BUDGET {
+        return Err(FieldError::new(
+            "start.budget",
+            format!("must be at most {MAX_BUDGET}, got {}", prep.budget),
+        ));
     }
-
-    fn rally() -> PerSide<Vec2> {
-        PerSide {
-            defender: vec2(1.0, 1.0),
-            attacker: vec2(19.0, 3.0),
+    if prep.deploy.is_empty() {
+        return Err(FieldError::new("start.deploy", "name at least one sector"));
+    }
+    let mut deploy_sectors: Vec<SectorId> = Vec::new();
+    for (i, name) in prep.deploy.iter().enumerate() {
+        let Some((id, _)) = map.sectors.iter().find(|(_, s)| s.name == *name) else {
+            return Err(FieldError::new(
+                format!("start.deploy[{i}]"),
+                format!("no sector named \"{name}\""),
+            ));
+        };
+        deploy_sectors.push(id);
+    }
+    let mut units: Vec<UnitDefId> = Vec::new();
+    for (i, id) in prep.units.iter().enumerate() {
+        let unit = content.unit_id(id).ok_or_else(|| {
+            FieldError::new(
+                format!("start.units[{i}]"),
+                format!("unknown unit \"{id}\""),
+            )
+        })?;
+        units.push(unit);
+    }
+    let mut structures: Vec<StructureDefId> = Vec::new();
+    for (i, id) in prep.structures.iter().enumerate() {
+        let s = content.structure_id(id).ok_or_else(|| {
+            FieldError::new(
+                format!("start.structures[{i}]"),
+                format!("unknown structure \"{id}\""),
+            )
+        })?;
+        structures.push(s);
+    }
+    let enemy = player.other();
+    for (i, g) in prep.attack.iter().enumerate() {
+        if g.side != enemy {
+            return Err(FieldError::new(
+                format!("start.attack[{i}].side"),
+                format!(
+                    "the attack is the {}'s, got {}",
+                    enemy.name(),
+                    g.side.name()
+                ),
+            ));
         }
     }
-
-    fn error(setup: &Setup) -> String {
-        SetupError::Setup(setup.validate(&shipped_content(), &map()).unwrap_err()).to_string()
-    }
-
-    #[test]
-    fn the_demo_scenario_parses_and_is_valid() {
-        let setup = river_crossing();
-        let content = shipped_content();
-        let agents: u32 = setup
-            .squads
-            .iter()
-            .map(|g| g.count * content.unit(content.unit_id(&g.unit).unwrap()).squad_size)
-            .sum();
-        assert_eq!(agents, 3000);
-        let map = Map::load(&crate::testing::river_town()).unwrap();
-        assert_eq!(setup.validate(&content, &map), Ok(()));
-    }
-
-    #[test]
-    fn unknown_fields_are_rejected() {
-        let json = include_str!("../../../content/debug/river-crossing.json").replacen(
-            "\"count\"",
-            "\"number\"",
-            1,
-        );
-        assert!(serde_json::from_str::<Setup>(&json).is_err());
-    }
-
-    #[test]
-    fn the_order_defaults_to_hold() {
-        let g: SquadGroup = serde_json::from_str(
-            r#"{ "unit": "mg_team", "side": "defender", "at": { "x": 1, "y": 2 }, "count": 3 }"#,
-        )
-        .unwrap();
-        assert_eq!(g.order, SquadOrder::Hold);
-    }
-
-    #[test]
-    fn errors_name_the_group_and_field() {
-        let mut s = Setup {
-            squads: vec![
-                group("rifle_squad", vec2(1.0, 1.0), 1),
-                group("tank", vec2(1.0, 1.0), 1),
-            ],
-            rally: rally(),
-        };
-        assert_eq!(error(&s), "setup.squads[1].unit: unknown unit \"tank\"");
-
-        s.squads[1] = group("rifle_squad", vec2(1.0, 1.0), 0);
-        assert_eq!(error(&s), "setup.squads[1].count: must be at least 1");
-
-        s.squads[1] = group("rifle_squad", vec2(25.0, 1.0), 1);
-        assert_eq!(error(&s), "setup.squads[1].at: (25, 1) is outside the map");
-
-        s.squads[1] = group("light_armor", vec2(9.0, 1.0), 1);
-        assert_eq!(
-            error(&s),
-            "setup.squads[1].at: Vehicle can't stand on water"
-        );
-
-        s.squads[1].at = vec2(1.0, 1.0);
-        s.squads[1].order = SquadOrder::MoveTo {
-            to: vec2(-1.0, 0.0),
-        };
-        assert_eq!(
-            error(&s),
-            "setup.squads[1].order.to: (-1, 0) is outside the map"
-        );
-
-        s.squads[1].order = SquadOrder::Garrison {
-            building: crate::core::ids::DestructibleId(0),
-        };
-        assert_eq!(
-            error(&s),
-            "setup.squads[1].order.building: Light armor can't garrison"
-        );
-        s.squads[1].unit = "rifle_squad".into();
-        s.squads[1].order = SquadOrder::Garrison {
-            building: crate::core::ids::DestructibleId(3),
-        };
-        assert_eq!(
-            error(&s),
-            "setup.squads[1].order.building: no such building: 3"
-        );
-
-        s.squads[1] = group("rifle_squad", vec2(1.0, 1.0), MAX_AGENTS);
-        assert_eq!(
-            error(&s),
-            "setup.squads: 200010 agents is more than the maximum of 20000"
-        );
-    }
-
-    #[test]
-    fn rally_points_must_be_on_ground_everyone_can_enter() {
-        let mut s = Setup {
-            squads: vec![group("rifle_squad", vec2(1.0, 1.0), 1)],
-            rally: rally(),
-        };
-        assert_eq!(s.validate(&shipped_content(), &map()), Ok(()));
-        s.rally.attacker = vec2(13.0, 3.0);
-        assert_eq!(
-            error(&s),
-            "setup.rally.attacker: Vehicle can't stand on ford"
-        );
-        s.rally.attacker = vec2(9.0, 1.0);
-        assert_eq!(
-            error(&s),
-            "setup.rally.attacker: On foot can't stand on water"
-        );
-        s.rally.defender = vec2(-1.0, 1.0);
-        assert_eq!(
-            error(&s),
-            "setup.rally.defender: (-1, 1) is outside the map"
-        );
-        let _ = RALLY;
-    }
-
-    #[test]
-    fn map_errors_list_one_problem_per_line() {
-        let err = SetupError::Map(vec![
-            MapProblem::map("cellSize must be between 0.5 and 10, got 0".into()),
-            MapProblem {
-                subject: MapSubject::Entry("North road".into()),
-                problem: "name is used twice".into(),
-            },
-        ]);
-        assert_eq!(
-            err.to_string(),
-            "map: cellSize must be between 0.5 and 10, got 0\nentry \"North road\": name is used twice"
-        );
-    }
+    let attack = groups(&prep.attack, "start.attack", content, map)?;
+    let grid = map.sectors.grid();
+    let cells = grid
+        .as_slice()
+        .iter()
+        .map(|s| deploy_sectors.contains(s))
+        .collect();
+    Ok(Mission {
+        player,
+        opens: Phase::Prep,
+        budget: prep.budget,
+        deploy: Grid::from_cells(grid.width(), grid.height(), grid.cell_size(), cells),
+        deploy_sectors,
+        units,
+        structures,
+        attack,
+    })
 }
+
+/// Checks each group and resolves its unit. `path` is where the list is (`start.squads`).
+fn groups(
+    list: &[SquadGroup],
+    path: &str,
+    content: &Content,
+    map: &Map,
+) -> Result<Vec<Group>, FieldError> {
+    let mut out = Vec::with_capacity(list.len());
+    let mut total: u64 = 0;
+    for (i, group) in list.iter().enumerate() {
+        let field = |name: &str| format!("{path}[{i}].{name}");
+        let Some(unit) = content.unit_id(&group.unit) else {
+            return Err(FieldError::new(
+                field("unit"),
+                format!("unknown unit \"{}\"", group.unit),
+            ));
+        };
+        if group.count == 0 {
+            return Err(FieldError::new(field("count"), "must be at least 1"));
+        }
+        let Some(kind) = map.ground_kind_at(group.at) else {
+            return Err(FieldError::new(
+                field("at"),
+                format!("({}, {}) is outside the map", group.at.x, group.at.y),
+            ));
+        };
+        let class = content.class_of(unit);
+        if !class.passable(kind) {
+            return Err(FieldError::new(
+                field("at"),
+                format!("{} can't stand on {}", class.name, kind.name()),
+            ));
+        }
+        if let Some(to) = group.order.to()
+            && map.ground_kind_at(to).is_none()
+        {
+            return Err(FieldError::new(
+                field("order.to"),
+                format!("({}, {}) is outside the map", to.x, to.y),
+            ));
+        }
+        match group.order {
+            SquadOrder::Garrison { building } => {
+                crate::orders::can_garrison(content.unit(unit), building, map)
+                    .map_err(|problem| FieldError::new(field("order.building"), problem))?;
+            }
+            SquadOrder::HoldZone { .. } => {
+                return Err(FieldError::new(
+                    field("order"),
+                    "a setup has no zones to hold",
+                ));
+            }
+            SquadOrder::Hold | SquadOrder::MoveTo { .. } | SquadOrder::Assault { .. } => {}
+        }
+        total += u64::from(group.count) * u64::from(content.unit(unit).squad_size);
+        out.push(Group {
+            unit,
+            side: group.side,
+            at: group.at,
+            count: group.count,
+            order: group.order,
+        });
+    }
+    if total > u64::from(MAX_AGENTS) {
+        return Err(FieldError::new(
+            path,
+            format!("{total} agents is more than the maximum of {MAX_AGENTS}"),
+        ));
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests;

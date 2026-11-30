@@ -1,10 +1,14 @@
 //! `Grid<T>`: a generic 2D grid over the battlefield. Terrain, line of sight, fog,
 //! flow fields and the spatial hash all build on it. Row-major, origin at (0, 0).
 
+use serde::{Deserialize, Serialize};
+
 use crate::core::math::{Bounds, Scalar, Vec2};
 
 /// A cell coordinate (column, row).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct Cell {
     pub x: u32,
     pub y: u32,

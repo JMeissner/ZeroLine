@@ -170,6 +170,7 @@ fn update(w: &mut World, changes: &EventQueue<crate::core::events::MapChanged>) 
         &w.content,
         &w.forces.squads,
         &w.rally,
+        &w.zones,
         changes,
     );
 }

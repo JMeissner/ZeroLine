@@ -20,6 +20,7 @@ fn update(w: &mut World) {
         &w.combat,
         &w.map,
         &w.content,
+        &w.zones,
     );
 }
 

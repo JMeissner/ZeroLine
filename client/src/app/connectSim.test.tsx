@@ -1,11 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeSimClient } from '../bridge/FakeSimClient';
 import type { Catalog, MapDef, PresentationEvent, SquadRef } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
 import { Side } from '../bridge/snapshot';
 import { testMap } from '../bridge/testMaps';
-import { type TestSquad, testSnapshot } from '../bridge/testSnapshots';
+import { type TestSquad, type TestWorld, testSnapshot } from '../bridge/testSnapshots';
+import type { Marks } from '../render/Layer';
 import { DEFAULT_VIEW, type TickEvents } from '../bridge/protocol';
 import { NO_BATTLE, NO_SQUADS, useViewModel } from '../state/store';
 import { App } from '../ui/App';
@@ -20,14 +21,17 @@ const MAP: MapDef = {
 };
 const CATALOG: Catalog = {
   units: [
-    { id: 'light_armor', name: 'Light armor', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false },
+    { id: 'light_armor', name: 'Light armor', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false, cost: 250 },
+    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, cost: 100 },
   ],
   weapons: [{ id: 'autocannon', name: 'Autocannon', range: 140, look: 'shell' }],
   movementClasses: [
     { id: 'foot', name: 'On foot' },
     { id: 'vehicle', name: 'Vehicle' },
   ],
+  structures: [{ id: 'sandbags', name: 'Sandbag position', cost: 20, width: 4, height: 1, effect: 'ground', on: ['open'] }],
   sightGrid: { width: 4, height: 1, cellSize: 4 },
+  mission: { player: 'defender', budget: 2000, deploy: [0], units: [1, 0], structures: [0] },
 };
 const ARMOR: TestSquad = { ref: { index: 1, version: 1 }, side: Side.Attacker, unit: 0, status: 'moving', centroid: [12, 3], target: [2, 3] };
 
@@ -35,7 +39,10 @@ class FakeBattlefield implements Battlefield {
   readonly maps: MapDef[] = [];
   readonly received: { snapshot: Snapshot; tickMs: number }[] = [];
   readonly events: { events: readonly TickEvents[]; tick: number }[] = [];
-  selected: SquadRef | undefined;
+  marks: Marks | undefined;
+  get selected(): SquadRef | undefined {
+    return this.marks?.squad;
+  }
   addEvents(events: readonly TickEvents[], tick: number): void {
     this.events.push({ events, tick });
   }
@@ -45,8 +52,8 @@ class FakeBattlefield implements Battlefield {
   setSnapshot(snapshot: Snapshot, tickMs: number): void {
     this.received.push({ snapshot, tickMs });
   }
-  setSelection(selected: SquadRef | undefined): void {
-    this.selected = selected;
+  setMarks(marks: Marks): void {
+    this.marks = marks;
   }
 }
 
@@ -61,11 +68,13 @@ describe('the client wiring', () => {
       fps: 0,
       zoom: 1,
       view: DEFAULT_VIEW,
-      tool: { kind: 'idle' },
+      tool: { kind: 'select' },
       selection: undefined,
       squads: NO_SQUADS,
       battle: NO_BATTLE,
       events: [],
+      mission: undefined,
+      notice: undefined,
     });
     sim = new FakeSimClient();
     battlefield = new FakeBattlefield();
@@ -80,16 +89,22 @@ describe('the client wiring', () => {
           sim.setView(v);
           useViewModel.getState().setView(v);
         }}
+        onStart={() => sim.send([{ player: 0, order: { kind: 'startAssault' } }])}
       />,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Debug' }));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   const ready = () => act(() => sim.emit({ kind: 'ready', status: STATUS, speed: 1, catalog: CATALOG }));
-  const snapshot = (tick: number, events: PresentationEvent[] = [], squads = [ARMOR]) =>
+  const snapshot = (tick: number, events: PresentationEvent[] = [], squads = [ARMOR], world: TestWorld = {}) =>
     act(() =>
       sim.emit({
         kind: 'snapshot',
-        snapshot: testSnapshot(tick, { squads, destroyed: [false] }),
+        snapshot: testSnapshot(tick, { squads, destroyed: [false], ...world }),
         speed: 1,
         tickMs: 50,
         stepMs: 0.3,
@@ -282,6 +297,52 @@ describe('the client wiring', () => {
 
     act(() => tools.pointerDown({ x: 5, y: 1 }));
     expect(sim.sent).toEqual([{ player: 0, order: { kind: 'debugDemolish', target: 0 } }]);
+  });
+
+  it('shows the prep panel in prep: the budget, the palette (dimmed when too dear) and the start button', () => {
+    ready();
+    snapshot(1, [], [], { phase: 'prep', budget: 200, viewer: Side.Defender });
+    expect(screen.getByTestId('budget')).toHaveTextContent('Budget 200 / 2,000');
+    expect(screen.getByRole('button', { name: /Rifle squad/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Light armor/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Sandbag position/ }));
+    expect(screen.getByRole('button', { name: /Sandbag position/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(useViewModel.getState().tool).toEqual({ kind: 'build', structure: 0, turned: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Start assault' }));
+    expect(sim.sent).toEqual([{ player: 0, order: { kind: 'startAssault' } }]);
+    expect(screen.queryByTestId('assault-bar')).toBeNull();
+
+    // The sim says the assault started: the panel goes, the bar counts from the start.
+    snapshot(21, [{ kind: 'assaultStarted' }], [], { phase: 'assault', budget: 200, viewer: Side.Defender });
+    expect(screen.queryByTestId('prep-panel')).toBeNull();
+    snapshot(20 + 20 * 151, [], [], { phase: 'assault', budget: 200, viewer: Side.Defender });
+    expect(screen.getByTestId('assault-bar')).toHaveTextContent('Assault 02:31');
+  });
+
+  it("shows why the player's last order was refused, for four seconds", () => {
+    vi.useFakeTimers();
+    ready();
+    const refused = (reason: string): PresentationEvent => ({
+      kind: 'commandRejected',
+      reason,
+      command: { player: 0, order: { kind: 'startAssault' } },
+    });
+    snapshot(1, [refused('Outside your deployment area'), refused('Not enough budget: needs 100, 30 left')], [], {
+      phase: 'prep',
+      budget: 30,
+    });
+    expect(screen.getByTestId('notice')).toHaveTextContent('Not enough budget: needs 100, 30 left');
+    act(() => vi.advanceTimersByTime(3900));
+    expect(screen.getByTestId('notice')).toHaveTextContent('Not enough budget');
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.getByTestId('notice')).not.toHaveTextContent('Not enough budget');
+  });
+
+  it('a battle that starts in the assault has no prep panel', () => {
+    ready();
+    snapshot(40);
+    expect(screen.queryByTestId('prep-panel')).toBeNull();
+    expect(screen.getByTestId('assault-bar')).toHaveTextContent('Assault 00:02');
   });
 
   it('shows the reason when the simulation fails, and draws no map', () => {

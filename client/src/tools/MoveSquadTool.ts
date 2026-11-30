@@ -1,7 +1,7 @@
 import { type Command, PLAYER, type SquadRef, type Vec2 } from '../bridge/protocol';
 import { sameSquad } from '../bridge/snapshot';
 import { destructibleAt, nearestSquad } from './hitTest';
-import type { Modifiers, Tool, ToolContext, ToolPreview } from './Tool';
+import { type Modifiers, NO_PREVIEW, type Tool, type ToolContext, type ToolPreview } from './Tool';
 
 /** Debug: click a squad to select it (either side, the ones in sight), then click to order
  * it: into a standing building (garrison), or to a point (advance; with Shift, assault). A
@@ -27,8 +27,15 @@ export class MoveSquadTool implements Tool {
     return [{ player: PLAYER, order: { kind, squad, to: target } }];
   }
 
-  onKey(key: string): void {
+  onPointerMove(): void {}
+
+  onPointerUp(): Command[] {
+    return [];
+  }
+
+  onKey(key: string): Command[] {
     if (key === 'Escape') this.selected = undefined;
+    return [];
   }
 
   update(context: ToolContext): void {
@@ -36,6 +43,6 @@ export class MoveSquadTool implements Tool {
   }
 
   preview(): ToolPreview {
-    return { selected: this.selected };
+    return { ...NO_PREVIEW, selection: this.selected && { kind: 'squad', ref: this.selected } };
   }
 }

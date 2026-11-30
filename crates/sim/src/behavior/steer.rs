@@ -10,16 +10,17 @@
 //! - Pinned, it wants nothing.
 //! - Posted, it walks to its post and eases to a stop there.
 //! - Otherwise it follows its squad: nowhere if the squad is stopped; along the field to a
-//!   building's nearest door; or a few cells ahead along the field toward its squad's slot
-//!   (`Arrivals`), straight to the slot once inside the formation with a clear line,
-//!   slowing linearly to a stop within the slot's radius.
+//!   building's nearest door; along the field to its zone, then straight to its own slot in
+//!   its squad's share once near with a clear line; or a few cells ahead along the field
+//!   toward its squad's slot (`Arrivals`), straight to the slot once inside the formation
+//!   with a clear line, slowing linearly to a stop within the slot's radius.
 //!
 //! Suppression slows it. Its heading turns toward what it wants at a limited rate, and it
 //! moves along its heading, slower the further that is from where it wants to go.
 
 use slotmap::SecondaryMap;
 
-use crate::behavior::arrival::{Arrivals, Slot, clear};
+use crate::behavior::arrival::{Arrivals, Bearings, Share, Slot, clear};
 use crate::behavior::destination::{Destination, destination};
 use crate::behavior::stances::{Stance, Stances};
 use crate::content::{Content, MovementClass, Unit};
@@ -27,17 +28,20 @@ use crate::core::clock::TICK_SECONDS;
 use crate::core::grid::Cell;
 use crate::core::ids::SquadId;
 use crate::core::math::{Scalar, Vec2, angle_diff, vec2, wrap_angle};
-use crate::forces::{Agent, Agents, PerSide, Squads};
+use crate::forces::{Agent, Agents, PerSide, Rosters, Squads};
 use crate::map::Map;
 use crate::movement::Goal;
 use crate::movement::escape::Escape;
 use crate::movement::flow_field::{DIRECTIONS, FlowField, GOAL};
 use crate::movement::flow_fields::{FlowFields, key_of};
+use crate::zones::{self, Zones};
 
 /// Within this distance of its post a soldier slows to a stop, m.
 const POST_EASE: Scalar = 1.0;
 /// Within this distance of its seat's center, m.
 const SEAT_EASE: Scalar = 0.5;
+/// How near its share a soldier walks straight to his slot (with a clear line), m.
+const SHARE_REACH: Scalar = 10.0;
 
 /// What a squad's agents steer by this tick.
 struct Plan<'a> {
@@ -59,6 +63,11 @@ enum Aim<'a> {
     },
     /// Toward the nearest door of a building.
     Door { field: Option<&'a FlowField> },
+    /// Toward the zone, then each soldier to his own slot in the squad's share.
+    Zone {
+        share: &'a Share,
+        field: Option<&'a FlowField>,
+    },
 }
 
 /// What every agent's steering reads.
@@ -67,6 +76,7 @@ struct Ground<'a> {
     content: &'a Content,
 }
 
+#[allow(clippy::too_many_arguments)] // the stores steering reads, spelled out (architecture §3)
 pub fn steer(
     agents: &mut Agents,
     squads: &Squads,
@@ -75,19 +85,40 @@ pub fn steer(
     map: &Map,
     content: &Content,
     rally: &PerSide<Vec2>,
+    zones: &Zones,
+    rosters: &Rosters,
 ) {
     let max_turn = content.steering().turn_rate * TICK_SECONDS;
-    let arrivals = Arrivals::new(squads, rally, content, map);
+    let arrivals = Arrivals::new(
+        squads,
+        &Bearings {
+            rally,
+            zones,
+            rosters,
+            content,
+            map,
+        },
+    );
     let mut plans: SecondaryMap<SquadId, Plan<'_>> = SecondaryMap::new();
     for (id, squad) in squads.iter() {
         let unit = content.unit(squad.unit);
-        let field = || key_of(squad, rally, content, map).and_then(|k| fields.get(&k));
-        let aim = match destination(squad, rally, map) {
+        let field = || key_of(squad, rally, zones, content, map).and_then(|k| fields.get(&k));
+        let aim = match destination(squad, rally, zones, map) {
             None => Aim::Stand,
             Some(Destination {
                 goal: Goal::Building(_),
                 ..
             }) => Aim::Door { field: field() },
+            Some(Destination {
+                goal: Goal::Zone(_),
+                ..
+            }) => match arrivals.share(id) {
+                Some(share) => Aim::Zone {
+                    share,
+                    field: field(),
+                },
+                None => Aim::Stand,
+            },
             Some(_) => match arrivals.slot(id) {
                 Some(&slot) => Aim::Slot {
                     slot,
@@ -107,14 +138,21 @@ pub fn steer(
     }
 
     let g = Ground { map, content };
+    // Each soldier's index in his squad, in store order (his slot in a zone).
+    let mut index: SecondaryMap<SquadId, usize> = SecondaryMap::new();
     for (id, agent) in agents.iter_mut() {
-        let want = wanted(agent, stances.get(id), &plans[agent.squad], &g);
+        let k = index.entry(agent.squad).map_or(0, |e| {
+            let k = e.or_insert(0);
+            *k += 1;
+            *k - 1
+        });
+        let want = wanted(agent, k, stances.get(id), &plans[agent.squad], &g);
         turn(agent, want, max_turn);
     }
 }
 
-/// The velocity an agent wants, before turning.
-fn wanted(agent: &Agent, stance: Stance, plan: &Plan<'_>, g: &Ground<'_>) -> Vec2 {
+/// The velocity an agent (the `k`-th of his squad) wants, before turning.
+fn wanted(agent: &Agent, k: usize, stance: Stance, plan: &Plan<'_>, g: &Ground<'_>) -> Vec2 {
     let (map, pos) = (g.map, agent.pos);
     let Some(cell) = map.cell_at(pos) else {
         return Vec2::ZERO;
@@ -139,14 +177,14 @@ fn wanted(agent: &Agent, stance: Stance, plan: &Plan<'_>, g: &Ground<'_>) -> Vec
     let speed = plan.unit.speed / cost;
     if plan.routed {
         let run = speed * g.content.behavior().rout_speed;
-        return toward(pos, cell, plan, run, map, steering.lookahead);
+        return toward(pos, cell, k, plan, run, map, steering.lookahead);
     }
     if pinned {
         return Vec2::ZERO;
     }
     let want = match stance {
         Stance::Posted { post } => ease(post - pos, speed, POST_EASE),
-        _ => toward(pos, cell, plan, speed, map, steering.lookahead),
+        _ => toward(pos, cell, k, plan, speed, map, steering.lookahead),
     };
     want * (1.0 - rules.suppression.speed * agent.suppression)
 }
@@ -161,16 +199,47 @@ fn ease(offset: Vec2, speed: Scalar, radius: Scalar) -> Vec2 {
     }
 }
 
-/// Following the squad: to its slot, or to a building's door.
+/// Following the squad: to its slot, to a building's door, or to the `k`-th soldier's slot
+/// in the squad's share of its zone.
 fn toward(
     pos: Vec2,
     cell: Cell,
+    k: usize,
     plan: &Plan<'_>,
     speed: Scalar,
     map: &Map,
     lookahead: u32,
 ) -> Vec2 {
     match plan.aim {
+        Aim::Zone { share, field } => {
+            let Some(slot) = share.slot(k) else {
+                return Vec2::ZERO;
+            };
+            let offset = slot - pos;
+            let distance = offset.length();
+            if distance <= POST_EASE {
+                return offset * (speed / POST_EASE);
+            }
+            let (min, max) = zones::bounds(share.area, map.cell_size());
+            let near = pos.x >= min.x - SHARE_REACH
+                && pos.x <= max.x + SHARE_REACH
+                && pos.y >= min.y - SHARE_REACH
+                && pos.y <= max.y + SHARE_REACH;
+            if near && clear(map, plan.class, pos, slot) {
+                return offset * (speed / distance);
+            }
+            let Some(field) = field else {
+                return Vec2::ZERO;
+            };
+            let aim = match field.direction(cell) {
+                GOAL => slot,
+                d if usize::from(d) < DIRECTIONS.len() => {
+                    ahead(field, cell, lookahead, Some(slot), map)
+                }
+                _ => return Vec2::ZERO, // no route
+            };
+            (aim - pos).normalize_or_zero() * speed
+        }
         Aim::Stand => Vec2::ZERO,
         Aim::Door { field } => {
             let Some(field) = field else {

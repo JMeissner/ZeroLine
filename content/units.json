@@ -1,20 +1,20 @@
 [
   { "id": "rifle_squad", "name": "Rifle squad", "squadSize": 10, "speed": 1.4, "movement": "foot", "radius": 0.4,
     "health": 100, "armor": 0, "sight": 140, "weapon": "rifle",
-    "nerve": 1.0, "cover": 8, "garrison": true },
+    "nerve": 1.0, "cover": 8, "garrison": true, "cost": 100 },
   { "id": "mg_team", "name": "MG team", "squadSize": 4, "speed": 1.2, "movement": "foot", "radius": 0.4,
     "health": 100, "armor": 0, "sight": 150, "weapon": "mg",
-    "nerve": 1.0, "cover": 8, "garrison": true },
+    "nerve": 1.0, "cover": 8, "garrison": true, "cost": 120 },
   { "id": "at_team", "name": "AT team", "squadSize": 3, "speed": 1.3, "movement": "foot", "radius": 0.4,
     "health": 100, "armor": 0, "sight": 130, "weapon": "at_launcher",
-    "nerve": 1.5, "cover": 8, "garrison": true },
+    "nerve": 1.5, "cover": 8, "garrison": true, "cost": 110 },
   { "id": "engineers", "name": "Engineers", "squadSize": 6, "speed": 1.3, "movement": "foot", "radius": 0.4,
     "health": 100, "armor": 0, "sight": 120, "weapon": "carbine",
-    "nerve": 0.8, "cover": 8, "garrison": true },
+    "nerve": 0.8, "cover": 8, "garrison": true, "cost": 90 },
   { "id": "assault_squad", "name": "Assault squad", "squadSize": 10, "speed": 1.7, "movement": "foot", "radius": 0.4,
     "health": 100, "armor": 0, "sight": 120, "weapon": "smg",
-    "nerve": 1.2, "cover": 8, "garrison": true },
+    "nerve": 1.2, "cover": 8, "garrison": true, "cost": 110 },
   { "id": "light_armor", "name": "Light armor", "squadSize": 2, "speed": 6.0, "movement": "vehicle", "radius": 1.5,
     "health": 400, "armor": 1, "sight": 150, "weapon": "autocannon",
-    "nerve": 2.0, "cover": 0, "garrison": false }
+    "nerve": 2.0, "cover": 0, "garrison": false, "cost": 250 }
 ]

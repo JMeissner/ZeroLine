@@ -46,4 +46,8 @@ pub enum PresentationEvent {
         side: Side,
         building: DestructibleId,
     },
+    /// The player started the assault: the attack is coming.
+    AssaultStarted,
+    /// A squad was sold back in prep.
+    SquadWithdrawn { squad: SquadRef },
 }

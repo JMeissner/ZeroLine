@@ -105,7 +105,7 @@ describe('decodeSnapshot', () => {
     expect(s.destroyed).toEqual([false, true]);
   });
 
-  it('reads the viewer and its fog after the destructibles', () => {
+  it('reads the viewer and its fog after the structures', () => {
     // A 5 × 7 sight grid; the viewer sees cell (4, 6), number 34: bit 2 of word 1.
     const buffer = packSnapshot(0, { viewer: Side.Attacker, fog: [0b1, 1 << 2], destroyed: [false] });
     const s = decodeSnapshot(buffer, TEST_LAYOUT);
@@ -124,13 +124,35 @@ describe('decodeSnapshot', () => {
     expect(s.words.buffer).toBe(buffer);
   });
 
+  it('reads the phase, the budget, zones and structures (v5)', () => {
+    const zone = { ref: { index: 1, version: 1 }, area: { x: 185, y: 20, width: 2, height: 14 }, squads: 2 };
+    const sandbags = { ref: { index: 3, version: 1 }, def: 0, side: Side.Defender, area: { x: 186, y: 20, width: 1, height: 4 }, charges: 0 };
+    const minefield = { ref: { index: 4, version: 5 }, def: 2, side: Side.Defender, area: { x: 183, y: 166, width: 8, height: 8 }, charges: 7 };
+    const buffer = packSnapshot(9, {
+      viewer: Side.Defender,
+      phase: 'prep',
+      budget: 1240,
+      zones: [zone],
+      structures: [sandbags, minefield],
+      destroyed: [false],
+      fog: [1],
+    });
+    const s = decodeSnapshot(buffer, TEST_LAYOUT);
+    expect(s.phase).toBe('prep');
+    expect(s.budget).toBe(1240);
+    expect(s.zones).toEqual([zone]);
+    expect(s.structures).toEqual([sandbags, minefield]);
+    expect(Array.from(s.fog)).toEqual([1]);
+    expect(decodeSnapshot(packSnapshot(0, {}), TEST_LAYOUT).phase).toBe('assault');
+  });
+
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 5 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 4.*version 5/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 6 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 5.*version 6/);
   });
 
   it('rejects a truncated snapshot', () => {
-    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 40);
-    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 52/);
+    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 50);
+    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 68/);
   });
 });

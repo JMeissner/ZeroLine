@@ -1,4 +1,5 @@
-//! Spawning a setup's squad groups.
+//! Spawning squad groups: a battle's at the start, a mission's attack when the assault
+//! starts.
 //!
 //! A group fills cells outward from `at` (breadth-first over cells its class can enter, so
 //! it never spills across a river), one agent per free cell at the cell's center plus a
@@ -13,15 +14,18 @@ use crate::core::math::{Scalar, vec2};
 use crate::core::rng::Rng;
 use crate::forces::{Agent, Forces, Squad};
 use crate::map::{Ground, Map};
+use crate::mission::Group;
 use crate::movement::flow_field::DIRECTIONS;
-use crate::setup::{FieldError, Setup};
+use crate::setup::FieldError;
 
 /// A group must fit within this distance of `at`, m.
 const MAX_SPREAD: Scalar = 200.0;
 
-/// Spawns every group, in setup order. The setup must already be validated.
+/// Spawns every group, in order. The groups must already be validated; `path` names the
+/// list in an error (`start.squads`).
 pub fn spawn_groups(
-    setup: &Setup,
+    groups: &[Group],
+    path: &str,
     content: &Content,
     map: &Map,
     rng: &mut Rng,
@@ -30,8 +34,8 @@ pub fn spawn_groups(
     let ground = map.ground();
     let cell_size = map.cell_size();
     let mut taken = vec![false; ground.len()];
-    for (i, group) in setup.squads.iter().enumerate() {
-        let unit_id = content.unit_id(&group.unit).expect("validated setup");
+    for (i, group) in groups.iter().enumerate() {
+        let unit_id = group.unit;
         let unit = content.unit(unit_id);
         let start = map.cell_at(group.at).expect("validated setup");
         let mut cells = Flood::new(ground, start, content.class(unit.movement), cell_size);
@@ -43,9 +47,8 @@ pub fn spawn_groups(
             for _ in 0..unit.squad_size {
                 let Some(cell) = cells.find(|c| !taken[ground.index(*c)]) else {
                     let agents = group.count * unit.squad_size;
-                    return Err(FieldError::group(
-                        i,
-                        "at",
+                    return Err(FieldError::new(
+                        format!("{path}[{i}].at"),
                         format!("not enough room for {agents} agents within {MAX_SPREAD} m"),
                     ));
                 };
@@ -74,7 +77,7 @@ fn claim_radius(radius: Scalar, cell_size: Scalar) -> u32 {
 }
 
 /// Cells reachable from a start cell, nearest first (8-connected, no corner cutting).
-struct Flood<'a> {
+pub(super) struct Flood<'a> {
     ground: &'a Grid<Ground>,
     class: &'a MovementClass,
     start: Cell,
@@ -84,7 +87,7 @@ struct Flood<'a> {
 }
 
 impl<'a> Flood<'a> {
-    fn new(
+    pub(super) fn new(
         ground: &'a Grid<Ground>,
         start: Cell,
         class: &'a MovementClass,
@@ -148,7 +151,7 @@ mod tests {
     use crate::core::ids::SquadId;
     use crate::core::math::Vec2;
     use crate::forces::{Side, SquadRef};
-    use crate::setup::SquadGroup;
+    use crate::setup::{MissionSetup, SquadGroup};
     use crate::testing::{TestMap, group, shipped_content};
 
     fn spawn(
@@ -158,13 +161,17 @@ mod tests {
     ) -> Result<(Forces, Map), FieldError> {
         let map = Map::load(&map.clone().build()).unwrap();
         let content = shipped_content();
-        let setup = Setup {
-            squads: groups,
-            rally: crate::testing::RALLY,
-        };
-        setup.validate(&content, &map)?;
+        let setup = MissionSetup::assault(groups, crate::testing::RALLY);
+        let (_, groups) = setup.validate(&content, &map)?;
         let mut forces = Forces::default();
-        spawn_groups(&setup, &content, &map, &mut Rng::new(seed, 1), &mut forces)?;
+        spawn_groups(
+            &groups,
+            "start.squads",
+            &content,
+            &map,
+            &mut Rng::new(seed, 1),
+            &mut forces,
+        )?;
         Ok((forces, map))
     }
 
@@ -255,7 +262,7 @@ mod tests {
     fn a_group_without_room_is_reported() {
         let map = TestMap::rows(&["..~~", "..~~"]);
         let err = spawn(&map, vec![group("rifle_squad", vec2(1.0, 1.0), 1)], 1).unwrap_err();
-        assert_eq!(err.field, "squads[0].at");
+        assert_eq!(err.field, "start.squads[0].at");
         assert_eq!(err.problem, "not enough room for 10 agents within 200 m");
         let _ = Side::Attacker;
     }

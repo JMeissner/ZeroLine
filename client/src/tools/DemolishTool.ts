@@ -1,6 +1,6 @@
 import { type Command, PLAYER, type Vec2 } from '../bridge/protocol';
 import { destructibleAt } from './hitTest';
-import type { Tool, ToolContext, ToolPreview } from './Tool';
+import { NO_PREVIEW, type Tool, type ToolContext, type ToolPreview } from './Tool';
 
 /** Debug: click a bridge or building to blow it up. The sim rejects one already destroyed. */
 export class DemolishTool implements Tool {
@@ -12,11 +12,19 @@ export class DemolishTool implements Tool {
     return [{ player: PLAYER, order: { kind: 'debugDemolish', target } }];
   }
 
-  onKey(): void {}
+  onPointerMove(): void {}
+
+  onPointerUp(): Command[] {
+    return [];
+  }
+
+  onKey(): Command[] {
+    return [];
+  }
 
   update(): void {}
 
   preview(): ToolPreview {
-    return { selected: undefined };
+    return NO_PREVIEW;
   }
 }

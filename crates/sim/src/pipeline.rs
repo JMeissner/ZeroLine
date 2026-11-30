@@ -4,16 +4,61 @@
 use crate::orders::Command;
 use crate::output::TickOutput;
 use crate::world::World;
-use crate::{behavior, combat, forces, map, morale, movement, orders, output, vision};
+use crate::{behavior, combat, forces, map, mission, morale, movement, orders, output, vision};
 
 #[allow(clippy::too_many_lines)] // one call per system, in order: the table of contents
 pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     orders::apply(
         commands,
+        &orders::Reads {
+            content: &w.content,
+            map: &w.map,
+            mission: &w.mission,
+            phase: w.phase,
+        },
+        &mut orders::Writes {
+            squads: &mut w.forces.squads,
+            zones: &mut w.zones,
+            economy: &mut w.economy,
+            events: &mut w.events,
+        },
+    );
+    mission::start_assault(
+        &mut w.phase,
+        &w.mission,
         &w.content,
         &w.map,
-        &mut w.forces.squads,
-        &mut w.events,
+        &w.events.start_assault,
+        w.clock,
+        &mut w.rng,
+        &mut w.forces,
+        &mut w.events.out,
+    );
+    forces::deploy(
+        &w.events.deploy,
+        &w.zones,
+        &w.content,
+        &w.map,
+        &mut w.rng,
+        &mut w.forces,
+    );
+    // Mines read the positions from the start of the tick, like fire and blasts.
+    combat::mines(
+        &w.map,
+        &w.forces,
+        &w.spatial,
+        &w.content,
+        &mut w.rng,
+        &mut w.events.explosions,
+        &mut w.events.mine_spent,
+    );
+    map::build(
+        &mut w.map,
+        &w.content,
+        &w.events.build,
+        &w.events.clear,
+        &w.events.mine_spent,
+        &mut w.events.map_changed,
     );
     // Before vision, so a building blown this tick stops blocking sight this tick.
     map::demolish(
@@ -45,6 +90,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             map: &w.map,
             content: &w.content,
             rally: &w.rally,
+            zones: &w.zones,
             clock: w.clock,
         },
         &mut w.events.broke,
@@ -57,6 +103,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.combat,
         &w.map,
         &w.content,
+        &w.zones,
     );
     movement::flow_fields::update(
         &mut w.flow_fields,
@@ -64,6 +111,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.content,
         &w.forces.squads,
         &w.rally,
+        &w.zones,
         &w.events.map_changed,
     );
     behavior::steer(
@@ -74,6 +122,8 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.map,
         &w.content,
         &w.rally,
+        &w.zones,
+        &w.rosters,
     );
     // Fire and blasts read the positions from the start of the tick, like the spatial hash.
     combat::fire(
@@ -109,7 +159,12 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.events.deaths,
         &w.events.broke,
     );
-    forces::despawn_dead(&mut w.forces, &w.events.deaths, &mut w.events.out);
+    forces::despawn_dead(
+        &mut w.forces,
+        &w.events.deaths,
+        &w.events.withdraw,
+        &mut w.events.out,
+    );
     movement::move_agents(
         &mut w.forces.agents,
         &w.forces.squads,

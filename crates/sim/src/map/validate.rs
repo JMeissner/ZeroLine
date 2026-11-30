@@ -104,7 +104,7 @@ pub(super) fn load(def: &MapDef) -> Result<Map, Vec<MapProblem>> {
     let shaped = check_sector_shapes(&sectors, &mut problems);
 
     let destructibles = placement::destructibles(def, &terrain, &mut problems);
-    let ground = derive_ground(&terrain, &destructibles);
+    let ground = derive_ground(&terrain, &destructibles, &[]);
     placement::bridges_and_buildings(&destructibles, &terrain, &ground, &mut problems);
     let entries = placement::entries(def, &destructibles, &ground, &mut problems);
     if shaped {
@@ -119,6 +119,7 @@ pub(super) fn load(def: &MapDef) -> Result<Map, Vec<MapProblem>> {
             seats: crate::map::Seats::new(&destructibles),
             destructibles,
             entries,
+            structures: crate::map::Structures::default(),
             ground,
         })
     } else {

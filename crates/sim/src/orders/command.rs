@@ -2,9 +2,12 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::ids::DestructibleId;
+use crate::core::grid::Cell;
+use crate::core::ids::{DestructibleId, StructureDefId, UnitDefId};
 use crate::core::math::Vec2;
 use crate::forces::SquadRef;
+use crate::map::{CellArea, StructureRef};
+use crate::zones::ZoneRef;
 
 /// Who sent a command. The slice has one player, `PlayerId(0)`; co-op adds more (§8).
 #[derive(
@@ -22,8 +25,9 @@ pub struct Command {
     pub order: Order,
 }
 
-/// What a command asks for. M3 has only debug orders; M6's phase rules decide when
-/// they're allowed. Debug orders may target either side's squads.
+/// What a command asks for. The player's orders act on the player's side only, and some
+/// only in prep (`orders::apply` checks the phase, the side and the budget). Debug orders
+/// may target either side's squads, in every phase.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
@@ -39,6 +43,39 @@ pub enum Order {
     },
     /// Blow up a bridge or building.
     DebugDemolish { target: DestructibleId },
+    /// Buy a squad of `unit` and send it to `to`. Prep only.
+    Deploy { unit: UnitDefId, to: Place },
+    /// Send an own squad to hold a zone or into a building.
+    Send { squad: SquadRef, to: Place },
+    /// Sell an own squad back, for its full cost. Prep only.
+    Withdraw { squad: SquadRef },
+    /// Erase an own zone. In prep its squads are sold back; in the assault they hold where
+    /// they stand.
+    EraseZone { zone: ZoneRef },
+    /// Buy a structure and place it with its top-left cell at `at`, turned 90° if `turned`.
+    /// Prep only.
+    Build {
+        structure: StructureDefId,
+        at: Cell,
+        turned: bool,
+    },
+    /// Sell an own structure back, for its full cost. Prep only.
+    RemoveStructure { structure: StructureRef },
+    /// End prep: the attack comes.
+    StartAssault,
+}
+
+/// Where a squad is sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum Place {
+    /// An existing own zone.
+    Zone { zone: ZoneRef },
+    /// Draws a new zone and sends the squad into it (one drag, one command).
+    NewZone { area: CellArea },
+    /// Into a building.
+    Building { building: DestructibleId },
 }
 
 /// One entry of a command log: apply `command` in the step that starts at `tick`.
@@ -112,5 +149,41 @@ mod tests {
             Order::DebugGarrison { .. }
         ));
         assert_eq!(due(&log, 401), []);
+    }
+
+    #[test]
+    fn the_player_orders_are_tagged_json() {
+        let deploy: Order = serde_json::from_str(
+            r#"{ "kind": "deploy", "unit": 1, "to": { "kind": "newZone", "area": { "x": 1, "y": 2, "width": 10, "height": 2 } } }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            deploy,
+            Order::Deploy {
+                unit: UnitDefId(1),
+                to: Place::NewZone {
+                    area: CellArea {
+                        x: 1,
+                        y: 2,
+                        width: 10,
+                        height: 2
+                    }
+                }
+            }
+        );
+        let build: Order = serde_json::from_str(
+            r#"{ "kind": "build", "structure": 0, "at": { "x": 3, "y": 4 }, "turned": true }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            build,
+            Order::Build {
+                structure: StructureDefId(0),
+                at: Cell { x: 3, y: 4 },
+                turned: true
+            }
+        );
+        let start: Order = serde_json::from_str(r#"{ "kind": "startAssault" }"#).unwrap();
+        assert_eq!(start, Order::StartAssault);
     }
 }

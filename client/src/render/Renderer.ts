@@ -1,6 +1,6 @@
 import { Application, Container, type Ticker } from 'pixi.js';
 import { decodeSectors, decodeTerrain } from '../bridge/mapGrid';
-import type { Catalog, MapDef, SquadRef, TickEvents } from '../bridge/protocol';
+import type { Catalog, MapDef, TickEvents } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
 import { AgentLayer } from './AgentLayer';
 import {
@@ -17,11 +17,14 @@ import {
 import { attachCameraInput, type CameraInput } from './cameraInput';
 import { EffectLayer } from './EffectLayer';
 import { FogLayer } from './FogLayer';
-import type { Layer } from './Layer';
+import { DeploymentLayer } from './DeploymentLayer';
+import { type Layer, type Marks, NO_MARKS } from './Layer';
 import { alphaAt } from './interpolate';
 import { OverlayLayer } from './OverlayLayer';
 import { SectorLayer } from './SectorLayer';
+import { StructureLayer } from './StructureLayer';
 import { TerrainLayer } from './TerrainLayer';
+import { ZoneLayer } from './ZoneLayer';
 
 const BACKGROUND = 0x1b2016;
 
@@ -37,7 +40,8 @@ type Shown = { bounds: Size; camera: Camera; layers: Layer[]; effects: EffectLay
 
 /**
  * The battlefield canvas. Owns the Pixi app and the camera; draws its layers in order
- * (terrain, sectors, fog, agents, effects, overlay) under the camera. Nothing is drawn
+ * (terrain, structures, sectors, deployment area, zones, fog, agents, effects, overlay)
+ * under the camera. Nothing is drawn
  * before `showMap`, so a map the sim rejected is never drawn.
  */
 export class Renderer {
@@ -49,7 +53,7 @@ export class Renderer {
   private viewport: Size;
   /** The relative zoom last passed to `onZoom`. */
   private reportedZoom: number | undefined;
-  private selected: SquadRef | undefined;
+  private marks: Marks = NO_MARKS;
 
   private constructor(
     private readonly app: Application,
@@ -82,9 +86,13 @@ export class Renderer {
       if (layer !== this.agents) layer.destroy();
     }
     const effects = new EffectLayer(catalog);
+    const sectors = decodeSectors(map);
     const layers = [
       new TerrainLayer(map, decodeTerrain(map)),
-      new SectorLayer(map, decodeSectors(map)),
+      new StructureLayer(map, catalog),
+      new SectorLayer(map, sectors),
+      new DeploymentLayer(map, sectors, catalog),
+      new ZoneLayer(map),
       new FogLayer(catalog.sightGrid),
       this.agents,
       effects,
@@ -108,9 +116,10 @@ export class Renderer {
     if (events.length > 0) this.shown?.effects.add(events, tick, tickMs);
   }
 
-  /** The squad the active tool has selected: highlighted, with its order drawn. */
-  setSelection(selected: SquadRef | undefined): void {
-    this.selected = selected;
+  /** What the active tool has selected (highlighted; a squad with its order drawn) and
+   * the shape it's drawing. */
+  setMarks(marks: Marks): void {
+    this.marks = marks;
   }
 
   /** The world point (meters) under a canvas point (px), once a map is shown. For the tools. */
@@ -144,7 +153,7 @@ export class Renderer {
       snapshot: latest?.snapshot,
       alpha: latest ? alphaAt(performance.now(), latest.receivedAtMs, latest.tickMs) : 1,
       camera: shown.camera,
-      selected: this.selected,
+      marks: this.marks,
     };
     for (const layer of shown.layers) layer.update(frame);
   }

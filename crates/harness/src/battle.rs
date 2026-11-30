@@ -1,16 +1,21 @@
-//! `harness battle`: one setup over many seeds, with an outcome table. The tuning loop for
-//! matchups and River town, and the start of M11's `sweep`.
+//! `harness battle`: one mission over many seeds, with an outcome table. The tuning loop for
+//! matchups and River town, and the start of M11's `sweep`. A mission that starts in prep
+//! plays its command log (the defense) until the assault starts; the outcome counts only
+//! from there.
 
 use std::fmt::Write as _;
 use std::ops::RangeInclusive;
 use std::path::Path;
 
 use sim::forces::Side;
-use sim::{ContentDef, MapDef, Setup, Sim, View};
+use sim::orders::due;
+use sim::{ContentDef, MapDef, MissionSetup, Phase, ScheduledCommand, Sim, View};
 
 use crate::hash::{load_content, load_json};
 
 const TICKS_PER_SECOND: u32 = 20;
+/// The longest prep a battle waits through for the log's `startAssault`, in ticks.
+const PREP_LIMIT: u32 = 20 * 60 * 10;
 
 /// How one battle ended. A side loses when it has no soldiers left, or only routed squads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,7 +29,7 @@ pub enum Outcome {
 pub struct Result {
     pub seed: u64,
     pub outcome: Outcome,
-    /// Game seconds until the end (or the time limit).
+    /// Game seconds of the assault until the end (or the time limit).
     pub seconds: u32,
     /// Soldiers left, and at the start, per side (defender, attacker).
     pub left: [usize; 2],
@@ -69,22 +74,30 @@ fn squads(sim: &Sim) -> ([usize; 2], [usize; 2]) {
     (routed, standing)
 }
 
-/// Runs one battle until a side has no squad standing (none left, or all routed) or
-/// `seconds` pass.
+/// Runs one battle: through prep (playing `commands`) until the assault starts, then until
+/// a side has no squad standing (none left, or all routed) or `seconds` pass. `commands`
+/// keep being applied in the assault.
 pub fn fight(
     content: &ContentDef,
     map: &MapDef,
-    setup: &Setup,
+    setup: &MissionSetup,
+    commands: &[ScheduledCommand],
     seed: u64,
     seconds: u32,
 ) -> std::result::Result<Result, Box<dyn std::error::Error>> {
     let mut sim = Sim::new(content, map, setup, seed)?;
+    while sim.phase() == Phase::Prep {
+        if sim.tick().0 >= PREP_LIMIT {
+            return Err("the assault never started: the command log has no startAssault".into());
+        }
+        sim.step(&due(commands, sim.tick().0));
+    }
     let start = alive(&sim);
     let mut elapsed = 0;
     let (mut routed, mut standing) = squads(&sim);
     while elapsed < seconds && !standing.contains(&0) {
         for _ in 0..TICKS_PER_SECOND {
-            sim.step(&[]);
+            sim.step(&due(commands, sim.tick().0));
         }
         elapsed += 1;
         (routed, standing) = squads(&sim);
@@ -151,16 +164,18 @@ pub fn summary(results: &[Result]) -> String {
 pub fn run(
     content: &Path,
     map: &Path,
-    setup: &Path,
+    mission: &Path,
+    commands: Option<&Path>,
     seeds: RangeInclusive<u64>,
     seconds: u32,
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
     let content = load_content(content)?;
     let map: MapDef = load_json(map)?;
-    let setup: Setup = load_json(setup)?;
+    let setup: MissionSetup = load_json(mission)?;
+    let commands: Vec<ScheduledCommand> = commands.map(load_json).transpose()?.unwrap_or_default();
     let mut results = Vec::new();
     for seed in seeds {
-        let r = fight(&content, &map, &setup, seed, seconds)?;
+        let r = fight(&content, &map, &setup, &commands, seed, seconds)?;
         println!("{}", line(&r));
         results.push(r);
     }
@@ -210,9 +225,26 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let content = load_content(&root.join("content")).unwrap();
         let map: MapDef = load_json(&root.join("content/maps/river-town.json")).unwrap();
-        let setup: Setup = load_json(&root.join("content/debug/river-battle.json")).unwrap();
-        let r = fight(&content, &map, &setup, 1, 5).unwrap();
+        let setup: MissionSetup = load_json(&root.join("content/debug/river-battle.json")).unwrap();
+        let r = fight(&content, &map, &setup, &[], 1, 5).unwrap();
         assert_eq!(r.seconds, 5);
         assert_eq!(r.start, [74, 162]);
+    }
+
+    #[test]
+    fn the_river_town_mission_plays_its_defense_first() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let content = load_content(&root.join("content")).unwrap();
+        let map: MapDef = load_json(&root.join("content/maps/river-town.json")).unwrap();
+        let setup: MissionSetup =
+            load_json(&root.join("content/missions/river-town.json")).unwrap();
+        let log: Vec<ScheduledCommand> =
+            load_json(&root.join("content/missions/river-town.defense.json")).unwrap();
+        let r = fight(&content, &map, &setup, &log, 1, 2).unwrap();
+        assert_eq!(r.seconds, 2);
+        assert!(r.start[0] > 100 && r.start[1] > 400, "{:?}", r.start);
+        // Without a start, the battle can't begin.
+        let err = fight(&content, &map, &setup, &[], 1, 2).unwrap_err();
+        assert!(err.to_string().contains("startAssault"));
     }
 }

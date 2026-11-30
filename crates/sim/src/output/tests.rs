@@ -2,7 +2,7 @@ use super::*;
 use crate::behavior::SquadStatus;
 use crate::core::clock::Tick;
 use crate::core::ids::DestructibleId;
-use crate::forces::Side;
+use crate::forces::{Side, SquadOrder};
 use crate::orders::{Command, Order};
 use crate::testing::{TestMap, TestWorld, at, rect};
 
@@ -47,8 +47,9 @@ fn packs_the_documented_bytes() {
     let w = |v: u32| v.to_le_bytes().to_vec();
     let f = |v: f32| v.to_le_bytes().to_vec();
     let expected: Vec<u8> = [
-        // header: version 4, tick 7, 3 agents, 2 squads, 1 destructible, view all, no fog
-        w(4), w(7), w(3), w(2), w(1), w(255), w(0),
+        // header: version 5, tick 7, 3 agents, 2 squads, 1 destructible, view all, no fog,
+        // the assault, no budget, no zones, no structures
+        w(5), w(7), w(3), w(2), w(1), w(255), w(0), w(1), w(0), w(0), w(0),
         // agent 0: prev (1, 2), pos (1.5, 2.5), attacker, squad slot 1
         f(1.0), f(2.0), f(1.5), f(2.5), w(1 | (1 << 16)),
         // agents 1 and 2: defenders in squad slot 2

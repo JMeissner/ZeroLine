@@ -1,21 +1,37 @@
 // Test helpers: build packed snapshots by hand. Production code gets its layout from
 // sim.wasm; tests use this copy of it (pinned on the Rust side by a golden-bytes test).
-import type { SnapshotLayout, SquadRef } from './protocol';
+import type { CellArea, SnapshotLayout, SquadRef } from './protocol';
 import {
   type DestructibleView,
   decodeSnapshot,
+  type Phase,
   type Side,
   type Snapshot,
   type SquadStatus,
+  type StructureView,
   statusCode,
   VISUALS,
   type Viewer,
   type Visual,
+  type ZoneView,
 } from './snapshot';
 
 export const TEST_LAYOUT: SnapshotLayout = {
-  version: 4,
-  header: { bytes: 28, version: 0, tick: 4, agentCount: 8, squadCount: 12, destructibleCount: 16, viewer: 20, fogWords: 24 },
+  version: 5,
+  header: {
+    bytes: 44,
+    version: 0,
+    tick: 4,
+    agentCount: 8,
+    squadCount: 12,
+    destructibleCount: 16,
+    viewer: 20,
+    fogWords: 24,
+    phase: 28,
+    budget: 32,
+    zoneCount: 36,
+    structureCount: 40,
+  },
   agent: { stride: 20, prevX: 0, prevY: 4, x: 8, y: 12, style: 16 },
   squad: {
     stride: 32,
@@ -29,6 +45,8 @@ export const TEST_LAYOUT: SnapshotLayout = {
     targetY: 28,
   },
   destructible: { stride: 4, state: 0 },
+  zone: { stride: 20, index: 0, version: 4, origin: 8, size: 12, squads: 16 },
+  structure: { stride: 24, index: 0, version: 4, info: 8, origin: 12, size: 16, charges: 20 },
   fog: { stride: 4 },
 };
 
@@ -68,16 +86,24 @@ export type TestWorld = {
   /** Default `all`, with no fog words. */
   viewer?: Viewer;
   fog?: number[];
+  /** Default `assault`. */
+  phase?: Phase;
+  budget?: number;
+  zones?: ZoneView[];
+  structures?: StructureView[];
 };
 
 export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOUT): ArrayBuffer {
-  const { agents = [], squads = [], viewer = 'all', fog = [] } = world;
+  const { agents = [], squads = [], viewer = 'all', fog = [], phase = 'assault', budget = 0 } = world;
+  const { zones = [], structures = [] } = world;
   const destroyed: DestructibleView[] =
     world.destructibles ?? (world.destroyed ?? []).map((d) => ({ destroyed: d, holder: undefined, seated: 0 }));
-  const { header, agent, squad, destructible } = layout;
+  const { header, agent, squad, destructible, zone, structure } = layout;
   const squadsAt = header.bytes + agents.length * agent.stride;
   const destructiblesAt = squadsAt + squads.length * squad.stride;
-  const fogAt = destructiblesAt + destroyed.length * destructible.stride;
+  const zonesAt = destructiblesAt + destroyed.length * destructible.stride;
+  const structuresAt = zonesAt + zones.length * zone.stride;
+  const fogAt = structuresAt + structures.length * structure.stride;
   const buffer = new ArrayBuffer(fogAt + fog.length * layout.fog.stride);
   const view = new DataView(buffer);
   view.setUint32(header.version, layout.version, true);
@@ -87,6 +113,14 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   view.setUint32(header.destructibleCount, destroyed.length, true);
   view.setUint32(header.viewer, viewer === 'all' ? 255 : viewer, true);
   view.setUint32(header.fogWords, fog.length, true);
+  view.setUint32(header.phase, phase === 'prep' ? 0 : 1, true);
+  view.setUint32(header.budget, budget, true);
+  view.setUint32(header.zoneCount, zones.length, true);
+  view.setUint32(header.structureCount, structures.length, true);
+  const area = (at: number, origin: number, size: number, a: CellArea) => {
+    view.setUint32(at + origin, (a.x | (a.y << 16)) >>> 0, true);
+    view.setUint32(at + size, (a.width | (a.height << 16)) >>> 0, true);
+  };
   agents.forEach((a, i) => {
     const at = header.bytes + i * agent.stride;
     view.setFloat32(at + agent.prevX, a.prev[0], true);
@@ -115,6 +149,21 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   destroyed.forEach((d, i) => {
     const state = (d.destroyed ? 1 : 0) | ((d.holder ?? 255) << 8) | (d.seated << 16);
     view.setUint32(destructiblesAt + i * destructible.stride, state >>> 0, true);
+  });
+  zones.forEach((z, i) => {
+    const at = zonesAt + i * zone.stride;
+    view.setUint32(at + zone.index, z.ref.index, true);
+    view.setUint32(at + zone.version, z.ref.version, true);
+    area(at, zone.origin, zone.size, z.area);
+    view.setUint32(at + zone.squads, z.squads, true);
+  });
+  structures.forEach((s, i) => {
+    const at = structuresAt + i * structure.stride;
+    view.setUint32(at + structure.index, s.ref.index, true);
+    view.setUint32(at + structure.version, s.ref.version, true);
+    view.setUint32(at + structure.info, (s.def | (s.side << 16)) >>> 0, true);
+    area(at, structure.origin, structure.size, s.area);
+    view.setUint32(at + structure.charges, s.charges, true);
   });
   fog.forEach((w, i) => view.setUint32(fogAt + i * layout.fog.stride, w >>> 0, true));
   return buffer;

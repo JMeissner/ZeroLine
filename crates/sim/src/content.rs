@@ -1,5 +1,5 @@
-//! Content: units, weapons, movement classes, combat and behavior rules, validated once at
-//! load, read-only afterwards.
+//! Content: units, weapons, movement classes, combat and behavior rules, structures and
+//! order limits, validated once at load, read-only afterwards.
 //!
 //! `ContentDef` is the raw JSON. `Content::load` checks all of it (collecting every
 //! problem) and turns string ids into index newtypes assigned in file order.
@@ -8,17 +8,20 @@ mod catalog;
 pub mod defs;
 mod load;
 
-pub use catalog::{Catalog, CatalogClass, CatalogUnit, CatalogWeapon, SightGridInfo};
+pub use catalog::{
+    Catalog, CatalogClass, CatalogMission, CatalogStructure, CatalogUnit, CatalogWeapon,
+    SightGridInfo,
+};
 pub use defs::{
-    Accuracy, BehaviorDef, BreakDef, CascadeDef, CombatDef, ContactDef, ContentDef, Cost,
+    Accuracy, BehaviorDef, BlastDef, BreakDef, CascadeDef, CombatDef, ContactDef, ContentDef, Cost,
     CoverSearchDef, DemolitionDef, FallBackDef, GroundCosts, HillDef, Impassable, Look, MoraleDef,
-    MovementClassDef, MovementDef, PerGround, Prefers, RoutDef, SteeringDef, SuppressionDef,
-    UnitDef, WeaponDef,
+    MovementClassDef, MovementDef, OrdersDef, PerGround, Prefers, RoutDef, SteeringDef,
+    StructureDef, StructureEffectDef, StructureSize, SuppressionDef, UnitDef, WeaponDef, ZoneDef,
 };
 pub use load::{ContentProblem, ContentSubject};
 
 use crate::core::clock::{Duration, TICK_SECONDS};
-use crate::core::ids::{MovementClassId, UnitDefId, WeaponDefId};
+use crate::core::ids::{MovementClassId, StructureDefId, UnitDefId, WeaponDefId};
 use crate::core::math::Scalar;
 use crate::map::GroundKind;
 
@@ -30,6 +33,8 @@ pub struct Content {
     steering: SteeringDef,
     combat: CombatRules,
     behavior: BehaviorRules,
+    structures: Vec<StructureKind>,
+    orders: OrdersDef,
 }
 
 /// A validated unit definition.
@@ -54,6 +59,7 @@ pub struct Unit {
     pub cover_search: Scalar,
     /// Whether the squad can be ordered into a building.
     pub garrison: bool,
+    pub cost: u32,
 }
 
 impl Unit {
@@ -90,6 +96,74 @@ impl Weapon {
         match self.prefers {
             Prefers::Infantry => !unit.armored(),
             Prefers::Armor => unit.armored(),
+        }
+    }
+}
+
+/// A validated structure definition.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StructureKind {
+    pub id: String,
+    pub name: String,
+    pub cost: u32,
+    /// Footprint in cells, unturned.
+    pub width: u32,
+    pub height: u32,
+    /// Per kind of ground: whether its cells may stand on it.
+    on: [bool; GroundKind::COUNT],
+    pub effect: StructureEffect,
+}
+
+/// What a structure does, validated.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum StructureEffect {
+    /// Its cells become this ground (`Sandbags`, `Roadblock`).
+    Ground(GroundKind),
+    Mines(Mines),
+}
+
+/// A minefield's mines.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mines {
+    pub charges: u32,
+    /// Chance per tick that one enemy soldier standing in the field sets one off.
+    pub chance: Scalar,
+    pub blast: BlastDef,
+}
+
+impl StructureKind {
+    /// Whether its cells may stand on `kind`.
+    pub fn allows(&self, kind: GroundKind) -> bool {
+        self.on[kind.index()]
+    }
+
+    /// The kinds of ground it may stand on, in `GroundKind` order.
+    pub fn allowed(&self) -> impl Iterator<Item = GroundKind> + '_ {
+        GroundKind::ALL.into_iter().filter(|k| self.allows(*k))
+    }
+
+    /// Its footprint in cells, `(width, height)`, turned 90° or not.
+    pub fn size(&self, turned: bool) -> (u32, u32) {
+        if turned {
+            (self.height, self.width)
+        } else {
+            (self.width, self.height)
+        }
+    }
+
+    /// The ground it makes, if it changes the ground.
+    pub fn ground(&self) -> Option<GroundKind> {
+        match self.effect {
+            StructureEffect::Ground(kind) => Some(kind),
+            StructureEffect::Mines(_) => None,
+        }
+    }
+
+    /// Its mines, if it's a minefield.
+    pub fn mines(&self) -> Option<&Mines> {
+        match &self.effect {
+            StructureEffect::Mines(m) => Some(m),
+            StructureEffect::Ground(_) => None,
         }
     }
 }
@@ -270,6 +344,24 @@ impl Content {
 
     pub fn behavior(&self) -> &BehaviorRules {
         &self.behavior
+    }
+
+    pub fn structure(&self, id: StructureDefId) -> &StructureKind {
+        &self.structures[id.index()]
+    }
+
+    /// All structures, in file order.
+    pub fn structures(&self) -> impl Iterator<Item = (StructureDefId, &StructureKind)> {
+        (0u16..).map(StructureDefId).zip(&self.structures)
+    }
+
+    pub fn structure_id(&self, id: &str) -> Option<StructureDefId> {
+        self.structures().find(|(_, s)| s.id == id).map(|(i, _)| i)
+    }
+
+    /// The limits of the player's orders.
+    pub fn orders(&self) -> &OrdersDef {
+        &self.orders
     }
 
     /// The largest body radius of any unit. Sizes the spatial hash and separation queries.

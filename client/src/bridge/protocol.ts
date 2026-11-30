@@ -1,8 +1,11 @@
 // Messages between the main thread and the sim worker, and the shared types they carry.
 import type {
   Catalog,
+  CatalogMission,
+  CatalogStructure,
   CatalogUnit,
   CatalogWeapon,
+  Cell,
   CellArea,
   Command,
   ContentDef,
@@ -12,23 +15,29 @@ import type {
   LegendEntry,
   Look,
   MapDef,
+  MissionSetup,
   Order,
+  Place,
   PresentationEvent,
   SectorDef,
-  Setup,
   SightGridInfo,
   SimStatus,
   SnapshotLayout,
   SquadRef,
+  StructureRef,
   Terrain,
   Vec2,
   View,
+  ZoneRef,
 } from '../generated/sim-wasm/sim_wasm';
 
 export type {
   Catalog,
+  CatalogMission,
+  CatalogStructure,
   CatalogUnit,
   CatalogWeapon,
+  Cell,
   CellArea,
   Command,
   ContentDef,
@@ -38,17 +47,20 @@ export type {
   LegendEntry,
   Look,
   MapDef,
+  MissionSetup,
   Order,
+  Place,
   PresentationEvent,
   SectorDef,
-  Setup,
   SightGridInfo,
   SimStatus,
   SnapshotLayout,
   SquadRef,
+  StructureRef,
   Terrain,
   Vec2,
   View,
+  ZoneRef,
 };
 
 /** The view the player starts with: the defender's. */
@@ -65,7 +77,7 @@ export const SPEEDS = [0.5, 1, 2, 4] as const;
 export type Speed = (typeof SPEEDS)[number];
 
 export type ToWorker =
-  | { kind: 'init'; content: ContentDef; map: MapDef; setup: Setup; seed: bigint }
+  | { kind: 'init'; content: ContentDef; map: MapDef; mission: MissionSetup; seed: bigint }
   | { kind: 'setSpeed'; speed: Speed }
   /** Which side's picture the snapshots show (not game state: no Command). */
   | { kind: 'setView'; view: View }

@@ -1,10 +1,12 @@
 import type { Catalog, MapDef, PresentationEvent, SquadRef, TickEvents } from '../bridge/protocol';
 import type { SimClient, SimEvent, Unsubscribe } from '../bridge/SimClient';
 import { Side, type Snapshot, type SquadView, sideOf, type Viewer } from '../bridge/snapshot';
-import { type BattleView, NO_SQUADS, type PerSide, type SquadCounts, type ViewModel } from '../state/store';
+import { type BattleView, type MissionView, NO_SQUADS, type PaletteItem, type PerSide, type SquadCounts, type ViewModel } from '../state/store';
 
 /** How many events the panel lists. */
 export const EVENT_LOG_LENGTH = 8;
+/** How long a refused order's reason stays up, ms. */
+export const NOTICE_MS = 4000;
 /** The simulation's fixed rate (architecture §2.2): a game second, for the shot rate. */
 const TICKS_PER_SECOND = 20;
 
@@ -17,14 +19,16 @@ export type Battlefield = {
 };
 
 /** The store setters this wiring uses. */
-export type SimSink = Pick<ViewModel, 'setSim' | 'setSquads' | 'setBattle' | 'setEvents'>;
+export type SimSink = Pick<ViewModel, 'setSim' | 'setSquads' | 'setBattle' | 'setEvents' | 'setMission' | 'setNotice'>;
 
 /** Called with every snapshot, once the catalog is known (the tools use it). */
 export type SnapshotListener = (snapshot: Snapshot, catalog: Catalog) => void;
 
 /**
  * Feeds simulation events into the battlefield and the view-model store. The map is drawn
- * on `ready`, once the sim has accepted it, so a rejected map is never drawn.
+ * on `ready`, once the sim has accepted it, so a rejected map is never drawn. The phase and
+ * the budget come from the snapshots (the sim is the only source of truth); a refused
+ * order's reason is shown for `NOTICE_MS`.
  */
 export function connectSim(
   client: SimClient,
@@ -39,10 +43,20 @@ export function connectSim(
   const tally = new BattleTally();
   /** The unit of every squad seen so far, by ref, to name the destroyed ones. */
   const units = new Map<string, number>();
+  const mission = new MissionTracker();
+  let notices = 0;
+  const notice = (reason: string) => {
+    const mine = ++notices;
+    view.setNotice(reason);
+    setTimeout(() => {
+      if (notices === mine) view.setNotice(undefined);
+    }, NOTICE_MS);
+  };
   return client.onMessage((event: SimEvent) => {
     switch (event.kind) {
       case 'ready':
         catalog = event.catalog;
+        mission.setCatalog(event.catalog);
         battlefield.showMap(map, event.catalog);
         view.setSim({
           kind: 'running',
@@ -67,6 +81,11 @@ export function connectSim(
         });
         view.setSquads(countSquads(snapshot.squads));
         view.setBattle(tally.add(snapshot, event.events));
+        const next = mission.add(snapshot, event.events);
+        if (next) view.setMission(next);
+        const refused = event.events.flatMap((t) => t.events).filter((e) => e.kind === 'commandRejected')
+          .at(-1);
+        if (refused?.kind === 'commandRejected') notice(refused.reason);
         const name = (squad: SquadRef) => {
           const unit = units.get(refKey(squad));
           return (unit !== undefined && catalog?.units[unit]?.name) || 'Squad';
@@ -87,6 +106,52 @@ export function connectSim(
         break;
     }
   });
+}
+
+/** The mission as the HUD shows it: the palette from the catalog, the phase and budget
+ * from the snapshots, and the assault's clock from the tick it started at. */
+export class MissionTracker {
+  private units: PaletteItem[] = [];
+  private structures: PaletteItem[] = [];
+  private total = 0;
+  /** The tick the assault started at, once known. */
+  private since: number | undefined;
+  private shown: MissionView | undefined;
+
+  setCatalog(catalog: Catalog): void {
+    this.total = catalog.mission.budget;
+    this.units = catalog.mission.units.map((i) => ({ index: i, name: catalog.units[i]?.name ?? `unit ${i}`, cost: catalog.units[i]?.cost ?? 0 }));
+    this.structures = catalog.mission.structures.map((i) => ({
+      index: i,
+      name: catalog.structures[i]?.name ?? `structure ${i}`,
+      cost: catalog.structures[i]?.cost ?? 0,
+    }));
+  }
+
+  /** The new view, or undefined if nothing the HUD shows changed. */
+  add(snapshot: Snapshot, events: readonly TickEvents[]): MissionView | undefined {
+    for (const { tick, events: list } of events) {
+      if (list.some((e) => e.kind === 'assaultStarted')) this.since = tick;
+    }
+    // A battle that starts in the assault has run since tick 0.
+    if (snapshot.phase === 'assault' && this.since === undefined) this.since = 0;
+    const seconds = this.since === undefined ? 0 : Math.floor((snapshot.tick - this.since) / TICKS_PER_SECOND);
+    const shown = this.shown;
+    const zones = snapshot.zones.length;
+    const same =
+      shown?.phase === snapshot.phase && shown.budget === snapshot.budget && shown.assaultSeconds === seconds && shown.zones === zones;
+    if (same) return undefined;
+    this.shown = {
+      phase: snapshot.phase,
+      budget: snapshot.budget,
+      total: this.total,
+      units: this.units,
+      structures: this.structures,
+      assaultSeconds: seconds,
+      zones,
+    };
+    return this.shown;
+  }
 }
 
 function refKey(ref: SquadRef): string {
@@ -162,6 +227,9 @@ export function eventText(
       return `Rejected: ${event.reason}`;
     case 'squadDestroyed':
       return `${squadName(event.squad)} destroyed`;
+    case 'assaultStarted':
+      return 'The assault has started';
+    case 'squadWithdrawn':
     case 'shot':
     case 'killed':
     case 'explosion':

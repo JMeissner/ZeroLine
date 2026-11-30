@@ -1,0 +1,71 @@
+import { readFileSync } from 'node:fs';
+import { expect, type Page } from '@playwright/test';
+
+type RiverTown = { cellSize: number; width: number; height: number };
+const RIVER_TOWN = JSON.parse(readFileSync(new URL('../content/maps/river-town.json', import.meta.url), 'utf8')) as RiverTown;
+
+/** At 1x the attack spawns within a tick of the start. */
+const ATTACK_WITHIN_MS = 10_000;
+
+/** The screen point (px) of a world point (m), with the view fitted to the map. */
+async function screenAt(page: Page, at: { x: number; y: number }): Promise<{ x: number; y: number }> {
+  const box = await page.locator('#battlefield canvas').boundingBox();
+  if (!box) throw new Error('the battlefield canvas has no size');
+  const { cellSize } = RIVER_TOWN;
+  const size = { width: RIVER_TOWN.width * cellSize, height: RIVER_TOWN.height * cellSize };
+  const zoom = Math.min(box.width / size.width, box.height / size.height);
+  return {
+    x: box.x + box.width / 2 + (at.x - size.width / 2) * zoom,
+    y: box.y + box.height / 2 + (at.y - size.height / 2) * zoom,
+  };
+}
+
+async function budget(page: Page): Promise<number> {
+  return Number(await page.getByTestId('budget').getAttribute('data-budget'));
+}
+
+async function zones(page: Page): Promise<number> {
+  return Number(await page.getByTestId('budget').getAttribute('data-zones'));
+}
+
+async function agents(page: Page): Promise<number> {
+  const text = (await page.getByTestId('sim-status').textContent()) ?? '';
+  return Number(/(\d+) agents/.exec(text)?.[1] ?? 0);
+}
+
+/** M6's prep, by hand: River town opens in prep with the budget; a rifle squad dragged into
+ * a zone west of Town bridge costs 100 and draws a zone; sandbags in the river are refused
+ * with the sim's reason; starting the assault brings the attack. */
+export async function expectPrep(page: Page): Promise<void> {
+  const badge = page.getByTestId('sim-status');
+  await expect(badge).toHaveAttribute('data-state', 'running');
+  await expect(page.getByTestId('budget')).toHaveText('Budget 2,000 / 2,000');
+  expect(await agents(page)).toBe(0);
+
+  // Rifle squad: drag a zone just west of Town bridge (x 396 m, y 196–206 m).
+  await page.getByRole('button', { name: /Rifle squad/ }).click();
+  const from = await screenAt(page, { x: 366, y: 190 });
+  const to = await screenAt(page, { x: 384, y: 197 });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2);
+  await page.mouse.move(to.x, to.y);
+  await page.mouse.up();
+  await expect.poll(() => budget(page)).toBe(1900);
+  await expect.poll(() => zones(page)).toBe(1);
+  await expect.poll(() => agents(page)).toBe(10);
+
+  // Sandbags in the river, on the Mill quarter's side.
+  await page.getByRole('button', { name: /Sandbag position/ }).click();
+  const river = await screenAt(page, { x: 395, y: 241 });
+  await page.mouse.move(river.x, river.y);
+  await page.mouse.click(river.x, river.y);
+  await expect(page.getByTestId('notice')).toHaveText("Sandbag position can't go on water");
+  expect(await budget(page)).toBe(1900);
+
+  // The attack comes.
+  await page.getByRole('button', { name: 'Start assault' }).click();
+  await expect(page.getByTestId('assault-bar')).toContainText('Assault');
+  await expect(page.getByTestId('prep-panel')).toHaveCount(0);
+  await expect.poll(() => agents(page), { timeout: ATTACK_WITHIN_MS }).toBeGreaterThan(100);
+}

@@ -1,6 +1,7 @@
 // What's under a click. Pure functions over the latest snapshot and the map.
 import type { DestructibleDef, Vec2 } from '../bridge/protocol';
-import type { SquadView } from '../bridge/snapshot';
+import type { SquadView, StructureView, ZoneView } from '../bridge/snapshot';
+import { areaContains, cellOf } from './geometry';
 
 /** How close (m) a click must be to a squad's centroid to pick it. */
 export const PICK_RADIUS_M = 12;
@@ -27,4 +28,20 @@ export function destructibleAt(destructibles: readonly DestructibleDef[], cellSi
   const cy = Math.floor(at.y / cellSize);
   const i = destructibles.findIndex(({ area }) => cx >= area.x && cx < area.x + area.width && cy >= area.y && cy < area.y + area.height);
   return i < 0 ? undefined : i;
+}
+
+/** The zone under `at` (the latest drawn, if they overlap). */
+export function zoneAt(zones: readonly ZoneView[], cellSize: number, at: Vec2): ZoneView | undefined {
+  const cell = cellOf(at, cellSize);
+  for (let i = zones.length - 1; i >= 0; i--) {
+    const zone = zones[i];
+    if (zone && areaContains(zone.area, cell)) return zone;
+  }
+  return undefined;
+}
+
+/** The structure under `at`. */
+export function structureAt(structures: readonly StructureView[], cellSize: number, at: Vec2): StructureView | undefined {
+  const cell = cellOf(at, cellSize);
+  return structures.find((s) => areaContains(s.area, cell));
 }

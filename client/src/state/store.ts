@@ -1,7 +1,7 @@
 // View-model store: what the UI shows. Data and plain setters only; no game logic.
 import { create } from 'zustand';
 import { DEFAULT_VIEW, type Speed, type SquadRef, type View } from '../bridge/protocol';
-import type { SquadStatus } from '../bridge/snapshot';
+import type { Phase, SquadStatus } from '../bridge/snapshot';
 
 export type SimView =
   | { kind: 'loading' }
@@ -18,15 +18,50 @@ export type SimView =
     }
   | { kind: 'failed'; message: string };
 
-/** The active tool, and what it has selected. */
-export type ToolState = { kind: 'idle' } | { kind: 'move'; selected: SquadRef | undefined } | { kind: 'demolish' };
-/** The tools the panel can pick. */
-export type ToolChoice = Exclude<ToolState['kind'], 'idle'>;
+/** The active tool. `select` is the default, when nothing else is picked. */
+export type ToolState =
+  | { kind: 'select' }
+  | { kind: 'deploy'; unit: number }
+  | { kind: 'build'; structure: number; turned: boolean }
+  | { kind: 'move'; selected: SquadRef | undefined }
+  | { kind: 'demolish' };
+/** What the panels can pick: a palette item, or a debug tool. Picking the active one again
+ * puts it away. */
+export type ToolChoice =
+  | { kind: 'deploy'; unit: number }
+  | { kind: 'build'; structure: number }
+  | { kind: 'move' }
+  | { kind: 'demolish' };
+
+/** Something for sale: an index into the catalog's units or structures. */
+export type PaletteItem = { index: number; name: string; cost: number };
+
+/** The mission's state, as the HUD shows it. */
+export type MissionView = {
+  phase: Phase;
+  /** The budget left (the viewer's). */
+  budget: number;
+  /** The budget at the start of prep. */
+  total: number;
+  units: PaletteItem[];
+  structures: PaletteItem[];
+  /** Game seconds since the assault started (0 in prep). */
+  assaultSeconds: number;
+  /** The viewer's zones. */
+  zones: number;
+};
 
 export type SquadCounts = { total: number } & Record<SquadStatus, number>;
 
-/** The selected squad, as the panel describes it. */
-export type SelectionView = {
+/** What's selected, as the panels describe it. */
+export type SelectionView =
+  | SquadSelection
+  | { kind: 'zone'; squads: number }
+  | { kind: 'structure'; name: string };
+
+/** A selected squad. */
+export type SquadSelection = {
+  kind: 'squad';
   unit: string;
   side: 'attacker' | 'defender';
   status: SquadStatus;
@@ -67,6 +102,10 @@ export type ViewModel = {
   battle: BattleView;
   /** The latest presentation events as text, oldest first. */
   events: string[];
+  /** Known once the sim is running. */
+  mission: MissionView | undefined;
+  /** Why the player's last command was refused, for a few seconds. */
+  notice: string | undefined;
   setSim: (sim: SimView) => void;
   setFps: (fps: number) => void;
   setZoom: (zoom: number) => void;
@@ -76,6 +115,8 @@ export type ViewModel = {
   setSquads: (squads: SquadCounts) => void;
   setBattle: (battle: BattleView) => void;
   setEvents: (events: string[]) => void;
+  setMission: (mission: MissionView) => void;
+  setNotice: (notice: string | undefined) => void;
 };
 
 export const NO_SQUADS: SquadCounts = {
@@ -99,11 +140,13 @@ export const useViewModel = create<ViewModel>()((set) => ({
   fps: 0,
   zoom: 1,
   view: DEFAULT_VIEW,
-  tool: { kind: 'idle' },
+  tool: { kind: 'select' },
   selection: undefined,
   squads: NO_SQUADS,
   battle: NO_BATTLE,
   events: [],
+  mission: undefined,
+  notice: undefined,
   setSim: (sim) => set({ sim }),
   setFps: (fps) => set({ fps }),
   setZoom: (zoom) => set({ zoom }),
@@ -113,4 +156,6 @@ export const useViewModel = create<ViewModel>()((set) => ({
   setSquads: (squads) => set({ squads }),
   setBattle: (battle) => set({ battle }),
   setEvents: (events) => set({ events }),
+  setMission: (mission) => set({ mission }),
+  setNotice: (notice) => set({ notice }),
 }));

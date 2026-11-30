@@ -1,9 +1,9 @@
 //! Damage: the only writer of agents' health and suppression, and the only place agents
-//! and squads are removed. "Why did this agent die?" has one place to look: `apply_hits`,
-//! and its `Hit` says who caused it.
+//! and squads are removed (the dead, and the squads sold back in prep). "Why did this agent
+//! die?" has one place to look: `apply_hits`, and its `Hit` says who caused it.
 
 use crate::content::Content;
-use crate::core::events::{Death, EventQueue, Hit};
+use crate::core::events::{Death, EventQueue, Hit, Withdraw};
 use crate::core::ids::SquadId;
 use crate::forces::{Agents, Forces, SquadRef};
 use crate::output::PresentationEvent;
@@ -41,13 +41,34 @@ pub fn apply_hits(
     }
 }
 
-/// Removes the agents that died this tick, and the squads left without any. Pushes
-/// `Killed` for each agent and `SquadDestroyed` for each squad.
+/// Removes the squads withdrawn this tick with all their agents (pushing `SquadWithdrawn`),
+/// then the agents that died this tick, and the squads left without any. Pushes `Killed`
+/// for each agent and `SquadDestroyed` for each squad.
 pub fn despawn_dead(
     forces: &mut Forces,
     deaths: &EventQueue<Death>,
+    withdrawn: &EventQueue<Withdraw>,
     out: &mut EventQueue<PresentationEvent>,
 ) {
+    if !withdrawn.is_empty() {
+        let gone: Vec<SquadId> = withdrawn.iter().map(|w| w.squad).collect();
+        let agents: Vec<_> = forces
+            .agents
+            .iter()
+            .filter(|(_, a)| gone.contains(&a.squad))
+            .map(|(id, _)| id)
+            .collect();
+        for id in agents {
+            forces.agents.remove(id);
+        }
+        for squad in gone {
+            if forces.squads.remove(squad).is_some() {
+                out.push(PresentationEvent::SquadWithdrawn {
+                    squad: SquadRef::of(squad),
+                });
+            }
+        }
+    }
     if deaths.is_empty() {
         return;
     }
@@ -175,7 +196,7 @@ mod tests {
         }
         let defenders = w.forces.agents.get(all[2]).unwrap().squad;
         let mut out = EventQueue::default();
-        despawn_dead(&mut w.forces, &q, &mut out);
+        despawn_dead(&mut w.forces, &q, &EventQueue::default(), &mut out);
         assert_eq!(w.forces.agents.len(), 1);
         assert_eq!(w.forces.squads.len(), 1);
         let out: Vec<PresentationEvent> = out.drain().collect();
@@ -192,6 +213,25 @@ mod tests {
             PresentationEvent::SquadDestroyed {
                 squad: SquadRef::of(defenders)
             }
+        );
+    }
+
+    #[test]
+    fn a_withdrawn_squad_leaves_with_all_its_soldiers() {
+        let mut w = world();
+        let attackers = w.forces.agents.iter().next().unwrap().1.squad;
+        let mut q = EventQueue::default();
+        q.push(Withdraw { squad: attackers });
+        let mut out = EventQueue::default();
+        despawn_dead(&mut w.forces, &EventQueue::default(), &q, &mut out);
+        assert_eq!(w.forces.agents.len(), 1);
+        assert_eq!(w.forces.squads.len(), 1);
+        let out: Vec<PresentationEvent> = out.drain().collect();
+        assert_eq!(
+            out,
+            [PresentationEvent::SquadWithdrawn {
+                squad: SquadRef::of(attackers)
+            }]
         );
     }
 

@@ -1,7 +1,9 @@
 //! The WASM boundary. Conversions only; no logic.
 
 use serde::{Deserialize, Serialize};
-use sim::{Catalog, Command, ContentDef, MapDef, Setup, Sim, SnapshotLayout, TickOutput, View};
+use sim::{
+    Catalog, Command, ContentDef, MapDef, MissionSetup, Sim, SnapshotLayout, TickOutput, View,
+};
 use tsify::{Ts, Tsify};
 use wasm_bindgen::prelude::*;
 
@@ -26,12 +28,12 @@ pub struct SimHandle(Sim);
 #[wasm_bindgen]
 impl SimHandle {
     /// Fails with the setup error's message: one content or map problem per line, or a
-    /// setup field (for example `setup.squads[2].unit: …`).
+    /// mission field (for example `setup.start.squads[2].unit: …`).
     #[wasm_bindgen(constructor)]
     pub fn new(
         content: &Ts<ContentDef>,
         map: &Ts<MapDef>,
-        setup: &Ts<Setup>,
+        setup: &Ts<MissionSetup>,
         seed: u64,
     ) -> Result<SimHandle, JsError> {
         let content = content.to_rust()?;
@@ -46,7 +48,8 @@ impl SimHandle {
         Ok(self.0.step(&commands).into_ts()?)
     }
 
-    /// Display data for the client (unit names, sizes), from the validated content.
+    /// Display data for the client (unit names, sizes, costs, structures) and the mission's
+    /// rules, from the validated content and mission.
     pub fn catalog(&self) -> Result<Ts<Catalog>, JsError> {
         Ok(self.0.catalog().into_ts()?)
     }

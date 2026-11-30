@@ -3,12 +3,13 @@
 //! (`behavior::status`).
 
 use serde::{Deserialize, Serialize};
-use slotmap::{Key, KeyData, SlotMap};
+use slotmap::SlotMap;
 
 use crate::behavior::SquadState;
-use crate::core::ids::{DestructibleId, SquadId, UnitDefId};
+use crate::core::ids::{DestructibleId, SquadId, UnitDefId, key_from_parts, key_parts};
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::Side;
+use crate::zones::ZoneRef;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Squad {
@@ -49,6 +50,9 @@ pub enum SquadOrder {
     Assault { to: Vec2 },
     /// Walk to the building and take seats inside.
     Garrison { building: DestructibleId },
+    /// Hold a share of a zone: advance to it (stopping to fight on contact), spread over
+    /// it, and go back to it after a fall back.
+    HoldZone { zone: ZoneRef },
 }
 
 impl SquadOrder {
@@ -56,7 +60,7 @@ impl SquadOrder {
     pub fn to(self) -> Option<Vec2> {
         match self {
             SquadOrder::MoveTo { to } | SquadOrder::Assault { to } => Some(to),
-            SquadOrder::Hold | SquadOrder::Garrison { .. } => None,
+            SquadOrder::Hold | SquadOrder::Garrison { .. } | SquadOrder::HoldZone { .. } => None,
         }
     }
 }
@@ -73,23 +77,15 @@ pub struct SquadRef {
 }
 
 impl SquadRef {
-    #[allow(clippy::cast_possible_truncation)] // splitting the u64 is the point
     pub fn of(id: SquadId) -> SquadRef {
-        let ffi = id.data().as_ffi();
-        SquadRef {
-            index: ffi as u32,
-            version: (ffi >> 32) as u32,
-        }
+        let (index, version) = key_parts(id);
+        SquadRef { index, version }
     }
 
     /// The squad ID this ref names, if it's one a squad could have had. Whether that squad
     /// is alive is up to the store.
     fn id(self) -> Option<SquadId> {
-        let id = SquadId::from(KeyData::from_ffi(
-            (u64::from(self.version) << 32) | u64::from(self.index),
-        ));
-        // `from_ffi` forces the version odd; an even one was invented.
-        (SquadRef::of(id) == self).then_some(id)
+        key_from_parts(self.index, self.version)
     }
 }
 

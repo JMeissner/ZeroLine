@@ -1,31 +1,36 @@
 //! The map store: base terrain, sectors and their borders, destructibles, entry points,
-//! and the ground grid derived from them.
+//! the player's structures, and the ground grid derived from them.
 //!
 //! Loaded once from a validated `MapDef`. Everything at load is integer work on grids
 //! (polygons were already rasterized by the importer), so it's identical on every target.
-//! During a battle only `demolish` changes it: destructibles' state, and the ground grid
-//! derived from it.
+//! Afterwards only `demolish` (destructibles' state) and `build` (structures) change it,
+//! and the ground grid is re-derived from it.
 
+mod build;
 pub mod def;
 mod demolish;
 mod destructibles;
 mod rows;
 pub mod seats;
 mod sectors;
+pub mod structures;
 mod terrain;
 mod validate;
 
+pub use build::build;
 pub use def::{CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, SectorDef};
 pub use demolish::demolish;
-pub use destructibles::{Destructible, DestructibleKind, DestructibleState};
+pub use destructibles::{Destructible, DestructibleKind, DestructibleState, cell_rect};
 pub use rows::{symbol_char, write_rows};
 pub use seats::Seats;
 pub use sectors::{Border, Sector, Sectors};
-pub use terrain::{Ground, GroundKind, Terrain, derive_ground};
+pub use structures::{Structure, StructureRef, StructureState, Structures};
+pub use terrain::{Ground, GroundKind, Stamp, Terrain, derive_ground};
 pub use validate::{MAX_SIDE, MapProblem, MapSubject, validate};
 
+use crate::content::Content;
 use crate::core::grid::{Cell, Grid};
-use crate::core::ids::DestructibleId;
+use crate::core::ids::{DestructibleId, StructureId};
 use crate::core::math::{Bounds, Scalar, Vec2};
 
 #[derive(Clone, Debug)]
@@ -38,7 +43,10 @@ pub struct Map {
     /// Where soldiers sit in each building. Static.
     seats: Seats,
     pub entries: Vec<Entry>,
-    /// Derived from `terrain` and `destructibles`. Rebuilt by `demolish`.
+    /// Written only by `build` (and `demolish`: a structure goes with its bridge).
+    structures: Structures,
+    /// Derived from `terrain`, `destructibles` and `structures`. Rebuilt by `demolish` and
+    /// `build`.
     ground: Grid<Ground>,
 }
 
@@ -95,6 +103,16 @@ impl Map {
         &self.ground
     }
 
+    /// The structures on the map, in store order.
+    pub fn structures(&self) -> &Structures {
+        &self.structures
+    }
+
+    /// The structure with `id`, if it still stands.
+    pub fn structure(&self, id: StructureId) -> Option<&Structure> {
+        self.structures.get(id)
+    }
+
     /// The cell containing `pos`, or `None` outside the map. (Unlike `Grid::cell_of`, which
     /// clamps: for movement, outside the map is impassable.)
     pub fn cell_at(&self, pos: Vec2) -> Option<Cell> {
@@ -116,10 +134,40 @@ impl Map {
         }
     }
 
-    /// Marks a destructible destroyed and re-derives the ground. Only `demolish` calls it.
-    fn destroy(&mut self, id: DestructibleId) {
-        self.destructibles[id.index()].state = DestructibleState::Destroyed;
-        self.ground = derive_ground(&self.terrain, &self.destructibles);
+    /// Marks a destructible destroyed, takes down the structures standing on it, and
+    /// re-derives the ground. Only `demolish` calls it. Returns the structures taken down.
+    fn destroy(&mut self, id: DestructibleId, content: &Content) -> Vec<Structure> {
+        let d = &mut self.destructibles[id.index()];
+        d.state = DestructibleState::Destroyed;
+        let area = d.area;
+        let on: Vec<StructureId> = self
+            .structures
+            .iter()
+            .filter(|(_, s)| structures::overlap(s.area, area))
+            .map(|(id, _)| id)
+            .collect();
+        let gone = on
+            .into_iter()
+            .filter_map(|s| self.structures.remove(s))
+            .collect();
+        self.rederive(content);
+        gone
+    }
+
+    /// Re-derives the ground from the terrain, the destructibles and the structures.
+    fn rederive(&mut self, content: &Content) {
+        let stamps: Vec<Stamp> = self
+            .structures
+            .iter()
+            .filter_map(|(id, s)| {
+                content.structure(s.def).ground().map(|kind| Stamp {
+                    id,
+                    area: s.area,
+                    kind,
+                })
+            })
+            .collect();
+        self.ground = derive_ground(&self.terrain, &self.destructibles, &stamps);
     }
 }
 

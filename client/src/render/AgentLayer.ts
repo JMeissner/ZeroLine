@@ -44,7 +44,8 @@ export class AgentLayer implements Layer {
     this.scalesFor = undefined;
   }
 
-  update({ snapshot, alpha, selected }: Frame): void {
+  update({ snapshot, alpha, marks }: Frame): void {
+    const selected = marks.squad;
     if (!snapshot) return;
     this.resize(snapshot.agentCount);
     interpolate(snapshot, alpha, this.positions);

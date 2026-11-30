@@ -6,6 +6,10 @@
 //! - `tick/contact/<agents>`: a tick at the moment of the most shots in the first 2,000.
 //! - `tick/snapshot/<agents>`, `tick/snapshot-fogged/<agents>`: packing the snapshot, for
 //!   everyone and for the defender (fog-filtered).
+//! - `tick/prep/<agents>`: a prep tick of the River town mission with its shipped defense
+//!   standing (budget: ≤ 0.5 ms native).
+//! - `combat/mines/<agents>`: one tick of the mines with a column of 200 attackers on the
+//!   ford's minefield.
 //! - `vision/refresh/<squads>`: casting every squad's eye once (a full refresh; a normal
 //!   tick casts a quarter), at the contact tick.
 //! - `combat/fire/<agents>`: one tick of aiming and firing at the contact tick.
@@ -27,6 +31,7 @@ use sim::core::clock::Tick;
 use sim::core::events::EventQueue;
 use sim::core::grid::Cell;
 use sim::core::rng::Rng;
+use sim::core::spatial::SpatialHash;
 use sim::forces::{Rosters, Side};
 use sim::map::Map;
 use sim::movement::costs::StepCosts;
@@ -34,7 +39,7 @@ use sim::movement::escape::Escape;
 use sim::movement::flow_field::FlowField;
 use sim::orders::due;
 use sim::vision::Vision;
-use sim::{ContentDef, MapDef, PresentationEvent, ScheduledCommand, Setup, Sim, View};
+use sim::{ContentDef, MapDef, MissionSetup, PresentationEvent, ScheduledCommand, Sim, View};
 
 const WARMUP_TICKS: u32 = 600;
 /// The demo log blows Town bridge in the step that starts at this tick.
@@ -47,6 +52,8 @@ fn content() -> ContentDef {
         movement: serde_json::from_str(include_str!("../../../content/movement.json")).unwrap(),
         combat: serde_json::from_str(include_str!("../../../content/combat.json")).unwrap(),
         behavior: serde_json::from_str(include_str!("../../../content/behavior.json")).unwrap(),
+        structures: serde_json::from_str(include_str!("../../../content/structures.json")).unwrap(),
+        orders: serde_json::from_str(include_str!("../../../content/orders.json")).unwrap(),
     }
 }
 
@@ -54,8 +61,31 @@ fn river_town() -> MapDef {
     serde_json::from_str(include_str!("../../../content/maps/river-town.json")).unwrap()
 }
 
-fn setup() -> Setup {
+fn setup() -> MissionSetup {
     serde_json::from_str(include_str!("../../../content/debug/river-crossing.json")).unwrap()
+}
+
+fn mission() -> MissionSetup {
+    serde_json::from_str(include_str!("../../../content/missions/river-town.json")).unwrap()
+}
+
+fn defense() -> Vec<ScheduledCommand> {
+    serde_json::from_str(include_str!(
+        "../../../content/missions/river-town.defense.json"
+    ))
+    .unwrap()
+}
+
+/// The River town mission with `setup`, its defense played until the step that starts at
+/// `until`.
+fn defended(setup: &MissionSetup, until: u32) -> Sim {
+    let log = defense();
+    let mut sim = Sim::new(&content(), &river_town(), setup, 42).expect("valid mission");
+    while sim.tick().0 < until {
+        let commands = due(&log, sim.tick().0);
+        sim.step(&commands);
+    }
+    sim
 }
 
 fn log() -> Vec<ScheduledCommand> {
@@ -130,6 +160,11 @@ fn tick(c: &mut Criterion) {
             b.iter(|| black_box(contact.snapshot(View::of(Side::Defender))));
         },
     );
+    // Prep, the defense standing (the log starts the assault at tick 600).
+    let mut prep = defended(&mission(), 590);
+    group.bench_function(BenchmarkId::new("prep", prep.agent_count()), |b| {
+        b.iter(|| black_box(prep.step(&[])));
+    });
     group.finish();
 
     let content = Content::load(&content()).unwrap();
@@ -189,7 +224,41 @@ fn tick(c: &mut Criterion) {
             out.clear();
         });
     });
+    mines(&mut group);
     group.finish();
+}
+
+/// One tick of the mines, with a column of attackers spawned on the ford's minefield.
+fn mines(group: &mut criterion::BenchmarkGroup<'_, criterion::measurement::WallTime>) {
+    let mut setup = mission();
+    if let sim::Start::Prep(prep) = &mut setup.start {
+        prep.attack = serde_json::from_value(serde_json::json!([
+            { "unit": "rifle_squad", "side": "attacker", "at": { "x": 374, "y": 340 },
+              "count": 20, "order": { "kind": "hold" } }
+        ]))
+        .unwrap();
+    }
+    let sim = defended(&setup, 601);
+    let content = Content::load(&content()).unwrap();
+    let mut spatial = SpatialHash::new(sim.map().bounds(), 4.0);
+    spatial.rebuild(sim.forces().bodies(&content));
+    let mut rng = Rng::new(1, 1);
+    let (mut explosions, mut spent) = (EventQueue::default(), EventQueue::default());
+    group.bench_function(BenchmarkId::new("mines", sim.agent_count()), |b| {
+        b.iter(|| {
+            sim::combat::mines(
+                sim.map(),
+                sim.forces(),
+                &spatial,
+                &content,
+                &mut rng,
+                &mut explosions,
+                &mut spent,
+            );
+            explosions.clear();
+            spent.clear();
+        });
+    });
 }
 
 /// The behavior and morale systems, one tick each, at the contact tick.
@@ -203,6 +272,7 @@ fn behavior(c: &mut Criterion, contact: &Sim, content: &Content, rosters: &Roste
         map,
         content,
         rally: contact.rally(),
+        zones: contact.zones(),
         clock: contact.tick(),
     };
     let mut group = c.benchmark_group("behavior");
@@ -234,6 +304,7 @@ fn behavior(c: &mut Criterion, contact: &Sim, content: &Content, rosters: &Roste
                         contact.combat(),
                         map,
                         content,
+                        contact.zones(),
                     );
                 },
                 BatchSize::SmallInput,

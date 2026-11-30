@@ -1,11 +1,13 @@
 {
   "blocksSight": {
     "open": false, "road": false, "forest": true, "water": false, "ford": false,
-    "hill": false, "bridge": false, "rubble": false, "building": true
+    "hill": false, "bridge": false, "rubble": false, "building": true,
+    "sandbags": false, "roadblock": false
   },
   "cover": {
     "open": 0, "road": 0, "forest": 0.4, "water": -0.4, "ford": -0.4,
-    "hill": 0.1, "bridge": 0, "rubble": 0.4, "building": 0.9
+    "hill": 0.1, "bridge": 0, "rubble": 0.4, "building": 0.9,
+    "sandbags": 0.6, "roadblock": 0.3
   },
   "hill": { "sight": 1.25, "range": 1.1 },
   "suppression": { "recovery": 0.12, "accuracy": 0.6, "fireRate": 1.0, "speed": 0.5,

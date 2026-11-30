@@ -1,33 +1,62 @@
-// Tools turn world-space clicks into Commands. They hold only their own selection, never
-// game state, and never import render/ or ui/ (app/ wires them up).
-import type { Catalog, Command, DestructibleDef, SquadRef, Vec2 } from '../bridge/protocol';
-import type { SquadView } from '../bridge/snapshot';
+// Tools turn world-space pointer input into Commands. They hold only their own selection
+// and drag, never game state, and never import render/ or ui/ (app/ wires them up).
+import type { Catalog, CellArea, Command, DestructibleDef, SquadRef, StructureRef, Vec2, ZoneRef } from '../bridge/protocol';
+import type { Phase, Side, SquadView, StructureView, ZoneView } from '../bridge/snapshot';
 
-/** What a tool may look at when it's clicked: the latest picture, from bridge/. */
+/** What a tool may look at: the latest picture, from bridge/, and the map's facts. */
 export type ToolContext = {
   squads: readonly SquadView[];
+  zones: readonly ZoneView[];
+  structures: readonly StructureView[];
   destructibles: readonly DestructibleDef[];
   /** Per destructible: whether it's destroyed. */
   destroyed: readonly boolean[];
   cellSize: number;
+  /** The map's size in cells. */
+  mapWidth: number;
+  mapHeight: number;
   catalog: Catalog;
+  /** The side the player commands. */
+  player: Side;
+  phase: Phase;
+  budget: number;
+  /** Whether cell `(x, y)` is in the player's deployment area. */
+  deployable: (x: number, y: number) => boolean;
 };
 
 /** The keys held during a click. */
 export type Modifiers = { shift: boolean };
 
-/** What a tool shows while active. */
-export type ToolPreview = { selected: SquadRef | undefined };
+/** What the player has picked. */
+export type Selection =
+  | { kind: 'squad'; ref: SquadRef }
+  | { kind: 'zone'; ref: ZoneRef }
+  | { kind: 'structure'; ref: StructureRef };
 
-export type ToolKind = 'move' | 'demolish';
+/** A hint, never the rule: the sim decides, and says why when it refuses. */
+export type Hint = 'ok' | 'blocked';
+
+/** A shape a tool draws while it's used: a zone being dragged, or a structure's footprint. */
+export type Shape = { kind: 'zone' | 'footprint'; area: CellArea; hint: Hint };
+
+/** What a tool shows while active. */
+export type ToolPreview = { selection: Selection | undefined; shape: Shape | undefined };
+
+export type ToolKind = 'select' | 'deploy' | 'build' | 'move' | 'demolish';
+
+export const NO_PREVIEW: ToolPreview = { selection: undefined, shape: undefined };
 
 export interface Tool {
   readonly kind: ToolKind;
-  /** A left click at `at` (meters). Returns the commands to send (often none). */
+  /** A left button press at `at` (meters). Returns the commands to send (often none). */
   onPointerDown(at: Vec2, context: ToolContext, modifiers?: Modifiers): Command[];
+  /** The pointer moved (with the button held or not). */
+  onPointerMove(at: Vec2, context: ToolContext): void;
+  /** The left button was released at `at`. */
+  onPointerUp(at: Vec2, context: ToolContext): Command[];
   /** A key press (`KeyboardEvent.key`). */
-  onKey(key: string): void;
-  /** A new picture of the battlefield (a selected squad may be gone, or out of sight). */
+  onKey(key: string, context: ToolContext): Command[];
+  /** A new picture of the battlefield (a selection may be gone, or out of sight). */
   update(context: ToolContext): void;
   preview(): ToolPreview;
 }

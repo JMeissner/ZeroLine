@@ -17,13 +17,14 @@ type Area = { x: number; y: number; width: number; height: number };
 type RiverTown = { cellSize: number; width: number; height: number; destructibles: { name: string; area: Area }[] };
 const RIVER_TOWN = JSON.parse(readFileSync(new URL('../content/maps/river-town.json', import.meta.url), 'utf8')) as RiverTown;
 
-/** The M5 game screen: River town with 3,000 dots in squads that move and fight, stop on
- * contact and break, the defender's fog (the `All` view shows everyone), a running tick,
- * speed control, a camera that zooms with the wheel and fits the map again on Home, and a
- * debug tool that blows up a bridge. */
+/** The M5 game screen (the river-crossing debug battle): River town with 3,000 dots in
+ * squads that move and fight, stop on contact and break, the defender's fog (the `All`
+ * view shows everyone), a running tick, speed control, a camera that zooms with the wheel
+ * and fits the map again on Home, and a debug tool that blows up a bridge. */
 export async function expectGameScreen(page: Page): Promise<void> {
   const badge = page.getByTestId('sim-status');
   await expect(badge).toHaveAttribute('data-state', 'running');
+  await page.getByRole('button', { name: 'Debug' }).click();
   await expect(badge).toContainText(MAP);
   await expect(badge).toContainText(`${AGENTS} agents`);
   const canvas = page.locator('#battlefield canvas');

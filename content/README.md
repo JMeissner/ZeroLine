@@ -10,17 +10,21 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 
 | File | Holds |
 |---|---|
-| `units.json` | The unit definitions: a list of `{ id, name, squadSize, speed, movement, radius, health, armor, sight, weapon, nerve, cover, garrison }` |
+| `units.json` | The unit definitions: a list of `{ id, name, squadSize, speed, movement, radius, health, armor, sight, weapon, nerve, cover, garrison, cost }` |
 | `weapons.json` | The weapons units carry: range, rate, accuracy, damage, penetration, suppression |
 | `movement.json` | Movement classes (a cost per kind of ground) and steering tuning |
 | `combat.json` | How seeing and fighting work: what blocks sight, cover per ground, hills, suppression, blasts |
 | `behavior.json` | How squads react to fire: morale, breaking and rallying, contact, the cover search |
+| `structures.json` | What the player can build in prep: sandbags, roadblocks, minefields |
+| `orders.json` | The limits of the player's orders: how big a zone may be |
+| `missions/river-town.json` | The River town mission: the player defends; prep with a 2,000 budget west of the river, then a scripted attack over all three bridges and the ford |
+| `missions/river-town.defense.json` | A full defense of River town as a command log (bought in prep, then `startAssault` at tick 600). For tests, `harness battle` and the determinism check |
 | `maps/*.json` | Maps, written by `harness import-map` from `maps-src/` (see `maps-src/README.md`). Don't edit by hand |
-| `debug/river-crossing.json` | The demo scenario: squad groups on River town, 3,000 agents; they advance, fight, break and rally |
+| `debug/river-crossing.json` | The demo battle (starts in the assault): squad groups on River town, 3,000 agents; they advance, fight, break and rally |
 | `debug/river-battle.json` | A smaller battle at Town bridge: 74 defenders (rifle squads garrisoning the Town hall, Inn and Bakery, MG teams at the bridge exit, AT teams behind) against a 162-soldier assault over the bridge. For tests and `harness battle` |
 | `debug/river-crossing.commands.json` | Its command log: defenders into the Town hall at tick 100, a move at 200, an assault at 300, Town bridge blown at 400, Mill bridge at 800 |
 
-The simulation reads the five files together as one `ContentDef` (`{ units, weapons, movement, combat, behavior }`). Tools assemble it from the files: the client in `client/src/app/start.ts`, the harness from `--content <dir>`, the determinism script in `scripts/determinism.mjs`.
+The simulation reads the seven files together as one `ContentDef` (`{ units, weapons, movement, combat, behavior, structures, orders }`). Tools assemble it from the files: the client in `client/src/app/start.ts`, the harness from `--content <dir>`, the determinism script in `scripts/determinism.mjs`.
 
 ## Ids
 
@@ -42,8 +46,9 @@ Entries are named by `id`: `snake_case`, unique within the file. Other files ref
 | `nerve` | How well the squad takes losses and fire: its morale losses are divided by it | 0.1–10 |
 | `cover` | How far a soldier looks for a spot with cover when his squad stops, m. 0: he doesn't (vehicles) | 0–30 |
 | `garrison` | Whether the squad can be ordered into a building | |
+| `cost` | What one squad costs in prep (and, later, the enemy's and reinforcements) | 0–100,000 |
 
-Units don't have a side; a setup says which side each squad fights on.
+Units don't have a side; a mission says which side each squad fights on.
 
 ## Weapons (`weapons.json`)
 
@@ -102,7 +107,7 @@ Suppression is a number per soldier, 0–1. "Suppressed" and "pinned" are derive
 
 ## Movement classes and ground costs (`movement.json`)
 
-A movement class gives a cost for each kind of ground: `open`, `road`, `forest`, `water`, `ford`, `hill`, `bridge`, `rubble` (a destroyed building), `building`. Every kind must be listed.
+A movement class gives a cost for each kind of ground: `open`, `road`, `forest`, `water`, `ford`, `hill`, `bridge`, `rubble` (a destroyed building), `building`, `sandbags`, `roadblock` (the last two are made by structures). Every kind must be listed, here and in `combat.json`'s `blocksSight` and `cover`.
 
 A cost is **seconds per meter relative to open ground**: `1` is the unit's own speed, `2` half of it, `0.7` faster (vehicles on roads). `"impassable"` means the class can't go there. Open ground must be passable. Other costs are 0.25–10.
 
@@ -110,7 +115,23 @@ The same number drives both:
 - **pathing**: flow fields prefer cheap ground, so vehicles take roads and go round forest, and foot soldiers cross the ford where vehicles can't;
 - **speed**: on a cell with cost 2.5 (foot in the ford) a soldier moves at speed / 2.5.
 
-Ground changes during a battle: a blown bridge leaves `water` (or whatever is under it), a destroyed building `rubble`. Fields of the classes whose costs changed are rebuilt.
+Ground changes during a battle: a blown bridge leaves `water` (or whatever is under it), a destroyed building `rubble`; a structure that changes the ground turns its cells into its kind, and selling it back gives the ground under it back. Fields of the classes whose costs changed are rebuilt.
+
+## Structures (`structures.json`)
+
+| Field | Meaning | Range |
+|---|---|---|
+| `id`, `name` | How content and the UI name it (rejections use the name: `Sandbag position can't go on water`) | non-empty |
+| `cost` | What one costs in prep | 0–100,000 |
+| `size` | `{ width, height }` in cells, unturned (a turned one swaps them) | 1–32 each |
+| `on` | The kinds of ground every one of its cells may stand on | known kinds, not `building`, `water`, `sandbags`, `roadblock` |
+| `effect` | `{ "kind": "ground", "ground": "sandbags" \| "roadblock" }`: its cells become that ground (movement cost, cover and sight from the tables). Or `{ "kind": "mines", "charges", "chance", "blast": { "radius", "damage", "suppression" } }`: a minefield | charges 1–100, chance 0–10 per second, radius 0.5–20 m |
+
+**Minefields.** Each tick, each enemy soldier standing in a field sets off one of its mines with `chance` per second, at most one mine per field per tick. A mine is a blast at the soldier (`radius` m, everyone in it, friends too); a field with no charges left is gone. A side's own soldiers never set off its own mines, and the enemy never sees them (only the blasts).
+
+## Orders (`orders.json`)
+
+`{ "zone": { "minSide": 4, "maxSide": 120 } }`: each side of a zone the player draws is `minSide`–`maxSide` m (`0 < minSide ≤ maxSide ≤ 400`).
 
 ## Steering (`movement.json`)
 
@@ -123,9 +144,24 @@ Ground changes during a battle: a blown bridge leaves `water` (or whatever is un
 | `lookahead` | How many cells ahead along the flow field an agent aims, so paths aren't gridded (1–16) |
 | `wadeSpeed` | Speed of an agent stranded on ground its class can't enter (a bridge blown under it), m/s |
 
-## Setups (`debug/*.json`)
+## Missions (`missions/*.json`, `debug/*.json`)
 
-A setup is a list of squad groups:
+A mission names the player's side, each side's rally point, and how it starts:
+
+```json
+{ "player": "defender",
+  "rally": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
+  "start": { "kind": "prep", "budget": 2000,
+             "deploy": ["West road", "Old town"], "units": ["rifle_squad"], "structures": ["sandbags"],
+             "attack": [ …squad groups… ] } }
+```
+
+- `"kind": "prep"`: the player buys a defense with `budget`, then starts the assault. `deploy` names the sectors (by name, from the map) where the player may deploy and build; `units` and `structures` (ids) are for sale; `attack` is the list of squad groups that spawn when the assault starts (they're the other side's; M8's AI replaces them). Nothing is placed at the start: everything the player has, they bought.
+- `"kind": "assault"`: a debug or test battle with both sides placed, `{ "kind": "assault", "squads": [ …squad groups… ] }`, running from tick 0.
+
+**Prep.** The player deploys squads into zones (rectangles they draw) or buildings, and builds structures, all inside the deployment area; the budget pays, and anything sold back in prep (a squad, a structure, a zone with its squads) is refunded in full. The squads holding a zone split it along its long side, each a share as long as its squad size; soldiers spread over their share, and a squad that fell back returns to it after it rallies. The simulation runs during prep, so deployed squads walk to their posts. In the assault, squads can still be sent anywhere; nothing can be bought or sold.
+
+**Squad groups.** A group is:
 
 ```json
 { "unit": "rifle_squad", "side": "attacker", "at": { "x": 524, "y": 52 }, "count": 50,
@@ -134,10 +170,6 @@ A setup is a list of squad groups:
 
 `count` squads of `unit` are placed on free cells around `at` (meters), squad by squad, on ground the unit's class can enter and connected to `at`. `order` is `{ "kind": "hold" }` (the default), `{ "kind": "moveTo", "to": … }` (advance), `{ "kind": "assault", "to": … }` or `{ "kind": "garrison", "building": <destructible index> }` (a standing building; the unit must be able to garrison). Squads sent to the same point share one flow field and spread into a formation around it.
 
-A setup also needs each side's rally point, where falling-back and broken squads go, on ground every movement class can enter:
-
-```json
-"rally": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } }
-```
+The rally points are where falling-back and broken squads go, on ground every movement class can enter.
 
 A command log is a list of `{ "tick": t, "command": … }`; each command goes into the step that starts at tick `t`.

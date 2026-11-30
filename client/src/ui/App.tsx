@@ -1,6 +1,8 @@
 import type { Speed, View } from '../bridge/protocol';
 import type { ToolChoice } from '../state/store';
+import { AssaultBar } from './AssaultBar';
 import { DebugPanel } from './DebugPanel';
+import { PrepPanel } from './PrepPanel';
 import { SimStatusBadge } from './SimStatusBadge';
 import { SpeedControl } from './SpeedControl';
 
@@ -11,14 +13,20 @@ export type AppProps = {
   onTool: (tool: ToolChoice) => void;
   /** Picks whose picture the battlefield shows. Wired in app/. */
   onView: (view: View) => void;
+  /** Ends prep: the attack comes. Wired in app/. */
+  onStart: () => void;
 };
 
 /** The HTML UI on top of the battlefield. */
-export function App({ onSpeed, onTool, onView }: AppProps) {
+export function App({ onSpeed, onTool, onView, onStart }: AppProps) {
   return (
     <>
+      <PrepPanel onTool={onTool} onStart={onStart} />
       <DebugPanel onTool={onTool} onView={onView} />
-      <SpeedControl onSpeed={onSpeed} />
+      <div className="bottom-right">
+        <AssaultBar />
+        <SpeedControl onSpeed={onSpeed} />
+      </div>
       <SimStatusBadge />
     </>
   );

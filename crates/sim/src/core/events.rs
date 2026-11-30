@@ -6,9 +6,49 @@
 //! client is told) are in `output::events`.
 
 use crate::core::grid::CellRect;
-use crate::core::ids::{AgentId, DestructibleId, SquadId};
+use crate::core::ids::{AgentId, DestructibleId, SquadId, StructureDefId, StructureId, UnitDefId};
 use crate::core::math::{Scalar, Vec2};
-use crate::forces::Side;
+use crate::forces::{Side, SquadOrder};
+
+/// The player started the assault. Applied by `mission::start_assault`, the only writer of
+/// the phase.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StartAssault;
+
+/// A squad was bought: `forces::deploy` spawns it where its order sends it (on its slots
+/// in a zone, or at a building's door).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Deploy {
+    pub unit: UnitDefId,
+    pub side: Side,
+    pub order: SquadOrder,
+}
+
+/// A squad was sold back (or its zone erased in prep). `forces::despawn_dead` removes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Withdraw {
+    pub squad: SquadId,
+}
+
+/// A structure was bought. `map::build` places it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Build {
+    pub def: StructureDefId,
+    pub side: Side,
+    pub area: CellRect,
+}
+
+/// A structure was sold back. `map::build` removes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Clear {
+    pub structure: StructureId,
+}
+
+/// A mine of this minefield went off (`combat::mines`). `map::build` takes the charge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MineSpent {
+    pub structure: StructureId,
+}
 
 /// A request to destroy a bridge or building. Applied by `map::demolish`, the only writer
 /// of destructible state.
@@ -103,6 +143,11 @@ impl<T> EventQueue<T> {
     /// Removes and returns all events, in push order.
     pub fn drain(&mut self) -> std::vec::Drain<'_, T> {
         self.items.drain(..)
+    }
+
+    /// Keeps only the events `keep` is true for (a request taken back in the same tick).
+    pub fn retain(&mut self, keep: impl FnMut(&T) -> bool) {
+        self.items.retain(keep);
     }
 
     /// Empties the queue but keeps its memory for the next tick.

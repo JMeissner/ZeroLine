@@ -9,7 +9,7 @@ import {
   DEFAULT_VIEW,
   type FromWorker,
   type MapDef,
-  type Setup,
+  type MissionSetup,
   type Speed,
   type TickEvents,
   type ToWorker,
@@ -53,10 +53,10 @@ function fail(error: unknown): void {
   post({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
 }
 
-async function start(content: ContentDef, map: MapDef, setup: Setup, seed: bigint, speed: Speed): Promise<void> {
+async function start(content: ContentDef, map: MapDef, mission: MissionSetup, seed: bigint, speed: Speed): Promise<void> {
   await init();
-  // Throws with the sim's problems, one per line, if it rejects the content, map or setup.
-  const sim = new SimHandle(content, map, setup, seed);
+  // Throws with the sim's problems, one per line, if it rejects the content, map or mission.
+  const sim = new SimHandle(content, map, mission, seed);
   const schedule = new TickSchedule(performance.now(), ticksPerSecond(), speed);
   const status = sim.status();
   host = {
@@ -127,7 +127,7 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
   switch (message.kind) {
     case 'init':
       if (host.kind !== 'idle') return;
-      start(message.content, message.map, message.setup, message.seed, host.speed).catch(fail);
+      start(message.content, message.map, message.mission, message.seed, host.speed).catch(fail);
       break;
     case 'setSpeed':
       setSpeed(message.speed);

@@ -29,7 +29,10 @@ pub fn demolish(
             continue;
         }
         let area = d.area;
-        map.destroy(target);
+        // Structures standing on a bridge fall with it.
+        for s in map.destroy(target, content) {
+            changes.push(MapChanged { area: s.area });
+        }
         changes.push(MapChanged { area });
         let (at, radius) = circle(area, map.cell_size());
         explosions.push(Explosion {

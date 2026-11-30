@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde::de::DeserializeOwned;
 use sim::orders::due;
-use sim::{ContentDef, MapDef, ScheduledCommand, Setup, Sim};
+use sim::{ContentDef, MapDef, MissionSetup, ScheduledCommand, Sim};
 
 /// Reads a JSON file into `T`, with the path in any error.
 pub fn load_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
@@ -14,7 +14,7 @@ pub fn load_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
 }
 
 /// The content, assembled from `units.json`, `weapons.json`, `movement.json`,
-/// `combat.json` and `behavior.json` in `dir`.
+/// `combat.json`, `behavior.json`, `structures.json` and `orders.json` in `dir`.
 pub fn load_content(dir: &Path) -> Result<ContentDef, String> {
     Ok(ContentDef {
         units: load_json(&dir.join("units.json"))?,
@@ -22,14 +22,16 @@ pub fn load_content(dir: &Path) -> Result<ContentDef, String> {
         movement: load_json(&dir.join("movement.json"))?,
         combat: load_json(&dir.join("combat.json"))?,
         behavior: load_json(&dir.join("behavior.json"))?,
+        structures: load_json(&dir.join("structures.json"))?,
+        orders: load_json(&dir.join("orders.json"))?,
     })
 }
 
-/// Everything a replay is: seed + content + map + setup + command log.
+/// Everything a replay is: seed + content + map + mission + command log.
 pub struct Replay {
     pub content: ContentDef,
     pub map: MapDef,
-    pub setup: Setup,
+    pub setup: MissionSetup,
     pub commands: Vec<ScheduledCommand>,
     pub seed: u64,
 }
@@ -38,14 +40,14 @@ impl Replay {
     pub fn load(
         content: &Path,
         map: &Path,
-        setup: &Path,
+        mission: &Path,
         commands: Option<&Path>,
         seed: u64,
     ) -> Result<Replay, String> {
         Ok(Replay {
             content: load_content(content)?,
             map: load_json(map)?,
-            setup: load_json(setup)?,
+            setup: load_json(mission)?,
             commands: commands.map(load_json).transpose()?.unwrap_or_default(),
             seed,
         })

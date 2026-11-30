@@ -1,6 +1,7 @@
 {
+  "player": "defender",
   "rally": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
-  "squads": [
+  "start": { "kind": "assault", "squads": [
     { "unit": "rifle_squad", "side": "defender", "at": { "x": 326, "y": 194 }, "count": 2, "order": { "kind": "garrison", "building": 5 } },
     { "unit": "rifle_squad", "side": "defender", "at": { "x": 349, "y": 194 }, "count": 2, "order": { "kind": "garrison", "building": 6 } },
     { "unit": "rifle_squad", "side": "defender", "at": { "x": 338, "y": 207 }, "count": 2, "order": { "kind": "garrison", "building": 7 } },
@@ -12,5 +13,5 @@
     { "unit": "rifle_squad", "side": "attacker", "at": { "x": 520, "y": 200 }, "count": 10, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
     { "unit": "assault_squad", "side": "attacker", "at": { "x": 560, "y": 200 }, "count": 4, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
     { "unit": "light_armor", "side": "attacker", "at": { "x": 600, "y": 200 }, "count": 1, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } }
-  ]
+  ] }
 }

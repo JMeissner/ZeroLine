@@ -18,7 +18,7 @@ mod state;
 mod status;
 mod steer;
 
-pub use arrival::{Arrivals, Slot};
+pub use arrival::{Arrivals, Bearings, Share, Slot};
 pub use destination::{Destination, destination, objective};
 pub use squads::{Reads, update_squads};
 pub use stances::{Occupancy, Stance, Stances, update_agents};

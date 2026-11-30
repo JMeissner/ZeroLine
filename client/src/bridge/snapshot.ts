@@ -4,8 +4,9 @@
 //
 // A snapshot is fog-filtered for its view: the viewer's own agents and the enemies it sees.
 // An enemy squad has a record only while a member is visible, with status `routed` or
-// `pinned` when it is (that's visible from across the field) and `unknown` otherwise.
-import type { SnapshotLayout, SquadRef, Vec2 } from './protocol';
+// `pinned` when it is (that's visible from across the field) and `unknown` otherwise. Zones
+// are the viewer's own; structures its own, and the enemy's it sees (never a minefield).
+import type { CellArea, SnapshotLayout, SquadRef, StructureRef, Vec2, ZoneRef } from './protocol';
 
 /** Offsets in 4-byte words, relative to one agent record. */
 export type AgentFields = {
@@ -76,6 +77,30 @@ export type DestructibleView = {
   seated: number;
 };
 
+/** A zone the viewer drew. */
+export type ZoneView = {
+  ref: ZoneRef;
+  /** In cells. */
+  area: CellArea;
+  /** Squads ordered to hold it. */
+  squads: number;
+};
+
+/** A structure the viewer knows of. */
+export type StructureView = {
+  ref: StructureRef;
+  /** Index into the catalog's structures. */
+  def: number;
+  side: Side;
+  /** In cells. */
+  area: CellArea;
+  /** Mines left (0 for anything but a minefield). */
+  charges: number;
+};
+
+/** Prep (buy and place a defense), or the assault. */
+export type Phase = 'prep' | 'assault';
+
 /** How an agent's dot is drawn, as packed in bits 8–11 of its style. Derived by the sim. */
 export const VISUALS = ['steady', 'suppressed', 'pinned', 'routing'] as const;
 export type Visual = (typeof VISUALS)[number];
@@ -95,6 +120,11 @@ export type Snapshot = {
   /** Per destructible, in map order: whether it's destroyed. */
   destroyed: boolean[];
   viewer: Viewer;
+  phase: Phase;
+  /** The viewer's budget left (0 for the `all` view). */
+  budget: number;
+  zones: ZoneView[];
+  structures: StructureView[];
   /** One bit per sight cell, row by row (bit `i % 32` of word `i / 32`): the viewer sees
    * it. Empty for the `all` view. */
   fog: Uint32Array;
@@ -127,14 +157,17 @@ export function seatedOf(style: number): boolean {
 /** The side code of "nobody" in a destructible's state. */
 const NO_HOLDER = 255;
 
-export function sameSquad(a: SquadRef | undefined, b: SquadRef | undefined): boolean {
+/** Whether two refs (of squads, zones or structures) name the same thing. */
+export function sameRef(a: SquadRef | undefined, b: SquadRef | undefined): boolean {
   return a !== undefined && b !== undefined && a.index === b.index && a.version === b.version;
 }
+
+export const sameSquad = sameRef;
 
 const WORD = 4;
 
 export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Snapshot {
-  const { header, agent, squad, destructible, fog } = layout;
+  const { header, agent, squad, destructible, zone, structure, fog } = layout;
   if (buffer.byteLength < header.bytes) throw new Error(`snapshot too short: ${buffer.byteLength} bytes`);
   const view = new DataView(buffer);
   const word = (at: number) => view.getUint32(at, true);
@@ -150,17 +183,27 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   const destructibleCount = word(header.destructibleCount);
   const viewerCode = word(header.viewer);
   const fogWords = word(header.fogWords);
+  const zoneCount = word(header.zoneCount);
+  const structureCount = word(header.structureCount);
 
   const squadsAt = header.bytes + agentCount * agent.stride;
   const destructiblesAt = squadsAt + squadCount * squad.stride;
-  const fogAt = destructiblesAt + destructibleCount * destructible.stride;
+  const zonesAt = destructiblesAt + destructibleCount * destructible.stride;
+  const structuresAt = zonesAt + zoneCount * zone.stride;
+  const fogAt = structuresAt + structureCount * structure.stride;
   const expected = fogAt + fogWords * fog.stride;
   if (buffer.byteLength !== expected) {
     throw new Error(
       `snapshot is ${buffer.byteLength} bytes, expected ${expected} for ${agentCount} agents, ` +
-        `${squadCount} squads, ${destructibleCount} destructibles and ${fogWords} fog words`,
+        `${squadCount} squads, ${destructibleCount} destructibles, ${zoneCount} zones, ` +
+        `${structureCount} structures and ${fogWords} fog words`,
     );
   }
+  const area = (at: number, origin: number, size: number): CellArea => {
+    const o = word(at + origin);
+    const s = word(at + size);
+    return { x: o & 0xffff, y: o >>> 16, width: s & 0xffff, height: s >>> 16 };
+  };
 
   const squads: SquadView[] = [];
   for (let i = 0; i < squadCount; i++) {
@@ -190,6 +233,28 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
     });
   }
 
+  const zones: ZoneView[] = [];
+  for (let i = 0; i < zoneCount; i++) {
+    const at = zonesAt + i * zone.stride;
+    zones.push({
+      ref: { index: word(at + zone.index), version: word(at + zone.version) },
+      area: area(at, zone.origin, zone.size),
+      squads: word(at + zone.squads),
+    });
+  }
+  const structures: StructureView[] = [];
+  for (let i = 0; i < structureCount; i++) {
+    const at = structuresAt + i * structure.stride;
+    const info = word(at + structure.info);
+    structures.push({
+      ref: { index: word(at + structure.index), version: word(at + structure.version) },
+      def: info & 0xffff,
+      side: ((info >>> 16) & 0xff) as Side,
+      area: area(at, structure.origin, structure.size),
+      charges: word(at + structure.charges),
+    });
+  }
+
   const agentWords = (agentCount * agent.stride) / WORD;
   return {
     tick,
@@ -208,6 +273,10 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
     destructibles,
     destroyed: destructibles.map((d) => d.destroyed),
     viewer: viewerCode === ALL_VIEWER ? 'all' : (viewerCode as Side),
+    phase: word(header.phase) === 0 ? 'prep' : 'assault',
+    budget: word(header.budget),
+    zones,
+    structures,
     fog: new Uint32Array(buffer, fogAt, fogWords),
   };
 }

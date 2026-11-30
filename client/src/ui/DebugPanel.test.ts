@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SQUAD_STATUSES } from '../bridge/snapshot';
-import { NO_SQUADS, type SelectionView } from '../state/store';
+import { NO_SQUADS, type SquadSelection } from '../state/store';
 import { countsText, selectionText } from './DebugPanel';
 
-const RIFLES: SelectionView = {
+const RIFLES: SquadSelection = {
+  kind: 'squad',
   unit: 'Rifle squad',
   side: 'defender',
   status: 'inContact',

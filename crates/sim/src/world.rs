@@ -5,15 +5,21 @@ use crate::behavior::Behavior;
 use crate::combat::Combat;
 use crate::content::Content;
 use crate::core::clock::Tick;
-use crate::core::events::{Broke, Death, Demolish, EventQueue, Explosion, Hit, MapChanged};
+use crate::core::events::{
+    Broke, Build, Clear, Death, Demolish, Deploy, EventQueue, Explosion, Hit, MapChanged,
+    MineSpent, StartAssault, Withdraw,
+};
 use crate::core::math::Vec2;
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
+use crate::economy::Economy;
 use crate::forces::{Forces, PerSide, Rosters};
 use crate::map::Map;
+use crate::mission::{Mission, Phase};
 use crate::movement::FlowFields;
 use crate::output::PresentationEvent;
 use crate::vision::Vision;
+use crate::zones::Zones;
 
 /// The rng stream for the simulation. Fixed, so the seed alone picks the sequence.
 const RNG_STREAM: u64 = 0x5a45_524f; // "ZERO"
@@ -24,6 +30,14 @@ pub struct World {
     pub rng: Rng,
     pub content: Content,
     pub map: Map,
+    /// The mission's rules. Static, from the setup.
+    pub mission: Mission,
+    /// Written only by `mission::start_assault`.
+    pub phase: Phase,
+    /// The prep budget. Spent and refunded only by `orders`.
+    pub economy: Economy,
+    /// The zones the players drew. Written only by `orders`.
+    pub zones: Zones,
     pub forces: Forces,
     /// Each soldier's stance. Written only by `behavior::update_agents`.
     pub behavior: Behavior,
@@ -45,6 +59,12 @@ pub struct World {
 /// The tick's event queues, cleared by `output::collect`.
 #[derive(Clone, Debug, Default)]
 pub struct Events {
+    pub start_assault: EventQueue<StartAssault>,
+    pub deploy: EventQueue<Deploy>,
+    pub withdraw: EventQueue<Withdraw>,
+    pub build: EventQueue<Build>,
+    pub clear: EventQueue<Clear>,
+    pub mine_spent: EventQueue<MineSpent>,
     pub demolish: EventQueue<Demolish>,
     pub map_changed: EventQueue<MapChanged>,
     pub explosions: EventQueue<Explosion>,
@@ -56,10 +76,16 @@ pub struct Events {
 }
 
 impl World {
-    /// Empty forces on `map`. Spawning happens in `Sim::new`. The spatial hash's cells fit
-    /// the widest separation query (two of the largest bodies plus the gap), and are never
-    /// finer than the map's own cells.
-    pub fn new(content: Content, map: Map, rally: PerSide<Vec2>, seed: u64) -> World {
+    /// Empty forces on `map`, in the mission's opening phase with its budget. Spawning
+    /// happens in `Sim::new`. The spatial hash's cells fit the widest separation query (two
+    /// of the largest bodies plus the gap), and are never finer than the map's own cells.
+    pub fn new(
+        content: Content,
+        map: Map,
+        mission: Mission,
+        rally: PerSide<Vec2>,
+        seed: u64,
+    ) -> World {
         let reach = 2.0 * content.max_radius() + content.steering().separation_gap;
         let spatial = SpatialHash::new(map.bounds(), reach.max(map.cell_size()));
         let flow_fields = FlowFields::new(&content, &map);
@@ -69,6 +95,10 @@ impl World {
             rng: Rng::new(seed, RNG_STREAM),
             content,
             map,
+            phase: mission.opens,
+            economy: Economy::new(mission.budget),
+            mission,
+            zones: Zones::default(),
             forces: Forces::default(),
             behavior: Behavior::default(),
             rally,

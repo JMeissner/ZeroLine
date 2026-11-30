@@ -1,0 +1,78 @@
+//! `content/structures.json` (what the player can build in prep) and `content/orders.json`
+//! (the limits of the player's orders).
+
+use serde::{Deserialize, Serialize};
+
+use crate::core::math::Scalar;
+
+/// A kind of structure. Side-neutral: the player who builds it owns it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct StructureDef {
+    pub id: String,
+    pub name: String,
+    /// What one costs in prep.
+    pub cost: u32,
+    /// Its footprint in cells, unturned (a turned one swaps width and height).
+    pub size: StructureSize,
+    /// The kinds of ground every one of its cells may stand on (`"open"`, `"bridge"`, …).
+    pub on: Vec<String>,
+    pub effect: StructureEffectDef,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct StructureSize {
+    pub width: u32,
+    pub height: u32,
+}
+
+/// What a structure does.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum StructureEffectDef {
+    /// Its cells become this kind of ground (`"sandbags"`, `"roadblock"`): movement cost,
+    /// cover and sight follow the ground tables.
+    Ground { ground: String },
+    /// Mines that go off under enemy soldiers.
+    Mines {
+        /// How many mines the field holds.
+        charges: u32,
+        /// Chance per second that one enemy soldier standing in it sets one off.
+        chance: Scalar,
+        blast: BlastDef,
+    },
+}
+
+/// One mine going off.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct BlastDef {
+    /// m.
+    pub radius: Scalar,
+    pub damage: Scalar,
+    pub suppression: Scalar,
+}
+
+/// The limits of the player's orders.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct OrdersDef {
+    pub zone: ZoneDef,
+}
+
+/// How big a zone may be.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct ZoneDef {
+    /// The shortest a side may be, m.
+    pub min_side: Scalar,
+    /// The longest a side may be, m.
+    pub max_side: Scalar,
+}

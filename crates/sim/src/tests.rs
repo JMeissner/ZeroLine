@@ -2,6 +2,7 @@
 
 mod behavior;
 mod matchups;
+mod prep;
 
 use super::*;
 use crate::core::ids::DestructibleId;
@@ -17,20 +18,20 @@ fn small_map() -> MapDef {
         .build()
 }
 
-fn small_setup() -> Setup {
+fn small_setup() -> MissionSetup {
     let moving = SquadGroup {
         order: SquadOrder::MoveTo {
             to: vec2(50.0, 20.0),
         },
         ..group("rifle_squad", vec2(8.0, 20.0), 2)
     };
-    Setup {
-        squads: vec![moving, group("mg_team", vec2(50.0, 30.0), 1)],
-        rally: crate::forces::PerSide {
+    MissionSetup::assault(
+        vec![moving, group("mg_team", vec2(50.0, 30.0), 1)],
+        crate::forces::PerSide {
             defender: vec2(2.0, 20.0),
             attacker: vec2(62.0, 20.0),
         },
-    }
+    )
 }
 
 fn sim(seed: u64) -> Sim {
@@ -85,9 +86,11 @@ fn invalid_content_is_rejected_with_every_problem() {
 #[test]
 fn invalid_setup_is_rejected() {
     let mut setup = small_setup();
-    setup.squads[1].unit = "tank".into();
+    if let Start::Assault { squads } = &mut setup.start {
+        squads[1].unit = "tank".into();
+    }
     match Sim::new(&shipped_content_def(), &small_map(), &setup, 1) {
-        Err(SetupError::Setup(e)) => assert_eq!(e.field, "squads[1].unit"),
+        Err(SetupError::Setup(e)) => assert_eq!(e.field, "start.squads[1].unit"),
         other => panic!("expected a setup error, got {:?}", other.err()),
     }
 }

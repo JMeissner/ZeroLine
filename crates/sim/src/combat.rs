@@ -10,9 +10,11 @@
 
 mod fire;
 mod hit_chance;
+mod mines;
 mod targets;
 
 pub use hit_chance::{MAX_CHANCE, hit_chance};
+pub use mines::mines;
 pub use targets::MAX_CANDIDATES;
 
 use slotmap::SecondaryMap;

@@ -51,3 +51,22 @@ export const DEATH_MARK = 0x1a1612;
 /** The selected squad's sight and weapon range circles. */
 export const SIGHT_RING = 0x9fd0ff;
 export const RANGE_RING = 0xffb877;
+/** Zones by side (defender, attacker): outline and fill (the selected one brighter). */
+export const ZONE_TINT = [0x8cc4ff, 0xff8466] as const;
+export const ZONE_FILL_ALPHA = 0.12;
+export const ZONE_SELECTED_ALPHA = 0.28;
+export const ZONE_LABEL = 0xf2f4ea;
+/** Structures: sandbags, a roadblock (with stripes), a minefield's dots. */
+export const SANDBAGS = 0x9a7b4f;
+export const SANDBAGS_EDGE = 0x5e4a2c;
+export const ROADBLOCK = 0x2c2c2a;
+export const ROADBLOCK_STRIPE = 0xd8c040;
+export const MINES = 0xd05a44;
+/** A tool's shape: where it would go, and where it can't. */
+export const PREVIEW_OK = 0xfff0c2;
+export const PREVIEW_BLOCKED = 0xff4a3a;
+/** Outside the deployment area in prep: a dark veil (color, opacity). */
+export const DEPLOY_DIM = 0x07090b;
+export const DEPLOY_DIM_ALPHA = 0.5;
+/** The attacker's entry points in prep. */
+export const ENTRY_ARROW = 0xff8466;

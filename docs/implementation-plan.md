@@ -67,6 +67,7 @@ Build the squad state machine (hold, advance, in contact, assault, fall back, ro
 ### M6: Prep phase and player orders
 Add the `Phase` enum, the command pipeline with validation and rejection feedback, and the prep budget. Add the player units and structures from content. Add tools (deploy a squad to a zone, draw a zone, place a structure) and the React prep UI (palette, budget, start-assault button).
 **Done when:** the player can build a full defense of River town with the budget and start the assault, and invalid placements are rejected with a reason.
+**Plan:** [plans/m6-prep-orders.md](plans/m6-prep-orders.md)
 
 ### M7: Territory and momentum
 Add sector control, forward rally points, supply, and the momentum meter. Render the territory wash over the map.

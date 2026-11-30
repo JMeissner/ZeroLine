@@ -32,7 +32,9 @@ impl SquadState {
     pub fn starting(order: SquadOrder) -> SquadState {
         match order {
             SquadOrder::Hold => SquadState::Holding,
-            SquadOrder::MoveTo { .. } | SquadOrder::Garrison { .. } => SquadState::Advancing,
+            SquadOrder::MoveTo { .. }
+            | SquadOrder::Garrison { .. }
+            | SquadOrder::HoldZone { .. } => SquadState::Advancing,
             SquadOrder::Assault { .. } => SquadState::Assaulting,
         }
     }
@@ -61,8 +63,8 @@ pub struct SquadContext {
     pub order: SquadOrder,
     pub morale: Scalar,
     pub now: Tick,
-    /// Whether its centroid is at its order's target: inside its slot (`Arrivals`), or a
-    /// little beyond while it holds there.
+    /// Whether its centroid is at its order's target: inside its slot or its share of the
+    /// zone (`Arrivals`), or a little beyond while it holds there.
     pub arrived: bool,
     /// Whether one of its soldiers has a target in his sights.
     pub engaged: bool,
@@ -93,17 +95,24 @@ pub fn next_state(state: SquadState, c: &SquadContext, rules: &BehaviorRules) ->
     }
 }
 
-/// The state the order asks for (row 5 of the table).
+/// The state the order asks for (row 5 of the table). Holding a zone reads like moving to
+/// its share of it.
 fn ordered(state: SquadState, c: &SquadContext, rules: &BehaviorRules) -> SquadState {
     match c.order {
         SquadOrder::Hold => SquadState::Holding,
-        SquadOrder::MoveTo { .. } | SquadOrder::Assault { .. } if c.arrived => SquadState::Holding,
-        SquadOrder::MoveTo { .. } if c.engaged || c.suppression >= rules.contact_suppression => {
+        SquadOrder::MoveTo { .. } | SquadOrder::Assault { .. } | SquadOrder::HoldZone { .. }
+            if c.arrived =>
+        {
+            SquadState::Holding
+        }
+        SquadOrder::MoveTo { .. } | SquadOrder::HoldZone { .. }
+            if c.engaged || c.suppression >= rules.contact_suppression =>
+        {
             SquadState::InContact {
                 until: c.now + rules.contact_memory,
             }
         }
-        SquadOrder::MoveTo { .. } => match state {
+        SquadOrder::MoveTo { .. } | SquadOrder::HoldZone { .. } => match state {
             SquadState::InContact { until } if c.now < until => state,
             _ => SquadState::Advancing,
         },
@@ -293,6 +302,34 @@ mod tests {
             ..calm(order)
         };
         assert_eq!(next(SquadState::Advancing, full), SquadState::Holding);
+    }
+
+    #[test]
+    fn holding_a_zone_reads_like_moving_to_it() {
+        let zone = SquadOrder::HoldZone {
+            zone: crate::zones::ZoneRef {
+                index: 1,
+                version: 1,
+            },
+        };
+        assert_eq!(SquadState::starting(zone), SquadState::Advancing);
+        assert_eq!(next(SquadState::Holding, calm(zone)), SquadState::Advancing);
+        let there = SquadContext {
+            arrived: true,
+            ..calm(zone)
+        };
+        assert_eq!(next(SquadState::Advancing, there), SquadState::Holding);
+        let fire = SquadContext {
+            engaged: true,
+            ..calm(zone)
+        };
+        assert!(matches!(
+            next(SquadState::Advancing, fire),
+            SquadState::InContact { .. }
+        ));
+        // After a fall back it goes back to its zone.
+        let falling = SquadState::FallingBack { since: Tick(0) };
+        assert_eq!(next(falling, calm(zone)), SquadState::Advancing);
     }
 
     #[test]

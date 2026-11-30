@@ -10,7 +10,7 @@ use sim::forces::{PerSide, Side, SquadOrder, SquadRef};
 use sim::map::GroundKind;
 use sim::setup::SquadGroup;
 use sim::vision::line_clear;
-use sim::{Command, ContentDef, MapDef, Order, PresentationEvent, Setup, Sim, View};
+use sim::{Command, ContentDef, MapDef, MissionSetup, Order, PresentationEvent, Sim, View};
 
 const TICKS_PER_SECOND: u32 = 20;
 /// On the main road, behind each side's lines (as in the debug setups).
@@ -26,6 +26,8 @@ fn content() -> ContentDef {
         movement: serde_json::from_str(include_str!("../../../content/movement.json")).unwrap(),
         combat: serde_json::from_str(include_str!("../../../content/combat.json")).unwrap(),
         behavior: serde_json::from_str(include_str!("../../../content/behavior.json")).unwrap(),
+        structures: serde_json::from_str(include_str!("../../../content/structures.json")).unwrap(),
+        orders: serde_json::from_str(include_str!("../../../content/orders.json")).unwrap(),
     }
 }
 
@@ -33,11 +35,11 @@ fn river_town() -> MapDef {
     serde_json::from_str(include_str!("../../../content/maps/river-town.json")).unwrap()
 }
 
-fn river_battle() -> Setup {
+fn river_battle() -> MissionSetup {
     serde_json::from_str(include_str!("../../../content/debug/river-battle.json")).unwrap()
 }
 
-fn sim(setup: &Setup, seed: u64) -> Sim {
+fn sim(setup: &MissionSetup, seed: u64) -> Sim {
     Sim::new(&content(), &river_town(), setup, seed).unwrap()
 }
 
@@ -112,7 +114,7 @@ const AFTERMATH: u32 = 25;
 
 /// Runs `setup` until one side has no squad standing (Decision 15) or 300 s pass, then
 /// `AFTERMATH` more seconds.
-fn battle(setup: &Setup, seed: u64) -> Report {
+fn battle(setup: &MissionSetup, seed: u64) -> Report {
     let mut s = sim(setup, seed);
     let start = [alive(&s, Side::Defender), alive(&s, Side::Attacker)];
     let mut broke_at: std::collections::BTreeMap<SquadRef, Vec2> =
@@ -168,7 +170,7 @@ fn battle(setup: &Setup, seed: u64) -> Report {
 }
 
 /// `battle` over `seeds`, on as many threads as there are cores.
-fn battles(setup: &Setup, seeds: std::ops::RangeInclusive<u64>) -> Vec<Report> {
+fn battles(setup: &MissionSetup, seeds: std::ops::RangeInclusive<u64>) -> Vec<Report> {
     let seeds: Vec<u64> = seeds.collect();
     let threads = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
     let chunk = seeds.len().div_ceil(threads);
@@ -191,9 +193,12 @@ fn battles(setup: &Setup, seeds: std::ops::RangeInclusive<u64>) -> Vec<Report> {
 }
 
 /// The same soldiers, holding where they stand instead of going into the buildings.
-fn in_the_open(setup: &Setup) -> Setup {
+fn in_the_open(setup: &MissionSetup) -> MissionSetup {
     let mut open = setup.clone();
-    for group in &mut open.squads {
+    let sim::Start::Assault { squads } = &mut open.start else {
+        unreachable!("a battle")
+    };
+    for group in squads {
         if matches!(group.order, SquadOrder::Garrison { .. }) {
             group.order = SquadOrder::Hold;
         }
@@ -282,13 +287,13 @@ fn every_shot_is_in_range_and_in_a_clear_line() {
 #[test]
 fn the_forest_hides_a_squad_deep_in_it() {
     // A defender on the west bank; an attacker 46 m deep in the South woods, 100 m away.
-    let setup = Setup {
-        squads: vec![
+    let setup = MissionSetup::assault(
+        vec![
             holding("rifle_squad", Side::Defender, vec2(370.0, 320.0)),
             holding("rifle_squad", Side::Attacker, vec2(470.0, 320.0)),
         ],
-        rally: RALLY,
-    };
+        RALLY,
+    );
     let mut s = sim(&setup, 1);
     let seen = |s: &Sim| alive_in(s, View::of(Side::Defender), Side::Attacker);
     assert_eq!(seen(&s), 0);
@@ -326,16 +331,16 @@ fn the_same_seed_gives_the_same_battle() {
 #[test]
 fn blowing_the_bridge_under_a_column_kills_the_soldiers_on_it() {
     // A column of rifle squads crossing Town bridge, nobody shooting at it.
-    let setup = Setup {
-        squads: vec![SquadGroup {
+    let setup = MissionSetup::assault(
+        vec![SquadGroup {
             count: 6,
             order: SquadOrder::MoveTo {
                 to: vec2(340.0, 200.0),
             },
             ..holding("rifle_squad", Side::Attacker, vec2(470.0, 200.0))
         }],
-        rally: RALLY,
-    };
+        RALLY,
+    );
     let mut s = sim(&setup, 1);
     let town_bridge = s
         .map()
