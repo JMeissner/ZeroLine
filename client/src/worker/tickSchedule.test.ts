@@ -53,3 +53,29 @@ describe('TickSchedule', () => {
     expect(schedule.msUntilNext(80)).toBe(0);
   });
 });
+
+describe('TickSchedule paused', () => {
+  it('runs nothing while paused, and no catch-up burst after a resume', () => {
+    const schedule = new TickSchedule(0, RATE, 1);
+    expect(run(schedule, 0, 1000)).toBe(20);
+    schedule.pause();
+    expect(schedule.clock).toEqual({ kind: 'paused', speed: 1 });
+    expect(run(schedule, 1004, 6000)).toBe(0);
+    expect(schedule.msUntilNext(6000)).toBe(Infinity);
+    schedule.resume(6000);
+    expect(schedule.clock).toEqual({ kind: 'running', speed: 1 });
+    // Five seconds stood still: the next tick is one tick away, not a burst.
+    expect(schedule.take(6001)).toBe(0);
+    expect(schedule.msUntilNext(6000)).toBe(50);
+    expect(run(schedule, 6004, 7000)).toBe(20);
+  });
+
+  it('keeps a speed change made while paused', () => {
+    const schedule = new TickSchedule(0, RATE, 1);
+    schedule.pause();
+    schedule.setSpeed(4, 500);
+    expect(schedule.take(2000)).toBe(0);
+    schedule.resume(2000);
+    expect(run(schedule, 2004, 3000)).toBe(80);
+  });
+});

@@ -1,8 +1,9 @@
-// The objective in words, from the catalog and the map's names: for the mission list, the
+// The objective in words, from the catalog and the map's names: for the mission cards, the
 // briefing and the objective panel. Hand-written, short.
 import type { Catalog, CatalogObjective, MapDef, MissionSetup } from '../bridge/protocol';
-import type { BriefingView, MissionCard, MissionId } from '../state/store';
-import { countdownText } from '../ui/AssaultBar';
+import type { BriefingView, Holder, MissionCard, MissionId } from '../state/store';
+import { count, countdownText } from '../ui/format';
+import type { MenuMission } from './menu';
 
 /** `West road`, `West road and Church hill`, `A, B and C`. */
 export function listText(names: readonly string[]): string {
@@ -38,15 +39,53 @@ function objectiveLine(kind: string, keep: readonly string[], bridges: readonly 
   return `Hold ${listText(keep)} for ${clock}`;
 }
 
-/** A mission in the list, from its setup file (no sim needed). */
-export function missionCard(id: MissionId, setup: MissionSetup): MissionCard {
+/** The objective in one line, from a setup file: as `objectiveText`. */
+export function setupObjectiveText(setup: MissionSetup): string {
   const objective = setup.objective;
-  const line = !objective
-    ? 'Debug battle'
-    : objective.kind === 'demolish'
-      ? objectiveLine('demolish', objective.keep, objective.bridges, objective.seconds)
-      : objectiveLine('holdTheLine', objective.keep, [], objective.seconds);
-  return { id, name: setup.briefing?.name ?? id, objective: line };
+  if (!objective) return 'Debug battle';
+  return objective.kind === 'demolish'
+    ? objectiveLine('demolish', objective.keep, objective.bridges, objective.seconds)
+    : objectiveLine('holdTheLine', objective.keep, [], objective.seconds);
+}
+
+/** What a mission card is made from besides its setup. */
+export type CardSource = {
+  menu: MenuMission;
+  map: MapDef;
+  /** An ability's name by its id (`abilities.json`). */
+  abilityName: (id: string) => string;
+  example: boolean;
+};
+
+/** `640 × 400 m`. */
+export function areaText(map: MapDef): string {
+  return `${count(map.width * map.cellSize)} × ${count(map.height * map.cellSize)} m`;
+}
+
+/** A mission's card, from its setup file, the menu's copy and the map (no sim needed). */
+export function missionCard(id: MissionId, n: number, setup: MissionSetup, source: CardSource): MissionCard {
+  const { map, menu } = source;
+  const defender = new Set(setup.territory.defender);
+  const index = new Map(map.sectors.map((s, i) => [s.name, i]));
+  const keep = (setup.objective?.keep ?? []).flatMap((name) => index.get(name) ?? []);
+  const territory: Holder[] = map.sectors.map((s) => (defender.has(s.name) ? 'defender' : 'attacker'));
+  return {
+    id,
+    n,
+    name: setup.briefing?.name ?? id,
+    map: map.name,
+    objective: setupObjectiveText(setup),
+    question: menu.question,
+    brief: setup.briefing?.text ?? '',
+    length: menu.length,
+    enemy: menu.enemy,
+    budget: setup.start.kind === 'prep' ? setup.start.budget : 0,
+    abilities: (setup.abilities?.[setup.player]?.use ?? []).map(source.abilityName),
+    area: areaText(map),
+    territory,
+    keep,
+    example: source.example,
+  };
 }
 
 /** The briefing: the mission's name and text, the objective, the enemy, the budget and the

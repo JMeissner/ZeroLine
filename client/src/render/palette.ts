@@ -98,3 +98,8 @@ export const DEBRIEF_LOSS = 0xff6a4a;
 /** The objective: the sectors to keep, and the bridges to blow (their wiring). */
 export const KEEP_LINE = 0xffd36a;
 export const WIRE_RING = 0xffd36a;
+/** The enemy's approaches in prep: solid, in the UI's attacker red; the road's name in
+ * ink. */
+export const APPROACH = 0xc8231d;
+export const APPROACH_LABEL = 0x16201a;
+export const APPROACH_HALO = 0xf4f6f1;

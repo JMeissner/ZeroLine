@@ -62,7 +62,7 @@ function sameView(a: View, b: View): boolean {
 
 const count = (n: number) => n.toLocaleString('en-US');
 
-/** Debug tools and readouts, collapsed behind a toggle so the prep panel has room. */
+/** Debug tools and readouts (`?debug` or F3), collapsed behind a toggle. */
 export function DebugPanel({ onTool, onView }: DebugPanelProps) {
   const [open, setOpen] = useState(false);
   return (

@@ -23,7 +23,7 @@ Prove that **prep → watch → intervene** is fun against an enemy that shoots 
 | Enemy units (3) | rifle squad, assault squad, light armor |
 | Enemy doctrine (1) | *Steamroller*, with telegraphing |
 | Objectives | *Hold the line* (timer), *Delay/demolish* (blow the bridge) |
-| Flow | skirmish: briefing → prep → assault → debrief; speed controls 0.5x–4x (no pause); score tiers; quick restart |
+| Flow | skirmish: briefing → prep → assault → debrief; speed controls 0.5x–4x (no pause as a tactic: the pause menu, M11.1, stops the clock but gives no orders); score tiers; quick restart |
 | Scale | 1,000–3,000 agents |
 
 **Not in the slice:** co-op, civilians, campaign, map generator, in-game editor, intel/recon forecast in prep, mission modifiers.
@@ -90,11 +90,44 @@ Add *Hold the line* and *Delay/demolish* (engineers wire the bridge; the player 
 **Plan:** [plans/m10-objectives-flow.md](plans/m10-objectives-flow.md)
 
 ### M11: Slice content and balance
-Finish River town (art pass, sector tuning). Tune units, structures, abilities and the doctrine through `harness sweep`. Make sure the performance budget holds at 3,000 agents. Ship an **example defense** in the first mission (see design-research §A.3).
-**Done when:** the performance budget is met, a full mission takes 10–20 minutes, and balance sweeps show both a clear win path and a clear loss path.
+Split into four stages, built in order. Each ends with `npm run check` green and can be committed on its own. Plans are written per stage (`plans/m11-1-….md`, …) when the stage starts.
+
+**Done when (all of M11):** the performance budget is met, a full mission takes 10–20 minutes, balance sweeps show both a clear win path and a clear loss path, and the slice looks and sounds like a game rather than a prototype.
+
+#### M11.1: Menus and UI
+Add the screens around the mission flow: main menu, mission select, settings (volume, key hints, quality), pause, and the end-of-mission return path. Bring the in-mission UI to its final shape: palette, budget, ability bar, briefing, debrief, rejection messages and UI text, all hand-written and short. Layout and behavior only; final art comes in M11.3.
+**Done when:** a player can start the game, pick River town, play it, and return to the menu without touching the URL or a dev tool. Every screen is reachable and none dead-ends.
+**Plan:** [plans/m11-1-menus-ui.md](plans/m11-1-menus-ui.md)
+
+#### M11.2: River town and balance
+One balance pass over map and numbers together (it merges the former sector-tuning and unit-tuning stages, because each changes what the other should be).
+- **Tools:** a per-unit and per-ability ledger in `harness battle`, content overrides and `harness sweep`, and one forced-axis mission per entry road.
+- **Rule fixes:** AT teams fight armor (target choice, reach), and the bridge blast spares the engineers who wired it. Both were found in the first playtest and in M10.
+- **The map:** finish River town. Roads become Tiled polylines at any angle, the West road sector gets a village, and sectors, rally and staging points, bridges and cover change where the forced-axis sweeps point.
+- **Numbers:** tune units, structures, the three player abilities and the enemy's artillery, *Steamroller*, waves and score tiers, all in `content/*.json`.
+- **The example defense:** ship it in the first mission (see design-research §A.3).
+- **Performance:** check the budget at 3,000 agents (`cargo bench`, WASM) and fix what exceeds it.
+
+**Done when:**
+- Every sector can be the enemy's main axis and is defensible.
+- The example defense wins at Bronze or better on most seeds, and doing nothing loses.
+- Sweeps show a clear win path and a clear loss path, and the debrief names a different cause of loss on at least two different axes.
+- No unit or ability is dominant or useless.
+- A full mission takes 10–20 minutes.
+- The tick stays within 12 ms at 3,000 agents in WASM.
+
+**Plan:** [plans/m11-2-balance.md](plans/m11-2-balance.md)
+
+#### M11.3: Art pass
+Replace placeholder visuals: the River town map (terrain, water, bridges, buildings, forest), unit and structure sprites for both sides, the visual states from M5 (suppressed, pinned, routing) and the territory wash. Ability and effect visuals: telegraphs, impacts, smoke, tracers, explosions, bridge blow. Colors and shapes stay readable at 3,000 dots.
+**Done when:** the whole mission is played with final art and no placeholders remain. Suppressed and routing dots, telegraphs and fog are still readable at full density, and the frame rate holds.
+
+#### M11.4: Sound effects
+Add an audio layer driven by `PresentationEvent`s, with no input into the simulation. Cover fire, impacts, deaths, ability warnings and strikes, bridge blow, radio chatter and staging cues, UI clicks, and phase changes. Add a volume control to settings (M11.1). Music is out of scope.
+**Done when:** every `PresentationEvent` that matters to the player has a sound or a deliberate silence. Thousands of simultaneous events stay within a voice limit and don't clip. Muting and volume persist.
 
 ### M12: Playtest and polish
-Run playtests with 3–5 people. Collect what was unclear. Fix readability issues (visual states, telegraphs, UI text) and add audio basics.
+Run playtests with 3–5 people. Collect what was unclear. Fix readability issues (visual states, telegraphs, UI text) and adjust audio (the basics are in M11.4).
 **Done when:** the success criterion of the slice is met, or the playtest findings are written down with a decision on what to change.
 
 ---

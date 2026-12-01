@@ -1,0 +1,379 @@
+/* The debrief page (plan M11.1, Decision 15): the field is a hole in the page; the page
+   around it is the frame's outer shadow, so the canvas behind shows through the frame. */
+
+.debrief-page {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 32vw, 600px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 18px 32px;
+  padding: clamp(16px, 2.6vh, 28px) clamp(16px, 1.7vw, 32px);
+  font-size: var(--text-page);
+  line-height: 1.3;
+}
+
+.debrief-page > * {
+  position: relative;
+  z-index: 1;
+}
+
+.debrief-page > .debrief-field {
+  z-index: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 200vmax var(--paper);
+  pointer-events: none;
+}
+
+.debrief-head {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 360px) auto;
+  align-items: end;
+  gap: clamp(16px, 2.5vw, 48px);
+}
+
+.debrief-title {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.debrief-tag-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 500;
+}
+
+.outcome-tag {
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--on-ink);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.outcome-tag.lost {
+  background: var(--att);
+}
+
+.outcome-tag.won {
+  background: var(--ink);
+}
+
+.debrief-title h1 {
+  font-family: var(--font-display);
+  font-size: clamp(36px, 5vh, 54px);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.015em;
+}
+
+.debrief-sentence {
+  font-size: 16px;
+  color: #4f594f;
+}
+
+.time-held {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 4px;
+}
+
+.time-held-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.time-held .big {
+  font-size: 18px;
+}
+
+.time-meter {
+  height: 10px;
+  border-radius: 5px;
+  background: repeating-linear-gradient(45deg, #f1d3cd 0 4px, #e8e9e4 4px 8px);
+}
+
+.time-held-foot {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.time-held-foot .short {
+  color: var(--att);
+  font-weight: 600;
+}
+
+.time-held-foot .note {
+  font-weight: 600;
+}
+
+.debrief-actions {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.debrief-actions .btn {
+  height: 36px;
+  padding: 0 14px;
+}
+
+.debrief-side {
+  grid-row: span 2;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  overflow: auto;
+}
+
+.debrief-side h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.what-broke ol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.break {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-solid);
+}
+
+.break-n {
+  grid-row: span 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.break-why {
+  grid-column: 2 / 4;
+}
+
+.story {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.score-card {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+
+.score-card td {
+  padding: 3px 0;
+}
+
+.score-card .points {
+  text-align: right;
+  font-weight: 600;
+}
+
+.score-card .total td {
+  border-top: 1px solid var(--line-2);
+  font-weight: 700;
+}
+
+.momentum-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.momentum-chart figcaption,
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+}
+
+.chart-axis {
+  font-size: 12px;
+}
+
+.chart-base {
+  stroke: rgb(22 32 26 / 15%);
+  stroke-width: 1;
+}
+
+.chart-area {
+  fill: rgb(200 35 29 / 12%);
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--att);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.chart-rule {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-solid);
+}
+
+.stat dt {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.stat dd {
+  margin-top: 2px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.debrief-medals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.medals-head {
+  display: flex;
+  justify-content: space-between;
+}
+
+.medal-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.medal-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--panel-solid);
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.medal-tile.earned {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.timeline-track {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-solid);
+}
+
+.timeline-rule {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 12px;
+  height: 2px;
+  background: #dfe3da;
+}
+
+.timeline-dot {
+  position: absolute;
+  top: 13px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px var(--panel-solid);
+}
+
+.dot-start {
+  background: var(--def);
+}
+
+.dot-wave,
+.dot-report {
+  background: var(--ink-3);
+}
+
+.dot-break {
+  width: 12px;
+  height: 12px;
+  background: var(--att);
+}
+
+.dot-end {
+  width: 12px;
+  height: 12px;
+  background: var(--ink);
+}
+
+.timeline-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 11.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.label-break b {
+  color: var(--att);
+}
+
+.label-report b {
+  color: var(--ink-2);
+  font-weight: 500;
+}

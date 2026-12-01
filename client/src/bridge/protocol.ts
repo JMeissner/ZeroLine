@@ -106,13 +106,19 @@ export type TickEvents = { tick: number; events: PresentationEvent[] };
 /** The slice has one player. */
 export const PLAYER = 0;
 
-/** Speed multipliers the worker runs at. No pause: the slice uses speed controls only. */
+/** Speed multipliers the worker runs at. The pause menu stops the worker's clock (plan
+ * M11.1, Decision 6); the game itself has no pause key. */
 export const SPEEDS = [0.5, 1, 2, 4] as const;
 export type Speed = (typeof SPEEDS)[number];
+
+/** The worker's clock: running or paused, and its speed. */
+export type Clock = { kind: 'running' | 'paused'; speed: Speed };
 
 export type ToWorker =
   | { kind: 'init'; content: ContentDef; map: MapDef; mission: MissionSetup; seed: bigint }
   | { kind: 'setSpeed'; speed: Speed }
+  /** Stops or restarts the clock; the battle stays as it is. */
+  | { kind: 'setPaused'; paused: boolean }
   /** Which side's picture the snapshots show (not game state: no Command). */
   | { kind: 'setView'; view: View }
   /** Applied in the next step the worker runs. */
@@ -121,12 +127,12 @@ export type ToWorker =
   | { kind: 'restart'; mission: MissionSetup };
 
 export type FromWorker =
-  | { kind: 'ready'; status: SimStatus; layout: SnapshotLayout; speed: Speed; catalog: Catalog }
+  | { kind: 'ready'; status: SimStatus; layout: SnapshotLayout; clock: Clock; catalog: Catalog }
   | {
       kind: 'snapshot';
       /** A packed snapshot (see `layout`), transferred, not copied. */
       buffer: ArrayBuffer;
-      speed: Speed;
+      clock: Clock;
       /** Real time between ticks at the current speed. */
       tickMs: number;
       /** Recent mean time of one `step()`. */
@@ -137,4 +143,6 @@ export type FromWorker =
        * without events are left out. */
       events: TickEvents[];
     }
+  /** The clock was paused, resumed or sped up (snapshots stop while it's paused). */
+  | { kind: 'clock'; clock: Clock }
   | { kind: 'error'; message: string };

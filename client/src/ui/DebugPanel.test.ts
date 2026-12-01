@@ -6,6 +6,10 @@ import { countsText, selectionText } from './DebugPanel';
 const RIFLES: SquadSelection = {
   kind: 'squad',
   unit: 'Rifle squad',
+  unitId: 'rifle_squad',
+  name: 'Rifle squad 1',
+  sector: 'Old town',
+  next: 'advance',
   side: 'defender',
   status: 'inContact',
   alive: 7,

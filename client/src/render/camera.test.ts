@@ -3,6 +3,9 @@ import {
   type Camera,
   clamp,
   fit,
+  lookAt,
+  movedMoreThan,
+  viewRect,
   MAX_ZOOM,
   panBy,
   relativeZoom,
@@ -70,5 +73,26 @@ describe('the camera', () => {
     // At the fitted zoom the map is 500 px tall in a 600 px view: y stays centered.
     const c = clamp({ center: { x: 0, y: 0 }, zoom: 1.25 }, VIEW, MAP);
     expect(c.center).toEqual({ x: 320, y: 200 });
+  });
+});
+
+describe('the camera’s view for the minimap', () => {
+  it('is the viewport in meters', () => {
+    expect(viewRect({ center: { x: 100, y: 50 }, zoom: 2 }, { width: 400, height: 200 })).toEqual({ x: 0, y: 0, width: 200, height: 100 });
+  });
+
+  it('is reported only after a move of more than a meter', () => {
+    const a = { x: 0, y: 0, width: 200, height: 100 };
+    expect(movedMoreThan(undefined, a, 1)).toBe(true);
+    expect(movedMoreThan(a, { ...a, x: 0.9 }, 1)).toBe(false);
+    expect(movedMoreThan(a, { x: 0.5, y: 0.5, width: 200, height: 100 }, 1)).toBe(false);
+    expect(movedMoreThan(a, { x: 1.5, y: 0, width: 200, height: 100 }, 1)).toBe(true);
+  });
+
+  it('looks at a point, kept inside the map', () => {
+    const viewport = { width: 400, height: 200 };
+    const bounds = { width: 1000, height: 1000 };
+    expect(lookAt({ center: { x: 500, y: 500 }, zoom: 2 }, { x: 300, y: 300 }, viewport, bounds).center).toEqual({ x: 300, y: 300 });
+    expect(lookAt({ center: { x: 500, y: 500 }, zoom: 2 }, { x: 0, y: 0 }, viewport, bounds).center).toEqual({ x: 100, y: 50 });
   });
 });

@@ -1,5 +1,5 @@
-import { decodeSectors } from '../bridge/mapGrid';
-import type { Catalog, Command, MapDef, Vec2 } from '../bridge/protocol';
+import { decodeSectors, type Grid } from '../bridge/mapGrid';
+import { type Catalog, type Command, type MapDef, PLAYER, type Vec2 } from '../bridge/protocol';
 import { sameRef, Side, type Snapshot } from '../bridge/snapshot';
 import type { Marks, MarkShape } from '../render/Layer';
 import type { SelectionView, ToolChoice, ToolState, ViewModel } from '../state/store';
@@ -9,6 +9,8 @@ import { DeployTool } from '../tools/DeployTool';
 import { SelectTool } from '../tools/SelectTool';
 import { TargetAbilityTool } from '../tools/TargetAbilityTool';
 import type { Modifiers, Shape, Tool, ToolContext, ToolPreview } from '../tools/Tool';
+import { sectorAt } from './strikeText';
+import { SquadNames } from './squadNames';
 
 /** The store setters the tools' state goes to. */
 export type ToolSink = Pick<ViewModel, 'setTool' | 'setSelection'>;
@@ -16,7 +18,7 @@ export type ToolSink = Pick<ViewModel, 'setTool' | 'setSelection'>;
 /** Where the selection and the tool's shape are drawn (the renderer, or a fake in tests). */
 export type MarksTarget = { setMarks(marks: Marks): void };
 
-/** The tools Escape (and, for an ability, a right click) puts away. */
+/** The tools Escape and a right click put away. */
 const PUT_AWAY = new Set(['deploy', 'build', 'ability']);
 /** The tools only prep has. */
 const PREP_TOOLS = new Set(['deploy', 'build']);
@@ -28,7 +30,9 @@ const PREP_TOOLS = new Set(['deploy', 'build']);
  * tool starts it fresh; picking the active one again, or Escape from a palette or ability
  * tool, goes back to selecting. In the assault, `1`–`9` pick the player's abilities in the
  * mission's order; after a cast the ability tool goes back to selecting, so a second
- * barrage is a deliberate choice.
+ * barrage is a deliberate choice. The squad panel's orders come here too: Hold, and arming
+ * the next click to advance or assault. The player's squads are numbered per unit
+ * (`squadNames.ts`) for the panel.
  */
 export class ToolHost {
   private active: Tool = new SelectTool();
@@ -37,6 +41,8 @@ export class ToolHost {
   private deployable: Uint8Array | undefined;
   private shownSelection: SelectionView | undefined;
   private shownTool: ToolState | undefined;
+  private names = new SquadNames();
+  private readonly sectors: Grid<number>;
 
   constructor(
     private readonly sim: { send(commands: Command[]): void },
@@ -44,6 +50,7 @@ export class ToolHost {
     private readonly view: ToolSink,
     private readonly battlefield: MarksTarget,
   ) {
+    this.sectors = decodeSectors(map);
     this.refresh();
   }
 
@@ -64,11 +71,30 @@ export class ToolHost {
     this.refresh();
   }
 
-  /** A new battle: back to selecting, nothing selected, the deployment area unknown. */
+  /** A new battle: back to selecting, nothing selected, the deployment area unknown, the
+   * squads numbered from 1 again. */
   reset(): void {
     this.active = new SelectTool();
     this.latest = undefined;
     this.deployable = undefined;
+    this.names = new SquadNames();
+    this.refresh();
+  }
+
+  /** Hold (the squad panel, H): the selected own squad halts where it stands; the sim has
+   * no hold order, so it advances to its own centroid. */
+  hold(): void {
+    const selected = this.active instanceof SelectTool ? this.active.selectedSquad() : undefined;
+    const context = this.context();
+    if (!selected || !context) return;
+    const squad = context.squads.find((s) => sameRef(s.ref, selected.ref) && s.side === context.player);
+    if (squad) this.send([{ player: PLAYER, order: { kind: 'advance', squad: squad.ref, to: { ...squad.centroid } } }]);
+  }
+
+  /** Advance or Assault (the squad panel): what the next click on open ground orders. */
+  arm(order: 'advance' | 'assault'): void {
+    if (!(this.active instanceof SelectTool)) return;
+    this.active.setNext(order);
     this.refresh();
   }
 
@@ -90,9 +116,9 @@ export class ToolHost {
     if (key === 'Escape' && PUT_AWAY.has(this.active.kind)) this.putAway();
   }
 
-  /** A right click: puts an ability tool away (the camera keeps the drag). */
+  /** A right click: puts a palette or ability tool away (the camera keeps the drag). */
   rightClick(): void {
-    if (this.active.kind === 'ability') this.putAway();
+    if (PUT_AWAY.has(this.active.kind)) this.putAway();
   }
 
   private putAway(): void {
@@ -112,6 +138,7 @@ export class ToolHost {
   update(snapshot: Snapshot, catalog: Catalog): void {
     if (!this.deployable) this.deployable = deployMask(this.map, catalog);
     this.latest = { snapshot, catalog };
+    this.names.update(snapshot.squads, catalog.mission.player === 'attacker' ? Side.Attacker : Side.Defender);
     if (snapshot.phase !== 'prep' && PREP_TOOLS.has(this.active.kind)) this.active = new SelectTool();
     const context = this.context();
     if (context) this.active.update(context);
@@ -179,9 +206,15 @@ export class ToolHost {
         const squad = snapshot.squads.find((s) => sameRef(s.ref, selection.ref));
         if (!squad) return undefined;
         const unit = catalog.units[squad.unit];
+        const unitName = unit?.name ?? `unit ${squad.unit}`;
+        const sector = sectorAt(this.sectors, this.map.cellSize, squad.centroid);
         return {
           kind: 'squad',
-          unit: unit?.name ?? `unit ${squad.unit}`,
+          unit: unitName,
+          unitId: unit?.id ?? '',
+          name: this.names.name(squad.ref, unitName),
+          sector: sector === undefined ? undefined : this.map.sectors[sector]?.name,
+          next: this.active instanceof SelectTool ? this.active.nextOrder() : 'advance',
           side: squad.side === Side.Attacker ? 'attacker' : 'defender',
           status: squad.status,
           alive: squad.alive,

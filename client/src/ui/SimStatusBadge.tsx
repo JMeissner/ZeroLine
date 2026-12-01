@@ -1,6 +1,7 @@
 import { type SimView, useViewModel } from '../state/store';
 
-/** Debug readout. The real HUD comes with prep (M6) and abilities (M9). */
+/** Debug readout: the sim's state, tick, agents, frame rate, step time and zoom. Shown with
+ * the debug panel; always in the page, for the e2e tests. */
 export function SimStatusBadge() {
   const sim = useViewModel((vm) => vm.sim);
   const fps = useViewModel((vm) => vm.fps);
@@ -12,6 +13,7 @@ export function SimStatusBadge() {
       data-testid="sim-status"
       data-state={sim.kind}
       data-tick={sim.kind === 'running' ? sim.tick : undefined}
+      data-clock={sim.kind === 'running' ? sim.clock.kind : undefined}
       data-zoom={zoom.toFixed(2)}
     >
       {label(sim, fps, zoom)}
@@ -26,7 +28,7 @@ function label(sim: SimView, fps: number, zoom: number): string {
     case 'running':
       return [
         sim.mapName,
-        `tick ${sim.tick}`,
+        `tick ${sim.tick}${sim.clock.kind === 'paused' ? ' (paused)' : ''}`,
         `${sim.agentCount} agents`,
         `${Math.round(fps)} fps`,
         `step ${sim.stepMs.toFixed(2)} ms`,

@@ -1,0 +1,180 @@
+// What the HUD shows of a battle, from the catalog and the snapshots: the mission (phase,
+// budget, palette, waves, what's placed), the command points and abilities, the sectors,
+// the squad counts and the tally of the fighting. Each returns a new view only when what's
+// shown changed, so the store (and React) sees few writes.
+import type { Catalog, MapDef, TickEvents } from '../bridge/protocol';
+import { Side, type Snapshot, type SquadView, sideOf } from '../bridge/snapshot';
+import {
+  type AbilityItem,
+  type BattleView,
+  type CommandInfo,
+  type MissionView,
+  NO_SQUADS,
+  type PaletteItem,
+  type PerSide,
+  type PlacedView,
+  type SectorState,
+  type SquadCounts,
+} from '../state/store';
+
+/** The simulation's fixed rate (architecture §2.2). */
+export const TICKS_PER_SECOND = 20;
+
+/** The mission as the HUD shows it: the palette from the catalog, the phase, budget and
+ * what's placed from the snapshots, and the assault's clock from the tick it started at. */
+export class MissionTracker {
+  private units: PaletteItem[] = [];
+  private structures: PaletteItem[] = [];
+  private total = 0;
+  private keep: number[] = [];
+  private catalog: Catalog | undefined;
+  /** The tick the assault started at, once known. */
+  private since: number | undefined;
+  private shown: MissionView | undefined;
+
+  setCatalog(catalog: Catalog): void {
+    this.catalog = catalog;
+    this.total = catalog.mission.budget;
+    this.keep = catalog.mission.objective?.keep ?? [];
+    this.units = catalog.mission.units.map((i) => {
+      const unit = catalog.units[i];
+      return { index: i, id: unit?.id ?? '', name: unit?.name ?? `unit ${i}`, cost: unit?.cost ?? 0, soldiers: unit?.squadSize ?? 0 };
+    });
+    this.structures = catalog.mission.structures.map((i) => {
+      const s = catalog.structures[i];
+      return { index: i, id: s?.id ?? '', name: s?.name ?? `structure ${i}`, cost: s?.cost ?? 0, soldiers: 0 };
+    });
+  }
+
+  /** Game seconds of the assault at `tick` (0 before it started). */
+  secondsAt(tick: number): number {
+    return this.since === undefined ? 0 : Math.max(0, Math.floor((tick - this.since) / TICKS_PER_SECOND));
+  }
+
+  /** The new view, or undefined if nothing the HUD shows changed. */
+  add(snapshot: Snapshot, events: readonly TickEvents[]): MissionView | undefined {
+    for (const { tick, events: list } of events) {
+      if (list.some((e) => e.kind === 'assaultStarted')) this.since = tick;
+    }
+    // A battle that starts in the assault has run since tick 0.
+    if (snapshot.phase === 'assault' && this.since === undefined) this.since = 0;
+    const seconds = this.since === undefined ? 0 : Math.floor((snapshot.tick - this.since) / TICKS_PER_SECOND);
+    const { arrived, total, nextInTicks } = snapshot.waves;
+    const next: MissionView = {
+      phase: snapshot.phase,
+      budget: snapshot.budget,
+      total: this.total,
+      units: this.units,
+      structures: this.structures,
+      assaultSeconds: seconds,
+      zones: snapshot.zones.length,
+      momentum: snapshot.momentum,
+      waves: { arrived, total, nextSeconds: nextInTicks === undefined ? undefined : Math.ceil(nextInTicks / TICKS_PER_SECOND) },
+      placed: this.placed(snapshot),
+      keep: this.keep,
+    };
+    const shown = this.shown;
+    const same =
+      shown !== undefined &&
+      shown.phase === next.phase &&
+      shown.budget === next.budget &&
+      shown.assaultSeconds === next.assaultSeconds &&
+      shown.zones === next.zones &&
+      shown.momentum === next.momentum &&
+      JSON.stringify(shown.waves) === JSON.stringify(next.waves) &&
+      JSON.stringify(shown.placed) === JSON.stringify(next.placed);
+    if (same) return undefined;
+    this.shown = next;
+    return next;
+  }
+
+  /** The viewer's squads and structures, priced from the catalog. */
+  private placed(snapshot: Snapshot): PlacedView {
+    const viewer = snapshot.viewer === 'all' ? Side.Defender : snapshot.viewer;
+    const squads = snapshot.squads.filter((s) => s.side === viewer);
+    const structures = snapshot.structures.filter((s) => s.side === viewer);
+    return {
+      squads: squads.length,
+      squadCost: squads.reduce((sum, s) => sum + (this.catalog?.units[s.unit]?.cost ?? 0), 0),
+      structures: structures.length,
+      structureCost: structures.reduce((sum, s) => sum + (this.catalog?.structures[s.def]?.cost ?? 0), 0),
+    };
+  }
+}
+
+/** The viewer's command points, as the top bar shows them. */
+export function commandInfo(snapshot: Snapshot, catalog?: Catalog): CommandInfo {
+  const { points, max, progress } = snapshot.command;
+  const mission = catalog?.mission;
+  const every = mission ? mission.abilities[mission.player].commandPoints.every : 0;
+  // Hundredths: the bar changes only when they do.
+  return { points, max, progress: Math.round(progress * 100) / 100, every };
+}
+
+/** The viewer's abilities, named from the catalog, ready in whole game seconds. */
+export function abilityItems(snapshot: Snapshot, catalog: Catalog): AbilityItem[] {
+  return snapshot.abilities.map((a) => {
+    const def = catalog.abilities[a.def];
+    return {
+      index: a.def,
+      id: def?.id ?? '',
+      name: def?.name ?? `ability ${a.def}`,
+      cost: def?.cost ?? 0,
+      readySeconds: Math.ceil(a.readyInTicks / TICKS_PER_SECOND),
+      cooldown: def?.cooldown ?? 0,
+    };
+  });
+}
+
+/** Each sector's holder, named from the map. */
+export function sectorStates(snapshot: Snapshot, map: MapDef): SectorState[] {
+  return snapshot.sectors.map((s, i) => ({
+    name: map.sectors[i]?.name ?? `Sector ${i}`,
+    holder: s.holder === Side.Attacker ? 'attacker' : 'defender',
+    contested: s.contested,
+  }));
+}
+
+export function countSquads(squads: readonly SquadView[]): SquadCounts {
+  const counts = { ...NO_SQUADS, total: squads.length };
+  for (const squad of squads) counts[squad.status] += 1;
+  return counts;
+}
+
+export function sideIndex(side: 'defender' | 'attacker'): 0 | 1 {
+  return side === 'defender' ? 0 : 1;
+}
+
+/** Kills so far, and shots over the last game second, from the events; agents per side
+ * from the snapshot. */
+export class BattleTally {
+  private killed: [number, number] = [0, 0];
+  /** Shots per tick, for the last game second. */
+  private shots: { tick: number; count: number }[] = [];
+
+  add(snapshot: Snapshot, events: readonly TickEvents[]): BattleView {
+    for (const { tick, events: list } of events) {
+      let count = 0;
+      for (const e of list) {
+        if (e.kind === 'shot') count += 1;
+        else if (e.kind === 'killed') this.killed[sideIndex(e.side)] += 1;
+      }
+      if (count > 0) this.shots.push({ tick, count });
+    }
+    this.shots = this.shots.filter((s) => s.tick > snapshot.tick - 1 - TICKS_PER_SECOND);
+    return {
+      seen: seenPerSide(snapshot),
+      killed: [this.killed[0], this.killed[1]],
+      shotsPerSecond: this.shots.reduce((sum, s) => sum + s.count, 0),
+    };
+  }
+}
+
+function seenPerSide(snapshot: Snapshot): PerSide {
+  const seen: [number, number] = [0, 0];
+  const { words, fields } = snapshot;
+  for (let i = 0; i < snapshot.agentCount; i++) {
+    seen[sideOf(words[i * fields.stride + fields.style] ?? 0) === Side.Attacker ? 1 : 0] += 1;
+  }
+  return seen;
+}

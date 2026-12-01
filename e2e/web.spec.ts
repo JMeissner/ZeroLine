@@ -4,9 +4,11 @@ import { expectBreach } from './expectBreach';
 import { expectCommander } from './expectCommander';
 import { expectLoseAndRetry, expectWin, expectWireAndBlow } from './expectFlow';
 import { expectGameScreen } from './expectGameScreen';
+import { expectLayout, expectMinimap } from './expectLayout';
+import { expectDebriefToTitle, expectNoDeadEnds, expectPause, expectSettings } from './expectMenus';
 import { expectPrep } from './expectPrep';
 
-test('The mission list, the briefing, then prep: a squad bought into a zone, sandbags refused in the river, the assault started', async ({ page }) => {
+test('The title, the mission list, the briefing, then prep: a squad bought into a zone, sandbags refused in the river, the assault started', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
@@ -56,13 +58,13 @@ test('The river-crossing battle: 3,000 agents; squads move; speed, camera and th
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/?mission=river-crossing');
+  await page.goto('/?mission=river-crossing&debug');
   await expectGameScreen(page);
 
   test.expect(errors).toEqual([]);
 });
 
-test('Lose and retry: the line falls, the debrief says where it started; Retry is prep with the defense, in under 3 s', async ({ page }) => {
+test('Lose and retry: the line falls, the debrief says where it started; Change the defense is prep in under 3 s; Try again is the assault', async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -94,3 +96,46 @@ test('Delay/demolish: engineers wire North bridge, Blow brings it down, the miss
 
   test.expect(errors).toEqual([]);
 });
+
+test('Menus: pause stops the clock, Quit to title keeps the battle for Continue; settings persist', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await page.goto('/');
+  await expectPause(page);
+  await page.goto('/');
+  await expectSettings(page);
+
+  test.expect(errors).toEqual([]);
+});
+
+test('No dead ends: every screen gets back to the title through the UI alone', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await page.goto('/');
+  await expectNoDeadEnds(page);
+  await page.goto('/?mission=river-hold');
+  await expectDebriefToTitle(page);
+
+  test.expect(errors).toEqual([]);
+});
+
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 1920, height: 1080 },
+]) {
+  test(`Layout at ${viewport.width} × ${viewport.height}: no two HUD panels overlap, in prep and the assault; the minimap moves the camera`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    await page.setViewportSize(viewport);
+    await page.goto('/?debug');
+    await expectLayout(page);
+    await expectMinimap(page);
+
+    test.expect(errors).toEqual([]);
+  });
+}

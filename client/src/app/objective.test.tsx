@@ -6,7 +6,7 @@ import { Side } from '../bridge/snapshot';
 import { testMap } from '../bridge/testMaps';
 import { testSnapshot, type TestWorld } from '../bridge/testSnapshots';
 import { useViewModel } from '../state/store';
-import { ObjectivePanel } from '../ui/Screens';
+import { ObjectivePanel } from '../ui/hud/ObjectivePanel';
 import { type Battlefield, connectSim } from './connectSim';
 
 const MAP: MapDef = {
@@ -64,13 +64,13 @@ describe('the objective in the battle', () => {
     render(<ObjectivePanel onBlow={(b) => blown.push(b)} />);
   });
 
-  const ready = () => act(() => sim.emit({ kind: 'ready', status: { tick: 0, agentCount: 0, stateHash: '0' }, speed: 1, catalog: CATALOG }));
+  const ready = () => act(() => sim.emit({ kind: 'ready', status: { tick: 0, agentCount: 0, stateHash: '0' }, clock: { kind: 'running', speed: 1 }, catalog: CATALOG }));
   const snapshot = (tick: number, world: TestWorld, events: PresentationEvent[] = []) =>
     act(() =>
       sim.emit({
         kind: 'snapshot',
         snapshot: testSnapshot(tick, { viewer: Side.Defender, ...world }),
-        speed: 1,
+        clock: { kind: 'running', speed: 1 },
         tickMs: 50,
         stepMs: 0,
         agents: 0,
@@ -83,7 +83,8 @@ describe('the objective in the battle', () => {
     ready();
     expect(useViewModel.getState().briefing?.objective).toBe('Blow Town bridge by 5:00. Keep Sector A.');
     snapshot(1, { ...bridge(0.45), ticksLeft: 20 * 252 });
-    expect(screen.getByTestId('objective-panel')).toHaveTextContent('Blow Town bridge · 4:12 left');
+    expect(screen.getByTestId('objective-panel')).toHaveTextContent('WireBlow Town bridge');
+    expect(useViewModel.getState().objective?.secondsLeft).toBe(252);
     expect(screen.getByTestId('charge')).toHaveTextContent('wiring 45%');
     expect(screen.queryByRole('button', { name: 'Blow' })).toBeNull();
     snapshot(2, { ...bridge(1), ticksLeft: 20 * 250 }, [{ kind: 'wired', bridge: 0, side: 'defender' }]);
@@ -117,7 +118,8 @@ describe('the objective in the battle', () => {
     snapshot(4, { ...bridge(0, true), phase: 'resolved', outcome: { kind: 'won', reason: 'bridgesDown' } }, [
       { kind: 'missionResolved', result },
     ]);
-    expect(useViewModel.getState().debrief?.title).toBe('Won: the bridges were down at 1:40 · Bronze');
+    expect(useViewModel.getState().debrief?.title).toBe('The bridges were down at 1:40');
+    expect(useViewModel.getState().debrief?.tier).toBe('bronze');
     expect(resolved).toEqual([result]);
     ready();
     expect(useViewModel.getState().objective).toBeUndefined();

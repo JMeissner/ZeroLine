@@ -15,15 +15,31 @@ type Click =
  * selected (plan M10, Decision 10): click a zone or a standing building, or drag a new
  * zone, to send it there; engineers: click a standing bridge to wire it; click open ground
  * to advance there, Shift-click to assault. While a squad is selected an arrow runs from it
- * to the pointer (`blocked` outside the deployment area in prep). Delete sells back the
- * squad or structure (in prep), or erases the zone; Escape clears. A selection that leaves
- * the picture is cleared.
+ * to the pointer (`blocked` outside the deployment area in prep). The squad panel's
+ * Assault arms the next click to assault without Shift (`setNext`); it's back to advancing
+ * after that order, or a new selection. Delete sells back the squad or structure (in prep),
+ * or erases the zone; Escape clears. A selection that leaves the picture is cleared.
  */
 export class SelectTool implements Tool {
   readonly kind = 'select';
   private selection: Selection | undefined;
   private drag: { from: Vec2; to: Vec2; shift: boolean } | undefined;
   private shape: Shape | undefined;
+  private next: 'advance' | 'assault' = 'advance';
+
+  /** What a plain click on open ground orders the selected squad to do. */
+  nextOrder(): 'advance' | 'assault' {
+    return this.next;
+  }
+
+  setNext(order: 'advance' | 'assault'): void {
+    this.next = order;
+  }
+
+  /** The selected squad, if one is. */
+  selectedSquad(): Selection | undefined {
+    return this.selection?.kind === 'squad' ? this.selection : undefined;
+  }
 
   onPointerDown(at: Vec2, context: ToolContext, modifiers: Modifiers = { shift: false }): Command[] {
     const squad = nearestSquad(
@@ -31,6 +47,7 @@ export class SelectTool implements Tool {
       at,
     );
     if (squad) {
+      if (!sameRef(this.selectedSquad()?.ref, squad.ref)) this.next = 'advance';
       this.selection = { kind: 'squad', ref: squad.ref };
       this.shape = undefined;
       return [];
@@ -77,6 +94,7 @@ export class SelectTool implements Tool {
       case 'wire':
         return [{ player: PLAYER, order: { kind: 'wire', squad, bridge: click.bridge } }];
       case 'point':
+        this.next = 'advance';
         return [{ player: PLAYER, order: { kind: click.order, squad, to: click.to } }];
     }
   }
@@ -148,6 +166,6 @@ export class SelectTool implements Tool {
     if (hit !== undefined && standing && def?.kind === 'bridge' && wires) return { kind: 'wire', bridge: hit };
     const zone = zoneAt(context.zones, cellSize, to);
     if (zone) return { kind: 'send', to: { kind: 'zone', zone: zone.ref } };
-    return { kind: 'point', order: shift ? 'assault' : 'advance', to: { x: to.x, y: to.y } };
+    return { kind: 'point', order: shift || this.next === 'assault' ? 'assault' : 'advance', to: { x: to.x, y: to.y } };
   }
 }

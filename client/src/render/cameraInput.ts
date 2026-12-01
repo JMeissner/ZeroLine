@@ -12,6 +12,8 @@ export interface CameraTarget {
 export type CameraInput = {
   /** Applies keyboard panning for a frame that took `dtMs`. */
   update(dtMs: number): void;
+  /** Listens or not (off on menus, where S and Q are menu keys). */
+  set(state: 'on' | 'off'): void;
   detach(): void;
 };
 
@@ -41,6 +43,7 @@ const PAN_KEYS: Record<string, Point> = {
 export function attachCameraInput(element: HTMLElement, keys: Window, target: CameraTarget): CameraInput {
   const held = new Set<string>();
   let drag: { pointerId: number; last: Point } | undefined;
+  let state: 'on' | 'off' = 'on';
 
   const local = (event: MouseEvent): Point => {
     const rect = element.getBoundingClientRect();
@@ -49,11 +52,12 @@ export function attachCameraInput(element: HTMLElement, keys: Window, target: Ca
 
   const onWheel = (event: WheelEvent) => {
     event.preventDefault();
+    if (state === 'off') return;
     const unit = event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? WHEEL_PAGE_PX : 1;
     target.zoomAt(local(event), Math.exp(-event.deltaY * unit * WHEEL_ZOOM_PER_PX));
   };
   const onPointerDown = (event: PointerEvent) => {
-    if (event.button !== MIDDLE && event.button !== RIGHT) return;
+    if (state === 'off' || (event.button !== MIDDLE && event.button !== RIGHT)) return;
     event.preventDefault();
     drag = { pointerId: event.pointerId, last: local(event) };
     element.setPointerCapture?.(event.pointerId);
@@ -69,7 +73,7 @@ export function attachCameraInput(element: HTMLElement, keys: Window, target: Ca
   };
   const onContextMenu = (event: Event) => event.preventDefault();
   const onKeyDown = (event: KeyboardEvent) => {
-    if (isTyping(event.target)) return;
+    if (state === 'off' || isTyping(event.target)) return;
     if (event.code in PAN_KEYS) {
       held.add(event.code);
       event.preventDefault();
@@ -107,6 +111,13 @@ export function attachCameraInput(element: HTMLElement, keys: Window, target: Ca
       const length = Math.hypot(x, y);
       // Moving the view right drags the map left.
       target.panBy({ x: (-x / length) * distance, y: (-y / length) * distance });
+    },
+    set(next) {
+      state = next;
+      if (next === 'off') {
+        held.clear();
+        drag = undefined;
+      }
     },
     detach() {
       element.removeEventListener('wheel', onWheel);

@@ -1,27 +1,30 @@
-import type { Catalog, Command, ContentDef, MapDef, MissionSetup, SimStatus, Speed, TickEvents, View } from './protocol';
+import type { Catalog, Clock, Command, ContentDef, MapDef, MissionSetup, SimStatus, Speed, TickEvents, View } from './protocol';
 import type { Snapshot } from './snapshot';
 
 export type Unsubscribe = () => void;
 
 /** What the simulation reports, with snapshots already decoded. */
 export type SimEvent =
-  | { kind: 'ready'; status: SimStatus; speed: Speed; catalog: Catalog }
+  | { kind: 'ready'; status: SimStatus; clock: Clock; catalog: Catalog }
   | {
       kind: 'snapshot';
       snapshot: Snapshot;
-      speed: Speed;
+      clock: Clock;
       tickMs: number;
       stepMs: number;
       /** Living agents of both sides. */
       agents: number;
       events: TickEvents[];
     }
+  | { kind: 'clock'; clock: Clock }
   | { kind: 'error'; message: string };
 
 /** The client's only way to talk to the simulation. */
 export interface SimClient {
   start(content: ContentDef, map: MapDef, mission: MissionSetup, seed: bigint): void;
   setSpeed(speed: Speed): void;
+  /** Stops the worker's clock (the pause menu), or starts it again. */
+  setPaused(paused: boolean): void;
   /** Which side's picture the next snapshots show. */
   setView(view: View): void;
   /** Queues commands for the next tick. */

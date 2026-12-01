@@ -34,7 +34,7 @@ export async function expectGameScreen(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Defender' })).toHaveAttribute('aria-pressed', 'true');
   const fogged = await seenAgents(page);
   expect(fogged).toBeLessThan(AGENTS);
-  await page.getByRole('button', { name: 'All' }).click();
+  await page.getByRole('button', { name: 'All', exact: true }).click();
   await expect.poll(() => seenAgents(page)).toBeGreaterThan(fogged);
 
   await expect.poll(() => movingSquads(page)).toBeGreaterThan(0);
@@ -42,7 +42,7 @@ export async function expectGameScreen(page: Page): Promise<void> {
   const at1x = await ticksPerSecond(page);
   expect(at1x).toBeGreaterThan(0);
 
-  const fast = page.getByRole('button', { name: '4x' });
+  const fast = page.getByRole('button', { name: '4×' });
   await fast.click();
   await expect(fast).toHaveAttribute('aria-pressed', 'true');
   const at4x = await ticksPerSecond(page);
@@ -61,7 +61,7 @@ export async function expectGameScreen(page: Page): Promise<void> {
 
   await expectCamera(page);
   // Back to 1x and the defender's own events, so the log doesn't scroll the next line away.
-  await page.getByRole('button', { name: '1x' }).click();
+  await page.getByRole('button', { name: '1×' }).click();
   await page.getByRole('button', { name: 'Defender' }).click();
   await expectDemolish(page);
 }

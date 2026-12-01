@@ -31,10 +31,14 @@ function serveClientDist(): void {
 }
 
 async function createWindow(): Promise<void> {
+  // The page is 1600 × 900; the HUD is laid out for 1280 × 720 at least.
   const window = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    backgroundColor: '#11140f',
+    width: 1600,
+    height: 900,
+    minWidth: 1280,
+    minHeight: 720,
+    useContentSize: true,
+    backgroundColor: '#f4f6f1',
     title: 'ZeroLine',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });

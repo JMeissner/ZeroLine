@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
-import { openMission } from './expectFlow';
+import { openMission } from './openMission';
 
 type RiverTown = { cellSize: number; width: number; height: number };
 const RIVER_TOWN = JSON.parse(readFileSync(new URL('../content/maps/river-town.json', import.meta.url), 'utf8')) as RiverTown;
@@ -53,8 +53,8 @@ async function dragZone(page: Page, from: { x: number; y: number }, to: { x: num
   await page.mouse.up();
 }
 
-/** M6's prep, by hand, through M10's flow: the mission list, *Hold the line*'s briefing,
- * then prep with the budget; a rifle squad dragged into
+/** M6's prep, by hand, through the menus: the title, the mission list, *Hold the line*'s
+ * briefing, then prep with the budget; a rifle squad dragged into
  * a zone west of Town bridge costs 100 and draws a zone; sandbags in the river are refused
  * with the sim's reason; starting the assault brings the attack's first wave (M7). With
  * `lines`, a rifle squad holds each of the other crossings too (so the enemy sees
@@ -63,7 +63,7 @@ export async function expectPrep(page: Page, { lines = false }: { lines?: boolea
   const badge = page.getByTestId('sim-status');
   await expect(badge).toHaveAttribute('data-state', 'running');
   await openMission(page, 'Hold the line', /^Hold West road and Church hill for 10:00$/);
-  await expect(page.getByTestId('budget')).toHaveText('Budget 2,000 / 2,000');
+  await expect(page.getByTestId('budget')).toContainText('2,000 of 2,000 left');
   expect(await agents(page)).toBe(0);
 
   // Rifle squad: drag a zone just west of Town bridge (x 396 m, y 196–206 m).
@@ -95,9 +95,9 @@ export async function expectPrep(page: Page, { lines = false }: { lines?: boolea
   }
 
   // The attack comes.
-  await page.getByRole('button', { name: 'Start assault' }).click();
-  await expect(page.getByTestId('assault-bar')).toContainText('Assault');
-  await expect(page.getByTestId('assault-bar')).toContainText('Wave 1/4');
+  await page.getByRole('button', { name: /^Start the assault/ }).click();
+  await expect(page.getByTestId('assault-clock')).toHaveText(/^\d\d:\d\d left$/);
+  await expect(page.getByTestId('top-bar')).toContainText('Wave 1/4');
   await expect(page.getByTestId('prep-panel')).toHaveCount(0);
   await expect.poll(() => agents(page), { timeout: ATTACK_WITHIN_MS }).toBeGreaterThan(100);
 }

@@ -1,5 +1,5 @@
-// Wires the client together: simulation → battlefield + store → UI, UI → simulation, and
-// pointer input → tools → commands.
+// Wires the client together: simulation → battlefield + store → UI, UI → simulation, keys →
+// the key map → actions, and pointer input → tools → commands.
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import abilities from '../../../content/abilities.json';
@@ -11,6 +11,7 @@ import riverCrossing from '../../../content/debug/river-crossing.json';
 import riverHold from '../../../content/debug/river-hold.json';
 import riverHoldQuiet from '../../../content/debug/river-hold-quiet.json';
 import riverWire from '../../../content/debug/river-wire.json';
+import menuJson from '../../../content/menu.json';
 import riverTown from '../../../content/missions/river-town.json';
 import riverTownBridges from '../../../content/missions/river-town-bridges.json';
 import movement from '../../../content/movement.json';
@@ -20,25 +21,34 @@ import territory from '../../../content/territory.json';
 import doctrines from '../../../content/doctrines.json';
 import units from '../../../content/units.json';
 import weapons from '../../../content/weapons.json';
-import { type ContentDef, type MapDef, type MissionSetup, PLAYER } from '../bridge/protocol';
-import { missionCard } from './briefingText';
-import { Flow } from './flow';
+import { decodeSectors } from '../bridge/mapGrid';
+import { type ContentDef, type Defense, type MapDef, type MissionSetup, PLAYER, SPEEDS, type Speed } from '../bridge/protocol';
 import { WorkerSimClient } from '../bridge/WorkerSimClient';
 import { Renderer } from '../render/Renderer';
-import { useViewModel } from '../state/store';
-import { App } from '../ui/App';
+import { type Settings, useViewModel } from '../state/store';
+import { App, type UiActions } from '../ui/App';
+import { approaches } from './approaches';
+import { missionCard } from './briefingText';
 import { connectSim } from './connectSim';
+import { Flow } from './flow';
+import { type Action, actionFor } from './keys';
+import { mapPicture } from './mapPicture';
+import { parseMenu } from './menu';
+import { localPersist } from './persist';
+import { prepIntel } from './prepIntelText';
+import { loadBest, recordMedal } from './progress';
+import { loadSettings, saveSettings } from './settings';
 import { ToolHost } from './ToolHost';
 
 const SEED = 42n;
 /** Casts, not checks: TS widens JSON strings, so `"impassable"` or `"attacker"` can't be
  * matched against their unions at compile time. The sim validates everything it gets. */
 const CONTENT = { units, weapons, movement, combat, behavior, structures, orders, territory, doctrines, abilities } as ContentDef;
-/** The missions by id. The list shows `LISTED`; `?mission=<id>` opens any of them: a
- * mission with an objective at its briefing, a debug battle (`river-crossing`,
- * `river-battle`, `river-breach`: both sides placed) straight away. `river-hold`,
- * `river-hold-quiet` and `river-wire` are short missions for the e2e tests. Casts, like the
- * content. */
+/** The missions by id. The list shows the ones `content/menu.json` names; `?mission=<id>`
+ * opens any of them: a mission with an objective at its briefing, a debug battle
+ * (`river-crossing`, `river-battle`, `river-breach`: both sides placed) straight away.
+ * `river-hold`, `river-hold-quiet` and `river-wire` are short missions for the e2e tests.
+ * Casts, like the content. */
 const MISSIONS = {
   'river-town': riverTown,
   'river-town-bridges': riverTownBridges,
@@ -49,100 +59,301 @@ const MISSIONS = {
   'river-hold-quiet': riverHoldQuiet,
   'river-wire': riverWire,
 } as unknown as Record<string, MissionSetup>;
-const LISTED = ['river-town', 'river-town-bridges'];
-/** The battle behind the mission list, before one is chosen. */
+/** Example defenses, by mission: `content/missions/<id>.example.json` (M11.2 ships the
+ * first). */
+const EXAMPLES: Record<string, Defense> = Object.fromEntries(
+  Object.entries(import.meta.glob('../../../content/missions/*.example.json', { eager: true, import: 'default' })).map(([path, defense]) => [
+    /([^/]+)\.example\.json$/.exec(path)?.[1] ?? path,
+    defense as Defense,
+  ]),
+);
+const MENU = parseMenu(menuJson, Object.keys(MISSIONS));
+const LISTED = MENU.missions.map((m) => m.id);
+/** The battle behind the title, before a mission is chosen. */
 const FIRST = 'river-town';
 /** How often the frame rate is copied into the store. */
 const FPS_SAMPLE_MS = 500;
 const LEFT = 0;
 const RIGHT = 2;
-/** Keys the active tool gets (`1`–`9`: the abilities, in the assault). */
-const TOOL_KEYS = new Set(['Escape', 'r', 'R', 'Delete', 'Backspace', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
 
 export async function start(): Promise<void> {
   const battlefield = requireElement('battlefield');
   const ui = requireElement('ui');
+  const params = new URLSearchParams(window.location.search);
+  /** `?capture=<tick>` (`npm run capture:backdrop`): no UI, everyone shown, at 4x, and the
+   * clock stops at that tick so the picture can be taken. */
+  const capture = params.has('capture');
+  const captureTick = Number(params.get('capture') || 0);
+
+  const persist = localPersist();
+  const view = useViewModel.getState();
+  const settings = loadSettings(persist);
+  view.setSettings(settings);
+  view.setBest(loadBest(persist));
+  view.setDebugPanel(params.has('debug') ? 'shown' : 'hidden');
+  view.setTitle({ ...MENU.title, platform: navigator.userAgent.includes('Electron') ? 'desktop' : 'web' });
+  ui.dataset.keyHints = settings.keyHints;
+  if (capture) ui.hidden = true;
 
   const sim = new WorkerSimClient();
   // The UI shows "loading" before the map and the renderer are ready; the tools come then.
-  const parts: { host?: ToolHost; renderer?: Renderer } = {};
-  const view = useViewModel.getState();
-  view.setMissions(LISTED.flatMap((id) => (MISSIONS[id] ? [missionCard(id, MISSIONS[id])] : [])));
+  const parts: { host?: ToolHost; renderer?: Renderer; map?: MapDef } = {};
+  /** Per battle: the tools and the debrief marks reset; the approaches and the Intel for
+   * the mission about to start. */
+  const prepare = (setup: MissionSetup) => {
+    parts.host?.reset();
+    parts.renderer?.setResult(undefined);
+    const map = parts.map;
+    if (!map) return;
+    parts.renderer?.setApproaches(approaches(setup, map, decodeSectors(map), units));
+    view.setPrepIntel(prepIntel(setup, map, units));
+  };
   const flow = new Flow({
     sim,
     view,
     missions: MISSIONS,
-    onReset: () => {
-      parts.host?.reset();
-      parts.renderer?.setResult(undefined);
-    },
+    listed: LISTED,
+    examples: EXAMPLES,
+    onReset: prepare,
+    onMedal: (mission, tier) => view.setBest(recordMedal(persist, useViewModel.getState().best, mission, tier)),
+    onQuit: () => window.close(),
   });
-  createRoot(ui).render(
-    createElement(App, {
-      onSpeed: (speed) => sim.setSpeed(speed),
-      onTool: (tool) => parts.host?.choose(tool),
-      onView: (view) => {
-        sim.setView(view);
-        useViewModel.getState().setView(view);
-      },
-      onStart: () => sim.send([{ player: PLAYER, order: { kind: 'startAssault' } }]),
-      onChoose: (mission) => flow.choose(mission),
-      onToPrep: () => flow.toPrep(),
-      onRetry: () => flow.retry(),
-      onMissions: () => flow.toMissions(),
-      onBlow: (bridge) => sim.send([{ player: PLAYER, order: { kind: 'blow', bridge } }]),
+  const send = (order: { kind: 'startAssault' } | { kind: 'blow'; bridge: number }) => sim.send([{ player: PLAYER, order }]);
+  const applySettings = (next: Settings) => {
+    view.setSettings(next);
+    saveSettings(persist, next);
+    ui.dataset.keyHints = next.keyHints;
+    parts.renderer?.setQuality(next.quality);
+  };
+  const actions: UiActions = {
+    onContinue: () => flow.continue(),
+    onMissions: () => flow.toMissions(),
+    onSettings: () => flow.settings(),
+    onCloseSettings: () => flow.closeSettings(),
+    onSettingsChange: applySettings,
+    onQuit: () => flow.quit(),
+    onTitle: () => flow.toTitle(),
+    onChoose: (mission) => flow.choose(mission),
+    onRecover: () => flow.recover(),
+    onToPrep: () => flow.toPrep(),
+    onPause: () => flow.pause(),
+    onResume: () => flow.resume(),
+    onRestart: () => flow.retry(),
+    onQuitToMissions: () => flow.toMissions(),
+    onQuitToTitle: () => flow.toTitle(),
+    onSpeed: (speed) => sim.setSpeed(speed),
+    onTool: (tool) => parts.host?.choose(tool),
+    onView: (next) => {
+      sim.setView(next);
+      useViewModel.getState().setView(next);
+    },
+    onStart: () => send({ kind: 'startAssault' }),
+    onBlow: (bridge) => send({ kind: 'blow', bridge }),
+    onLook: (point) => parts.renderer?.lookAt(point),
+    onHold: () => parts.host?.hold(),
+    onArm: (order) => parts.host?.arm(order),
+    onLoadExample: () => flow.loadExample(),
+    onClear: () => flow.loadDefense(undefined),
+    onRadioLog: () => flow.toggleRadioLog(),
+    onTryAgain: () => flow.tryAgain(),
+    onChangeDefense: () => flow.retry(),
+    onFrame: (rect) => parts.renderer?.fitInto(rect),
+  };
+  createRoot(ui).render(createElement(App, { actions }));
+
+  const [map, renderer] = await Promise.all([
+    loadMap(),
+    Renderer.mount(battlefield, { onZoom: view.setZoom, onCamera: view.setCamera, quality: settings.quality }),
+  ]);
+  parts.map = map;
+  parts.renderer = renderer;
+  view.setPicture(mapPicture(map));
+  view.setMissions(
+    LISTED.flatMap((id, i) => {
+      const setup = MISSIONS[id];
+      const menu = MENU.missions[i];
+      if (!setup || !menu) return [];
+      const abilityName = (ability: string) => abilities.find((a) => a.id === ability)?.name ?? ability;
+      return [missionCard(id, i + 1, setup, { menu, map, abilityName, example: id in EXAMPLES })];
     }),
   );
-
-  const [map, renderer] = await Promise.all([loadMap(), Renderer.mount(battlefield, { onZoom: view.setZoom })]);
   const host = new ToolHost(sim, map, view, renderer);
   parts.host = host;
-  parts.renderer = renderer;
   connectSim(sim, map, view, renderer, (snapshot, catalog) => host.update(snapshot, catalog), {
     onDefense: (defense) => flow.defenseReported(defense),
     onResolved: (result) => {
       renderer.setResult(result);
-      flow.resolved();
+      flow.resolved(result);
     },
   });
 
+  // The camera and the tools listen only in a battle with nothing over it.
+  const battleInFront = () => {
+    const screen = useViewModel.getState().screen;
+    return screen.kind === 'battle' && screen.overlay === 'none';
+  };
+  useViewModel.subscribe((state, previous) => {
+    if (state.screen !== previous.screen) renderer.setInput(battleInFront() || capture ? 'on' : 'off');
+    if (state.debugPanel !== previous.debugPanel) ui.dataset.debug = state.debugPanel;
+  });
+  ui.dataset.debug = useViewModel.getState().debugPanel;
+  renderer.setInput('off');
+
   // The left button belongs to the active tool; right/middle-drag, wheel and keys to the
-  // camera (a right click also puts an ability tool away). Moves go to the tool too, for
-  // drags, a structure's footprint and an ability's circle.
+  // camera (a right click also puts a palette or ability tool away). Moves go to the tool
+  // too, for drags, a structure's footprint and an ability's circle.
   const worldAt = (event: PointerEvent) => {
     const rect = battlefield.getBoundingClientRect();
     return renderer.screenToWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top });
   };
   battlefield.addEventListener('pointerdown', (event) => {
+    if (!battleInFront()) return;
     if (event.button === RIGHT) host.rightClick();
     if (event.button !== LEFT) return;
     const at = worldAt(event);
     if (at) host.pointerDown(at, { shift: event.shiftKey });
   });
   battlefield.addEventListener('pointermove', (event) => {
+    if (!battleInFront()) return;
     const at = worldAt(event);
     if (at) host.pointerMove(at, { shift: event.shiftKey });
   });
   window.addEventListener('pointerup', (event) => {
-    if (event.button !== LEFT) return;
+    if (event.button !== LEFT || !battleInFront()) return;
     const at = worldAt(event);
     if (at) host.pointerUp(at);
   });
+
+  // One key listener (plan M11.1, Decision 14).
+  const perform = (action: Action) => {
+    const state = useViewModel.getState();
+    const screen = state.screen;
+    switch (action.kind) {
+      case 'continue':
+        if (state.suspended !== undefined) flow.continue();
+        else flow.toMissions();
+        break;
+      case 'missions':
+      case 'debriefMissions':
+        flow.toMissions();
+        break;
+      case 'settings':
+        flow.settings();
+        break;
+      case 'quit':
+        if (state.title.platform === 'desktop') flow.quit();
+        break;
+      case 'back':
+        if (screen.kind === 'missions') flow.toTitle();
+        else if (screen.kind === 'briefing') flow.toMissions();
+        else if (screen.kind === 'battle' && screen.overlay === 'radioLog') flow.toggleRadioLog();
+        else flow.closeSettings();
+        break;
+      case 'play':
+        flow.playHighlighted();
+        break;
+      case 'nextCard':
+        flow.moveHighlight(action.by);
+        break;
+      case 'toPrep':
+        if (state.sim.kind === 'running') flow.toPrep();
+        break;
+      case 'slot':
+        if (state.mission?.phase === 'prep') {
+          const { units: palette, structures: built } = state.mission;
+          const unit = palette[action.index];
+          const structure = built[action.index - palette.length];
+          if (unit) host.choose({ kind: 'deploy', unit: unit.index });
+          else if (structure) host.choose({ kind: 'build', structure: structure.index });
+        } else host.key(String(action.index + 1));
+        break;
+      case 'turn':
+        host.key('r');
+        break;
+      case 'sell':
+        host.key('Delete');
+        break;
+      case 'cancel':
+        host.key('Escape');
+        break;
+      case 'startAssault':
+        send({ kind: 'startAssault' });
+        break;
+      case 'menu':
+        flow.pause();
+        break;
+      case 'hold':
+        host.hold();
+        break;
+      case 'slower':
+      case 'faster':
+        if (state.sim.kind === 'running') sim.setSpeed(nextSpeed(state.sim.clock.speed, action.kind === 'faster' ? 1 : -1));
+        break;
+      case 'radioLog':
+        flow.toggleRadioLog();
+        break;
+      case 'debug':
+        view.setDebugPanel(state.debugPanel === 'shown' ? 'hidden' : 'shown');
+        break;
+      case 'resume':
+        flow.resume();
+        break;
+      case 'restart':
+        flow.retry();
+        break;
+      case 'tryAgain':
+        flow.tryAgain();
+        break;
+      case 'changeDefense':
+        flow.retry();
+        break;
+    }
+  };
   window.addEventListener('keydown', (event) => {
-    if (!TOOL_KEYS.has(event.key) || event.target instanceof HTMLInputElement) return;
-    host.key(event.key);
+    if (isTyping(event.target) || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    const state = useViewModel.getState();
+    const armed = state.tool.kind !== 'select' || state.selection !== undefined;
+    const action = actionFor(state.screen, state.mission?.phase, event.key, armed);
+    if (!action) return;
+    event.preventDefault();
+    perform(action);
   });
 
-  const named = missionFromUrl();
+  const named = missionFromUrl(params);
   const first = MISSIONS[named ?? FIRST] ?? (riverTown as unknown as MissionSetup);
+  prepare(first);
   sim.start(CONTENT, map, first, SEED);
   flow.open(named);
+  if (capture) {
+    sim.setView({ kind: 'all' });
+    view.setView({ kind: 'all' });
+    sim.setSpeed(4);
+    const stop = useViewModel.subscribe((state) => {
+      if (state.sim.kind !== 'running' || state.sim.tick < captureTick) return;
+      stop();
+      sim.setPaused(true);
+      document.body.dataset.captured = String(state.sim.tick);
+    });
+  }
   setInterval(() => view.setFps(renderer.fps()), FPS_SAMPLE_MS);
 }
 
+/** One step up or down the speeds, stopping at the ends. */
+function nextSpeed(speed: Speed, by: 1 | -1): Speed {
+  const i = SPEEDS.indexOf(speed);
+  return SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, i + by))] ?? speed;
+}
+
+/** Keys typed into a text field aren't commands (a slider is no text field). */
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target instanceof HTMLInputElement) return target.type !== 'range';
+  return target.isContentEditable || ['TEXTAREA', 'SELECT'].includes(target.tagName);
+}
+
 /** The mission the URL names (`?mission=…`), if it's one of `MISSIONS`. */
-function missionFromUrl(): string | undefined {
-  const name = new URLSearchParams(window.location.search).get('mission') ?? undefined;
+function missionFromUrl(params: URLSearchParams): string | undefined {
+  const name = params.get('mission') ?? undefined;
   return name !== undefined && name in MISSIONS ? name : undefined;
 }
 

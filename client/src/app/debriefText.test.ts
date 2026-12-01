@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalog, MapDef, MissionResult } from '../bridge/protocol';
+import { testMap } from '../bridge/testMaps';
 import { briefingView, missionCard, objectivePanelText, objectiveText } from './briefingText';
-import { debriefView } from './debriefText';
+import { breaks, debriefView } from './debriefText';
+import { timeline } from './debriefTimeline';
 
 const MAP = {
   name: 'River town',
@@ -43,7 +45,7 @@ const LOST: MissionResult = {
 describe('the debrief', () => {
   it('says why it was lost, where it started, and what followed', () => {
     const d = debriefView(LOST, MAP);
-    expect(d.title).toBe('Lost: Church hill fell at 7:40');
+    expect(d.title).toBe('Church hill fell at 7:40');
     expect(d.outcome).toBe('lost');
     expect(d.story).toEqual([
       'It started at Old town.',
@@ -79,7 +81,9 @@ describe('the debrief', () => {
       moments: [],
     };
     const d = debriefView(won, MAP);
-    expect(d.title).toBe('Won: held until 10:00 · Silver');
+    expect(d.title).toBe('Held until 10:00');
+    expect(d.tier).toBe('silver');
+    expect(d.heldNote).toBe('held to the end');
     expect(d.story).toEqual(['No sector fell.']);
     expect(d.card).toEqual([
       { label: '3 sectors held', points: 1200 },
@@ -88,7 +92,78 @@ describe('the debrief', () => {
     ]);
     expect(d.total).toBe(2000);
     const down = debriefView({ ...won, outcome: { kind: 'won', reason: 'bridgesDown' }, held: 271 }, MAP);
-    expect(down.title).toBe('Won: the bridges were down at 4:31 · Silver');
+    expect(down.title).toBe('The bridges were down at 4:31');
+  });
+});
+
+describe('the debrief page', () => {
+  // Sectors A (Old town) | B (Church hill) | C (West road), 2 m cells, one row.
+  const map = { ...testMap(['......'], ['AABBCC']), name: 'River town', sectors: MAP.sectors } as MapDef;
+  const catalog = {
+    abilities: [{ name: 'Artillery barrage', look: 'shells' }],
+    mission: { player: 'defender', briefing: { name: 'Hold the line' }, objective: { seconds: 600 } },
+  } as unknown as Catalog;
+  const t = (s: number) => 600 + s * 20;
+  const result: MissionResult = {
+    ...LOST,
+    moments: [
+      { tick: t(0), moment: { kind: 'wave', wave: 0 } },
+      { tick: t(90), moment: { kind: 'wave', wave: 1 } },
+      { tick: t(100), moment: { kind: 'squadBroke', side: 'defender', unit: 0, at: { x: 1, y: 1 } } },
+      { tick: t(110), moment: { kind: 'squadBroke', side: 'defender', unit: 0, at: { x: 2, y: 1 } } },
+      { tick: t(120), moment: { kind: 'squadDestroyed', side: 'defender', unit: 0, at: { x: 3, y: 1 } } },
+      { tick: t(125), moment: { kind: 'squadBroke', side: 'defender', unit: 0, at: { x: 5, y: 1 } } },
+      { tick: t(130), moment: { kind: 'massing', sector: 0, at: { x: 20, y: 1 } } },
+      { tick: t(140), moment: { kind: 'strike', side: 'attacker', ability: 0, at: { x: 1, y: 1 } } },
+      { tick: t(150), moment: { kind: 'strike', side: 'attacker', ability: 0, at: { x: 2, y: 1 } } },
+      { tick: t(185), moment: { kind: 'sectorTaken', sector: 0, by: 'attacker' } },
+      { tick: t(460), moment: { kind: 'sectorTaken', sector: 1, by: 'attacker' } },
+    ],
+  };
+
+  it('says what broke, numbered as on the map, and why', () => {
+    expect(breaks(result, map, catalog)).toEqual([
+      {
+        n: 1,
+        sector: 'Old town',
+        at: '3:05',
+        why: ['2 squads broke, 1 destroyed', 'Enemy artillery hit it twice', 'Massing reported at 2:10'],
+      },
+      { n: 2, sector: 'Church hill', at: '7:40', why: ['1 squad broke', 'Taken without a report'] },
+    ]);
+  });
+
+  it('counts only what happened since a retaken sector was last taken', () => {
+    const again: MissionResult = {
+      ...result,
+      moments: [
+        ...result.moments.slice(0, 10),
+        { tick: t(200), moment: { kind: 'sectorTaken', sector: 0, by: 'defender' } },
+        { tick: t(300), moment: { kind: 'sectorTaken', sector: 0, by: 'attacker' } },
+      ],
+    };
+    expect(breaks(again, map, catalog)[1]).toEqual({ n: 2, sector: 'Old town', at: '5:00', why: ['Taken without a report'] });
+  });
+
+  it('measures the time held against the clock', () => {
+    const d = debriefView(result, map, catalog);
+    expect(d.mission).toBe('River town · Hold the line');
+    expect(d.held).toBe(460);
+    expect(d.seconds).toBe(600);
+    expect(d.heldNote).toBe('2:20 short');
+    expect(d.breakSeconds).toEqual([185, 460]);
+    expect(d.stats.map((s) => s.label)).toEqual(['Squads lost', 'Enemy dead', 'Call-ins', 'Sectors lost']);
+  });
+
+  it('puts the start, the waves, the breaks, the reports and the end on the timeline', () => {
+    expect(timeline(result, map, 'defender').map((m) => [m.time, m.label, m.kind])).toEqual([
+      ['0:00', 'Assault', 'start'],
+      ['1:30', 'Wave 2', 'wave'],
+      ['2:10', 'Massing · Old town', 'report'],
+      ['3:05', '1 Old town', 'break'],
+      ['7:40', '2 Church hill', 'break'],
+      ['7:40', 'Lost', 'end'],
+    ]);
   });
 });
 
@@ -109,11 +184,31 @@ describe('the briefing', () => {
     const setup = {
       briefing: { name: 'Hold the line', text: 'Hold.' },
       objective: { kind: 'holdTheLine', keep: ['West road', 'Church hill'], seconds: 600 },
-    } as unknown as Parameters<typeof missionCard>[1];
-    expect(missionCard('river-town', setup)).toEqual({
+    } as unknown as Parameters<typeof missionCard>[2];
+    const map = { ...testMap(['...'], ['ABC']), name: 'River town', sectors: MAP.sectors } as MapDef;
+    const menu = { id: 'river-town', question: 'Where?', length: '10–20 minutes', enemy: 'Steamroller' };
+    const card = missionCard('river-town', 1, { ...setup, player: 'defender', territory: { defender: ['West road', 'Church hill'], attacker: ['Old town'] }, start: { kind: 'prep', budget: 2000 }, abilities: { defender: { use: ['artillery_barrage'] } } } as typeof setup, {
+      menu,
+      map,
+      abilityName: (id) => (id === 'artillery_barrage' ? 'Artillery barrage' : id),
+      example: false,
+    });
+    expect(card).toEqual({
       id: 'river-town',
+      n: 1,
       name: 'Hold the line',
+      map: 'River town',
       objective: 'Hold West road and Church hill for 10:00',
+      question: 'Where?',
+      brief: 'Hold.',
+      length: '10–20 minutes',
+      enemy: 'Steamroller',
+      budget: 2000,
+      abilities: ['Artillery barrage'],
+      area: '6 × 2 m',
+      territory: ['attacker', 'defender', 'defender'],
+      keep: [2, 1],
+      example: false,
     });
     const catalog = {
       abilities: [{ name: 'Artillery barrage' }],

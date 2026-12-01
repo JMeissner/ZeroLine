@@ -5,6 +5,8 @@ import { Listeners, type SimClient, type SimEvent, type Unsubscribe } from './Si
 export class FakeSimClient implements SimClient {
   readonly started: { content: ContentDef; map: MapDef; mission: MissionSetup; seed: bigint }[] = [];
   readonly speeds: Speed[] = [];
+  /** Every `setPaused`, in order. */
+  readonly pauses: boolean[] = [];
   readonly views: View[] = [];
   readonly sent: Command[] = [];
   readonly restarts: MissionSetup[] = [];
@@ -17,6 +19,10 @@ export class FakeSimClient implements SimClient {
 
   setSpeed(speed: Speed): void {
     this.speeds.push(speed);
+  }
+
+  setPaused(paused: boolean): void {
+    this.pauses.push(paused);
   }
 
   setView(view: View): void {

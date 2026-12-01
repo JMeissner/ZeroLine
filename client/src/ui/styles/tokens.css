@@ -1,0 +1,58 @@
+/* The look of V1 · desktop (design canvas "ZeroLine M11 visual direction", page desk) as
+   tokens. Components use these, never a raw color, so M11.3 can retheme here. */
+:root {
+  --ink: #16201a;
+  --ink-2: #5b665d;
+  --ink-3: #7a847b;
+  --paper: #f4f6f1;
+  --panel: rgb(255 255 255 / 95%);
+  --panel-solid: #ffffff;
+  --sunk: #f3f5f0;
+  --track: #eceee8;
+  --off: #e3e6df;
+  --line: rgb(22 32 26 / 12%);
+  --line-2: rgb(22 32 26 / 16%);
+  --shadow: 0 1px 3px rgb(28 40 30 / 12%);
+  --shadow-lift: 0 2px 10px rgb(28 40 30 / 14%);
+  --def: #1f5fd1;
+  --def-bg: #dce6f7;
+  --att: #c8231d;
+  --att-ink: #9c1a14;
+  --armed: #a86f00;
+  --armed-bg: #fff6dc;
+  --armed-edge: #e8d49a;
+  --cp: #d99a1e;
+  --warn: #8a5000;
+  --warn-bg: #fbecd2;
+  --suppressed: #b86e00;
+  --report-bg: #fbe9e5;
+  --hint-bg: rgb(22 32 26 / 88%);
+  --on-ink: #ffffff;
+  --veil: 248 250 245;
+
+  --bronze: #b0703a;
+  --bronze-edge: #7d4c22;
+  --silver: #c3c9d0;
+  --silver-edge: #868e97;
+  --gold: #e0ad2a;
+  --gold-edge: #9c7612;
+  --platinum: #9ad8d4;
+  --platinum-edge: #4f9893;
+  --diamond: #8cc2ff;
+  --diamond-edge: #3f7fd0;
+  --medal-off: #e6e9e2;
+  --medal-off-edge: #c7cdc2;
+
+  --font: 'Barlow', system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', 'Barlow', sans-serif;
+  --text-hud: 13px;
+  --text-page: 13.5px;
+  --radius: 6px;
+  --radius-sm: 4px;
+  --radius-lg: 8px;
+  --control: 28px;
+  --control-sm: 26px;
+  --edge: 12px;
+  --top-bar: 36px;
+  --below-bar: 48px;
+}

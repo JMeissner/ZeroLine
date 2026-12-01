@@ -29,8 +29,29 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 | `debug/river-battle.json` | A smaller battle at Town bridge: 74 defenders (rifle squads garrisoning the Town hall, Inn and Bakery, MG teams at the bridge exit, AT teams behind) against a 162-soldier assault over the bridge. For tests and `harness battle` |
 | `debug/river-crossing.commands.json` | Its command log: defenders into the Town hall at tick 100, a move at 200, an assault at 300, Town bridge blown at 400, Mill bridge at 800 |
 | `debug/river-breach.json` | A breach (starts in the assault): one rifle squad holds North crossing, `river-battle`'s defense holds Town bridge, and eight waves of rifle squads come over North bridge every 60 s. North crossing falls; later waves come out of it, and faster. For tests, the determinism check and `?mission=river-breach` |
+| `menu.json` | The menu's hand-written copy, read by the client only (the sim never sees it): the title's tagline and backdrop, and which missions the list shows, in order, with their question, length and enemy. See *The menu* below |
+| `missions/<id>.example.json` | A mission's example defense (a `Defense`: zones, squads, structures), loaded by prep's **Load example defense**. The button shows only for a mission that has one |
 
 The simulation reads the ten files together as one `ContentDef` (`{ units, weapons, movement, combat, behavior, structures, orders, territory, doctrines, abilities }`). Tools assemble it from the files: the client in `client/src/app/start.ts`, the harness from `--content <dir>`, the determinism script in `scripts/determinism.mjs`.
+
+## The menu (`menu.json`)
+
+```json
+{
+  "title": {
+    "tagline": "Build a defense, watch thousands of soldiers fight it out, and step in when it cracks.",
+    "backdrop": { "src": "backdrops/title.webp", "focus": "70% 50%", "caption": "Behind the menu: River town, minute 1 of the crossing." }
+  },
+  "missions": [
+    { "id": "river-town", "question": "Where do you hold the river?", "length": "10–20 minutes",
+      "enemy": "Steamroller: masses, then pushes one sector at a time" }
+  ]
+}
+```
+
+- `missions` lists the missions the list shows, in order; each `id` must be one the client bundles (`client/src/app/start.ts`). The name, objective, brief, budget and abilities come from the mission's own file.
+- **The title's backdrop is one picture.** `src` is a path under `client/public/` (served next to `index.html`). To swap it, drop in a new file and change `src`, or overwrite `client/public/backdrops/title.webp`. `focus` is the CSS `object-position`, so a new picture can keep its subject clear of the menu on the left. `caption` is optional.
+- The first backdrop is the game's own battlefield: `npm run capture:backdrop` (after `npm run build`) runs the `river-crossing` battle at 4x to minute 1 with no UI and saves the picture. Re-run it only when the old one stops looking like the game.
 
 ## Ids
 

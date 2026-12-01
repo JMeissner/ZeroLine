@@ -1,24 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { screenAt } from './expectPrep';
-
-/** The mission list: both River town missions; choosing one opens its briefing (the
- * objective in one line), and To prep opens prep. */
-export async function openMission(page: Page, name: string, objective: RegExp): Promise<void> {
-  const list = page.getByTestId('missions');
-  await expect(list).toBeVisible();
-  await expect(list.getByRole('button')).toHaveCount(2);
-  await list.getByRole('button', { name: new RegExp(name) }).click();
-  await toPrep(page, objective);
-}
-
-/** From the briefing (with the sim running behind it) to prep. */
-export async function toPrep(page: Page, objective: RegExp): Promise<void> {
-  const briefing = page.getByTestId('briefing');
-  await expect(briefing).toBeVisible();
-  await expect(page.getByTestId('briefing-objective')).toHaveText(objective);
-  await page.getByRole('button', { name: 'To prep' }).click();
-  await expect(page.getByTestId('prep-panel')).toBeVisible();
-}
+import { toPrep } from './openMission';
 
 /** Drags a zone for the picked unit from `from` to `to` (m). */
 export async function dragZone(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
@@ -42,41 +24,65 @@ export async function clickAt(page: Page, at: { x: number; y: number }, shift = 
 
 /** A rifle squad's zone in West road, m. */
 export const WEST_ROAD = { from: { x: 100, y: 150 }, to: { x: 104, y: 175 } };
+/** One just west of Town bridge, clear of the panels at 1280 × 720 too, m. */
+export const TOWN_BRIDGE = { from: { x: 366, y: 190 }, to: { x: 384, y: 197 } };
 
 async function budget(page: Page): Promise<number> {
   return Number(await page.getByTestId('budget').getAttribute('data-budget'));
 }
 
+/** Starts the assault and runs at 4x. */
+export async function startAt4x(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^Start the assault/ }).click();
+  await expect(page.getByTestId('assault-clock')).toBeVisible();
+  await page.getByRole('button', { name: '4×' }).click();
+}
+
+/** Buys one rifle squad into a zone in West road (an assault with nobody to fight it is
+ * lost at once). */
+export async function placeOneSquad(page: Page, zone = WEST_ROAD): Promise<void> {
+  const before = await budget(page);
+  await page.getByRole('button', { name: /Rifle squad/ }).click();
+  await dragZone(page, zone.from, zone.to);
+  await expect.poll(() => budget(page)).toBe(before - 100);
+  await page.keyboard.press('Escape');
+}
+
 /** Buys one rifle squad into a zone in West road, starts the assault, and runs at 4x. */
 export async function holdWithOneSquad(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /Rifle squad/ }).click();
-  await dragZone(page, WEST_ROAD.from, WEST_ROAD.to);
-  await expect.poll(() => budget(page)).toBe(400);
-  await page.getByRole('button', { name: 'Start assault' }).click();
-  await expect(page.getByTestId('assault-bar')).toContainText('Assault');
-  await page.getByRole('button', { name: '4x' }).click();
+  await placeOneSquad(page);
+  await startAt4x(page);
 }
 
 /** Lose and retry (`river-hold`): a wave takes East fields, the line it had to keep; the
- * field stops, the debrief says what fell and where it started. Retry is back in prep with
- * the rifle squad placed, in under 3 s. */
+ * field stops, the debrief says what fell and where it started. Change the defense is back
+ * in prep with the rifle squad placed, in under 3 s; Try again, after the next loss, is the
+ * assault at once with the same defense. */
 export async function expectLoseAndRetry(page: Page): Promise<void> {
   await toPrep(page, /Hold East fields for 1:30/);
   await holdWithOneSquad(page);
   const debrief = page.getByTestId('debrief');
   await expect(debrief).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId('debrief-title')).toHaveText(/^Lost: East fields fell at \d:\d\d$/);
+  await expect(page.getByTestId('debrief-title')).toHaveText(/^East fields fell at \d:\d\d$/);
   await expect(debrief).toContainText('It started at East fields.');
+  await expect(debrief).toContainText('No medal this time');
   await expect(page.locator('#battlefield canvas')).toHaveAttribute('data-outcome', 'lost');
 
   const clicked = Date.now();
-  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.getByRole('button', { name: /^Change the defense/ }).click();
   await expect(page.getByTestId('prep-panel')).toBeVisible();
   await expect.poll(() => budget(page)).toBe(400);
   await expect(page.getByTestId('budget')).toHaveAttribute('data-zones', '1');
   expect(Date.now() - clicked).toBeLessThan(3000);
   await expect(page.locator('#battlefield canvas')).toHaveAttribute('data-outcome', '');
   await expect(page.getByTestId('radio')).toHaveCount(0);
+
+  await startAt4x(page);
+  await expect(debrief).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: /^Try again/ }).click();
+  await expect(page.getByTestId('assault-clock')).toBeVisible({ timeout: 3000 });
+  await expect(page.getByTestId('prep-panel')).toHaveCount(0);
+  await expect(page.getByTestId('top-bar')).toHaveAttribute('data-zones', '1');
 }
 
 /** A win (`river-hold-quiet`): the wave waits in South woods; the rifle squad, sent to open
@@ -85,15 +91,16 @@ export async function expectWin(page: Page): Promise<void> {
   await toPrep(page, /Hold North crossing for 1:00/);
   await holdWithOneSquad(page);
   // Advance: select the squad at its zone, click open ground west of it.
-  await page.getByRole('button', { name: '1x' }).click();
-  await page.getByRole('button', { name: 'Debug' }).click();
+  await page.getByRole('button', { name: '1×' }).click();
   await clickAt(page, { x: 102, y: 162 });
-  await expect(page.getByTestId('selection')).toContainText('Rifle squad');
+  const panel = page.getByTestId('squad-panel');
+  await expect(panel).toContainText('Rifle squad 1');
   await clickAt(page, { x: 60, y: 162 });
-  await expect(page.getByTestId('selection')).toContainText('moving');
-  await page.getByRole('button', { name: '4x' }).click();
+  await expect(panel.getByTestId('squad-status')).toHaveText('Moving');
+  await page.getByRole('button', { name: '4×' }).click();
   await expect(page.getByTestId('debrief')).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId('debrief-title')).toHaveText(/^Won: held until 1:00 · (Bronze|Silver|Gold|Platinum|Diamond)$/);
+  await expect(page.getByTestId('debrief-title')).toHaveText('Held until 1:00');
+  await expect(page.getByTestId('medal')).toHaveText(/^(Bronze|Silver|Gold|Platinum|Diamond)$/);
   await expect(page.getByTestId('score-card')).toBeVisible();
   await expect(page.locator('#battlefield canvas')).toHaveAttribute('data-outcome', 'won');
 }
@@ -103,15 +110,15 @@ export async function expectWin(page: Page): Promise<void> {
  * Blow brings it down and wins. */
 export async function expectWireAndBlow(page: Page): Promise<void> {
   await toPrep(page, /Blow North bridge by 5:00/);
-  await page.getByRole('button', { name: 'Start assault' }).click();
+  await page.getByRole('button', { name: /^Start the assault/ }).click();
   await expect(page.getByTestId('objective-panel')).toContainText('Blow North bridge');
   await clickAt(page, { x: 380, y: 52 });
   await clickAt(page, { x: 410, y: 52 });
-  await page.getByRole('button', { name: '4x' }).click();
+  await page.getByRole('button', { name: '4×' }).click();
   const charge = page.getByTestId('charge');
   await expect(charge).toContainText(/wiring \d+%/, { timeout: 30_000 });
   await expect(charge).toHaveAttribute('data-state', 'wired', { timeout: 60_000 });
   await expect(page.locator('#battlefield canvas')).toHaveAttribute('data-wired', '1');
   await page.getByRole('button', { name: 'Blow' }).click();
-  await expect(page.getByTestId('debrief-title')).toHaveText(/^Won: the bridges were down at \d:\d\d · /, { timeout: 10_000 });
+  await expect(page.getByTestId('debrief-title')).toHaveText(/^The bridges were down at \d:\d\d$/, { timeout: 10_000 });
 }

@@ -1,0 +1,324 @@
+/* The page, the two layers (battlefield canvas, UI on top), and the kit (`ui/kit/`). */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--text-hud);
+  line-height: 1.25;
+}
+
+#battlefield,
+#ui {
+  position: fixed;
+  inset: 0;
+}
+
+/* The UI lets pointer input through to the battlefield, except on its widgets. */
+#ui {
+  pointer-events: none;
+}
+
+#ui > *,
+#ui .hud > * {
+  pointer-events: auto;
+}
+
+#ui .hud {
+  pointer-events: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ol {
+  margin: 0;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--ink-2);
+}
+
+/* ---- kit: Button ---- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--control);
+  padding: 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  background: var(--panel-solid);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--sunk);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn-primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #2a372e;
+}
+
+.btn-primary .kbd {
+  color: var(--on-ink);
+  opacity: 0.65;
+}
+
+.btn-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.btn[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.btn[aria-pressed='true'] .kbd {
+  color: var(--on-ink);
+  opacity: 0.6;
+}
+
+/* ---- kit: Kbd (hidden everywhere when key hints are off) ---- */
+.kbd {
+  font: 500 12px var(--font);
+  color: var(--ink-3);
+}
+
+#ui[data-key-hints='hide'] .kbd {
+  display: none;
+}
+
+/* ---- kit: Panel ---- */
+.panel {
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.panel-title {
+  font-weight: 600;
+}
+
+/* ---- kit: Meter ---- */
+.meter {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.meter-fill {
+  display: block;
+  height: 100%;
+  transition: width 0.4s ease-out;
+}
+
+.tone-def {
+  background: var(--def);
+}
+
+.tone-att {
+  background: var(--att);
+}
+
+.tone-ink {
+  background: var(--ink);
+}
+
+.tone-warn {
+  background: var(--suppressed);
+}
+
+.tone-cp {
+  background: var(--cp);
+}
+
+.tone-off {
+  background: var(--off);
+}
+
+/* ---- kit: Pips ---- */
+.pips {
+  display: flex;
+  gap: 2px;
+}
+
+.pip {
+  border-radius: 2px;
+}
+
+.pips-cp .pip {
+  width: 7px;
+  height: 12px;
+}
+
+.pips-soldiers {
+  flex: 1;
+}
+
+.pips-soldiers .pip {
+  flex: 1;
+  height: 8px;
+  border-radius: 1px;
+}
+
+/* ---- kit: Medal ---- */
+.medal {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  transform: rotate(45deg);
+  border: 1.5px solid var(--medal-off-edge);
+  border-radius: 1px;
+  background: var(--medal-off);
+}
+
+.medal-small {
+  width: 9px;
+  height: 9px;
+}
+
+.medal[data-state='earned'][data-tier='bronze'] {
+  background: var(--bronze);
+  border-color: var(--bronze-edge);
+}
+
+.medal[data-state='earned'][data-tier='silver'] {
+  background: var(--silver);
+  border-color: var(--silver-edge);
+}
+
+.medal[data-state='earned'][data-tier='gold'] {
+  background: var(--gold);
+  border-color: var(--gold-edge);
+}
+
+.medal[data-state='earned'][data-tier='platinum'] {
+  background: var(--platinum);
+  border-color: var(--platinum-edge);
+}
+
+.medal[data-state='earned'][data-tier='diamond'] {
+  background: var(--diamond);
+  border-color: var(--diamond-edge);
+}
+
+.medals {
+  display: flex;
+  gap: 5px;
+}
+
+/* ---- kit: UnitSymbol, Icon ---- */
+.unit-symbol {
+  flex: none;
+  display: block;
+}
+
+.unit-symbol.side-defender {
+  color: var(--def);
+}
+
+.unit-symbol.side-attacker {
+  color: var(--att);
+}
+
+.icon {
+  flex: none;
+  display: block;
+}
+
+/* ---- the side dot (radio, lists) ---- */
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.dot-enemy {
+  background: var(--att);
+}
+
+.dot-own {
+  background: var(--def);
+}
+
+/* A modal's dimmed backdrop. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(22 32 26 / 28%);
+}
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 18px 20px;
+  font-size: var(--text-page);
+}
+
+.modal h2 {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

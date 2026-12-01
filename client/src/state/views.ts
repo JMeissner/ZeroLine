@@ -1,0 +1,148 @@
+// The screens' views (menus, briefing, objective, debrief): what the UI shows of them. Data
+// only; `store.ts` re-exports them.
+import type { Tier } from '../bridge/protocol';
+
+/** A mission's id: its key in `app/start.ts`'s list (`river-town`). */
+export type MissionId = string;
+
+/** The player's settings (`app/settings.ts`). */
+export type Settings = {
+  /** 0–100. Stored and shown; sound comes in M11.4. */
+  volume: number;
+  keyHints: 'show' | 'hide';
+  quality: 'high' | 'low';
+};
+
+export const DEFAULT_SETTINGS: Settings = { volume: 80, keyHints: 'show', quality: 'high' };
+
+/** The best medal won per mission. */
+export type BestMedals = Readonly<Record<MissionId, Tier>>;
+
+/** Who holds a sector. */
+export type Holder = 'defender' | 'attacker';
+
+/** A mission's card in the list, and its briefing's menu copy (`content/menu.json` and the
+ * setup; no sim needed). */
+export type MissionCard = {
+  id: MissionId;
+  /** 1, 2, … in the list's order. */
+  n: number;
+  /** The mission's name (`Hold the line`). */
+  name: string;
+  /** The map's name (`River town`). */
+  map: string;
+  /** The objective in one line: `Hold West road and Church hill for 10:00`. */
+  objective: string;
+  /** The question the map asks: `Where do you hold the river?`. */
+  question: string;
+  brief: string;
+  length: string;
+  enemy: string;
+  budget: number;
+  /** The player's abilities, by name. */
+  abilities: string[];
+  /** `640 × 400 m`. */
+  area: string;
+  /** Per sector, in map order: who holds it at the start. */
+  territory: Holder[];
+  /** The sectors to keep, as indices into the map's sectors. */
+  keep: number[];
+  /** Whether it ships an example defense (`content/missions/<id>.example.json`). */
+  example: boolean;
+};
+
+/** The title screen's copy and backdrop (`content/menu.json`). */
+export type TitleView = {
+  tagline: string;
+  backdrop: { src: string; focus: string; caption: string | undefined };
+  /** The desktop build has a Quit. */
+  platform: 'web' | 'desktop';
+};
+
+/** The map as a picture, for the minimap and the cards (`app/mapPicture.ts`): the terrain
+ * one pixel per cell as a data URL, and each sector's cells as an SVG path, in cells. */
+export type MapPicture = {
+  width: number;
+  height: number;
+  /** Meters per cell. */
+  cellSize: number;
+  terrain: string;
+  sectors: string[];
+  /** Each border between two sectors (`a < b`), as an SVG path in cells. */
+  borders: { a: number; b: number; path: string }[];
+};
+
+/** A rectangle in world meters (the camera's view). */
+export type WorldRect = { x: number; y: number; width: number; height: number };
+
+/** The briefing, as text (`app/briefingText.ts`). */
+export type BriefingView = {
+  name: string;
+  text: string;
+  /** The objective in one line. */
+  objective: string;
+  /** `Steamroller · 4 waves`. */
+  enemy: string;
+  budget: number;
+  /** The player's abilities, by name. */
+  abilities: string[];
+};
+
+/** A bridge with work on it, as the objective panel shows it. */
+export type BridgeCharge = {
+  /** Index into the map's destructibles. */
+  bridge: number;
+  name: string;
+  /** 0–1. */
+  progress: number;
+  state: 'wiring' | 'wired' | 'down';
+};
+
+/** The objective and its clock, in the assault. */
+export type ObjectiveView = {
+  /** `Hold West road and Church hill`. */
+  text: string;
+  /** Game seconds left on its clock; undefined when none runs. */
+  secondsLeft: number | undefined;
+  charges: BridgeCharge[];
+};
+
+/** A sector the attacker took from the player, numbered as on the map, and why it went. */
+export type BreakView = { n: number; sector: string; at: string; why: string[] };
+
+/** One mark of the debrief's timeline. */
+export type TimelineMark = {
+  /** Game seconds of the assault. */
+  at: number;
+  /** `5:40`. */
+  time: string;
+  label: string;
+  kind: 'start' | 'wave' | 'break' | 'report' | 'end';
+};
+
+/** The debrief, as text (`app/debriefText.ts`). */
+export type DebriefView = {
+  outcome: 'won' | 'lost';
+  /** `River town · Hold the line`. */
+  mission: string;
+  /** `Old town fell at 11:20` / `Held until 10:00`. */
+  title: string;
+  /** How it went: the breach, and every loss after it. */
+  story: string[];
+  /** Game seconds held, and the objective's seconds. */
+  held: number;
+  seconds: number;
+  /** `3:40 short`, `held to the end`, `4:10 to spare`. */
+  heldNote: string;
+  /** A win's score: one line per term, and the total, and its tier. */
+  card: { label: string; points: number }[] | undefined;
+  total: number | undefined;
+  tier: Tier | undefined;
+  breaks: BreakView[];
+  /** The attacker's momentum, once per game second of the assault, 0–1. */
+  momentum: number[];
+  /** The seconds of the breaks, for the chart's rules. */
+  breakSeconds: number[];
+  timeline: TimelineMark[];
+  stats: { label: string; value: string }[];
+};

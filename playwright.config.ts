@@ -10,7 +10,8 @@ export default defineConfig({
     {
       name: 'web',
       testMatch: 'web.spec.ts',
-      use: { browserName: 'chromium', baseURL: 'http://localhost:4173' },
+      // The HUD's design size: the clicks on the map stay clear of its panels.
+      use: { browserName: 'chromium', baseURL: 'http://localhost:4173', viewport: { width: 1920, height: 1080 } },
     },
     {
       name: 'electron',

@@ -3,15 +3,21 @@ import { decodeSectors, decodeTerrain } from '../bridge/mapGrid';
 import type { Catalog, MapDef, MissionResult, TickEvents } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
 import { AgentLayer } from './AgentLayer';
+import type { Approach } from './approach';
+import { ApproachLayer } from './ApproachLayer';
 import {
   type Camera,
   clamp,
   fit,
+  lookAt,
+  movedMoreThan,
   panBy,
   type Point,
+  type Rect,
   relativeZoom,
   screenToWorld,
   type Size,
+  viewRect,
   zoomAt,
 } from './camera';
 import { attachCameraInput, type CameraInput } from './cameraInput';
@@ -31,11 +37,23 @@ import { TerritoryLayer } from './TerritoryLayer';
 import { ZoneLayer } from './ZoneLayer';
 
 const BACKGROUND = 0x1b2016;
+/** The camera's view is reported when an edge moved more than this, m. */
+const CAMERA_REPORT_M = 1;
+
+/** High: the device's pixel ratio, antialiased. Low: one pixel per CSS pixel, without. */
+export type Quality = 'high' | 'low';
 
 export type RendererOptions = {
   /** Called when the zoom relative to the fitted view changes (1 = whole map). */
   onZoom?: (relativeZoom: number) => void;
+  /** Called with the camera's view in meters, at most once a frame, when it moved. */
+  onCamera?: (view: Rect) => void;
+  quality?: Quality;
 };
+
+function resolutionOf(quality: Quality): number {
+  return quality === 'high' ? Math.max(1, window.devicePixelRatio || 1) : 1;
+}
 
 type Latest = { snapshot: Snapshot; tickMs: number; receivedAtMs: number };
 
@@ -52,6 +70,7 @@ type Shown = {
   territory: TerritoryLayer;
   intel: IntelLayer;
   strikes: StrikeLayer;
+  approaches: ApproachLayer;
 };
 
 /**
@@ -59,10 +78,11 @@ type Shown = {
  * (terrain, structures, territory, deployment area, zones, fog, the enemy's plan, agents,
  * strikes, effects, overlay, the debrief's marks) under the camera. Nothing is drawn before
  * `showMap`, so a map the sim rejected is never drawn; showing the same map again (a
- * restart) keeps the terrain and the camera and starts every other layer fresh. The canvas
- * carries `data-strikes` (strikes drawn), `data-blasts` (explosions shown so far),
- * `data-outcome` (`won`, `lost` or empty) and `data-wired` (bridges the viewer has wired),
- * for the e2e tests.
+ * restart) keeps the terrain and the camera and starts every other layer fresh. The view
+ * fills the canvas, or a frame in it (`fitInto`, the debrief). The canvas carries
+ * `data-strikes` (strikes drawn), `data-blasts` (explosions shown so far), `data-outcome`
+ * (`won`, `lost` or empty), `data-wired` (bridges the viewer has wired) and `data-camera`
+ * (the view's center, m), for the e2e tests.
  */
 export class Renderer {
   private readonly world = new Container();
@@ -75,6 +95,11 @@ export class Renderer {
   private reportedZoom: number | undefined;
   private marks: Marks = NO_MARKS;
   private blasts = 0;
+  private approaches: readonly Approach[] = [];
+  /** The part of the canvas the map is fitted into (the debrief's frame), and the camera
+   * from before. */
+  private frameRect: { rect: Rect; before: Camera | undefined } | undefined;
+  private reportedView: Rect | undefined;
 
   private constructor(
     private readonly app: Application,
@@ -87,16 +112,65 @@ export class Renderer {
     this.input = attachCameraInput(app.canvas, window, {
       zoomAt: (screen, factor) => this.moveCamera((c, b) => zoomAt(c, screen, factor, this.viewport, b)),
       panBy: (delta) => this.moveCamera((c, b) => panBy(c, delta, this.viewport, b)),
-      fit: () => this.moveCamera((_, b) => fit(this.viewport, b)),
+      fit: () => this.moveCamera((_, b) => fit(this.view(), b)),
     });
     app.ticker.add((ticker) => this.frame(ticker));
   }
 
   static async mount(host: HTMLElement, options: RendererOptions = {}): Promise<Renderer> {
     const app = new Application();
-    await app.init({ background: BACKGROUND, resizeTo: host, antialias: true });
+    const quality = options.quality ?? 'high';
+    await app.init({
+      background: BACKGROUND,
+      resizeTo: host,
+      antialias: quality === 'high',
+      resolution: resolutionOf(quality),
+      autoDensity: true,
+    });
     host.appendChild(app.canvas);
     return new Renderer(app, options);
+  }
+
+  /** Sharper or softer: the resolution changes now; antialiasing is set when the canvas is
+   * made, so it follows on the next start. */
+  setQuality(quality: Quality): void {
+    const resolution = resolutionOf(quality);
+    if (this.app.renderer.resolution === resolution) return;
+    this.app.renderer.resize(this.app.screen.width, this.app.screen.height, resolution);
+  }
+
+  /** Whether the camera listens to the mouse and keys (off on menus). */
+  setInput(state: 'on' | 'off'): void {
+    this.input.set(state);
+  }
+
+  /** The enemy's approaches, drawn in the briefing and prep (from the next `showMap` on,
+   * and now if a map is shown). */
+  setApproaches(approaches: readonly Approach[]): void {
+    this.approaches = approaches;
+    this.shown?.approaches.set(approaches);
+  }
+
+  /** Centers the view on `point` (m): a click on the minimap. */
+  lookAt(point: Point): void {
+    this.moveCamera((c, b) => lookAt(c, point, this.viewport, b));
+  }
+
+  /** Fits the map into `rect` (canvas px) and draws it there (the debrief's frame); none
+   * gives the whole canvas back, with the camera from before. */
+  fitInto(rect: Rect | undefined): void {
+    if (rect) {
+      const before = this.frameRect ? this.frameRect.before : this.shown?.camera;
+      this.frameRect = { rect, before };
+      this.viewport = { width: rect.width, height: rect.height };
+      this.moveCamera((_, b) => fit(this.viewport, b));
+      return;
+    }
+    const before = this.frameRect?.before;
+    if (!this.frameRect) return;
+    this.frameRect = undefined;
+    this.viewport = { width: this.app.screen.width, height: this.app.screen.height };
+    this.moveCamera((c, b) => clamp(before ?? c, this.viewport, b));
   }
 
   /** Draws `map` (which the sim has accepted) and fits the view to it. The catalog sizes
@@ -115,6 +189,7 @@ export class Renderer {
     const intel = new IntelLayer(map, sectors);
     const strikes = new StrikeLayer(catalog);
     const debrief = new DebriefLayer(map);
+    const approaches = new ApproachLayer(this.approaches, map.width * map.cellSize);
     const layers = [
       terrain,
       new StructureLayer(map, catalog),
@@ -123,6 +198,8 @@ export class Renderer {
       new DeploymentLayer(map, sectors, catalog),
       new ZoneLayer(map),
       new FogLayer(catalog.sightGrid),
+      // Over the fog: the approaches are what the player is told, not what they see.
+      approaches,
       intel,
       this.agents,
       strikes,
@@ -134,7 +211,7 @@ export class Renderer {
     this.world.addChild(...layers.map((l) => l.container));
     const bounds = { width: map.width * map.cellSize, height: map.height * map.cellSize };
     const camera = same?.camera ?? fit(this.viewport, bounds);
-    this.shown = { map, bounds, camera, terrain, layers, debrief, effects, territory, intel, strikes };
+    this.shown = { map, bounds, camera, terrain, layers, debrief, effects, territory, intel, strikes, approaches };
     this.world.visible = true;
     this.applyCamera();
   }
@@ -168,7 +245,8 @@ export class Renderer {
 
   /** The world point (meters) under a canvas point (px), once a map is shown. For the tools. */
   screenToWorld(p: Point): Point | undefined {
-    return this.shown && screenToWorld(this.shown.camera, p, this.viewport);
+    const view = this.view();
+    return this.shown && screenToWorld(this.shown.camera, { x: p.x - view.x, y: p.y - view.y }, this.viewport);
   }
 
   fps(): number {
@@ -207,10 +285,26 @@ export class Renderer {
     if (data.outcome !== outcome) data.outcome = outcome;
     const wired = String(latest?.snapshot.destructibles.filter((d) => d.wiring >= 1).length ?? 0);
     if (data.wired !== wired) data.wired = wired;
+    this.reportCamera(shown.camera);
   }
 
-  /** On resize, keeps the center and re-clamps. */
+  /** The camera's view to `onCamera`, when it moved more than a meter. */
+  private reportCamera(camera: Camera): void {
+    const view = viewRect(camera, this.viewport);
+    if (!movedMoreThan(this.reportedView, view, CAMERA_REPORT_M)) return;
+    this.reportedView = view;
+    this.app.canvas.dataset.camera = `${Math.round(camera.center.x)},${Math.round(camera.center.y)}`;
+    this.options.onCamera?.(view);
+  }
+
+  /** Where on the canvas the map is drawn: a frame, or all of it. */
+  private view(): Rect {
+    return this.frameRect?.rect ?? { x: 0, y: 0, width: this.viewport.width, height: this.viewport.height };
+  }
+
+  /** On resize, keeps the center and re-clamps (a frame is resized by its owner). */
   private keepViewport(): void {
+    if (this.frameRect) return;
     const { width, height } = this.app.screen;
     if (width === this.viewport.width && height === this.viewport.height) return;
     this.viewport = { width, height };
@@ -220,10 +314,11 @@ export class Renderer {
   private applyCamera(): void {
     if (!this.shown) return;
     const { camera, bounds } = this.shown;
+    const view = this.view();
     this.world.scale.set(camera.zoom);
     this.world.position.set(
-      this.viewport.width / 2 - camera.center.x * camera.zoom,
-      this.viewport.height / 2 - camera.center.y * camera.zoom,
+      view.x + view.width / 2 - camera.center.x * camera.zoom,
+      view.y + view.height / 2 - camera.center.y * camera.zoom,
     );
     const zoom = relativeZoom(camera, this.viewport, bounds);
     if (this.reportedZoom === undefined || Math.abs(zoom - this.reportedZoom) > 1e-3) {

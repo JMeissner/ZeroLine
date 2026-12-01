@@ -4,9 +4,11 @@ import { expectBreach } from './expectBreach';
 import { expectCommander } from './expectCommander';
 import { expectLoseAndRetry, expectWin, expectWireAndBlow } from './expectFlow';
 import { expectGameScreen } from './expectGameScreen';
+import { expectLayout } from './expectLayout';
+import { expectNoDeadEnds, expectPause } from './expectMenus';
 import { expectPrep } from './expectPrep';
 
-test('River town opens in prep in Electron; a squad is bought, sandbags refused, the assault started', async () => {
+test('River town through the menus in Electron; a squad is bought, sandbags refused, the assault started', async () => {
   const app = await electron.launch({ args: ['desktop'] });
   try {
     const window = await app.firstWindow();
@@ -57,14 +59,14 @@ test('The river-crossing battle runs in Electron; squads move; speed, camera and
   const app = await electron.launch({ args: ['desktop'] });
   try {
     const window = await app.firstWindow();
-    await window.goto('app://zeroline/index.html?mission=river-crossing');
+    await window.goto('app://zeroline/index.html?mission=river-crossing&debug');
     await expectGameScreen(window);
   } finally {
     await app.close();
   }
 });
 
-test('Lose and retry in Electron: the debrief explains the loss; Retry is prep with the defense, in under 3 s', async () => {
+test('Lose and retry in Electron: the debrief explains the loss; Change the defense and Try again', async () => {
   test.setTimeout(120_000);
   const app = await electron.launch({ args: ['desktop'] });
   try {
@@ -85,6 +87,21 @@ test('A win and Delay/demolish in Electron', async () => {
     await expectWin(window);
     await window.goto('app://zeroline/index.html?mission=river-wire');
     await expectWireAndBlow(window);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Menus in Electron: pause, Continue, no dead ends, and the HUD tidy at the window’s size', async () => {
+  test.setTimeout(150_000);
+  const app = await electron.launch({ args: ['desktop'] });
+  try {
+    const window = await app.firstWindow();
+    await expectPause(window);
+    await window.goto('app://zeroline/index.html');
+    await expectNoDeadEnds(window);
+    await window.goto('app://zeroline/index.html?debug');
+    await expectLayout(window);
   } finally {
     await app.close();
   }

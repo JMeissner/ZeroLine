@@ -1,0 +1,24 @@
+{
+  "title": {
+    "tagline": "Build a defense, watch thousands of soldiers fight it out, and step in when it cracks.",
+    "backdrop": {
+      "src": "backdrops/title.webp",
+      "focus": "70% 50%",
+      "caption": "Behind the menu: River town, minute 1 of the crossing."
+    }
+  },
+  "missions": [
+    {
+      "id": "river-town",
+      "question": "Where do you hold the river?",
+      "length": "10–20 minutes",
+      "enemy": "Steamroller: masses, then pushes one sector at a time"
+    },
+    {
+      "id": "river-town-bridges",
+      "question": "Which bridge do you blow first?",
+      "length": "10–15 minutes",
+      "enemy": "Steamroller: masses, then pushes one sector at a time"
+    }
+  ]
+}

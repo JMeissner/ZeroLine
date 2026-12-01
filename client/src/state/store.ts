@@ -1,7 +1,9 @@
 // View-model store: what the UI shows. Data and plain setters only; no game logic.
 import { create } from 'zustand';
-import { DEFAULT_VIEW, type Speed, type View } from '../bridge/protocol';
+import { type Clock, DEFAULT_VIEW, type View } from '../bridge/protocol';
 import { type IntelView, type Phase, QUIET, type SquadStatus } from '../bridge/snapshot';
+
+export type { Clock } from '../bridge/protocol';
 
 export type SimView =
   | { kind: 'loading' }
@@ -12,8 +14,8 @@ export type SimView =
       tick: number;
       /** Living agents of both sides (not only the visible ones). */
       agentCount: number;
-      /** The speed the worker reports it runs at (not the last button pressed). */
-      speed: Speed;
+      /** The clock the worker reports (not the last button pressed). */
+      clock: Clock;
       stepMs: number;
     }
   | { kind: 'failed'; message: string };
@@ -33,67 +35,66 @@ export type ToolChoice =
   | { kind: 'demolish' }
   | { kind: 'ability'; ability: number };
 
-/** A mission's id: its key in `app/start.ts`'s list (`river-town`). */
-export type MissionId = string;
+import type {
+  BestMedals,
+  BriefingView,
+  DebriefView,
+  Holder,
+  MapPicture,
+  MissionCard,
+  MissionId,
+  ObjectiveView,
+  Settings,
+  TitleView,
+  WorldRect,
+} from './views';
+import { DEFAULT_SETTINGS } from './views';
 
-/** Which screen is up (plan M10, Decision 11). Set only by `app/flow.ts`. The battle is prep
- * or the assault, as the snapshot says. */
+export type {
+  BestMedals,
+  BreakView,
+  BridgeCharge,
+  BriefingView,
+  DebriefView,
+  Holder,
+  MapPicture,
+  MissionCard,
+  MissionId,
+  ObjectiveView,
+  Settings,
+  TimelineMark,
+  TitleView,
+  WorldRect,
+} from './views';
+export { DEFAULT_SETTINGS } from './views';
+
+/** What lies over a battle: nothing, the pause menu, settings (from the pause menu), or the
+ * full radio log. */
+export type Overlay = 'none' | 'pause' | 'settings' | 'radioLog';
+
+/** Which screen is up (plan M11.1, Decision 3). Set only by `app/flow.ts`. The battle is
+ * prep or the assault, as the snapshot says. */
 export type Screen =
   | { kind: 'loading' }
+  | { kind: 'title'; overlay: 'none' | 'settings' }
   | { kind: 'missions' }
   | { kind: 'briefing'; mission: MissionId }
-  | { kind: 'battle'; mission: MissionId }
+  | { kind: 'battle'; mission: MissionId; overlay: Overlay }
   | { kind: 'debrief'; mission: MissionId };
 
-/** A mission in the list. */
-export type MissionCard = { id: MissionId; name: string; objective: string };
-
-/** The briefing, as text (`app/briefingText.ts`). */
-export type BriefingView = {
-  name: string;
-  text: string;
-  /** The objective in one line. */
-  objective: string;
-  /** `Steamroller · 4 waves`. */
-  enemy: string;
-  budget: number;
-  /** The player's abilities, by name. */
-  abilities: string[];
-};
-
-/** A bridge with work on it, as the objective panel shows it. */
-export type BridgeCharge = {
-  /** Index into the map's destructibles. */
-  bridge: number;
-  name: string;
-  /** 0–1. */
-  progress: number;
-  state: 'wiring' | 'wired' | 'down';
-};
-
-/** The objective and its clock, in the assault. */
-export type ObjectiveView = {
-  /** `Hold West road and Church hill`. */
-  text: string;
-  /** Game seconds left on its clock; undefined when none runs. */
-  secondsLeft: number | undefined;
-  charges: BridgeCharge[];
-};
-
-/** The debrief, as text (`app/debriefText.ts`). */
-export type DebriefView = {
-  outcome: 'won' | 'lost';
-  /** `Lost: Church hill fell at 7:40` / `Won: held until 10:00 · Gold`. */
-  title: string;
-  /** How it went: the breach, and every loss after it. */
-  story: string[];
-  /** A win's score: one line per term, and the total. */
-  card: { label: string; points: number }[] | undefined;
-  total: number | undefined;
-};
-
 /** Something for sale: an index into the catalog's units or structures. */
-export type PaletteItem = { index: number; name: string; cost: number };
+export type PaletteItem = {
+  index: number;
+  /** The content id (`rifle_squad`, `sandbags`). */
+  id: string;
+  name: string;
+  cost: number;
+  /** Soldiers per squad (a unit); 0 for a structure. */
+  soldiers: number;
+};
+
+/** What the player has placed in prep, and what it cost. */
+export type PlacedView = { squads: number; squadCost: number; structures: number; structureCost: number };
 
 /** The mission's state, as the HUD shows it. */
 export type MissionView = {
@@ -111,15 +112,21 @@ export type MissionView = {
   /** The attacker's momentum, 0–1. */
   momentum: number;
   waves: WavesInfo;
+  placed: PlacedView;
+  /** The sectors to keep, as indices into the map's sectors. */
+  keep: number[];
 };
 
-/** The attack's waves, as the assault bar shows them. */
+/** The attack's waves, as the top bar shows them. */
 export type WavesInfo = {
   arrived: number;
   total: number;
   /** Game seconds to the next wave at the current momentum; undefined when none is coming. */
   nextSeconds: number | undefined;
 };
+
+/** A sector, as the top bar's strip and the minimap show it. */
+export type SectorState = { name: string; holder: Holder; contested: boolean };
 
 export type SquadCounts = { total: number } & Record<SquadStatus, number>;
 
@@ -132,7 +139,13 @@ export type SelectionView =
 /** A selected squad. */
 export type SquadSelection = {
   kind: 'squad';
+  /** The unit's name (`Rifle squad`) and id (`rifle_squad`). */
   unit: string;
+  unitId: string;
+  /** `Rifle squad 3`: numbered per unit in the order the player's squads were bought. */
+  name: string;
+  /** The sector its centroid stands in. */
+  sector: string | undefined;
   side: 'attacker' | 'defender';
   status: SquadStatus;
   alive: number;
@@ -143,40 +156,56 @@ export type SquadSelection = {
   morale: number;
   /** Mean, 0–1. */
   suppression: number;
+  /** What a click on open ground orders it to do. */
+  next: 'advance' | 'assault';
 };
 
-/** The viewer's command points, as the ability bar shows them. */
+/** The viewer's command points, as the top bar shows them. */
 export type CommandInfo = {
   points: number;
   max: number;
   /** Toward the next point, 0–1. */
   progress: number;
+  /** Game seconds per point (0: no income). */
+  every: number;
 };
 
 /** One button of the ability bar, in the mission's order (hotkey: its position + 1). */
 export type AbilityItem = {
   /** Index into the catalog's abilities. */
   index: number;
+  /** The content id (`artillery_barrage`). */
+  id: string;
   name: string;
   /** Command points. */
   cost: number;
-  /** Game seconds until it's ready (0: now). */
+  /** Game seconds until it's ready (0: now), and the full cooldown. */
   readySeconds: number;
+  cooldown: number;
 };
 
-export const NO_COMMAND_POINTS: CommandInfo = { points: 0, max: 0, progress: 0 };
+export const NO_COMMAND_POINTS: CommandInfo = { points: 0, max: 0, progress: 0, every: 0 };
 
-/** One of the enemy commander's radio reports, as the radio line shows it. */
-export type RadioReport = {
-  /** Counts up with every report, so the newest can be told apart. */
+/** A line on the radio: the enemy commander's reports and strikes (red), news of the front
+ * (blue). */
+export type RadioLine = {
+  /** Counts up with every line, so the newest can be told apart. */
   id: number;
   /** Game seconds of the assault when it came. */
   at: number;
   text: string;
+  kind: 'enemy' | 'news';
 };
 
-/** How many reports the radio line keeps. */
-export const RADIO_LENGTH = 3;
+/** How many lines the radio handset shows. */
+export const RADIO_LENGTH = 4;
+
+/** The enemy's first wave, as the prep Intel panel tells it (`app/prepIntelText.ts`). */
+export type PrepIntel = {
+  /** `First wave: 29 squads and 4 armored vehicles from the east.` */
+  summary: string;
+  roads: { road: string; what: string; armor: boolean }[];
+};
 
 /** Per side: defender, attacker. */
 export type PerSide = readonly [number, number];
@@ -193,7 +222,14 @@ export type BattleView = {
 
 export type ViewModel = {
   screen: Screen;
+  /** The battle Quit to title left in the worker, paused: Continue shows it again. */
+  suspended: MissionId | undefined;
+  /** The missions screen's highlighted card (the last mission played, by default). */
+  highlight: MissionId | undefined;
   missions: MissionCard[];
+  title: TitleView;
+  /** The map as a picture, once it has loaded. */
+  picture: MapPicture | undefined;
   briefing: BriefingView | undefined;
   /** In a mission with an objective, once the sim is running. */
   objective: ObjectiveView | undefined;
@@ -204,6 +240,8 @@ export type ViewModel = {
   fps: number;
   /** The camera's zoom relative to the fitted view (1 = the whole map). */
   zoom: number;
+  /** The camera's view, in meters. */
+  camera: WorldRect | undefined;
   /** Whose picture the battlefield shows (asked of the worker). */
   view: View;
   tool: ToolState;
@@ -214,27 +252,37 @@ export type ViewModel = {
   events: string[];
   /** Known once the sim is running. */
   mission: MissionView | undefined;
+  /** Per sector, in map order (territory is public). */
+  sectors: SectorState[];
   /** Why the player's last command was refused, for a few seconds. */
   notice: string | undefined;
-  /** A sector changing hands or a wave arriving (`North crossing lost`), for a few
-   * seconds. */
-  news: string | undefined;
   /** The enemy commander's plan, as its reports tell it (from the snapshot). */
   intel: IntelView;
-  /** Its last reports and the enemy's strikes, newest first (at most `RADIO_LENGTH`). */
-  radio: RadioReport[];
+  /** Every radio line this battle, newest first (the handset shows `RADIO_LENGTH`). */
+  radio: RadioLine[];
+  /** The enemy's first wave, in prep. */
+  prepIntel: PrepIntel | undefined;
   /** The viewer's command points. */
   command: CommandInfo;
   /** The viewer's abilities, in the mission's order. */
   abilities: AbilityItem[];
+  settings: Settings;
+  best: BestMedals;
+  /** The debug panel (`?debug` or F3). */
+  debugPanel: 'shown' | 'hidden';
   setScreen: (screen: Screen) => void;
+  setSuspended: (suspended: MissionId | undefined) => void;
+  setHighlight: (highlight: MissionId | undefined) => void;
   setMissions: (missions: MissionCard[]) => void;
+  setTitle: (title: TitleView) => void;
+  setPicture: (picture: MapPicture | undefined) => void;
   setBriefing: (briefing: BriefingView | undefined) => void;
   setObjective: (objective: ObjectiveView | undefined) => void;
   setDebrief: (debrief: DebriefView | undefined) => void;
   setSim: (sim: SimView) => void;
   setFps: (fps: number) => void;
   setZoom: (zoom: number) => void;
+  setCamera: (camera: WorldRect | undefined) => void;
   setView: (view: View) => void;
   setTool: (tool: ToolState) => void;
   setSelection: (selection: SelectionView | undefined) => void;
@@ -242,12 +290,16 @@ export type ViewModel = {
   setBattle: (battle: BattleView) => void;
   setEvents: (events: string[]) => void;
   setMission: (mission: MissionView) => void;
+  setSectors: (sectors: SectorState[]) => void;
   setNotice: (notice: string | undefined) => void;
-  setNews: (news: string | undefined) => void;
   setIntel: (intel: IntelView) => void;
-  setRadio: (radio: RadioReport[]) => void;
+  setRadio: (radio: RadioLine[]) => void;
+  setPrepIntel: (prepIntel: PrepIntel | undefined) => void;
   setCommand: (command: CommandInfo) => void;
   setAbilities: (abilities: AbilityItem[]) => void;
+  setSettings: (settings: Settings) => void;
+  setBest: (best: BestMedals) => void;
+  setDebugPanel: (debugPanel: 'shown' | 'hidden') => void;
 };
 
 export const NO_SQUADS: SquadCounts = {
@@ -265,16 +317,22 @@ export const NO_SQUADS: SquadCounts = {
   unknown: 0,
 };
 export const NO_BATTLE: BattleView = { seen: [0, 0], killed: [0, 0], shotsPerSecond: 0 };
+export const NO_TITLE: TitleView = { tagline: '', backdrop: { src: '', focus: '50% 50%', caption: undefined }, platform: 'web' };
 
 export const useViewModel = create<ViewModel>()((set) => ({
   screen: { kind: 'loading' },
+  suspended: undefined,
+  highlight: undefined,
   missions: [],
+  title: NO_TITLE,
+  picture: undefined,
   briefing: undefined,
   objective: undefined,
   debrief: undefined,
   sim: { kind: 'loading' },
   fps: 0,
   zoom: 1,
+  camera: undefined,
   view: DEFAULT_VIEW,
   tool: { kind: 'select' },
   selection: undefined,
@@ -282,20 +340,29 @@ export const useViewModel = create<ViewModel>()((set) => ({
   battle: NO_BATTLE,
   events: [],
   mission: undefined,
+  sectors: [],
   notice: undefined,
-  news: undefined,
   intel: QUIET,
   radio: [],
+  prepIntel: undefined,
   command: NO_COMMAND_POINTS,
   abilities: [],
+  settings: DEFAULT_SETTINGS,
+  best: {},
+  debugPanel: 'hidden',
   setScreen: (screen) => set({ screen }),
+  setSuspended: (suspended) => set({ suspended }),
+  setHighlight: (highlight) => set({ highlight }),
   setMissions: (missions) => set({ missions }),
+  setTitle: (title) => set({ title }),
+  setPicture: (picture) => set({ picture }),
   setBriefing: (briefing) => set({ briefing }),
   setObjective: (objective) => set({ objective }),
   setDebrief: (debrief) => set({ debrief }),
   setSim: (sim) => set({ sim }),
   setFps: (fps) => set({ fps }),
   setZoom: (zoom) => set({ zoom }),
+  setCamera: (camera) => set({ camera }),
   setView: (view) => set({ view }),
   setTool: (tool) => set({ tool }),
   setSelection: (selection) => set({ selection }),
@@ -303,10 +370,14 @@ export const useViewModel = create<ViewModel>()((set) => ({
   setBattle: (battle) => set({ battle }),
   setEvents: (events) => set({ events }),
   setMission: (mission) => set({ mission }),
+  setSectors: (sectors) => set({ sectors }),
   setNotice: (notice) => set({ notice }),
-  setNews: (news) => set({ news }),
   setIntel: (intel) => set({ intel }),
   setRadio: (radio) => set({ radio }),
+  setPrepIntel: (prepIntel) => set({ prepIntel }),
   setCommand: (command) => set({ command }),
   setAbilities: (abilities) => set({ abilities }),
+  setSettings: (settings) => set({ settings }),
+  setBest: (best) => set({ best }),
+  setDebugPanel: (debugPanel) => set({ debugPanel }),
 }));

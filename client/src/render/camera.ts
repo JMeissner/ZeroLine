@@ -80,3 +80,29 @@ export function panBy(camera: Camera, delta: Point, viewport: Size, bounds: Size
 export function relativeZoom(camera: Camera, viewport: Size, bounds: Size): number {
   return camera.zoom / fitZoom(viewport, bounds);
 }
+
+/** A rectangle: the camera's view in meters, or a part of the screen in px. */
+export type Rect = { x: number; y: number; width: number; height: number };
+
+/** What the camera shows, in meters. */
+export function viewRect(camera: Camera, viewport: Size): Rect {
+  const width = viewport.width / camera.zoom;
+  const height = viewport.height / camera.zoom;
+  return { x: camera.center.x - width / 2, y: camera.center.y - height / 2, width, height };
+}
+
+/** Whether `b` differs from `a` by more than `by` in any edge (always, without `a`). */
+export function movedMoreThan(a: Rect | undefined, b: Rect, by: number): boolean {
+  if (!a) return true;
+  return (
+    Math.abs(a.x - b.x) > by ||
+    Math.abs(a.y - b.y) > by ||
+    Math.abs(a.x + a.width - (b.x + b.width)) > by ||
+    Math.abs(a.y + a.height - (b.y + b.height)) > by
+  );
+}
+
+/** The camera centered on `point`, kept inside the map. */
+export function lookAt(camera: Camera, point: Point, viewport: Size, bounds: Size): Camera {
+  return clamp({ center: point, zoom: camera.zoom }, viewport, bounds);
+}

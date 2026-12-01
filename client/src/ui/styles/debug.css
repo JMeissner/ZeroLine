@@ -1,0 +1,90 @@
+/* The debug panel and the sim badge (`?debug` or F3): developer readouts in the kit's
+   look. */
+
+.debug-panel {
+  position: absolute;
+  left: calc(var(--edge) + 256px + var(--edge));
+  top: var(--below-bar);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 260px;
+  max-width: 380px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  font: 12px ui-monospace, monospace;
+}
+
+.debug-panel .tools {
+  display: flex;
+  gap: 2px;
+}
+
+.debug-panel button {
+  padding: 4px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 3px;
+  background: var(--panel-solid);
+  font: inherit;
+  cursor: pointer;
+}
+
+.debug-panel button:hover:not(:disabled, [aria-pressed='true']) {
+  background: var(--sunk);
+}
+
+.debug-panel button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.debug-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.debug-panel .events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+}
+
+.debug-panel .toggle {
+  align-self: flex-start;
+}
+
+/* The badge is always in the page (the e2e tests read it); it shows with the debug panel. */
+.sim-status {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--edge) + 64px + 24px);
+  transform: translateX(-50%);
+  z-index: 2;
+  display: none;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--hint-bg);
+  color: var(--on-ink);
+  font: 12px ui-monospace, monospace;
+  white-space: nowrap;
+  pointer-events: none !important;
+}
+
+#ui[data-debug='shown'] .sim-status,
+.sim-status[data-state='failed'] {
+  display: block;
+}
+
+/* On the debrief, out of the header's way. */
+.debrief-page ~ .debug-panel {
+  left: auto;
+  right: var(--edge);
+  top: auto;
+  bottom: 120px;
+}

@@ -25,6 +25,7 @@
     "test:e2e": "playwright test",
     "import:maps": "cargo run -q -p harness --release -- import-map maps-src",
     "check:maps": "cargo run -q -p harness --release -- import-map maps-src --check",
+    "capture:backdrop": "node scripts/capture-backdrop.mjs",
     "check": "npm run build && npm run check:maps && npm run lint && npm run test:rust && npm test && npm run test:determinism && npm run test:e2e"
   },
   "devDependencies": {

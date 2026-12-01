@@ -21,6 +21,10 @@ export class WorkerSimClient implements SimClient {
     this.post({ kind: 'setSpeed', speed });
   }
 
+  setPaused(paused: boolean): void {
+    this.post({ kind: 'setPaused', paused });
+  }
+
   setView(view: View): void {
     this.post({ kind: 'setView', view });
   }
@@ -50,7 +54,7 @@ export class WorkerSimClient implements SimClient {
     switch (message.kind) {
       case 'ready':
         this.layout = message.layout;
-        this.listeners.emit({ kind: 'ready', status: message.status, speed: message.speed, catalog: message.catalog });
+        this.listeners.emit({ kind: 'ready', status: message.status, clock: message.clock, catalog: message.catalog });
         break;
       case 'snapshot': {
         if (!this.layout) {
@@ -59,13 +63,14 @@ export class WorkerSimClient implements SimClient {
         }
         try {
           const snapshot = decodeSnapshot(message.buffer, this.layout);
-          const { speed, tickMs, stepMs, agents, events } = message;
-          this.listeners.emit({ kind: 'snapshot', snapshot, speed, tickMs, stepMs, agents, events });
+          const { clock, tickMs, stepMs, agents, events } = message;
+          this.listeners.emit({ kind: 'snapshot', snapshot, clock, tickMs, stepMs, agents, events });
         } catch (error) {
           this.listeners.emit({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
         }
         break;
       }
+      case 'clock':
       case 'error':
         this.listeners.emit(message);
         break;

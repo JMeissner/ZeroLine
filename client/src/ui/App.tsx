@@ -1,58 +1,136 @@
 import type { Speed, View } from '../bridge/protocol';
-import { type ToolChoice, useViewModel } from '../state/store';
-import { AbilityBar } from './AbilityBar';
-import { AssaultBar } from './AssaultBar';
+import { type MissionId, type Settings, type ToolChoice, useViewModel, type WorldRect } from '../state/store';
+import { Briefing } from './Briefing';
+import { DebriefScreen } from './debrief/DebriefScreen';
 import { DebugPanel } from './DebugPanel';
-import { PrepPanel } from './PrepPanel';
-import { RadioLine } from './RadioLine';
-import { Briefing, Debrief, MissionList, ObjectivePanel } from './Screens';
+import { AbilityBar } from './hud/AbilityBar';
+import { BuildPanel } from './hud/BuildPanel';
+import { HintBar } from './hud/HintBar';
+import { IntelPanel } from './hud/IntelPanel';
+import { Minimap } from './hud/Minimap';
+import { ObjectivePanel } from './hud/ObjectivePanel';
+import { RadioHandset } from './hud/RadioHandset';
+import { RadioLog } from './hud/RadioLog';
+import { SquadPanel } from './hud/SquadPanel';
+import { Toast } from './hud/Toast';
+import { TopBar } from './hud/TopBar';
+import { ErrorScreen } from './menu/ErrorScreen';
+import { MissionsScreen } from './menu/MissionsScreen';
+import { PauseMenu } from './menu/PauseMenu';
+import { SettingsPanel } from './menu/SettingsPanel';
+import { TitleScreen } from './menu/TitleScreen';
 import { SimStatusBadge } from './SimStatusBadge';
-import { SpeedControl } from './SpeedControl';
 
-export type AppProps = {
-  /** Asks the simulation host for a new speed. Wired in app/. */
-  onSpeed: (speed: Speed) => void;
-  /** Picks a tool. Wired in app/. */
-  onTool: (tool: ToolChoice) => void;
-  /** Picks whose picture the battlefield shows. Wired in app/. */
-  onView: (view: View) => void;
-  /** Ends prep: the attack comes. Wired in app/. */
-  onStart: () => void;
-  /** The screen flow (`app/flow.ts`). */
-  onChoose: (mission: string) => void;
-  onToPrep: () => void;
-  onRetry: () => void;
+/** Everything the UI can ask for. Wired in app/: the screen flow, the tools, the sim. The UI
+ * never changes game state itself. */
+export type UiActions = {
+  // Title and missions
+  onContinue: () => void;
   onMissions: () => void;
-  /** Blows a wired bridge. */
+  onSettings: () => void;
+  onCloseSettings: () => void;
+  onSettingsChange: (settings: Settings) => void;
+  onQuit: () => void;
+  onTitle: () => void;
+  onChoose: (mission: MissionId) => void;
+  onRecover: () => void;
+  // Briefing
+  onToPrep: () => void;
+  // Battle
+  onPause: () => void;
+  onResume: () => void;
+  onRestart: () => void;
+  onQuitToMissions: () => void;
+  onQuitToTitle: () => void;
+  onSpeed: (speed: Speed) => void;
+  onTool: (tool: ToolChoice) => void;
+  onView: (view: View) => void;
+  onStart: () => void;
   onBlow: (bridge: number) => void;
+  onLook: (point: { x: number; y: number }) => void;
+  onHold: () => void;
+  onArm: (order: 'advance' | 'assault') => void;
+  onLoadExample: () => void;
+  onClear: () => void;
+  onRadioLog: () => void;
+  // Debrief
+  onTryAgain: () => void;
+  onChangeDefense: () => void;
+  onFrame: (rect: WorldRect | undefined) => void;
 };
 
-/** The HTML UI on top of the battlefield, by screen: the mission list, the briefing, the
- * battle (prep or the assault), the debrief. */
-export function App(props: AppProps) {
-  const screen = useViewModel((vm) => vm.screen);
-  const { onSpeed, onTool, onView, onStart } = props;
+/** The battle's HUD (plan M11.1, Decision 7): the top bar; in prep the build panel, Intel
+ * and the hint bar; in the assault the objective, the selected squad, the abilities, the
+ * radio and refusals; the minimap in both. */
+function BattleHud({ actions }: { actions: UiActions }) {
+  const phase = useViewModel((vm) => vm.mission?.phase);
   return (
-    <>
-      {screen.kind === 'missions' && <MissionList onChoose={props.onChoose} />}
-      {screen.kind === 'briefing' && <Briefing onToPrep={props.onToPrep} onBack={props.onMissions} />}
-      {screen.kind === 'battle' && (
+    <div className="hud" data-phase={phase}>
+      <TopBar step="battle" onStart={actions.onStart} onSpeed={actions.onSpeed} onMenu={actions.onPause} />
+      {phase === 'prep' && (
         <>
-          <PrepPanel onTool={onTool} onStart={onStart} />
-          <ObjectivePanel onBlow={props.onBlow} />
-          <AbilityBar onTool={onTool} />
+          <BuildPanel onTool={actions.onTool} onLoadExample={actions.onLoadExample} onClear={actions.onClear} />
+          <IntelPanel />
+          <HintBar />
         </>
       )}
-      {screen.kind === 'debrief' && <Debrief onRetry={props.onRetry} onMissions={props.onMissions} />}
-      {(screen.kind === 'battle' || screen.kind === 'debrief') && <DebugPanel onTool={onTool} onView={onView} />}
-      {screen.kind === 'battle' && (
-        <div className="bottom-right">
-          <div className="assault-stack">
-            <AssaultBar onRestart={props.onRetry} />
-            <RadioLine />
-          </div>
-          <SpeedControl onSpeed={onSpeed} />
-        </div>
+      {phase === 'assault' && (
+        <>
+          <ObjectivePanel onBlow={actions.onBlow} />
+          <SquadPanel onHold={actions.onHold} onArm={actions.onArm} />
+          <AbilityBar onTool={actions.onTool} />
+          <RadioHandset onLog={actions.onRadioLog} />
+          <Toast />
+        </>
+      )}
+      {(phase === 'prep' || phase === 'assault') && <Minimap onLook={actions.onLook} />}
+    </div>
+  );
+}
+
+/** The HTML UI on top of the battlefield, by screen: the title, the missions, the briefing,
+ * the battle (prep or the assault) with its overlays, the debrief; and the error page when
+ * the sim fails. */
+export function App({ actions }: { actions: UiActions }) {
+  const screen = useViewModel((vm) => vm.screen);
+  const failed = useViewModel((vm) => vm.sim.kind === 'failed');
+  const debug = useViewModel((vm) => vm.debugPanel);
+  const settingsOver = (screen.kind === 'title' || screen.kind === 'battle') && screen.overlay === 'settings';
+  return (
+    <>
+      {failed && screen.kind !== 'loading' && <ErrorScreen onBack={actions.onRecover} />}
+      {!failed && (
+        <>
+          {screen.kind === 'loading' && (
+            <div className="page loading-screen" data-testid="loading">
+              <span className="brand">ZeroLine</span>
+              <span className="muted">Loading…</span>
+            </div>
+          )}
+          {screen.kind === 'title' && (
+            <TitleScreen onContinue={actions.onContinue} onMissions={actions.onMissions} onSettings={actions.onSettings} onQuit={actions.onQuit} />
+          )}
+          {screen.kind === 'missions' && <MissionsScreen onBack={actions.onTitle} onPlay={actions.onChoose} />}
+          {screen.kind === 'briefing' && <Briefing onToPrep={actions.onToPrep} onBack={actions.onMissions} />}
+          {screen.kind === 'battle' && <BattleHud actions={actions} />}
+          {screen.kind === 'battle' && screen.overlay === 'pause' && (
+            <PauseMenu
+              onResume={actions.onResume}
+              onRestart={actions.onRestart}
+              onSettings={actions.onSettings}
+              onQuitToMissions={actions.onQuitToMissions}
+              onQuitToTitle={actions.onQuitToTitle}
+            />
+          )}
+          {screen.kind === 'battle' && screen.overlay === 'radioLog' && <RadioLog onClose={actions.onRadioLog} />}
+          {settingsOver && <SettingsPanel onChange={actions.onSettingsChange} onBack={actions.onCloseSettings} />}
+          {screen.kind === 'debrief' && (
+            <DebriefScreen onTryAgain={actions.onTryAgain} onChangeDefense={actions.onChangeDefense} onMissions={actions.onMissions} onFrame={actions.onFrame} />
+          )}
+          {(screen.kind === 'battle' || screen.kind === 'debrief') && debug === 'shown' && (
+            <DebugPanel onTool={actions.onTool} onView={actions.onView} />
+          )}
+        </>
       )}
       <SimStatusBadge />
     </>

@@ -21,7 +21,7 @@ async function canvasCount(page: Page, attribute: 'data-strikes' | 'data-blasts'
  * `1` picks the barrage and a click on the east bank casts it: the points drop by its cost,
  * its warning circle is drawn, and shells land. */
 export async function expectAbilities(page: Page): Promise<void> {
-  const fast = page.getByRole('button', { name: '4x' });
+  const fast = page.getByRole('button', { name: '4×' });
   await fast.click();
   await expect(fast).toHaveAttribute('aria-pressed', 'true');
 
@@ -42,10 +42,14 @@ export async function expectAbilities(page: Page): Promise<void> {
   await expect.poll(() => canvasCount(page, 'data-blasts'), { timeout: BLAST_WITHIN_MS }).toBeGreaterThan(blasts);
 }
 
-/** The enemy's artillery: the radio line says where it's shelling. */
+/** The enemy's artillery: the radio says where it's shelling (the log keeps every line). */
 export async function expectEnemyArtillery(page: Page): Promise<void> {
   const radio = page.getByTestId('radio');
   await expect
     .poll(async () => (await radio.textContent()) ?? '', { timeout: ENEMY_WITHIN_MS })
     .toMatch(/Enemy artillery on (North crossing|Old town|Mill quarter|Church hill|West road)/);
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('radio-log')).toContainText(/Enemy artillery on /);
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('radio-log')).toHaveCount(0);
 }

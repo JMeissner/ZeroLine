@@ -1,0 +1,414 @@
+/* The battle's HUD (plan M11.1, Decision 7): the top bar, and panels 12 px from the edges,
+   48 px from the top. */
+
+.hud {
+  position: absolute;
+  inset: 0;
+}
+
+.hud > .panel,
+.hud > .hint-bar,
+.hud > .toast {
+  position: absolute;
+}
+
+/* ---- top bar ---- */
+.top-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: var(--top-bar);
+  box-sizing: border-box;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 1px 4px rgb(28 40 30 / 8%);
+  white-space: nowrap;
+}
+
+.top-left,
+.top-right,
+.top-center {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.top-left {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.top-right {
+  margin-left: auto;
+  gap: 12px;
+}
+
+.top-center,
+.steps {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: var(--top-bar);
+  transform: translateX(-50%);
+  gap: 16px;
+}
+
+.top-bar .sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  background: rgb(22 32 26 / 15%);
+}
+
+.top-bar .btn {
+  height: var(--control-sm);
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-3);
+}
+
+.step-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.step.current {
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 600;
+}
+
+.clock {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.waves b {
+  color: var(--ink);
+}
+
+.sector-strip,
+.momentum,
+.budget,
+.command-points {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.squares {
+  display: flex;
+  gap: 2px;
+}
+
+.square {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.square.defender {
+  background: var(--def);
+}
+
+.square.attacker {
+  background: var(--att);
+}
+
+.square.contested {
+  background: repeating-linear-gradient(45deg, var(--att) 0 2px, var(--def) 2px 4px);
+}
+
+.momentum-value {
+  min-width: 48px;
+  color: var(--att);
+  font-weight: 600;
+}
+
+.budget {
+  gap: 8px;
+}
+
+.speed {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 5px;
+  background: #eef0eb;
+}
+
+.speed button {
+  height: 24px;
+  min-width: 34px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font: 600 12.5px var(--font);
+  cursor: pointer;
+}
+
+.speed button[aria-pressed='true'] {
+  background: var(--panel-solid);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 15%);
+}
+
+.speed button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Below 1600 px the top bar's middle drops its words and keeps the numbers. */
+@media (width < 1600px) {
+  .top-bar .wide-only {
+    display: none;
+  }
+
+  .top-center {
+    gap: 10px;
+  }
+
+  .top-bar .meter {
+    width: 64px !important;
+  }
+}
+
+/* ---- panels: shared ---- */
+.panel-heading {
+  padding: 0 4px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+/* ---- prep: build panel (top left) ---- */
+.build-panel {
+  left: var(--edge);
+  top: var(--below-bar);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 256px;
+  padding: 8px;
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.palette-item {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto 20px;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.palette-item:hover:not(:disabled) {
+  background: var(--sunk);
+}
+
+.palette-item[aria-pressed='true'] {
+  border-color: var(--armed);
+  background: var(--armed-bg);
+}
+
+.palette-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.palette-name b {
+  font-weight: 600;
+}
+
+.palette-cost {
+  font-weight: 600;
+}
+
+.palette-key {
+  display: flex;
+  justify-content: center;
+}
+
+.palette-key .kbd {
+  width: 18px;
+  border: 1px solid var(--line-2);
+  border-radius: 3px;
+  font-size: 11px;
+  text-align: center;
+}
+
+.swatch {
+  width: 22px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--ink-3);
+}
+
+.swatch-sandbags {
+  background: #b99561;
+}
+
+.swatch-roadblock {
+  background: repeating-linear-gradient(45deg, #1e1e1c 0 4px, #e2c43a 4px 8px);
+}
+
+.swatch-minefield {
+  background: radial-gradient(circle, var(--att) 1.3px, transparent 1.6px) 0 0 / 5px 5px;
+}
+
+.placed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding: 6px 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+.placed b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.build-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.build-actions .btn {
+  height: var(--control-sm);
+  font-size: 12.5px;
+}
+
+.build-actions .grow {
+  flex: 1;
+  background: var(--sunk);
+}
+
+/* ---- top right: minimap ---- */
+.minimap {
+  right: var(--edge);
+  top: var(--below-bar);
+  padding: 6px;
+  box-shadow: var(--shadow-lift);
+}
+
+.map-view {
+  display: block;
+  background: #e4eed5;
+}
+
+.minimap .map-view {
+  width: 256px;
+  height: 160px;
+}
+
+.map-view.interactive {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.map-terrain {
+  image-rendering: pixelated;
+}
+
+.wash-enemy {
+  fill: var(--att);
+  fill-opacity: 0.28;
+}
+
+.wash-contested {
+  fill: var(--att);
+  fill-opacity: 0.14;
+}
+
+.keep-line {
+  fill: none;
+  stroke: var(--armed);
+  stroke-width: 2;
+  stroke-dasharray: 5 3;
+}
+
+.camera-view {
+  fill: rgb(255 255 255 / 12%);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+/* ---- prep: intel (bottom right) ---- */
+.intel-panel {
+  right: var(--edge);
+  bottom: var(--edge);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 300px;
+  padding: 8px 10px;
+}
+
+.intel-road {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 4px;
+  border-top: 1px solid rgb(22 32 26 / 8%);
+}
+
+.intel-road .armor {
+  color: var(--att);
+  font-weight: 600;
+}
+
+/* ---- prep: hint bar (bottom center) ---- */
+.hint-bar {
+  left: 50%;
+  bottom: var(--edge);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 14px;
+  max-width: calc(100vw - 2 * 300px - 6 * var(--edge));
+  padding: 7px 12px;
+  border-radius: var(--radius);
+  background: var(--hint-bg);
+  color: var(--on-ink);
+  pointer-events: none !important;
+}
+
+.hint-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hint-line.refused {
+  color: #ffb4a8;
+  font-weight: 600;
+}
+
+.hint-cancel {
+  flex: none;
+  opacity: 0.7;
+}

@@ -1,16 +1,18 @@
 // Sim host: loads sim.wasm, runs the fixed-rate tick loop at the chosen speed, and posts
 // one snapshot per wake-up, for the chosen view. The sim never learns the speed; it always
 // steps 50 ms. Commands that arrive between wake-ups go into the first step of the next
-// one; each step's events go out stamped with its tick, filtered for the chosen view.
+// one; each step's events go out stamped with its tick, filtered for the chosen view. The
+// pause menu stops the clock (plan M11.1, Decision 6): no steps and no snapshots until it's
+// resumed, and no burst of missed ticks then. A restart keeps the clock as it was.
 import init, { SimHandle, snapshotLayout, ticksPerSecond } from '../generated/sim-wasm/sim_wasm';
 import {
+  type Clock,
   type Command,
   type ContentDef,
   DEFAULT_VIEW,
   type FromWorker,
   type MapDef,
   type MissionSetup,
-  type Speed,
   type TickEvents,
   type ToWorker,
   type View,
@@ -19,6 +21,8 @@ import { TickSchedule } from './tickSchedule';
 
 /** Weight of the newest sample in the step-time average. */
 const STEP_MS_SMOOTHING = 0.1;
+/** The longest a paused worker sleeps between looks at its clock. */
+const MAX_WAIT_MS = 1000;
 
 /** What a battle is built from besides its mission: kept for a restart. */
 type Ground = { content: ContentDef; map: MapDef; seed: bigint };
@@ -38,9 +42,11 @@ type Running = {
   events: TickEvents[];
 };
 
-type Host = { kind: 'idle'; speed: Speed } | Running | { kind: 'failed' };
+/** Before the first battle (its clock as it will start), running, or failed (with what a
+ * restart needs, once known). */
+type Host = { kind: 'idle'; clock: Clock } | Running | { kind: 'failed'; ground: Ground | undefined; clock: Clock };
 
-let host: Host = { kind: 'idle', speed: 1 };
+let host: Host = { kind: 'idle', clock: { kind: 'running', speed: 1 } };
 /** The picture the snapshots show; the client's choice, kept across start-up. */
 let view: View = DEFAULT_VIEW;
 
@@ -48,38 +54,49 @@ function post(message: FromWorker, transfer: Transferable[] = []): void {
   self.postMessage(message, { transfer });
 }
 
-function fail(error: unknown): void {
+function clockOf(h: Host): Clock {
+  return h.kind === 'running' ? h.schedule.clock : h.clock;
+}
+
+function fail(error: unknown, ground?: Ground): void {
+  const clock = clockOf(host);
+  const kept = host.kind === 'running' ? host.ground : host.kind === 'failed' ? host.ground : ground;
   if (host.kind === 'running') {
     clearTimeout(host.timer);
     host.sim.free();
   }
-  host = { kind: 'failed' };
+  host = { kind: 'failed', ground: kept, clock };
   post({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
 }
 
-async function start(ground: Ground, mission: MissionSetup, speed: Speed): Promise<void> {
+async function start(ground: Ground, mission: MissionSetup, clock: Clock): Promise<void> {
   await init();
-  run(ground, mission, speed);
+  try {
+    run(ground, mission, clock);
+  } catch (error) {
+    fail(error, ground);
+  }
 }
 
-/** Builds a battle and starts its clock; `ready` and the first snapshot go out. */
-function run(ground: Ground, mission: MissionSetup, speed: Speed): void {
+/** Builds a battle with its clock as given; `ready` and the first snapshot go out. */
+function run(ground: Ground, mission: MissionSetup, clock: Clock): void {
   // Throws with the sim's problems, one per line, if it rejects the content, map or mission.
   const sim = new SimHandle(ground.content, ground.map, mission, ground.seed);
-  const schedule = new TickSchedule(performance.now(), ticksPerSecond(), speed);
+  const schedule = new TickSchedule(performance.now(), ticksPerSecond(), clock.speed);
+  if (clock.kind === 'paused') schedule.pause();
   const status = sim.status();
   host = {
     kind: 'running',
     sim,
     ground,
     schedule,
-    timer: setTimeout(wake, schedule.tickMs),
+    timer: setTimeout(wake, Math.min(schedule.msUntilNext(performance.now()), MAX_WAIT_MS)),
     stepMs: 0,
     tick: status.tick,
     queued: [],
     events: [],
   };
-  post({ kind: 'ready', status, layout: snapshotLayout(), speed, catalog: sim.catalog() });
+  post({ kind: 'ready', status, layout: snapshotLayout(), clock: schedule.clock, catalog: sim.catalog() });
   postSnapshot(host);
 }
 
@@ -99,7 +116,7 @@ function wake(): void {
       host.tick += 1;
     }
     if (ticks > 0) postSnapshot(host);
-    host.timer = setTimeout(wake, host.schedule.msUntilNext(performance.now()));
+    host.timer = setTimeout(wake, Math.min(host.schedule.msUntilNext(performance.now()), MAX_WAIT_MS));
   } catch (error) {
     fail(error);
   }
@@ -107,12 +124,12 @@ function wake(): void {
 
 function postSnapshot(running: Running): void {
   const bytes = running.sim.snapshot(view);
-  const { speed, tickMs } = running.schedule;
+  const { tickMs } = running.schedule;
   const events = running.events;
   running.events = [];
   const agents = running.sim.agentCount();
   post(
-    { kind: 'snapshot', buffer: bytes.buffer as ArrayBuffer, speed, tickMs, stepMs: running.stepMs, agents, events },
+    { kind: 'snapshot', buffer: bytes.buffer as ArrayBuffer, clock: running.schedule.clock, tickMs, stepMs: running.stepMs, agents, events },
     [bytes.buffer],
   );
 }
@@ -120,32 +137,39 @@ function postSnapshot(running: Running): void {
 /** Frees the battle and builds a new one from the same content, map and seed (plan M10,
  * Decision 13): no new WASM, no new map. */
 function restart(mission: MissionSetup): void {
-  if (host.kind !== 'running') return;
-  clearTimeout(host.timer);
-  host.sim.free();
-  const { ground, schedule } = host;
+  const clock = clockOf(host);
+  const ground = host.kind === 'running' || host.kind === 'failed' ? host.ground : undefined;
+  if (!ground) return;
+  if (host.kind === 'running') {
+    clearTimeout(host.timer);
+    host.sim.free();
+  }
   try {
-    run(ground, mission, schedule.speed);
+    run(ground, mission, clock);
   } catch (error) {
-    host = { kind: 'failed' };
-    post({ kind: 'error', message: error instanceof Error ? error.message : String(error) });
+    fail(error, ground);
   }
 }
 
-function setSpeed(speed: Speed): void {
+/** A new speed or pause state; the client hears of it at once. */
+function setClock(change: (clock: Clock) => Clock): void {
+  const next = change(clockOf(host));
   switch (host.kind) {
     case 'idle':
-      host = { kind: 'idle', speed };
-      break;
-    case 'running':
-      host.schedule.setSpeed(speed, performance.now());
-      clearTimeout(host.timer);
-      // The next snapshot (at most one tick away) reports the new speed.
-      host.timer = setTimeout(wake, host.schedule.msUntilNext(performance.now()));
-      break;
     case 'failed':
+      host = { ...host, clock: next };
       break;
+    case 'running': {
+      const now = performance.now();
+      host.schedule.setSpeed(next.speed, now);
+      if (next.kind === 'paused') host.schedule.pause();
+      else host.schedule.resume(now);
+      clearTimeout(host.timer);
+      host.timer = setTimeout(wake, Math.min(host.schedule.msUntilNext(now), MAX_WAIT_MS));
+      break;
+    }
   }
+  post({ kind: 'clock', clock: clockOf(host) });
 }
 
 self.onmessage = (event: MessageEvent<ToWorker>) => {
@@ -153,10 +177,13 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
   switch (message.kind) {
     case 'init':
       if (host.kind !== 'idle') return;
-      start({ content: message.content, map: message.map, seed: message.seed }, message.mission, host.speed).catch(fail);
+      start({ content: message.content, map: message.map, seed: message.seed }, message.mission, host.clock).catch(fail);
       break;
     case 'setSpeed':
-      setSpeed(message.speed);
+      setClock((clock) => ({ ...clock, speed: message.speed }));
+      break;
+    case 'setPaused':
+      setClock((clock) => ({ ...clock, kind: message.paused ? 'paused' : 'running' }));
       break;
     case 'setView':
       // The next snapshot (at most one tick away) shows it.
