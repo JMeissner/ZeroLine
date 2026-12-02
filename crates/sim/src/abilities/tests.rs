@@ -67,7 +67,7 @@ fn the_first_impact_comes_after_the_warning_then_one_every_interval() {
     assert!(
         blasts
             .iter()
-            .all(|(_, e)| e.radius == 8.0 && e.damage == 50.0 && e.suppression == 0.8)
+            .all(|(_, e)| e.area.circle().1 == 8.0 && e.damage == 50.0 && e.suppression == 0.8)
     );
 }
 
@@ -79,7 +79,10 @@ fn scattered_impacts_land_inside_the_target_disc() {
         let blasts = play(&mut w, &[barrage], 15 * SECOND);
         assert_eq!(blasts.len(), 16);
         for (_, e) in blasts {
-            assert!((e.at - vec2(20.0, 30.0)).length() <= 25.0 + 1e-3, "{e:?}");
+            assert!(
+                (e.area.circle().0 - vec2(20.0, 30.0)).length() <= 25.0 + 1e-3,
+                "{e:?}"
+            );
         }
     }
 }
@@ -103,7 +106,7 @@ fn along_impacts_are_evenly_spaced_on_the_line() {
     for (i, (_, e)) in blasts.iter().enumerate() {
         #[allow(clippy::cast_precision_loss)]
         let expected = from + dir * (100.0 * (i as f32 + 0.5) / 16.0);
-        assert!((e.at - expected).length() < 1e-3, "{i}: {e:?}");
+        assert!((e.area.circle().0 - expected).length() < 1e-3, "{i}: {e:?}");
     }
 }
 
@@ -251,7 +254,7 @@ fn a_delay_of_zero_hits_in_the_tick_of_the_cast() {
     let blasts = play(&mut w, &[c], 3);
     assert_eq!(blasts.len(), 1);
     assert_eq!(blasts[0].0, 0);
-    assert_eq!(blasts[0].1.at, vec2(7.0, 8.0));
+    assert_eq!(blasts[0].1.area.circle().0, vec2(7.0, 8.0));
     assert_eq!(w.abilities.strikes().count(), 0);
 }
 

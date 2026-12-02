@@ -12,7 +12,7 @@ use crate::import_map::tiled::{Layer, Object, Property, Shape};
 
 /// An entry's or rally point's position is rounded to this many meters, which is exact in binary,
 /// so it reads back identically everywhere.
-const ENTRY_STEP: f64 = 0.125;
+pub(super) const ENTRY_STEP: f64 = 0.125;
 
 /// Objects of a layer, in ID order (Tiled keeps them in draw order).
 pub(super) fn sorted(layer: Option<&Layer>) -> Vec<&Object> {
@@ -288,12 +288,12 @@ pub fn spawns(
     out
 }
 
-fn property<'a>(o: &'a Object, name: &str) -> Option<&'a Property> {
+pub(super) fn property<'a>(o: &'a Object, name: &str) -> Option<&'a Property> {
     o.properties.iter().find(|p| p.name == name)
 }
 
 /// A numeric property's value (`int` or `float` in Tiled).
-fn number(p: &Property) -> Option<f64> {
+pub(super) fn number(p: &Property) -> Option<f64> {
     match (p.kind.as_str(), &p.value) {
         ("int" | "float", Value::Number(n)) => n.as_f64(),
         _ => None,

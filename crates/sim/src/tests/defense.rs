@@ -98,8 +98,8 @@ fn sim(defense: Defense) -> Result<Sim, SetupError> {
 #[test]
 fn the_defense_is_placed_and_paid_for_before_the_first_tick() {
     let sim = sim(defense()).unwrap();
-    // 100 + 120 + 100 + 90 for the squads, 20 for the sandbags.
-    assert_eq!(sim.budget(), 1000 - 430);
+    // 85 + 120 + 85 + 90 for the squads, 20 for the sandbags.
+    assert_eq!(sim.budget(), 1000 - 400);
     assert_eq!(sim.zones().len(), 1);
     assert_eq!(sim.map().structures().iter().count(), 1);
     let orders: Vec<SquadOrder> = sim.forces().squads.iter().map(|(_, s)| s.order).collect();

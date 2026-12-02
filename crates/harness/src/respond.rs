@@ -1,8 +1,9 @@
 //! `harness battle --respond <file>`: a defense that reads the enemy commander's reports. On
 //! each `Massing`, every living reserve squad is sent to the zone of the sector it names
 //! (if the file has one); with `barrage`, that ability is cast at the report's staging point
-//! as soon as the defender can (ready, and the points to pay): the player's commands,
-//! through the public API, nothing more.
+//! as soon as the defender can (ready, and the points to pay): an area ability on the point,
+//! a line ability (the air strike) from it toward the sector it names. The player's
+//! commands, through the public API, nothing more.
 //!
 //! With `"blow": "wired"`, it blows each bridge the defender has wired as soon as it's
 //! wired.
@@ -74,8 +75,9 @@ impl Respond {
 }
 
 impl Respond {
-    /// The barrage at `at` if the defender can cast it now (ready, and the points to pay).
-    pub fn shell(&self, sim: &Sim, at: Vec2) -> Option<Command> {
+    /// The barrage at `at` if the defender can cast it now (ready, and the points to pay);
+    /// a line runs from `at` toward `sector`'s rally point.
+    pub fn shell(&self, sim: &Sim, at: Vec2, sector: sim::core::ids::SectorId) -> Option<Command> {
         let id = self.barrage.as_deref()?;
         let content = sim.content();
         let ability = content.ability_id(id)?;
@@ -84,12 +86,14 @@ impl Respond {
             .abilities()
             .any(|a| a.def == ability.0 && a.ready == 0);
         let affordable = sim.command_points(Side::Defender) >= content.ability(ability).cost;
-        (ready && affordable).then(|| {
-            Command::new(Order::UseAbility {
-                ability,
-                target: Target::Point { at },
-            })
-        })
+        let target = match content.ability(ability).target {
+            sim::content::TargetDef::Area { .. } => Target::Point { at },
+            sim::content::TargetDef::Line { .. } => Target::Line {
+                from: at,
+                toward: sim.map().rally_point(sector),
+            },
+        };
+        (ready && affordable).then(|| Command::new(Order::UseAbility { ability, target }))
     }
 }
 

@@ -105,6 +105,7 @@ impl World {
     /// happens in `Sim::new`. The spatial hash's cells fit the widest separation query (two
     /// of the largest bodies plus the gap), and are never finer than the map's own cells.
     pub fn new(content: Content, map: Map, mission: Mission, seed: u64) -> World {
+        let map = map.clear_of_blast(content.combat().demolition.margin);
         let reach = 2.0 * content.max_radius() + content.steering().separation_gap;
         let spatial = SpatialHash::new(map.bounds(), reach.max(map.cell_size()));
         let flow_fields = FlowFields::new(&content, &map);

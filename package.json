@@ -22,6 +22,7 @@
     "test": "npm run test -w client",
     "test:rust": "cargo test --workspace",
     "test:determinism": "node scripts/determinism.mjs",
+    "test:balance": "cargo test --release -p harness -- --ignored",
     "test:e2e": "playwright test",
     "import:maps": "cargo run -q -p harness --release -- import-map maps-src",
     "check:maps": "cargo run -q -p harness --release -- import-map maps-src --check",

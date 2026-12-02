@@ -7,7 +7,7 @@
   "objective": { "kind": "holdTheLine", "keep": ["West road", "Church hill"], "seconds": 600 },
   "score": {
     "per": { "held": 400, "retaken": 200, "kept": 10, "budget": 1, "secondsLeft": 5 },
-    "tiers": { "silver": 1600, "gold": 2100, "platinum": 2800, "diamond": 3400 }
+    "tiers": { "silver": 1740, "gold": 1850, "platinum": 2450, "diamond": 2750 }
   },
   "home": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
   "territory": {

@@ -5,6 +5,8 @@
 //! The simulation's internal event types live here too; presentation events (what the
 //! client is told) are in `output::events`.
 
+use serde::Serialize;
+
 use crate::core::grid::CellRect;
 use crate::core::ids::{
     AbilityDefId, AgentId, DestructibleId, SquadId, StructureDefId, StructureId, UnitDefId,
@@ -72,17 +74,69 @@ pub struct MapChanged {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hit {
     pub target: AgentId,
-    pub source: HitSource,
+    pub source: Cause,
     pub damage: Scalar,
     pub suppression: Scalar,
 }
 
-/// What caused a hit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HitSource {
-    /// A shot from this agent.
-    Agent(AgentId),
-    Explosion,
+/// What caused a hit, and so a death: a shot, or a blast. `Killed` carries it, so the
+/// harness's ledger can credit each kill.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum Cause {
+    /// A shot from this weapon (an index into the catalog's weapons).
+    Weapon {
+        weapon: u16,
+    },
+    Blast {
+        from: Blast,
+    },
+}
+
+/// Where a blast hits.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BlastArea {
+    /// Everyone within `radius` m of `at`: a shell, a bomb, a mine.
+    Circle { at: Vec2, radius: Scalar },
+    /// Everyone inside the rectangle (m): a bridge or building blown, grown by the
+    /// demolition margin.
+    Rect { min: Vec2, max: Vec2 },
+}
+
+impl BlastArea {
+    /// Its middle, and the radius of the circle around it (how the client shows it).
+    pub fn circle(self) -> (Vec2, Scalar) {
+        match self {
+            BlastArea::Circle { at, radius } => (at, radius),
+            BlastArea::Rect { min, max } => ((min + max) * 0.5, (max - min).length() * 0.5),
+        }
+    }
+
+    /// Whether `p` is in it.
+    pub fn contains(self, p: Vec2) -> bool {
+        match self {
+            BlastArea::Circle { at, radius } => (p - at).length_squared() <= radius * radius,
+            BlastArea::Rect { min, max } => {
+                p.x >= min.x && p.x <= max.x && p.y >= min.y && p.y <= max.y
+            }
+        }
+    }
+}
+
+/// Where a blast came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum Blast {
+    /// An impact of this ability (an index into the catalog's abilities), called by `side`.
+    Ability {
+        ability: u16,
+        side: Side,
+    },
+    Mine,
+    /// A bridge or building blown.
+    Demolition,
 }
 
 /// An agent's health reached zero this tick. `forces::despawn_dead` removes it.
@@ -91,7 +145,7 @@ pub struct Death {
     pub agent: AgentId,
     pub squad: SquadId,
     pub at: Vec2,
-    pub source: HitSource,
+    pub source: Cause,
 }
 
 /// A squad broke this tick (pushed by `behavior::update_squads`). `morale::update` shocks
@@ -113,14 +167,13 @@ pub struct Cast {
     pub target: Target,
 }
 
-/// A blast: every agent within `radius` of `at` takes one hit. `combat::explode` turns it
-/// into `Hit`s.
+/// A blast: every agent in its area takes one hit. `combat::explode` turns it into `Hit`s.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Explosion {
-    pub at: Vec2,
-    pub radius: Scalar,
+    pub area: BlastArea,
     pub damage: Scalar,
     pub suppression: Scalar,
+    pub from: Blast,
 }
 
 #[derive(Clone, Debug)]

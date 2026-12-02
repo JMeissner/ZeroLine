@@ -110,7 +110,7 @@ fn a_full_defense_fits_the_budget_and_stands_before_the_assault() {
 
     // Every bought squad holds its zone or sits in its building.
     let squads: Vec<_> = snapshot.squads().collect();
-    assert_eq!(squads.len(), 15);
+    assert_eq!(squads.len(), 16);
     for sq in &squads {
         assert!(
             matches!(sq.status, SquadStatus::Holding | SquadStatus::Garrisoned),
@@ -121,7 +121,7 @@ fn a_full_defense_fits_the_budget_and_stands_before_the_assault() {
         .iter()
         .filter(|sq| sq.status == SquadStatus::Garrisoned)
         .count();
-    assert_eq!(garrisoned, 3);
+    assert_eq!(garrisoned, 4);
     // The attacker sees none of it, and certainly not the minefield.
     let theirs = s.snapshot(View::of(Side::Attacker));
     assert_eq!(theirs.zones().count(), 0);
@@ -237,7 +237,7 @@ fn invalid_placements_are_rejected_with_a_reason() {
         build(0, 196, 120),
         // A roadblock on the Town hall.
         build(1, 160, 90),
-        // More than the 30 left.
+        // More than the 65 left.
         Command::new(Order::Deploy {
             unit: rifles,
             to: zone(120, 60),
@@ -249,7 +249,7 @@ fn invalid_placements_are_rejected_with_a_reason() {
             "Outside your deployment area",
             "Sandbag position can't go on water",
             "Overlaps Town hall",
-            "Not enough budget: needs 100, 30 left",
+            "Not enough budget: needs 85, 65 left",
         ]
     );
     play(&mut s, &log, START);

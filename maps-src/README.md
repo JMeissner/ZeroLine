@@ -19,7 +19,7 @@ The game only reads `content/maps/*.json`. Commit the `.tmj` and the imported `.
 
 ## Layers
 
-Exactly these four, with these names. Any other layer is an error.
+These four, with these names, and optionally `roads`. Any other layer is an error.
 
 | Layer | Kind | What goes in it |
 |---|---|---|
@@ -27,6 +27,9 @@ Exactly these four, with these names. Any other layer is an error.
 | `sectors` | object layer | Polygons or rectangles, each with a unique name and no class. Together they cover every cell exactly once (a cell belongs to the shape its center lies in). At most 62. |
 | `destructibles` | object layer | Unrotated rectangles snapped to the grid. Class `bridge` with property `hp` (float), or class `building` with `hp` (float) and `capacity` (int). Unique names. |
 | `spawns` | object layer | Points of class `entry`: where attackers enter. Points of class `rally`: each sector's rally point, exactly one per sector (it belongs to the sector it lies in). Points of class `staging`: where the attacker gathers before a push out of the sector, at most one per sector (a sector without one gathers at its rally point). Unique names across all three. |
+| `roads` (optional) | object layer | Polylines of class `road`, each with a unique name and a `width` property (float, meters). Draw them at any angle; a bend is more points (Tiled's polylines are straight segments). Unrotated, with every point inside the map. |
+
+**Roads:** the importer paints every cell whose center lies within `width / 2` of a road's line as road, over open ground, forest and hill. Water and fords stay as they are: a road meets a river at a bridge, a destructible on top. The game draws each road as a smooth line over the terrain, so paint the ground under it as what it is beside the road (usually open): road tiles still work, for small maps without a `roads` layer, but they show as a staircase.
 
 The terrain tiles (`terrain.png`, one 8 × 8 px tile each): open, road, forest, water, ford, hill. Each tile's `terrain` property names its kind.
 
@@ -48,4 +51,8 @@ These checks are `sim::map::validate`, the same function the game runs on every 
 
 ## River town
 
-`river-town.tmj`: 320 × 200 tiles (640 × 400 m). Attackers come from the east; the defender holds the west bank. Three bridges (North, Town, Mill), a ford south of Mill bridge, eight sectors, each with its rally point: the west bank's on open ground well back from the river, the east bank's near the entries (so a squad shaken east of the river runs back the way it came). Three staging points, one per east sector, where the enemy commander gathers a push: *Field edge* in the open opposite North crossing (in sight and MG range of the North bridge line), *Garage yard* among the houses opposite the Town bridge (in sight of its line), *Woods clearing* inside the forest opposite Mill bridge (hidden: that axis is the one where the radio report matters most). A blockout for testing the pipeline and movement; the layout is tuned in M11.
+`river-town.tmj`: 320 × 200 tiles (640 × 400 m). Attackers come from the east; the defender holds the west bank. Three bridges (North, Town, Mill), a ford south of Mill bridge, eight sectors, each with its rally point: the west bank's on open ground well back from the river, the east bank's near the entries (so a squad shaken east of the river runs back the way it came). Three staging points, one per east sector, where the enemy commander gathers a push: *Field edge* in the open opposite North crossing (in sight and MG range of the North bridge line), *Garage yard* among the houses opposite the Town bridge (in sight of its line), *Woods clearing* inside the forest opposite Mill bridge (hidden: that axis is the one where the radio report matters most).
+
+The roads (M11.2) are lines in the `roads` layer, each ending straight at its bridge: the *Main road* (6 m) bends through Old town to the Town bridge and on to the east edge; *Farm lane* (4 m) curves from the Main road up to the North bridge; the *Mill road* (4 m) runs diagonally to the Mill bridge; *Church lane* (4 m) leaves Farm lane in North crossing, crosses West road and the Main road at the village and winds up Church hill: a lateral road for the defender's reserves, and a road into the rear for an attacker who took North crossing. On the east bank the *North road* and the *Forest track* (6 m) bend toward their bridges.
+
+West road, one of the two sectors the player must keep, has a village where Church lane crosses the Main road (Smithy, Post office, Cottage, Schoolhouse, all garrisonable), an orchard north-west of it and a hedgerow (a line of trees one cell wide) along the field's east side, open where the lane runs through: they break the long sight lines across the field. A small house stands behind the line at each bridge's west end (Toll house, Boathouse, Sluice house), clear of the sandbag lines the example defense builds there.

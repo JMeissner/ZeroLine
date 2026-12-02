@@ -1,7 +1,11 @@
+#[cfg(test)]
+mod balance;
 mod battle;
 mod hash;
 mod import_map;
+mod overrides;
 mod respond;
+mod sweep;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -37,39 +41,18 @@ enum Command {
         ticks: u32,
     },
     /// Run one mission over many seeds and print who won (one line per seed, then a summary).
-    Battle {
-        /// The content directory (units, weapons, movement and combat JSON), e.g. content.
+    Battle(battle::BattleArgs),
+    /// Run `battle` once per value of one content or mission value and print a row per value.
+    Sweep {
+        #[command(flatten)]
+        battle: battle::BattleArgs,
+        /// The value to vary and its values, for example
+        /// `weapons.at_launcher.range=110,130,150` (paths as in --set).
+        #[arg(long, value_parser = sweep::parse_vary)]
+        vary: sweep::Vary,
+        /// A unit id whose ledger line each row shows, for example `at_team`.
         #[arg(long)]
-        content: PathBuf,
-        /// Map JSON, for example content/maps/river-town.json.
-        #[arg(long)]
-        map: PathBuf,
-        /// Mission JSON, for example content/debug/river-battle.json.
-        #[arg(long)]
-        mission: PathBuf,
-        /// A command log applied on every seed, for example the defense a mission's prep
-        /// buys (content/missions/river-town.defense.json).
-        #[arg(long)]
-        commands: Option<PathBuf>,
-        /// A defense that reads the enemy commander's reports: on each `Massing`, the
-        /// reserve squads it names go to its zone for the named sector, for example
-        /// content/missions/river-town.respond.json.
-        #[arg(long)]
-        respond: Option<PathBuf>,
-        /// Print the candidates' scores whenever the commander picks a new target.
-        #[arg(long)]
-        explain: bool,
-        /// Drop a side's abilities from the mission (`defender` or `attacker`; repeatable),
-        /// to compare with and without.
-        #[arg(long = "without-abilities", value_parser = battle::parse_side)]
-        without_abilities: Vec<sim::forces::Side>,
-        /// A seed or an inclusive range, for example 1..50.
-        #[arg(long, default_value = "1..20", value_parser = battle::parse_seeds)]
-        seeds: std::ops::RangeInclusive<u64>,
-        /// Game seconds of the assault before a battle counts as a draw (unresolved, with an
-        /// objective). Default: the objective's seconds plus 10, or 300 without one.
-        #[arg(long)]
-        seconds: Option<u32>,
+        watch: Option<String>,
     },
     /// Convert Tiled maps (.tmj) into content/maps/<name>.json.
     ImportMap {
@@ -106,39 +89,28 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Command::Battle {
-            content,
-            map,
-            mission,
-            commands,
-            respond,
-            explain,
-            without_abilities,
-            seeds,
-            seconds,
-        } => match battle::run(
-            &content,
-            &map,
-            &mission,
-            commands.as_deref(),
-            respond.as_deref(),
-            explain,
-            &without_abilities,
-            seeds,
-            seconds,
-        ) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("{e}");
-                ExitCode::FAILURE
-            }
-        },
+        Command::Battle(args) => report(battle::run(&args)),
+        Command::Sweep {
+            battle,
+            vary,
+            watch,
+        } => report(sweep::run(&battle, &vary.0, watch.as_deref())),
         Command::ImportMap { path, out, check } => {
             if import_map::run(&path, out.as_deref(), check) {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
             }
+        }
+    }
+}
+
+fn report(result: Result<(), Box<dyn std::error::Error>>) -> ExitCode {
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::FAILURE
         }
     }
 }

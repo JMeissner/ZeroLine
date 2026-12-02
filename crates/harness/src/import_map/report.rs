@@ -14,6 +14,7 @@ pub enum Place {
     Sectors,
     Destructibles,
     Spawns,
+    Roads,
 }
 
 impl Place {
@@ -25,6 +26,7 @@ impl Place {
             Place::Sectors => "sectors",
             Place::Destructibles => "destructibles",
             Place::Spawns => "spawns",
+            Place::Roads => "roads",
         }
     }
 }
@@ -129,6 +131,7 @@ impl ObjectIndex {
             MapSubject::Entry(name)
             | MapSubject::RallyPoint(name)
             | MapSubject::StagingPoint(name) => (Place::Spawns, name),
+            MapSubject::Road(name) => (Place::Roads, name),
         };
         let objects = self.find(place, name);
         let message = if objects.is_empty() {

@@ -14,6 +14,8 @@ export const TERRAIN_COLORS: Record<Terrain, number> = {
 };
 
 export const HILL_CONTOUR = 0x4f3f26;
+/** A road's line (placeholder: M11.3 restyles it). */
+export const ROAD = TERRAIN_COLORS.road;
 export const BRIDGE = 0x8f8678;
 export const BRIDGE_EDGE = 0x5a5348;
 export const BUILDING = 0x8a8d90;

@@ -9,6 +9,8 @@ use serde_json::{Value, json};
 
 use super::*;
 
+mod roads;
+
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/maps")
@@ -197,7 +199,7 @@ fn a_missing_and_an_unknown_layer() {
     assert_reports(&f, "map: missing layer \"spawns\"");
     assert_reports(
         &f,
-        "map: unknown layer \"notes\"; the layers are terrain, sectors, destructibles and spawns",
+        "map: unknown layer \"notes\"; the layers are terrain, sectors, destructibles, spawns and (optional) roads",
     );
 }
 

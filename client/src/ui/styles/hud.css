@@ -336,6 +336,14 @@
   image-rendering: pixelated;
 }
 
+/* A road's line (placeholder: M11.3 restyles it); its width comes with it, in cells. */
+.map-road {
+  fill: none;
+  stroke: #8a8170;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .wash-enemy {
   fill: var(--att);
   fill-opacity: 0.28;

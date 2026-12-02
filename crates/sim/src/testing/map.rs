@@ -174,6 +174,7 @@ impl TestMap {
             entries,
             rally_points,
             staging_points: self.staging,
+            roads: Vec::new(),
         }
     }
 

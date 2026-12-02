@@ -3,7 +3,8 @@ import type { Grid } from '../bridge/mapGrid';
 import type { DestructibleDef, MapDef, Terrain } from '../bridge/protocol';
 import { edges } from './edges';
 import type { Frame, Layer } from './Layer';
-import { BRIDGE, BRIDGE_EDGE, BUILDING, BUILDING_EDGE, HILL_CONTOUR, RUBBLE, RUBBLE_EDGE } from './palette';
+import { BRIDGE, BRIDGE_EDGE, BUILDING, BUILDING_EDGE, HILL_CONTOUR, ROAD, RUBBLE, RUBBLE_EDGE } from './palette';
+import { roadCover } from './roads';
 import { terrainPixels } from './terrainPixels';
 
 /** Outline widths, in meters. */
@@ -14,7 +15,8 @@ const RUBBLE_ALPHA = 0.75;
 
 /**
  * The terrain as one texture (one pixel per cell, nearest-neighbour, so it's one draw
- * call and crisp at any zoom), hill contours, and the bridges and buildings on top. A
+ * call and crisp at any zoom), the roads stroked over it as smooth lines (the cells under
+ * them drawn as open ground), hill contours, and the bridges and buildings on top. A
  * destructible is redrawn when the snapshot says it was destroyed: a blown bridge isn't
  * drawn (the water under it shows), a destroyed building is drawn as rubble.
  */
@@ -30,7 +32,7 @@ export class TerrainLayer implements Layer {
   ) {
     const { cellSize } = map;
     const source = new BufferImageSource({
-      resource: terrainPixels(terrain),
+      resource: terrainPixels(terrain, undefined, roadCover(map)),
       width: terrain.width,
       height: terrain.height,
       format: 'rgba8unorm',
@@ -39,6 +41,12 @@ export class TerrainLayer implements Layer {
     this.texture = new Texture({ source });
     const ground = new Sprite(this.texture);
     ground.scale.set(cellSize);
+
+    const roads = new Graphics();
+    for (const road of map.roads ?? []) {
+      road.points.forEach((p, i) => (i === 0 ? roads.moveTo(p.x, p.y) : roads.lineTo(p.x, p.y)));
+      roads.stroke({ width: road.width, color: ROAD, cap: 'round', join: 'round' });
+    }
 
     const contours = new Graphics();
     const hills = { ...terrain, cells: terrain.cells.map((t) => t === 'hill') };
@@ -49,7 +57,7 @@ export class TerrainLayer implements Layer {
 
     this.structures = map.destructibles.map((d) => this.drawIntact(new Graphics(), d));
     this.destroyed = map.destructibles.map(() => false);
-    this.container.addChild(ground, contours, ...this.structures);
+    this.container.addChild(ground, roads, contours, ...this.structures);
   }
 
   update({ snapshot }: Frame): void {

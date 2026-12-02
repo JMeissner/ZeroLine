@@ -208,10 +208,16 @@ fn combat_events_serialize_to_tagged_json() {
         at: at(1.0, 2.0),
         unit: 5,
         side: Side::Attacker,
+        by: crate::core::events::Cause::Blast {
+            from: crate::core::events::Blast::Ability {
+                ability: 2,
+                side: Side::Defender,
+            },
+        },
     };
     assert_eq!(
         serde_json::to_string(&killed).unwrap(),
-        r#"{"kind":"killed","at":{"x":1.0,"y":2.0},"unit":5,"side":"attacker"}"#
+        r#"{"kind":"killed","at":{"x":1.0,"y":2.0},"unit":5,"side":"attacker","by":{"kind":"blast","from":{"kind":"ability","ability":2,"side":"defender"}}}"#
     );
 }
 

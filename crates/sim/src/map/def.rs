@@ -2,7 +2,7 @@
 //!
 //! Grids are stored as rows of one-character symbols, with the legend in the file, so a
 //! map stays readable and diffable. Everything is in cells except entry, rally and staging
-//! points (meters).
+//! points and roads (meters).
 //! `validate` (in `validate.rs`) checks all of it; nothing here has logic.
 
 use serde::{Deserialize, Serialize};
@@ -37,6 +37,21 @@ pub struct MapDef {
     /// without one gathers at its rally point.
     #[serde(default)]
     pub staging_points: Vec<StagingPointDef>,
+    /// The roads as lines, for the client to draw (plan M11.2, Decision 5). The simulation
+    /// never reads them: `terrain` is its truth, and the importer paints the road cells
+    /// under each line.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roads: Vec<RoadDef>,
+}
+
+/// A road: a line through `points` (m), `width` m wide.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct RoadDef {
+    pub name: String,
+    pub width: Scalar,
+    pub points: Vec<Vec2>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

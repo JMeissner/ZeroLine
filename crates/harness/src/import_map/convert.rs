@@ -1,8 +1,9 @@
 //! Tiled → `MapDef`: the tile layer becomes terrain rows, the object layers become sectors,
-//! destructibles, entries and rally points. Checks everything that is about Tiled itself (layers, tile
+//! destructibles, entries and rally points, and roads (painted onto the terrain). Checks everything that is about Tiled itself (layers, tile
 //! properties, shapes); the simulation's validator checks the rest.
 
 mod objects;
+pub(super) mod roads;
 mod sectors;
 mod terrain;
 
@@ -97,7 +98,7 @@ pub fn convert(
     };
     let layers = layers(map, &mut problems);
     let tiles = terrain::tileset(map, load_tileset, &mut problems);
-    let terrain = match (layers.terrain, tiles) {
+    let mut terrain = match (layers.terrain, tiles) {
         (Some(layer), Some(tiles)) => terrain::rows(layer, &frame, &tiles, &mut problems),
         _ => None,
     };
@@ -105,6 +106,10 @@ pub fn convert(
     let destructibles =
         objects::destructibles(layers.destructibles, &frame, &mut index, &mut problems);
     let spawns = objects::spawns(layers.spawns, &frame, &mut index, &mut problems);
+    let roads = roads::roads(layers.roads, &frame, &mut index, &mut problems);
+    if let Some(rows) = &mut terrain {
+        roads::paint(rows, &roads, cell_size);
+    }
 
     let def = terrain.map(|terrain| MapDef {
         name,
@@ -125,6 +130,7 @@ pub fn convert(
         entries: spawns.entries,
         rally_points: spawns.rally_points,
         staging_points: spawns.staging_points,
+        roads,
     });
     Conversion {
         def,
@@ -176,31 +182,34 @@ fn map_properties(properties: &[Property], problems: &mut Vec<ImportProblem>) ->
     (name, cell_size)
 }
 
-/// The four layers the importer reads, each found by name.
+/// The layers the importer reads, each found by name: four it needs, and `roads`.
 struct Layers<'a> {
     terrain: Option<&'a Layer>,
     sectors: Option<&'a Layer>,
     destructibles: Option<&'a Layer>,
     spawns: Option<&'a Layer>,
+    roads: Option<&'a Layer>,
 }
 
 fn layers<'a>(map: &'a TiledMap, problems: &mut Vec<ImportProblem>) -> Layers<'a> {
     let mut problem = |message: String| problems.push(ImportProblem::at(Place::Map, message));
+    // (name, kind, described, required)
     let expected = [
-        ("terrain", "tilelayer", "a tile layer"),
-        ("sectors", "objectgroup", "an object layer"),
-        ("destructibles", "objectgroup", "an object layer"),
-        ("spawns", "objectgroup", "an object layer"),
+        ("terrain", "tilelayer", "a tile layer", true),
+        ("sectors", "objectgroup", "an object layer", true),
+        ("destructibles", "objectgroup", "an object layer", true),
+        ("spawns", "objectgroup", "an object layer", true),
+        ("roads", "objectgroup", "an object layer", false),
     ];
     for layer in &map.layers {
         if !expected.iter().any(|(name, ..)| *name == layer.name) {
             problem(format!(
-                "unknown layer \"{}\"; the layers are terrain, sectors, destructibles and spawns",
+                "unknown layer \"{}\"; the layers are terrain, sectors, destructibles, spawns and (optional) roads",
                 layer.name
             ));
         }
     }
-    let mut found = expected.map(|(name, kind, described)| {
+    let mut found = expected.map(|(name, kind, described, required)| {
         let mut matching = map.layers.iter().filter(|l| l.name == name);
         let layer = matching.next();
         if matching.next().is_some() {
@@ -208,7 +217,9 @@ fn layers<'a>(map: &'a TiledMap, problems: &mut Vec<ImportProblem>) -> Layers<'a
         }
         match layer {
             None => {
-                problem(format!("missing layer \"{name}\""));
+                if required {
+                    problem(format!("missing layer \"{name}\""));
+                }
                 None
             }
             Some(l) if l.kind != kind => {
@@ -223,5 +234,6 @@ fn layers<'a>(map: &'a TiledMap, problems: &mut Vec<ImportProblem>) -> Layers<'a
         sectors: found[1].take(),
         destructibles: found[2].take(),
         spawns: found[3].take(),
+        roads: found[4].take(),
     }
 }

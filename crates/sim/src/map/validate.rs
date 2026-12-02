@@ -42,6 +42,7 @@ pub enum MapSubject {
     Entry(String),
     RallyPoint(String),
     StagingPoint(String),
+    Road(String),
 }
 
 impl MapProblem {
@@ -63,6 +64,7 @@ impl fmt::Display for MapProblem {
             MapSubject::Entry(name) => write!(f, "entry \"{name}\": ")?,
             MapSubject::RallyPoint(name) => write!(f, "rally point \"{name}\": ")?,
             MapSubject::StagingPoint(name) => write!(f, "staging point \"{name}\": ")?,
+            MapSubject::Road(name) => write!(f, "road \"{name}\": ")?,
         }
         f.write_str(&self.problem)
     }
@@ -81,6 +83,7 @@ pub(super) fn load(def: &MapDef) -> Result<Map, Vec<MapProblem>> {
         return Err(problems);
     }
 
+    roads(def, &mut problems);
     let legend = legend(def, &mut problems);
     let sector_keys = sector_keys(def, &mut problems);
     let terrain = legend.and_then(|legend| {
@@ -132,9 +135,45 @@ pub(super) fn load(def: &MapDef) -> Result<Map, Vec<MapProblem>> {
             staging_points,
             structures: crate::map::Structures::default(),
             ground,
+            standoff: 1,
         })
     } else {
         Err(problems)
+    }
+}
+
+/// Each road has two points or more, all inside the map, and a positive width.
+#[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+fn roads(def: &MapDef, problems: &mut Vec<MapProblem>) {
+    let (w, h) = (
+        def.width as Scalar * def.cell_size,
+        def.height as Scalar * def.cell_size,
+    );
+    for road in &def.roads {
+        let mut problem = |problem: String| {
+            problems.push(MapProblem {
+                subject: MapSubject::Road(road.name.clone()),
+                problem,
+            });
+        };
+        if road.points.len() < 2 {
+            problem(format!(
+                "has {} points; a road needs two or more",
+                road.points.len()
+            ));
+        }
+        if !(road.width.is_finite() && road.width > 0.0) {
+            problem(format!("width must be more than 0 m, got {}", road.width));
+        }
+        for p in &road.points {
+            let inside = p.x.is_finite()
+                && p.y.is_finite()
+                && (0.0..=w).contains(&p.x)
+                && (0.0..=h).contains(&p.y);
+            if !inside {
+                problem(format!("point ({}, {}) is outside the map", p.x, p.y));
+            }
+        }
     }
 }
 

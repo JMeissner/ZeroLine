@@ -1,5 +1,5 @@
 crates/harness/tests/maps/broken.tmj: 19 problems
-  map: unknown layer "decorations"; the layers are terrain, sectors, destructibles and spawns
+  map: unknown layer "decorations"; the layers are terrain, sectors, destructibles, spawns and (optional) roads
   map: unknown property "author"; map properties are name and cellSize
   terrain: tile (0, 9) is empty
   terrain: tile (3, 2) is flipped or rotated; place terrain tiles as they are

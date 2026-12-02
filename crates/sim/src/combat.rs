@@ -21,7 +21,7 @@ use slotmap::SecondaryMap;
 
 use crate::content::Content;
 use crate::core::clock::Tick;
-use crate::core::events::{EventQueue, Explosion, Hit, HitSource};
+use crate::core::events::{Cause, EventQueue, Explosion, Hit};
 use crate::core::ids::{AgentId, SquadId};
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
@@ -53,6 +53,31 @@ impl Combat {
 
     pub fn candidates(&self, squad: SquadId) -> &[SquadId] {
         self.candidates.get(squad).map_or(&[], Vec::as_slice)
+    }
+
+    /// Whether `me` is aimed at `target`, of a kind his weapon doesn't prefer, while his
+    /// squad's first candidate is of the kind it does: he looks for that one when his shot
+    /// comes due, and a seated soldier moves to the wall facing it.
+    pub fn distracted(
+        &self,
+        me: &crate::forces::Agent,
+        target: AgentId,
+        forces: &Forces,
+        content: &Content,
+    ) -> bool {
+        let Some(squad) = forces.squads.get(me.squad) else {
+            return false;
+        };
+        let weapon = content.weapon_of(squad.unit);
+        let prefers = |s: SquadId| {
+            forces
+                .squads
+                .get(s)
+                .is_some_and(|s| weapon.prefers(content.unit(s.unit)))
+        };
+        let aimed = forces.agents.get(target).map(|t| t.squad);
+        let first = self.candidates(me.squad).first().copied();
+        matches!((aimed, first), (Some(a), Some(f)) if !prefers(a) && prefers(f))
     }
 
     /// Every aim, in agent slot order (for the state hash).
@@ -116,13 +141,14 @@ pub fn fire(
             .get(id)
             .copied()
             .unwrap_or(Aim::Searching { next_scan: clock });
-        let next = fire::soldier(combat, &field, &mut out, id, agent, aim);
+        let next = fire::soldier(combat, &field, &mut out, agent, aim);
         combat.aims.insert(id, next);
     }
 }
 
-/// Each blast hits every agent within its radius once (positions from the start of the
-/// tick, as in the spatial hash), and is shown as an `Explosion`.
+/// Each blast hits every agent in its area once (positions from the start of the tick, as
+/// in the spatial hash), and is shown as an `Explosion` (a rectangle as the circle around
+/// it).
 pub fn explode(
     spatial: &SpatialHash,
     explosions: &EventQueue<Explosion>,
@@ -130,17 +156,22 @@ pub fn explode(
     out: &mut EventQueue<PresentationEvent>,
 ) {
     for e in explosions {
-        spatial.for_each_within(e.at, e.radius, |entry| {
+        let (at, radius) = e.area.circle();
+        spatial.for_each_within(at, radius, |entry| {
+            if !e.area.contains(entry.pos) {
+                return;
+            }
             hits.push(Hit {
                 target: entry.id,
-                source: HitSource::Explosion,
+                source: Cause::Blast { from: e.from },
                 damage: e.damage,
                 suppression: e.suppression,
             });
         });
         out.push(PresentationEvent::Explosion {
-            at: e.at,
-            radius: e.radius,
+            at,
+            radius,
+            from: e.from,
         });
     }
 }

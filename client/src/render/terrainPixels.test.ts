@@ -18,3 +18,13 @@ describe('terrainPixels', () => {
     expect([pixels[3], pixels[7], pixels[11], pixels[15]]).toEqual([255, 255, 255, 255]);
   });
 });
+
+describe('terrainPixels with roads', () => {
+  it('draws a road cell under a line as open, and a painted road cell off every line as road', () => {
+    const map = testMap(['==', '..']);
+    const covered = [true, false, false, false];
+    const pixels = terrainPixels(decodeTerrain(map), TERRAIN_COLORS, covered);
+    const at = (i: number) => (pixels[4 * i]! << 16) | (pixels[4 * i + 1]! << 8) | pixels[4 * i + 2]!;
+    expect([at(0), at(1)]).toEqual([TERRAIN_COLORS.open, TERRAIN_COLORS.road]);
+  });
+});

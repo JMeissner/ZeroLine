@@ -8,7 +8,7 @@ use crate::combat::targets::range_bonus;
 use crate::combat::{Aim, Combat};
 use crate::content::Content;
 use crate::core::clock::{Duration, Tick};
-use crate::core::events::{EventQueue, Hit, HitSource};
+use crate::core::events::{Cause, EventQueue, Hit};
 use crate::core::ids::AgentId;
 use crate::core::math::Scalar;
 use crate::core::rng::Rng;
@@ -43,11 +43,14 @@ pub(super) struct Out<'a> {
 /// One soldier's tick: fire if his weapon is ready and his target still valid, find a new
 /// target if he has none (or lost it), or keep waiting. A soldier who is pinned, or whose
 /// squad is routed, keeps his head down: he drops his aim and starts no shot.
+///
+/// When his shot comes due at a target of a kind his weapon doesn't prefer while his squad
+/// has a candidate of the kind it does (an AT soldier aimed at a rifleman, and a car in
+/// sight), he aims at that one instead if he can, which costs his weapon's `aim` time.
 pub(super) fn soldier(
     combat: &Combat,
     f: &Field<'_>,
     out: &mut Out<'_>,
-    id: AgentId,
     me: &Agent,
     aim: Aim,
 ) -> Aim {
@@ -64,39 +67,95 @@ pub(super) fn soldier(
         | Aim::Searching {
             next_scan: next_shot,
         } if f.clock < next_shot => aim,
-        Aim::Engaging { target, .. } => match valid(combat, f, me, target) {
-            Some(distance) => shoot(f, out, id, me, target, distance),
-            None => search(combat, f, out, me),
-        },
+        Aim::Engaging { target, .. } => {
+            if combat.distracted(me, target, f.forces, f.content)
+                && let Some(aim) = preferred(combat, f, out, me)
+            {
+                return aim;
+            }
+            match valid(combat, f, me, target) {
+                Some(distance) => shoot(f, out, me, target, distance),
+                None => search(combat, f, out, me),
+            }
+        }
         Aim::Searching { .. } => search(combat, f, out, me),
     }
 }
 
-/// Tries a few members of the squad's candidates; aims at the first one that's valid.
+/// Aims at the first valid one of a few members of the squad's candidates. When they mix
+/// kinds, every member of the preferred ones is tried first, in turn (`preferred`), then a
+/// few of the others.
 fn search(combat: &Combat, f: &Field<'_>, out: &mut Out<'_>, me: &Agent) -> Aim {
     let candidates = combat
         .candidates
         .get(me.squad)
         .map_or(&[][..], Vec::as_slice);
-    if !candidates.is_empty() {
+    // Preferred candidates come first (`targets::rank`): the others start at `split`.
+    let split = candidates
+        .iter()
+        .position(|&s| !prefers(f, me, s))
+        .unwrap_or(candidates.len());
+    let tried = if split > 0 && split < candidates.len() {
+        if let Some(aim) = preferred(combat, f, out, me) {
+            return aim;
+        }
+        &candidates[split..]
+    } else {
+        candidates
+    };
+    if !tried.is_empty() {
         for t in 0..TRIES {
-            let squad = candidates[t as usize % candidates.len()];
+            let squad = tried[t as usize % tried.len()];
             let Some(roster) = f.rosters.get(squad) else {
                 continue;
             };
             #[allow(clippy::cast_possible_truncation)] // squads are at most 50 strong
             let member = roster.members[out.rng.below(roster.members.len() as u32) as usize];
             if valid(combat, f, me, member).is_some() {
-                let weapon = f.content.weapon_of(unit_of(f, me));
-                return Aim::Engaging {
-                    target: member,
-                    next_shot: f.clock + weapon.aim,
-                };
+                return aim_at(f, me, member);
             }
         }
     }
     Aim::Searching {
         next_scan: f.clock + f.content.combat().scan,
+    }
+}
+
+/// Aims at the first valid member of the squad's preferred candidates, each tried in turn
+/// (from a random one, so a team spreads its fire), if there is one.
+fn preferred(combat: &Combat, f: &Field<'_>, out: &mut Out<'_>, me: &Agent) -> Option<Aim> {
+    let candidates = combat.candidates.get(me.squad)?;
+    for &squad in candidates.iter().take_while(|&&s| prefers(f, me, s)) {
+        let Some(roster) = f.rosters.get(squad) else {
+            continue;
+        };
+        let n = roster.members.len();
+        #[allow(clippy::cast_possible_truncation)] // squads are at most 50 strong
+        let start = out.rng.below(n as u32) as usize;
+        for k in 0..n {
+            let member = roster.members[(start + k) % n];
+            if valid(combat, f, me, member).is_some() {
+                return Some(aim_at(f, me, member));
+            }
+        }
+    }
+    None
+}
+
+/// Whether `me`'s weapon prefers the kind of `squad`.
+fn prefers(f: &Field<'_>, me: &Agent, squad: crate::core::ids::SquadId) -> bool {
+    f.forces.squads.get(squad).is_some_and(|s| {
+        f.content
+            .weapon_of(unit_of(f, me))
+            .prefers(f.content.unit(s.unit))
+    })
+}
+
+/// A new target: the first shot comes after the weapon's `aim` time.
+fn aim_at(f: &Field<'_>, me: &Agent, target: AgentId) -> Aim {
+    Aim::Engaging {
+        target,
+        next_shot: f.clock + f.content.weapon_of(unit_of(f, me)).aim,
     }
 }
 
@@ -123,14 +182,7 @@ fn valid(combat: &Combat, f: &Field<'_>, me: &Agent, target: AgentId) -> Option<
     clear.then_some(distance)
 }
 
-fn shoot(
-    f: &Field<'_>,
-    out: &mut Out<'_>,
-    id: AgentId,
-    me: &Agent,
-    target: AgentId,
-    distance: Scalar,
-) -> Aim {
+fn shoot(f: &Field<'_>, out: &mut Out<'_>, me: &Agent, target: AgentId, distance: Scalar) -> Aim {
     let unit = unit_of(f, me);
     let weapon_id = f.content.unit(unit).weapon;
     let weapon = f.content.weapon(weapon_id);
@@ -146,7 +198,9 @@ fn shoot(
     // too (and a ford, exposed, rattles more).
     out.hits.push(Hit {
         target,
-        source: HitSource::Agent(id),
+        source: Cause::Weapon {
+            weapon: weapon_id.0,
+        },
         damage: if hit { weapon.damage } else { 0.0 },
         suppression: weapon.suppression * (1.0 - cover).max(0.0),
     });

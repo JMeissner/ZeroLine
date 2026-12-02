@@ -21,6 +21,9 @@ export async function screenAt(page: Page, at: { x: number; y: number }): Promis
   };
 }
 
+/** A rifle squad's price (`content/units.json`). */
+const RIFLE_SQUAD = 85;
+
 async function budget(page: Page): Promise<number> {
   return Number(await page.getByTestId('budget').getAttribute('data-budget'));
 }
@@ -75,7 +78,7 @@ export async function expectPrep(page: Page, { lines = false }: { lines?: boolea
   await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2);
   await page.mouse.move(to.x, to.y);
   await page.mouse.up();
-  await expect.poll(() => budget(page)).toBe(1900);
+  await expect.poll(() => budget(page)).toBe(2000 - RIFLE_SQUAD);
   await expect.poll(() => zones(page)).toBe(1);
   await expect.poll(() => agents(page)).toBe(10);
 
@@ -85,12 +88,12 @@ export async function expectPrep(page: Page, { lines = false }: { lines?: boolea
   await page.mouse.move(river.x, river.y);
   await page.mouse.click(river.x, river.y);
   await expect(page.getByTestId('notice')).toHaveText("Sandbag position can't go on water");
-  expect(await budget(page)).toBe(1900);
+  expect(await budget(page)).toBe(2000 - RIFLE_SQUAD);
 
   if (lines) {
     await page.getByRole('button', { name: /Rifle squad/ }).click();
     for (const { from, to } of LINES) await dragZone(page, from, to);
-    await expect.poll(() => budget(page)).toBe(1900 - 100 * LINES.length);
+    await expect.poll(() => budget(page)).toBe(2000 - RIFLE_SQUAD * (1 + LINES.length));
     await expect.poll(() => zones(page)).toBe(1 + LINES.length);
   }
 

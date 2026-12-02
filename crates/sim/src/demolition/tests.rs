@@ -186,3 +186,42 @@ fn a_destroyed_bridge_takes_no_more_work() {
     run(&mut w, 10);
     assert_eq!(w.charges.work(Side::Defender, NORTH), Duration(60));
 }
+
+#[test]
+fn the_engineers_who_wired_a_bridge_live_through_blowing_it_and_a_squad_on_it_does_not() {
+    use crate::orders::{Command, Order};
+    use crate::testing::step;
+    // The engineers walk to the wiring spot west of North bridge (x = 26–34 m) and wire
+    // it; a rifle squad stands on it.
+    let on_bridge: Vec<Vec2> = (0..5u8)
+        .map(|i| at(27.0 + 1.5 * f32::from(i), 7.0))
+        .collect();
+    let mut w = world("engineers", NORTH, &near_north(6))
+        .squad("rifle_squad", Side::Defender, SquadOrder::Hold, &on_bridge)
+        .build();
+    let engineers = squad(&w);
+    let mut wired = false;
+    // The walk to the spot, then the work.
+    for _ in 0..20 * 30 + needed(&w) / 6 {
+        let out = step(&mut w, &[]);
+        if out
+            .events
+            .iter()
+            .any(|e| matches!(e, PresentationEvent::Wired { .. }))
+        {
+            wired = true;
+            break;
+        }
+    }
+    assert!(wired, "never wired");
+    let out = step(&mut w, &[Command::new(Order::Blow { bridge: NORTH })]);
+    assert!(
+        out.events
+            .iter()
+            .any(|e| matches!(e, PresentationEvent::Demolished { .. })),
+        "{:?}",
+        out.events
+    );
+    assert_eq!(w.forces.agents.of_squad(engineers).count(), 6);
+    assert_eq!(w.forces.squads.len(), 1, "the squad on the bridge is gone");
+}

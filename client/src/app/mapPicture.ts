@@ -4,6 +4,7 @@
 // here and handed over through the store.
 import { decodeSectors, decodeTerrain, type Grid } from '../bridge/mapGrid';
 import type { MapDef } from '../bridge/protocol';
+import { roadCover, roadPath } from '../render/roads';
 import { borders } from '../render/territory';
 import { terrainPixels } from '../render/terrainPixels';
 import type { MapPicture } from '../state/store';
@@ -42,7 +43,7 @@ function terrainUrl(map: MapDef): string {
   const context = canvas.getContext('2d');
   if (!context) return '';
   const image = context.createImageData(terrain.width, terrain.height);
-  image.data.set(terrainPixels(terrain));
+  image.data.set(terrainPixels(terrain, undefined, roadCover(map)));
   context.putImageData(image, 0, 0);
   return canvas.toDataURL('image/png');
 }
@@ -54,6 +55,7 @@ export function mapPicture(map: MapDef): MapPicture {
     height: map.height,
     cellSize: map.cellSize,
     terrain: terrainUrl(map),
+    roads: (map.roads ?? []).map((r) => ({ width: r.width / map.cellSize, path: roadPath(r, map.cellSize) })),
     sectors: sectorPaths(grid, map.sectors.length),
     borders: borders(grid).map((b) => ({
       a: b.a,

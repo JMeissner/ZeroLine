@@ -147,8 +147,10 @@ impl Occupancy {
     }
 }
 
-/// A seated soldier with nothing to shoot at, while his squad has an enemy in its sights,
-/// moves to the free seat nearest that enemy, if it's nearer than his own.
+/// A seated soldier with nothing to shoot at (or aimed at a kind his weapon doesn't prefer
+/// while his squad has the kind it does in its sights: `Combat::distracted`), while his
+/// squad has an enemy in its sights, moves to the free seat nearest that enemy, if it's
+/// nearer than his own.
 fn refill_walls(
     stances: &mut Stances,
     occupancy: &mut Occupancy,
@@ -163,7 +165,10 @@ fn refill_walls(
         let Stance::Seated { building, seat } = stances.get(id) else {
             continue;
         };
-        let idle = !matches!(combat.aim(id), Some(Aim::Engaging { .. }));
+        let idle = match combat.aim(id) {
+            Some(Aim::Engaging { target, .. }) => combat.distracted(a, target, forces, content),
+            _ => true,
+        };
         let enemy = combat
             .candidates(a.squad)
             .first()
@@ -238,9 +243,9 @@ fn may_sit(squad: &Squad, building: DestructibleId, map: &Map) -> bool {
 /// One tick of stances, in agent store order:
 /// - Seated soldiers whose squad stopped garrisoning (a new order, or it broke) or whose
 ///   building fell become `Free`; so do posted soldiers whose squad moves again.
-/// - A seated soldier with nothing to shoot at, while his squad has an enemy in its sights,
-///   moves to the free seat nearest that enemy, if it's nearer than his own: a garrison
-///   refills the wall it's fighting from.
+/// - A seated soldier with nothing to shoot at (or distracted from the kind his weapon
+///   prefers), while his squad has an enemy in its sights, moves to the free seat nearest
+///   that enemy, if it's nearer than his own: a garrison refills the wall it's fighting from.
 /// - A soldier of a garrisoning squad standing next to its building takes the lowest free
 ///   seat.
 /// - A free soldier of a stopped squad picks a post with cover (`cover::post`), and keeps

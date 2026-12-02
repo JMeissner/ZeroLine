@@ -5,7 +5,7 @@
 //! A side's own soldiers never set off its own mines.
 
 use crate::content::Content;
-use crate::core::events::{EventQueue, Explosion, MineSpent};
+use crate::core::events::{Blast, BlastArea, EventQueue, Explosion, MineSpent};
 use crate::core::ids::AgentId;
 use crate::core::math::Vec2;
 use crate::core::rng::Rng;
@@ -58,10 +58,13 @@ pub fn mines(
         for (_, at) in inside {
             if rng.chance(m.chance) {
                 explosions.push(Explosion {
-                    at,
-                    radius: m.blast.radius,
+                    area: BlastArea::Circle {
+                        at,
+                        radius: m.blast.radius,
+                    },
                     damage: m.blast.damage,
                     suppression: m.blast.suppression,
+                    from: Blast::Mine,
                 });
                 spent.push(MineSpent { structure: id });
                 break;

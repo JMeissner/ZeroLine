@@ -1,0 +1,348 @@
+//! `--ledger`: why a battle went the way it did. One line per unit type and side (squads,
+//! soldiers, lost, broke, kills, kills per 100 command points, shots, hits), one per ability
+//! (casts, kills, soldiers pinned by its impacts) and one per structure (built, mine kills),
+//! summed over every seed.
+//!
+//! A kill is credited by its `Killed { by }`: a shot to the unit of the killer's side that
+//! carries the weapon (each unit has its own weapon in the shipped content; with a shared
+//! weapon, the first such unit), a blast to the ability that made it, the minefields, or
+//! the bridges blown.
+
+use std::collections::BTreeSet;
+use std::fmt::Write as _;
+
+use sim::core::events::{Blast, Cause};
+use sim::forces::{Side, SquadRef};
+use sim::{PresentationEvent, Sim};
+
+/// One unit type on one side.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UnitLine {
+    pub squads: u32,
+    pub soldiers: u32,
+    pub lost: u32,
+    pub broke: u32,
+    pub kills: u32,
+    /// The kills that were armored soldiers.
+    pub armor: u32,
+    pub shots: u32,
+    pub hits: u32,
+}
+
+/// One ability on one side.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AbilityLine {
+    pub casts: u32,
+    pub kills: u32,
+    /// Soldiers pinned right after one of its impacts, within its radius (counted per
+    /// impact).
+    pub pinned: u32,
+}
+
+/// One structure type on one side.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StructureLine {
+    pub built: u32,
+}
+
+/// The tallies of one battle, or of many added up. Indexed `[side][catalog index]`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Ledger {
+    pub units: [Vec<UnitLine>; 2],
+    pub abilities: [Vec<AbilityLine>; 2],
+    pub structures: [Vec<StructureLine>; 2],
+    /// Soldiers killed by mines, and by bridges blown, per side of the dead.
+    pub mine_kills: [u32; 2],
+    pub demolition_kills: [u32; 2],
+    /// Squads already counted.
+    seen: BTreeSet<(u32, u32)>,
+}
+
+fn grow<T: Default + Clone>(v: &mut Vec<T>, i: usize) -> &mut T {
+    if v.len() <= i {
+        v.resize(i + 1, T::default());
+    }
+    &mut v[i]
+}
+
+fn other(side: Side) -> Side {
+    match side {
+        Side::Defender => Side::Attacker,
+        Side::Attacker => Side::Defender,
+    }
+}
+
+impl Ledger {
+    fn unit(&mut self, side: Side, unit: u16) -> &mut UnitLine {
+        grow(&mut self.units[side as usize], usize::from(unit))
+    }
+
+    fn ability(&mut self, side: Side, ability: u16) -> &mut AbilityLine {
+        grow(&mut self.abilities[side as usize], usize::from(ability))
+    }
+
+    /// The unit of `side` that fires `weapon`.
+    fn shooter(sim: &Sim, weapon: u16) -> Option<u16> {
+        sim.content()
+            .units()
+            .find(|(_, u)| u.weapon.0 == weapon)
+            .map(|(id, _)| id.0)
+    }
+
+    /// Counts the squads not seen before, with the soldiers they have now. Called when the
+    /// assault starts and after every tick a wave arrives (and once a second, for squads
+    /// bought in the assault).
+    pub fn muster(&mut self, sim: &Sim) {
+        let forces = sim.forces();
+        for (id, squad) in forces.squads.iter() {
+            let r = SquadRef::of(id);
+            if !self.seen.insert((r.index, r.version)) {
+                continue;
+            }
+            let soldiers = u32::try_from(forces.agents.of_squad(id).count()).unwrap_or(0);
+            let line = self.unit(squad.side, squad.unit.0);
+            line.squads += 1;
+            line.soldiers += soldiers;
+        }
+    }
+
+    /// The structures standing when the assault starts.
+    pub fn built(&mut self, sim: &Sim) {
+        for (_, s) in sim.map().structures().iter() {
+            grow(&mut self.structures[s.side as usize], usize::from(s.def.0)).built += 1;
+        }
+    }
+
+    /// Reads one tick's events (after the step that made them).
+    pub fn record(&mut self, sim: &Sim, events: &[PresentationEvent]) {
+        for e in events {
+            match *e {
+                PresentationEvent::Killed { unit, side, by, .. } => {
+                    self.unit(side, unit).lost += 1;
+                    match by {
+                        Cause::Weapon { weapon } => {
+                            let armored = sim
+                                .content()
+                                .unit(sim::core::ids::UnitDefId(unit))
+                                .armored();
+                            if let Some(u) = Self::shooter(sim, weapon) {
+                                let line = self.unit(other(side), u);
+                                line.kills += 1;
+                                line.armor += u32::from(armored);
+                            }
+                        }
+                        Cause::Blast {
+                            from: Blast::Ability { ability, side: by },
+                        } => self.ability(by, ability).kills += 1,
+                        Cause::Blast { from: Blast::Mine } => self.mine_kills[side as usize] += 1,
+                        Cause::Blast {
+                            from: Blast::Demolition,
+                        } => self.demolition_kills[side as usize] += 1,
+                    }
+                }
+                PresentationEvent::Shot {
+                    weapon, side, hit, ..
+                } => {
+                    if let Some(u) = Self::shooter(sim, weapon) {
+                        let line = self.unit(side, u);
+                        line.shots += 1;
+                        line.hits += u32::from(hit);
+                    }
+                }
+                PresentationEvent::SquadBroke { side, unit, .. } => {
+                    self.unit(side, unit).broke += 1;
+                }
+                PresentationEvent::StrikeCalled { side, ability, .. } => {
+                    self.ability(side, ability).casts += 1;
+                }
+                PresentationEvent::Explosion {
+                    at,
+                    radius,
+                    from: Blast::Ability { ability, side },
+                } => {
+                    let rules = sim.content().combat();
+                    let pinned = sim
+                        .forces()
+                        .agents
+                        .iter()
+                        .filter(|(_, a)| {
+                            (a.pos - at).length() <= radius && rules.pinned(a.suppression)
+                        })
+                        .count();
+                    self.ability(side, ability).pinned += u32::try_from(pinned).unwrap_or(0);
+                }
+                PresentationEvent::WaveArrived { .. } => self.muster(sim),
+                _ => {}
+            }
+        }
+    }
+
+    /// Adds another battle's tallies.
+    pub fn add(&mut self, other: &Ledger) {
+        for side in 0..2 {
+            for (i, l) in other.units[side].iter().enumerate() {
+                let mine = grow(&mut self.units[side], i);
+                mine.squads += l.squads;
+                mine.soldiers += l.soldiers;
+                mine.lost += l.lost;
+                mine.broke += l.broke;
+                mine.kills += l.kills;
+                mine.armor += l.armor;
+                mine.shots += l.shots;
+                mine.hits += l.hits;
+            }
+            for (i, l) in other.abilities[side].iter().enumerate() {
+                let mine = grow(&mut self.abilities[side], i);
+                mine.casts += l.casts;
+                mine.kills += l.kills;
+                mine.pinned += l.pinned;
+            }
+            for (i, l) in other.structures[side].iter().enumerate() {
+                grow(&mut self.structures[side], i).built += l.built;
+            }
+            self.mine_kills[side] += other.mine_kills[side];
+            self.demolition_kills[side] += other.demolition_kills[side];
+        }
+    }
+
+    /// The unit's line, by id, on `side` (for `sweep --watch`).
+    pub fn unit_line(
+        &self,
+        content: &sim::content::Content,
+        side: Side,
+        id: &str,
+    ) -> Option<UnitLine> {
+        let (unit, _) = content.units().find(|(_, u)| u.id == id)?;
+        self.units[side as usize].get(usize::from(unit.0)).copied()
+    }
+}
+
+/// `kills/100cp` for the defender (what a squad bought), `—` for the attacker.
+#[allow(clippy::cast_precision_loss)]
+pub fn per_cost(side: Side, line: &UnitLine, cost: u32) -> String {
+    let paid = line.squads * cost;
+    if side == Side::Attacker || paid == 0 {
+        "—".into()
+    } else {
+        format!("{:.1}", f64::from(line.kills) * 100.0 / f64::from(paid))
+    }
+}
+
+/// `4 (9%)`.
+pub fn hits(line: &UnitLine) -> String {
+    if line.shots == 0 {
+        return "0".into();
+    }
+    format!(
+        "{} ({:.0}%)",
+        line.hits,
+        f64::from(line.hits) * 100.0 / f64::from(line.shots)
+    )
+}
+
+fn side_letter(side: Side) -> &'static str {
+    match side {
+        Side::Defender => "D",
+        Side::Attacker => "A",
+    }
+}
+
+/// The ledger as a table.
+pub fn table(content: &sim::content::Content, ledger: &Ledger) -> String {
+    let mut s = String::new();
+    let _ = writeln!(
+        s,
+        "{:<14} {:<4} {:>6} {:>8} {:>5} {:>5} {:>5} {:>5} {:>11} {:>7} {:>12}",
+        "unit",
+        "side",
+        "squads",
+        "soldiers",
+        "lost",
+        "broke",
+        "kills",
+        "armor",
+        "kills/100cp",
+        "shots",
+        "hits"
+    );
+    for side in [Side::Defender, Side::Attacker] {
+        for (i, l) in ledger.units[side as usize].iter().enumerate() {
+            if l.squads == 0 && l.lost == 0 {
+                continue;
+            }
+            let unit = content.unit(sim::core::ids::UnitDefId(u16::try_from(i).unwrap_or(0)));
+            let _ = writeln!(
+                s,
+                "{:<14} {:<4} {:>6} {:>8} {:>5} {:>5} {:>5} {:>5} {:>11} {:>7} {:>12}",
+                unit.name,
+                side_letter(side),
+                l.squads,
+                l.soldiers,
+                l.lost,
+                l.broke,
+                l.kills,
+                l.armor,
+                per_cost(side, l, unit.cost),
+                l.shots,
+                hits(l),
+            );
+        }
+    }
+    let _ = writeln!(
+        s,
+        "{:<20} {:<4} {:>6} {:>6} {:>7}",
+        "ability", "side", "casts", "kills", "pinned"
+    );
+    for side in [Side::Defender, Side::Attacker] {
+        for (i, l) in ledger.abilities[side as usize].iter().enumerate() {
+            if l.casts == 0 {
+                continue;
+            }
+            let ability =
+                content.ability(sim::core::ids::AbilityDefId(u16::try_from(i).unwrap_or(0)));
+            let _ = writeln!(
+                s,
+                "{:<20} {:<4} {:>6} {:>6} {:>7}",
+                ability.name,
+                side_letter(side),
+                l.casts,
+                l.kills,
+                l.pinned
+            );
+        }
+    }
+    let _ = writeln!(
+        s,
+        "{:<20} {:<4} {:>6} {:>6}",
+        "structure", "side", "built", "kills"
+    );
+    for side in [Side::Defender, Side::Attacker] {
+        for (i, l) in ledger.structures[side as usize].iter().enumerate() {
+            if l.built == 0 {
+                continue;
+            }
+            let kind = content.structure(sim::core::ids::StructureDefId(
+                u16::try_from(i).unwrap_or(0),
+            ));
+            let kills = if kind.mines().is_some() {
+                ledger.mine_kills[other(side) as usize].to_string()
+            } else {
+                "—".into()
+            };
+            let _ = writeln!(
+                s,
+                "{:<20} {:<4} {:>6} {:>6}",
+                kind.name,
+                side_letter(side),
+                l.built,
+                kills
+            );
+        }
+    }
+    let _ = write!(
+        s,
+        "bridges blown: killed D {} · A {}",
+        ledger.demolition_kills[0], ledger.demolition_kills[1]
+    );
+    s
+}

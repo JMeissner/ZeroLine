@@ -20,7 +20,7 @@ mod validate;
 
 pub use build::build;
 pub use def::{
-    CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef, SectorDef,
+    CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef, RoadDef, SectorDef,
     StagingPointDef,
 };
 pub use demolish::demolish;
@@ -56,6 +56,9 @@ pub struct Map {
     /// Derived from `terrain`, `destructibles` and `structures`. Rebuilt by `demolish` and
     /// `build`.
     ground: Grid<Ground>,
+    /// How many cells past a bridge's end its wiring spot is (`bridge_ends`): one free
+    /// cell beyond the blast (`clear_of_blast`). Static.
+    standoff: u32,
 }
 
 /// Where attackers enter the map.
@@ -133,8 +136,21 @@ impl Map {
             .map(DestructibleId)
     }
 
-    /// The two ends of a bridge: the middle of the cell just past each end of its long side,
-    /// clamped to the map. Engineers wire it from the end nearer their side's home.
+    /// Puts the wiring spots past the reach of a demolition's blast, `margin` m beyond a
+    /// bridge (plan M11.2, Decision 4): the spot is one free cell beyond the cells the
+    /// blast touches, so engineers who wired a bridge live through blowing it. Called once,
+    /// when the world is made.
+    #[must_use]
+    pub fn clear_of_blast(mut self, margin: Scalar) -> Map {
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a few cells
+        let touched = (margin / self.cell_size()).ceil().max(0.0) as u32;
+        self.standoff = touched + 2;
+        self
+    }
+
+    /// The two ends of a bridge, where engineers wire it from: the middle of a cell past
+    /// each end of its long side (`standoff` cells out: the first by default), clamped to
+    /// the map. Engineers wire it from the end nearer their side's home.
     #[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
     pub fn bridge_ends(&self, bridge: DestructibleId) -> [Vec2; 2] {
         let a = self.destructible(bridge).area;
@@ -143,8 +159,8 @@ impl Map {
         let mid = |lo: u32, hi: u32| (lo + hi + 1) as Scalar * 0.5 * size;
         if a.max.x - a.min.x >= a.max.y - a.min.y {
             let y = mid(a.min.y, a.max.y);
-            let west = a.min.x.saturating_sub(1);
-            let east = (a.max.x + 1).min(w - 1);
+            let west = a.min.x.saturating_sub(self.standoff);
+            let east = (a.max.x + self.standoff).min(w - 1);
             [
                 Vec2 {
                     x: (west as Scalar + 0.5) * size,
@@ -157,8 +173,8 @@ impl Map {
             ]
         } else {
             let x = mid(a.min.x, a.max.x);
-            let north = a.min.y.saturating_sub(1);
-            let south = (a.max.y + 1).min(h - 1);
+            let north = a.min.y.saturating_sub(self.standoff);
+            let south = (a.max.y + self.standoff).min(h - 1);
             [
                 Vec2 {
                     x,
@@ -326,6 +342,18 @@ mod tests {
         assert!(map.distance_to(b, vec2(6.0, 3.0)).abs() < 1e-6);
         assert!((map.distance_to(b, vec2(6.0, 7.0)) - 3.0).abs() < 1e-6);
         assert_eq!(map.destructible_named("C"), None);
+    }
+
+    #[test]
+    fn a_wiring_spot_clear_of_the_blast_is_one_free_cell_past_it() {
+        let def = crate::testing::TestMap::rows(&["....~~....", "....~~....", ".........."])
+            .bridge("B", crate::testing::rect(3, 1, 4, 1))
+            .build();
+        // A 2 m blast on 2 m cells touches the first cell past each end: the spot is
+        // the middle of the third (cells 0 and 9).
+        let map = Map::load(&def).unwrap().clear_of_blast(2.0);
+        let b = map.destructible_named("B").unwrap();
+        assert_eq!(map.bridge_ends(b), [vec2(1.0, 3.0), vec2(19.0, 3.0)]);
     }
 
     #[test]

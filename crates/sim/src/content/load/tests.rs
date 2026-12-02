@@ -202,7 +202,7 @@ fn wire_rules_are_checked_and_count_in_soldier_ticks() {
         ]
     );
     let content = Content::load(&shipped_content_def()).unwrap();
-    assert_eq!(content.combat().wire.work.0, 360 * 20);
+    assert_eq!(content.combat().wire.work.0, 600 * 20);
     let engineers = content.unit(content.unit_id("engineers").unwrap());
     assert!(engineers.wires);
     assert!(!content.unit(content.unit_id("rifle_squad").unwrap()).wires);

@@ -27,6 +27,9 @@ export const WEST_ROAD = { from: { x: 100, y: 150 }, to: { x: 104, y: 175 } };
 /** One just west of Town bridge, clear of the panels at 1280 × 720 too, m. */
 export const TOWN_BRIDGE = { from: { x: 366, y: 190 }, to: { x: 384, y: 197 } };
 
+/** A rifle squad's price (`content/units.json`). */
+const RIFLE_SQUAD = 85;
+
 async function budget(page: Page): Promise<number> {
   return Number(await page.getByTestId('budget').getAttribute('data-budget'));
 }
@@ -44,7 +47,7 @@ export async function placeOneSquad(page: Page, zone = WEST_ROAD): Promise<void>
   const before = await budget(page);
   await page.getByRole('button', { name: /Rifle squad/ }).click();
   await dragZone(page, zone.from, zone.to);
-  await expect.poll(() => budget(page)).toBe(before - 100);
+  await expect.poll(() => budget(page)).toBe(before - RIFLE_SQUAD);
   await page.keyboard.press('Escape');
 }
 
@@ -71,7 +74,7 @@ export async function expectLoseAndRetry(page: Page): Promise<void> {
   const clicked = Date.now();
   await page.getByRole('button', { name: /^Change the defense/ }).click();
   await expect(page.getByTestId('prep-panel')).toBeVisible();
-  await expect.poll(() => budget(page)).toBe(400);
+  await expect.poll(() => budget(page)).toBe(500 - RIFLE_SQUAD);
   await expect(page.getByTestId('budget')).toHaveAttribute('data-zones', '1');
   expect(Date.now() - clicked).toBeLessThan(3000);
   await expect(page.locator('#battlefield canvas')).toHaveAttribute('data-outcome', '');

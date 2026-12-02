@@ -67,6 +67,8 @@ export type MapPicture = {
   /** Meters per cell. */
   cellSize: number;
   terrain: string;
+  /** Each road's line as an SVG path in cells, and its width in cells. */
+  roads: { width: number; path: string }[];
   sectors: string[];
   /** Each border between two sectors (`a < b`), as an SVG path in cells. */
   borders: { a: number; b: number; path: string }[];

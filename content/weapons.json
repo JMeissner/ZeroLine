@@ -11,10 +11,10 @@
   { "id": "mg", "name": "Machine gun", "range": 150, "interval": 0.25, "aim": 1.0,
     "accuracy": { "near": 0.2, "far": 0.05 }, "damage": 50, "penetration": 0, "suppression": 0.2,
     "prefers": "infantry", "look": "bullet" },
-  { "id": "at_launcher", "name": "AT launcher", "range": 110, "interval": 6, "aim": 1.5,
+  { "id": "at_launcher", "name": "AT launcher", "range": 150, "interval": 6, "aim": 1.5,
     "accuracy": { "near": 0.65, "far": 0.3 }, "damage": 400, "penetration": 1, "suppression": 0.3,
     "prefers": "armor", "look": "rocket" },
-  { "id": "autocannon", "name": "Autocannon", "range": 140, "interval": 1.0, "aim": 1.0,
+  { "id": "autocannon", "name": "Autocannon", "range": 120, "interval": 1.0, "aim": 1.0,
     "accuracy": { "near": 0.4, "far": 0.1 }, "damage": 60, "penetration": 1, "suppression": 0.15,
     "prefers": "infantry", "look": "shell" }
 ]

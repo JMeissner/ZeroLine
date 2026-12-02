@@ -176,11 +176,13 @@ fn a_death_in_the_fog_goes_only_to_its_side() {
         at: at(40.0, 2.0),
         unit: 0,
         side: Side::Attacker,
+        by: crate::core::events::Cause::Weapon { weapon: 0 },
     };
     let seen = PresentationEvent::Killed {
         at: at(10.0, 2.0),
         unit: 0,
         side: Side::Attacker,
+        by: crate::core::events::Cause::Weapon { weapon: 0 },
     };
     let called = PresentationEvent::StrikeCalled {
         side: Side::Attacker,

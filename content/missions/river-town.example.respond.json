@@ -1,0 +1,11 @@
+{
+  "reserve": [
+    { "index": 11, "version": 1 },
+    { "index": 12, "version": 1 }
+  ],
+  "zones": {
+    "North crossing": { "index": 7, "version": 1 },
+    "West road": { "index": 7, "version": 1 }
+  },
+  "barrage": "artillery_barrage"
+}

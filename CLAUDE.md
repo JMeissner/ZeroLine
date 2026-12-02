@@ -67,6 +67,7 @@ npm run test:e2e           Playwright smoke test
 npm run import:maps        maps-src/*.tmj → content/maps/*.json (harness import-map)
 npm run check:maps         fail if content/maps is out of date with maps-src
 npm run check              all of the above (run before calling work done)
+npm run test:balance       River town's balance targets (minutes; not part of check)
 cargo bench                tick performance (budget: ≤ 12 ms per tick in WASM at 3,000 agents)
 ```
 
@@ -84,16 +85,24 @@ cargo run -p harness --release -- hash --content content --map content/maps/rive
 cargo run -p harness --release -- battle --content content --map content/maps/river-town.json \
   --mission content/debug/river-battle.json --seeds 1..20 --seconds 300
 cargo run -p harness --release -- battle --content content --map content/maps/river-town.json \
-  --mission content/missions/river-town.json --commands content/missions/river-town.defense.json \
-  --seeds 1..20
+  --mission content/missions/river-town.json --defense content/missions/river-town.example.json \
+  --seeds 1..20 --ledger
 ```
 
-`--respond <file>` plays a defense that reads the enemy commander's reports (on each `Massing`, its reserve squads go to the named sector's zone); `--explain` prints the candidates' scores whenever the commander picks a new target; a respond file with `"barrage": "<ability id>"` also casts it at each `Massing`'s staging point, and one with `"blow": "wired"` blows each bridge as soon as the defender has wired it (`river-town-bridges.respond.json`); `--without-abilities <side>` drops a side's abilities from the mission. Each line ends with the command points spent and strikes per side (`CP D 12/4 · A 15/5`) and the reports as a timeline (`M Old town 0s · A 120s · R 190s …`):
+`--defense <file>` places a `Defense` (the format of `*.example.json`) before the first tick, as the client's **Load example defense** does; a prep mission whose log never starts the assault is started by the harness after 30 s of prep (so a run with no defense at all measures "doing nothing"). `--ledger` adds, after the summary, one row per unit type and side (squads, soldiers, lost, broke, kills and of them armor, kills per 100 cp, shots, hits), per ability (casts, kills, soldiers pinned) and per structure (built, mine kills). `--set <path>=<value>` (repeatable) overrides any content or mission value before it's checked: `weapons.at_launcher.range=150`, `units.at_team.squadSize=4`, `mission.attack.waves.0.interval=90` (an array entry by its `id` or index). `harness sweep` takes `battle`'s arguments plus one `--vary <path>=<v1>,<v2>,…` and prints a row per value (wins by tier, losses by reason, median end, and with `--watch <unit id>` that unit's ledger line). Seeds run in parallel. `content/debug/river-town-axis-{north,main,forest}.json` are *Hold the line* with every wave from one entry:
+
+```
+cargo run -p harness --release -- sweep --content content --map content/maps/river-town.json \
+  --mission content/missions/river-town.json --defense content/missions/river-town.example.json \
+  --vary weapons.at_launcher.range=110,130,150 --watch at_team
+```
+
+`--respond <file>` plays a defense that reads the enemy commander's reports (on each `Massing`, its reserve squads go to the named sector's zone); `--explain` prints the candidates' scores whenever the commander picks a new target; a respond file with `"barrage": "<ability id>"` also casts it at each `Massing`'s staging point (a line ability such as `air_strike` from there toward the named sector), and one with `"blow": "wired"` blows each bridge as soon as the defender has wired it (`river-town-bridges.respond.json`); `--without-abilities <side>` drops a side's abilities from the mission. Each line ends with the command points spent and strikes per side (`CP D 12/4 · A 15/5`) and the reports as a timeline (`M Old town 0s · A 120s · R 190s …`):
 
 ```
 cargo run -p harness --release -- battle --content content --map content/maps/river-town.json \
-  --mission content/missions/river-town.json --commands content/missions/river-town.defense-reserve.json \
-  --respond content/missions/river-town.respond.json --seeds 1..20 --seconds 900
+  --mission content/missions/river-town.json --defense content/missions/river-town.example.json \
+  --respond content/missions/river-town.example.respond.json --seeds 1..20
 ```
 
 ## Working agreements

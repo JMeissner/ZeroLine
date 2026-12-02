@@ -3,6 +3,7 @@
 use serde::Serialize;
 
 use crate::ai::Report;
+use crate::core::events::{Blast, Cause};
 use crate::core::ids::DestructibleId;
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{Side, SquadRef};
@@ -31,10 +32,20 @@ pub enum PresentationEvent {
         side: Side,
         hit: bool,
     },
-    /// A soldier of `side` (`unit` is an index into the catalog's units) died at `at`.
-    Killed { at: Vec2, unit: u16, side: Side },
-    /// A blast of `radius` m at `at`.
-    Explosion { at: Vec2, radius: Scalar },
+    /// A soldier of `side` (`unit` is an index into the catalog's units) died at `at`, by
+    /// a shot or a blast.
+    Killed {
+        at: Vec2,
+        unit: u16,
+        side: Side,
+        by: Cause,
+    },
+    /// A blast of `radius` m at `at`, and where it came from.
+    Explosion {
+        at: Vec2,
+        radius: Scalar,
+        from: Blast,
+    },
     /// A squad's last soldier died, at `at`. `unit` is an index into the catalog's units.
     SquadDestroyed {
         squad: SquadRef,

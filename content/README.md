@@ -21,7 +21,7 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 | `doctrines.json` | How the enemy commander plays (*Steamroller*): gathering, launching, the reserve, scoring targets, shelling |
 | `abilities.json` | What a side can call in during the assault: an artillery barrage, a recon drone, an air strike, built from four primitives |
 | `missions/river-town.json` | The River town mission: the player defends; prep with a 2,000 budget west of the river, then four waves, 90 s apart, commanded by *Steamroller*, which has artillery; the player has all three abilities |
-| `missions/river-town.defense.json` | A full defense of River town as a command log (bought in prep, then `startAssault` at tick 600): every crossing held. For tests, `harness battle` and the determinism check |
+| `missions/river-town.defense.json` | A full defense of River town as a command log (bought in prep, then `startAssault` at tick 600): every crossing held, rifle squads in the Town hall, Inn, Bakery and Mill. For tests and the determinism check (the example defense is what `harness battle --defense` and the balance suite measure) |
 | `missions/river-town.defense-reserve.json` | The same units and structures, with the rifle squads of the North crossing, Mill bridge and ford lines taken out as a mobile reserve waiting in Old town, and a zone for it behind each crossing. With `river-town.respond.json` (`harness battle --respond`): a defense that reads the reports; with `river-town.respond-shells.json`, one that also shells each gathering |
 | `missions/river-town.abilities.json` | The full defense, then the player's barrage, drone and air strike in the assault. For tests and the determinism check |
 | `maps/*.json` | Maps, written by `harness import-map` from `maps-src/` (see `maps-src/README.md`). Don't edit by hand |
@@ -31,6 +31,9 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 | `debug/river-breach.json` | A breach (starts in the assault): one rifle squad holds North crossing, `river-battle`'s defense holds Town bridge, and eight waves of rifle squads come over North bridge every 60 s. North crossing falls; later waves come out of it, and faster. For tests, the determinism check and `?mission=river-breach` |
 | `menu.json` | The menu's hand-written copy, read by the client only (the sim never sees it): the title's tagline and backdrop, and which missions the list shows, in order, with their question, length and enemy. See *The menu* below |
 | `missions/<id>.example.json` | A mission's example defense (a `Defense`: zones, squads, structures), loaded by prep's **Load example defense**. The button shows only for a mission that has one |
+| `missions/river-town.example.json` | River town's (M11.2): a line with an MG team behind sandbags at each crossing and at the ford, two AT teams on the Main road behind the Town bridge, a minefield at the Town bridge's west exit, rifle squads in the Town hall, the Mill and the West road village, and a reserve of two rifle squads behind Old town. `harness battle --defense` plays it; it's what the balance suite measures |
+| `missions/river-town.example.respond.json` | The example's reserve and barrage for `harness battle --respond`: the reserve goes to the West road village when the enemy masses on North crossing or West road, and the barrage goes to every gathering |
+| `debug/river-town-axis-{north,main,forest}.json` | *Hold the line* with every wave from one entry (North road, Main road, Forest track): "every sector can be the main axis" as three sweeps. Regenerate them when `river-town.json` changes (a harness test checks they match) |
 
 The simulation reads the ten files together as one `ContentDef` (`{ units, weapons, movement, combat, behavior, structures, orders, territory, doctrines, abilities }`). Tools assemble it from the files: the client in `client/src/app/start.ts`, the harness from `--content <dir>`, the determinism script in `scripts/determinism.mjs`.
 
@@ -106,7 +109,7 @@ Units don't have a side; a mission says which side each squad fights on.
 | `movingAccuracy` | Hit chance factor while moving, 0–1 |
 | `scanInterval` | Seconds between a squad's searches for target squads |
 | `demolition` | `{ damage, suppression, margin }`: the blast of a blown bridge or building, which hits everyone within its area plus `margin` m |
-| `wire` | `{ work, reach }`: what it takes to wire a bridge. `work` is engineer-seconds (1–10,000): each soldier of a squad ordered to wire it adds one second of work per second while he stands within `reach` m of it (1–30), isn't pinned, and his squad isn't falling back or routed; only in the assault. 360 means a full squad of six takes a minute, three soldiers two. Work never decays, and the next squad picks up where the last stopped. A bridge is wired once its side's work reaches `work`; then `blow` destroys it (as `demolition`), with whatever stands on and near it |
+| `wire` | `{ work, reach }`: what it takes to wire a bridge. `work` is engineer-seconds (1–10,000): each soldier of a squad ordered to wire it adds one second of work per second while he stands within `reach` m of it (1–30), isn't pinned, and his squad isn't falling back or routed; only in the assault. 600 means a full squad of six takes 100 s, three soldiers 200 s. Work never decays, and the next squad picks up where the last stopped. A bridge is wired once its side's work reaches `work`; then `blow` destroys it (as `demolition`), with whatever stands on and near it |
 
 Suppression is a number per soldier, 0–1. "Suppressed" and "pinned" are derived from it, never stored.
 
@@ -335,7 +338,7 @@ A mission names the player's side, each side's home, who holds which sector at t
 "objective": { "kind": "demolish", "bridges": ["North bridge", "Town bridge", "Mill bridge"],
                "keep": ["West road", "Church hill"], "seconds": 600 },
 "score": { "per": { "held": 400, "retaken": 200, "kept": 10, "budget": 1, "secondsLeft": 5 },
-           "tiers": { "silver": 1600, "gold": 2100, "platinum": 2800, "diamond": 3400 } }
+           "tiers": { "silver": 1740, "gold": 1850, "platinum": 2450, "diamond": 2750 } }
 ```
 
 - An objective is written from the defender's side: it needs `"player": "defender"`, a prep start and an attack. `keep` names sectors the defender holds at the start (at least one); `bridges` names bridges; `seconds` (60–3,600) counts from the assault's start: how long to hold, or the deadline for the bridges. `briefing.name` is at most 40 characters, `text` at most 400.

@@ -14,6 +14,7 @@ use crate::world::World;
 
 mod commander;
 mod content;
+mod credit;
 
 const TICKS_PER_SECOND: u32 = 20;
 const SEEDS: u64 = 20;

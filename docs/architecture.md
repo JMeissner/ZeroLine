@@ -571,6 +571,7 @@ Maps are drawn in **Tiled** and converted by `harness import-map <file.tmj>` int
 | `sectors` | object layer, polygons and rectangles | sector grid, rasterized by the importer (cell center inside); adjacency is derived by the simulation at load |
 | `destructibles` | object layer, grid-snapped rectangles | bridges and garrisonable buildings, with properties (`hp`, `capacity`). Their rectangle is their only shape; the terrain under them is what's left when they're destroyed |
 | `spawns` | object layer, points | class `entry`: the attackers' entry points; class `rally`: each sector's rally point (exactly one per sector); class `staging` (M8): where the attacker gathers before a push out of the sector (at most one per sector; a sector without one gathers at its rally point) |
+| `roads` (optional, M11.2) | object layer, polylines | `MapDef.roads`: each road's line (m) and `width`, for the client to draw smooth. The importer also paints every cell whose center lies within `width / 2` of the line as road (not water or fords), so the terrain grid stays the simulation's only truth: the simulation never reads `roads` |
 
 There's no `objectives` layer (M10): objectives name sectors and bridges, which the map already has; a marker layer comes with an objective that needs a place the map doesn't have.
 
@@ -679,12 +680,15 @@ The same principles as the simulation apply:
 | Unit | One system with a tiny hand-built world (`TestWorld::new().flat(50,50).squad(Attacker, "rifle", at(40,10))…`) | `cargo test` | `cargo test` |
 | Invariant | Properties that must always hold: HP ≤ max, no agent inside a wall, budget never negative | `proptest` | `cargo test` |
 | Scenario | Headless battles with assertions over many seeds ("MG team at the bridge holds against 2 rifle squads in ≥ 90% of 50 seeds") | `harness` | `cargo test`; `harness sweep` for large runs |
+| Balance (M11.2) | River town's targets over seeds 1–20 to the mission's end: doing nothing loses, the example defense wins, the respond defense does better, every forced axis is defensible, no unit or ability is useless or dominant. Minutes of battles, so the tests are ignored by `cargo test` | `harness` (`balance.rs`) | `npm run test:balance` |
 | Determinism | Run the same replay natively and in WASM (Node) and compare `state_hash` every tick | `harness` + Node | `npm run test:determinism` |
 | Performance | Tick time at 3k and 10k agents, with a per-system timing breakdown | `criterion` + `harness` | `cargo bench` |
 | Client logic | Tools, view-model store, screen flow against `FakeSimClient` | Vitest | `npm test` |
 | Smoke / E2E | Web build loads, a mission starts, a command is accepted | Playwright | `npm run test:e2e` |
 
-`npm run check` runs lint, all Rust and TypeScript tests, and the determinism test in one go.
+`npm run check` runs lint, all Rust and TypeScript tests, and the determinism test in one go (not the balance suite).
+
+**Tuning (M11.2):** `harness battle --ledger` says *why* a battle went its way: per unit type and side, squads, soldiers, lost, broke, kills (of armor), kills per 100 command points, shots and hits; per ability, casts, kills and soldiers pinned; per structure, built and mine kills. Kills are credited by `Killed { by: Cause }` (a weapon, or a blast from an ability, a mine or a demolition). `--set <path>=<value>` overrides any content or mission value before it's deserialized and validated, and `harness sweep --vary <path>=<v1>,<v2>,…` runs the battle once per value, one row each. `--defense <file>` places a `Defense` as the client's *Load example defense* does.
 
 **Performance budget:** a tick in WASM takes ≤ 12 ms at 3,000 agents (that allows 4x speed: 80 ticks/s). The native target is ≤ 5 ms.
 

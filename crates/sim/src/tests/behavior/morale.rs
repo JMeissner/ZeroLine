@@ -24,10 +24,13 @@ fn a_squad_that_loses_most_of_its_men_breaks_and_runs_without_firing() {
     let attackers = squads_of(&w, Side::Attacker)[0];
     // A blast over the six northernmost (y = 31–41 m).
     w.events.explosions.push(Explosion {
-        at: vec2(140.0, 36.0),
-        radius: 5.5,
+        area: crate::core::events::BlastArea::Circle {
+            at: vec2(140.0, 36.0),
+            radius: 5.5,
+        },
         damage: 500.0,
         suppression: 1.0,
+        from: crate::core::events::Blast::Mine,
     });
     step(&mut w, &[]);
     assert_eq!(w.forces.agents.of_squad(attackers).count(), 4);

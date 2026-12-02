@@ -257,7 +257,7 @@ fn the_area_is_checked_before_the_budget() {
     let east = deploy(&w, "rifle_squad", new_zone(rect(70, 10, 5, 2)));
     assert_eq!(reason(&mut w, east), "Outside your deployment area");
     let west = deploy(&w, "rifle_squad", new_zone(rect(10, 10, 5, 2)));
-    assert_eq!(reason(&mut w, west), "Not enough budget: needs 100, 0 left");
+    assert_eq!(reason(&mut w, west), "Not enough budget: needs 85, 0 left");
 }
 
 #[test]
@@ -271,7 +271,7 @@ fn deploying_into_a_new_zone_an_existing_one_and_a_building() {
         [] as [String; 0]
     );
     assert_eq!(w.zones.len(), 1);
-    assert_eq!(w.economy.budget(), 900);
+    assert_eq!(w.economy.budget(), 915);
     let (zone, _) = w.zones.iter().next().unwrap();
     let held = SquadOrder::HoldZone {
         zone: ZoneRef::of(zone),
@@ -299,7 +299,7 @@ fn deploying_into_a_new_zone_an_existing_one_and_a_building() {
     let out = step(&mut w, &[Command::new(join), Command::new(shed)]);
     assert!(out.events.is_empty(), "{:?}", out.events);
     assert_eq!(w.zones.len(), 1);
-    assert_eq!(w.economy.budget(), 900 - 120 - 110);
+    assert_eq!(w.economy.budget(), 915 - 120 - 110);
     let orders: Vec<SquadOrder> = w.forces.squads.iter().map(|(_, s)| s.order).collect();
     assert_eq!(orders.iter().filter(|o| **o == held).count(), 2);
     assert!(orders.contains(&SquadOrder::Garrison {
@@ -356,7 +356,7 @@ fn selling_back_refunds_in_full() {
     let zone = deploy(&w, "rifle_squad", new_zone(rect(10, 4, 10, 2)));
     let sandbags = build(&w, "sandbags", 10, 10);
     step(&mut w, &[Command::new(zone), Command::new(sandbags)]);
-    assert_eq!(w.economy.budget(), 180);
+    assert_eq!(w.economy.budget(), 195);
     let squad = refs(&w)[2];
     let (sid, _) = w.map.structures().iter().next().unwrap();
     let out = step(

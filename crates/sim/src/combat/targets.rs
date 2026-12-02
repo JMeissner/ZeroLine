@@ -11,8 +11,8 @@ pub const MAX_CANDIDATES: usize = 3;
 
 /// The enemy squads `squad` can fire at, best first: those its weapon can hurt, with at
 /// least one member its side sees, within range (centroid distance minus both squads'
-/// extents). The score is that distance, doubled for a kind the weapon doesn't prefer;
-/// ties go by store order.
+/// extents). Every squad of the kind the weapon prefers comes before every other, each
+/// group nearest first; ties go by store order.
 pub(super) fn rank(id: SquadId, squad: &Squad, f: &Field<'_>, into: &mut Vec<SquadId>) {
     let Field {
         forces,
@@ -28,7 +28,7 @@ pub(super) fn rank(id: SquadId, squad: &Squad, f: &Field<'_>, into: &mut Vec<Squ
     };
     let weapon = content.weapon_of(squad.unit);
     let range = weapon.range * range_bonus(map, content, me.eye);
-    let mut best: Vec<(Scalar, SquadId)> = Vec::with_capacity(MAX_CANDIDATES + 1);
+    let mut best: Vec<((bool, Scalar), SquadId)> = Vec::with_capacity(MAX_CANDIDATES + 1);
     for (eid, enemy) in forces.squads.iter() {
         if enemy.side == squad.side {
             continue;
@@ -53,7 +53,8 @@ pub(super) fn rank(id: SquadId, squad: &Squad, f: &Field<'_>, into: &mut Vec<Squ
         if !seen {
             continue;
         }
-        let score = gap.max(0.0) * if weapon.prefers(unit) { 1.0 } else { 2.0 };
+        // Not preferred sorts last (`false < true`).
+        let score = (!weapon.prefers(unit), gap.max(0.0));
         let at = best.partition_point(|(s, _)| *s <= score);
         if at < MAX_CANDIDATES {
             best.insert(at, (score, eid));

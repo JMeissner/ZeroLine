@@ -1,6 +1,7 @@
 //! Tests of target choice, fire and blasts.
 
 use super::*;
+use crate::core::events::Blast;
 use crate::core::ids::DestructibleId;
 use crate::core::math::{Vec2, vec2};
 use crate::forces::{Side, SquadOrder};
@@ -259,10 +260,13 @@ fn a_blast_hits_everyone_inside_once_and_nobody_outside() {
         .build();
     let mut explosions = EventQueue::default();
     explosions.push(Explosion {
-        at: at(10.0, 10.0),
-        radius: 5.0,
+        area: crate::core::events::BlastArea::Circle {
+            at: at(10.0, 10.0),
+            radius: 5.0,
+        },
         damage: 70.0,
         suppression: 0.5,
+        from: Blast::Mine,
     });
     let mut hits = EventQueue::default();
     let mut out = EventQueue::default();
@@ -272,7 +276,8 @@ fn a_blast_hits_everyone_inside_once_and_nobody_outside() {
     assert_eq!(targets, ids[..2]);
     assert!(
         hits.iter()
-            .all(|h| h.source == HitSource::Explosion && (h.damage - 70.0).abs() < 1e-6)
+            .all(|h| h.source == Cause::Blast { from: Blast::Mine }
+                && (h.damage - 70.0).abs() < 1e-6)
     );
     assert_eq!(out.len(), 1);
     let _ = DestructibleId(0);

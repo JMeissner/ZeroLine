@@ -20,7 +20,7 @@ use crate::zones::{self, ZoneRef};
 const TICKS_PER_SECOND: u32 = 20;
 
 /// Places a structure of `side` with its top-left cell at `(x, y)`, as `map::build` does.
-fn place(w: &mut World, id: &str, side: Side, x: u32, y: u32, turned: bool) {
+pub(crate) fn place(w: &mut World, id: &str, side: Side, x: u32, y: u32, turned: bool) {
     let def = w.content.structure_id(id).unwrap();
     let (width, height) = w.content.structure(def).size(turned);
     let mut builds = EventQueue::default();

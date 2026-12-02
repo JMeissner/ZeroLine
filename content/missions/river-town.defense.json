@@ -29,5 +29,6 @@
   {"tick": 0, "command": {"player": 0, "order": {"kind": "build", "structure": 0, "at": {"x": 177, "y": 170}, "turned": true}}},
   {"tick": 0, "command": {"player": 0, "order": {"kind": "deploy", "unit": 0, "to": {"kind": "newZone", "area": {"x": 140, "y": 96, "width": 6, "height": 4}}}}},
   {"tick": 0, "command": {"player": 0, "order": {"kind": "deploy", "unit": 3, "to": {"kind": "zone", "zone": {"index": 6, "version": 1}}}}},
+  {"tick": 0, "command": {"player": 0, "order": {"kind": "deploy", "unit": 0, "to": {"kind": "building", "building": 7}}}},
   {"tick": 600, "command": {"player": 0, "order": {"kind": "startAssault"}}}
 ]

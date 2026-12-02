@@ -83,6 +83,7 @@ pub fn despawn_dead(
                 at: d.at,
                 unit: squad.unit.0,
                 side: squad.side,
+                by: d.source,
             });
         }
         match hit_squads.iter_mut().find(|(s, _)| *s == d.squad) {
@@ -114,7 +115,7 @@ pub fn despawn_dead(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::events::HitSource;
+    use crate::core::events::{Blast, Cause};
     use crate::core::ids::AgentId;
     use crate::forces::{Side, SquadOrder};
     use crate::testing::{TestWorld, at};
@@ -140,7 +141,7 @@ mod tests {
     fn hit(target: AgentId, damage: f32, suppression: f32) -> Hit {
         Hit {
             target,
-            source: HitSource::Explosion,
+            source: Cause::Blast { from: Blast::Mine },
             damage,
             suppression,
         }

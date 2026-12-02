@@ -1,14 +1,14 @@
 //! Demolition: the only writer of destructible state.
 
 use crate::content::Content;
-use crate::core::events::{Demolish, EventQueue, Explosion, MapChanged};
+use crate::core::events::{Blast, BlastArea, Demolish, EventQueue, Explosion, MapChanged};
 use crate::core::grid::CellRect;
 use crate::core::math::{Scalar, vec2};
 use crate::map::{DestructibleState, Map};
 use crate::output::PresentationEvent;
 
 /// Destroys each requested bridge or building, in request order, and re-derives the ground.
-/// Each one emits `MapChanged` (its area), an `Explosion` that covers its area plus the
+/// Each one emits `MapChanged` (its area), an `Explosion` over its rectangle grown by the
 /// content's margin (`combat::explode` turns it into hits), and `Demolished`. A request for
 /// something already destroyed does nothing; `orders::apply` rejects those before they get
 /// here.
@@ -34,23 +34,30 @@ pub fn demolish(
             changes.push(MapChanged { area: s.area });
         }
         changes.push(MapChanged { area });
-        let (at, radius) = circle(area, map.cell_size());
+        let (min, max) = corners(area, map.cell_size());
+        let margin = vec2(blast.margin, blast.margin);
         explosions.push(Explosion {
-            at,
-            radius: radius + blast.margin,
+            area: BlastArea::Rect {
+                min: min - margin,
+                max: max + margin,
+            },
             damage: blast.damage,
             suppression: blast.suppression,
+            from: Blast::Demolition,
         });
         out.push(PresentationEvent::Demolished { target });
     }
 }
 
-/// The center of a cell rectangle and the radius that covers it, m.
+/// The corners of a cell rectangle, m.
 #[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
-fn circle(area: CellRect, cell_size: Scalar) -> (crate::core::math::Vec2, Scalar) {
+fn corners(
+    area: CellRect,
+    cell_size: Scalar,
+) -> (crate::core::math::Vec2, crate::core::math::Vec2) {
     let min = vec2(area.min.x as Scalar, area.min.y as Scalar) * cell_size;
     let max = vec2((area.max.x + 1) as Scalar, (area.max.y + 1) as Scalar) * cell_size;
-    ((min + max) * 0.5, (max - min).length() * 0.5)
+    (min, max)
 }
 
 #[cfg(test)]
@@ -108,13 +115,18 @@ mod tests {
     fn a_demolition_is_a_blast_over_its_area() {
         let mut map = map();
         let (_, explosions, _) = run_all(&mut map, &[0]);
-        // B1 covers cells (1..=4, 1): 8 × 2 m, centered at (6, 3).
+        // B1 covers cells (1..=4, 1): (2, 2)–(10, 4) m, grown by the margin on every side.
         let blast = shipped_content().combat().demolition;
         assert_eq!(explosions.len(), 1);
         let e = explosions[0];
-        assert_eq!(e.at, vec2(6.0, 3.0));
-        let half_diagonal = vec2(8.0, 2.0).length() * 0.5;
-        assert!((e.radius - (half_diagonal + blast.margin)).abs() < 1e-5);
+        let m = vec2(blast.margin, blast.margin);
+        assert_eq!(
+            e.area,
+            BlastArea::Rect {
+                min: vec2(2.0, 2.0) - m,
+                max: vec2(10.0, 4.0) + m
+            }
+        );
         assert!((e.damage - blast.damage).abs() < 1e-6);
     }
 

@@ -1,12 +1,13 @@
 //! Tests of the public `Sim` API.
 
 mod abilities;
+mod armor;
 mod behavior;
 mod commander;
 mod defense;
 pub(crate) mod matchups;
 mod objectives;
-mod prep;
+pub(crate) mod prep;
 mod territory;
 
 use super::*;
@@ -142,10 +143,12 @@ fn commands_report_back_and_events_are_cleared_every_tick() {
             PresentationEvent::Demolished {
                 target: DestructibleId(0)
             },
-            // The blast: the bridge's 4 × 2 cells (8 × 4 m) plus the margin.
+            // The blast: the bridge's 4 × 2 cells (8 × 4 m) grown by the margin, shown as
+            // the circle around it.
             PresentationEvent::Explosion {
                 at: vec2(32.0, 20.0),
-                radius: vec2(8.0, 4.0).length() * 0.5 + 2.0
+                radius: vec2(8.0 + 4.0, 4.0 + 4.0).length() * 0.5,
+                from: crate::core::events::Blast::Demolition,
             }
         ]
     );

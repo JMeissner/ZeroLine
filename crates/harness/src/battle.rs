@@ -17,6 +17,7 @@
 
 use std::fmt::Write as _;
 use std::ops::RangeInclusive;
+#[cfg(test)]
 use std::path::Path;
 
 use sim::ai::Report;
@@ -27,6 +28,9 @@ use sim::{
     ContentDef, MapDef, MissionSetup, Phase, PresentationEvent, ScheduledCommand, Sim, View,
 };
 
+pub use crate::battle::args::BattleArgs;
+use crate::battle::ledger::Ledger;
+#[cfg(test)]
 use crate::hash::{load_content, load_json};
 use crate::respond::{Respond, timeline};
 
@@ -71,6 +75,8 @@ pub struct Result {
     pub decided: Option<sim::mission::MissionResult>,
     /// Whether the mission has an objective (it's unresolved when `result` is none).
     pub objective: bool,
+    /// What each unit, ability and structure did (`--ledger`).
+    pub ledger: Ledger,
 }
 
 /// What a battle does besides playing its command log.
@@ -143,6 +149,9 @@ pub fn fight(
     let mut sim = Sim::new(content, map, setup, seed)?;
     let mut waves = prep(&mut sim, commands)?;
     let mut start = alive(&sim);
+    let mut ledger = Ledger::default();
+    ledger.muster(&sim);
+    ledger.built(&sim);
     let mut elapsed = 0;
     let mut peak_momentum: f32 = 0.0;
     let (mut routed, mut standing) = squads(&sim);
@@ -160,7 +169,7 @@ pub fn fight(
     let mut answers = Vec::new();
     let mut target = None;
     // A `Massing`'s staging point the barrage is still to go to.
-    let mut shell: Option<sim::core::math::Vec2> = None;
+    let mut shell: Option<(sim::core::math::Vec2, sim::core::ids::SectorId)> = None;
     let (mut spent, mut strikes) = ([0u32; 2], [0u32; 2]);
     // The first wave arrives with the assault's first tick.
     while elapsed < seconds && (elapsed == 0 || !beaten(&sim, standing)) {
@@ -174,13 +183,14 @@ pub fn fight(
             if let Some(r) = options.respond {
                 now.extend(r.blow(&sim));
             }
-            if let (Some(at), Some(r)) = (shell, options.respond)
-                && let Some(cast) = r.shell(&sim, at)
+            if let (Some((at, sector)), Some(r)) = (shell, options.respond)
+                && let Some(cast) = r.shell(&sim, at, sector)
             {
                 now.push(cast);
                 shell = None;
             }
             let out = sim.step(&now);
+            ledger.record(&sim, &out.events);
             for e in &out.events {
                 match e {
                     PresentationEvent::WaveArrived { wave } => {
@@ -192,8 +202,8 @@ pub fn fight(
                         if let Some(r) = options.respond {
                             answers.extend(r.answer(&sim, report));
                         }
-                        if let Report::Massing { at, .. } = report {
-                            shell = Some(*at);
+                        if let Report::Massing { at, sector, .. } = report {
+                            shell = Some((*at, *sector));
                         }
                         if let Report::Massing { sector, .. } = report {
                             if let Some(scores) = &scores
@@ -226,6 +236,7 @@ pub fn fight(
             peak_momentum = peak_momentum.max(sim.territory().momentum());
         }
         elapsed += 1;
+        ledger.muster(&sim);
         (routed, standing) = squads(&sim);
     }
     let outcome = match standing {
@@ -250,6 +261,7 @@ pub fn fight(
         strikes,
         decided: sim.result(),
         objective,
+        ledger,
     })
 }
 
@@ -402,60 +414,39 @@ pub fn summary(map: &MapDef, results: &[Result]) -> String {
     s
 }
 
-/// `harness battle`: every seed, then the summary.
-#[allow(clippy::too_many_arguments)] // the command line, spelled out
-pub fn run(
-    content: &Path,
-    map: &Path,
-    mission: &Path,
-    commands: Option<&Path>,
-    respond: Option<&Path>,
-    explain: bool,
-    without: &[Side],
-    seeds: RangeInclusive<u64>,
-    seconds: Option<u32>,
-) -> std::result::Result<(), Box<dyn std::error::Error>> {
-    let content = load_content(content)?;
-    let map: MapDef = load_json(map)?;
-    let mut setup: MissionSetup = load_json(mission)?;
-    for side in without {
-        match side {
-            Side::Defender => setup.abilities.defender = None,
-            Side::Attacker => setup.abilities.attacker = None,
-        }
+/// `harness battle`: every seed, then the summary (and the ledger).
+pub fn run(args: &BattleArgs) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let battle = args.battle(&args.files()?, &[])?;
+    let results = battle.fight_all(args.seeds.clone(), args.explain)?;
+    for r in &results {
+        println!("{}", line(&battle.map, r));
     }
-    // Default: the objective's clock and 10 s more, or 300 s without one.
-    let seconds = match (seconds, &setup.objective) {
-        (Some(s), _) => s,
-        (
-            None,
-            Some(
-                sim::setup::ObjectiveDef::HoldTheLine { seconds, .. }
-                | sim::setup::ObjectiveDef::Demolish { seconds, .. },
-            ),
-        ) => {
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // ≤ 3,600
-            let s = *seconds as u32;
-            s + 10
-        }
-        (None, None) => 300,
-    };
-    let commands: Vec<ScheduledCommand> = commands.map(load_json).transpose()?.unwrap_or_default();
-    let respond: Option<Respond> = respond.map(load_json).transpose()?;
-    let options = Options {
-        respond: respond.as_ref(),
-        explain,
-    };
-    let mut results = Vec::new();
-    for seed in seeds {
-        let r = fight(&content, &map, &setup, &commands, seed, seconds, options)?;
-        println!("{}", line(&map, &r));
-        results.push(r);
+    println!("{}", summary(&battle.map, &results));
+    if args.ledger {
+        let content =
+            sim::content::Content::load(&battle.content).map_err(|e| format!("content: {e:?}"))?;
+        println!("{}", ledger::table(&content, &total(&results)));
     }
-    println!("{}", summary(&map, &results));
     Ok(())
 }
 
+/// With an objective, the sim's outcomes by tier and by reason (`won 13 (Gold 4, …) · lost
+/// 7 (West road 4, …) · unresolved 0 · `); empty without.
+pub fn outcome_counts(map: &MapDef, results: &[Result]) -> String {
+    outcome::objectives(map, results)
+}
+
+/// Every battle's ledger, added up.
+pub fn total(results: &[Result]) -> Ledger {
+    let mut all = Ledger::default();
+    for r in results {
+        all.add(&r.ledger);
+    }
+    all
+}
+
+pub mod args;
+pub mod ledger;
 mod outcome;
 #[cfg(test)]
 mod tests;

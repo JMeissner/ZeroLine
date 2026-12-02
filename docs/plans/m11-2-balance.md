@@ -33,7 +33,7 @@ M11.2 builds:
 - **A second doctrine or map.**
 - **Sound** (M11.4).
 
-## Status: not started
+## Status: done, with two targets open (*Delay/demolish*'s length, the pushes' spacing) and the manual play-through still to do
 
 **Baseline before the plan** (today's content, `harness battle`, seeds 1–20; the same as M10's final table):
 
@@ -49,6 +49,100 @@ What it says:
 - The static defense never spends a command point. Abilities are only measured by the `--respond` runs.
 
 Step 1 re-runs this as the full Decision 7 table, with the ledger.
+
+### Step 1 baseline: Decision 7 on M11.1's content (seeds 1–20)
+
+There's no example defense yet, so `river-town.defense.json` stands in for it, and `river-town.defense-reserve.json` with `river-town.respond-shells.json` (reserves + barrage) is the respond run.
+
+| Row | Run | Result |
+|---|---|---|
+| Doing nothing | `river-town.json`, no defense (the harness starts the assault) | lost 20 (force gone 20, at 0:00) |
+| The example (stand-in) | `--commands river-town.defense.json` | won 12 (Silver 5, Bronze 7) · lost 8 (West road 5, force gone 2, Church hill 1) |
+| Respond | reserve log + `respond-shells` | won 15 (Gold 2, Silver 8, Bronze 5) · lost 5 (West road 4, force gone 1) |
+| Respond, no abilities | the same, `--without-abilities defender` | won 15 (Silver 8, Bronze 7) · lost 5 |
+| Reserves only | reserve log + `respond.json` | won 15 (Silver 8, Bronze 7) · lost 5 |
+| Abilities only | reserve log + barrage, no reserve moves | won 9 (Gold 2, Silver 4, Bronze 3) · lost 11 (West road 6, force gone 4, Church hill 1) |
+| North axis | respond on `river-town-axis-north.json` | won 12 · lost 8 (force gone 4, West road 4) |
+| Main axis | respond on `river-town-axis-main.json` | won 13 · lost 7 (West road 5, force gone 1, Church hill 1) |
+| Forest axis | respond on `river-town-axis-forest.json` | won 12 · lost 8 (Church hill 4, force gone 3, West road 1) |
+| *Delay/demolish* | bridges defense + `"blow": "wired"` | won 6 (Gold 5, Silver 1), median win 77 s into the assault · lost 14 (bridges standing 10, West road 3, Church hill 1) |
+
+The ledger (respond run, 20 seeds summed):
+
+| Unit | Side | Squads | Lost / soldiers | Broke | Kills (armor) | Kills/100 cp | Hits / shots |
+|---|---|---|---|---|---|---|---|
+| Rifle squad | D | 160 | 1299 / 1600 | 61 | 1408 | 8.8 | 3009 / 22115 (14%) |
+| MG team | D | 80 | 206 / 320 | 25 | 2459 | 25.6 | 4942 / 85702 (6%) |
+| AT team | D | 40 | 91 / 120 | 8 | 175 (58) | 4.0 | 177 / 545 (32%) |
+| Engineers | D | 20 | 68 / 120 | 7 | 0 | 0.0 | 0 / 7 |
+| Rifle squad | A | 700 | 3085 / 7000 | 512 | 690 | — | 1343 / 79106 (2%) |
+| Assault squad | A | 260 | 2010 / 2600 | 165 | 11 | — | 39 / 5461 (1%) |
+| Light armor | A | 60 | 58 / 120 | 1 | 370 | — | 706 / 10773 (7%) |
+
+Abilities: the defender's barrage 64 casts, 1111 kills, 1866 pinned; the attacker's 82 casts, 593 kills. Minefields: 20 built, 0 kills in *Hold the line* (85 in *Delay/demolish*).
+
+What it adds to M10's reading:
+- **The bridge blast is the defender's worst enemy in *Delay/demolish*:** it killed 249 defenders over 20 seeds (engineers lost 352 of 360). Decision 4.
+- ***Delay/demolish* is won in 77 s or not at all.** Its wins are the seeds where every bridge gets wired and blown in the first minute.
+- **Abilities don't change the win count yet:** reserves alone win 15, reserves + barrage 15 (with higher tiers), barrage alone 9.
+- **Engineers are a rifle squad that never fights** (0 kills), and minefields kill nothing in *Hold the line*.
+- **The MG team is the defense:** 25.6 kills per 100 cp against the rifle squad's 8.8 and the AT team's 4.0.
+- The AT team does hit armor (58 of the 60 cars that died over 20 seeds), but loses 91 of 120 soldiers doing it.
+
+### After: Decision 7 on M11.2's content (seeds 1–20)
+
+The example is `--defense river-town.example.json`; respond adds `--respond river-town.example.respond.json` (the reserve to the West road village when the enemy masses on North crossing or West road, and the barrage on every gathering).
+
+| Check | Run | Target | Result | |
+|---|---|---|---|---|
+| Doing nothing loses | `river-town.json`, no defense | lost 20 / 20 | lost 20 (force gone) | ✓ |
+| The example wins | the example | won ≥ 14, Bronze or better | won 16 (Gold 1, Silver 7, Bronze 8) · lost 4 (West road 4) | ✓ |
+| A clear path above it | the example + respond | more wins and higher tiers; Gold reached | won 20 (Platinum 1, Gold 5, Silver 7, Bronze 7) | ✓ |
+| Every axis is defensible | each `river-town-axis-*.json`, example + respond | won ≥ 10 on each | north 12 · main 17 · forest 14 | ✓ |
+| Losses have different causes | the example's and each axis's losses | ≥ 2 sectors | West road, Church hill (and force gone) | ✓ |
+| *Delay/demolish* is winnable | bridges defense + `"blow": "wired"` | won ≥ 10; losses not mostly `bridges standing` | won 13 (Gold 13) · lost 7 (bridges standing 5, West road 1, Church hill 1) | ½ |
+| No unit useless | the ledger, example + respond | kills/100 cp ≥ ½ the median | rifle 6.8 · AT 12.4 · MG 28.4 (median 12.4) | ✓ |
+| No unit dominant | one unit at the example's cost | no better than the example | only MG won 5 · only rifles 4 · only AT 7 (example 16) | ✓ |
+| No ability useless or dominant | with/without, the ledger | each kills; abilities help; abilities alone ≤ reserves alone | respond 20 vs without abilities 19; barrage alone 16 ≤ reserves alone 19; barrage 1,145 kills over 71 casts, air strike 522 over 69 | ✓ |
+| Length | *Hold the line* | 600 s assault plus prep | every win holds 600 s; losses at 4:30–9:00 | ✓ |
+| | *Delay/demolish* | median win ≥ 6 min into the assault | median win ≈ 100 s | ✗ |
+| Performance | `cargo bench`; `test:determinism`'s WASM step (Node) on `river-crossing` (3,000 agents) | ≤ 5 ms native; ≤ 12 ms WASM | native `tick/contact/2898` 1.91 ms (M10: 1.94); WASM 2.70 ms mean, 11.9 ms on the tick a bridge is blown, 15.5 ms on tick 0 (the first flow fields) | ✓ |
+
+The balance suite (`npm run test:balance`, 6 tests, about 2 minutes) asserts every ✓ row.
+
+**The AT team, before and after** (the respond run's ledger, 20 seeds summed):
+
+| | Squads | Lost | Kills (of them armor) | Kills/100 cp | Hits / shots | Cars lost / 120 |
+|---|---|---|---|---|---|---|
+| Baseline | 40 | 91 / 120 | 175 (58) | 4.0 | 177 / 545 | 58 |
+| After Step 2 (rules + reach) | 40 | 89 / 120 | 635 (84) | 14.4 | 642 / 2,048 | 84 |
+| Final (new map, the example) | 40 | 117 / 120 | 545 (96) | 12.4 | 552 / 1,648 | 96 |
+
+**The trace (Decision 3.4).** Over seeds 1–5 of the M11.1 mission, 12 of 44 rockets at armor hit (27%), at 93–110 m, every shooter unsuppressed and standing still: the accuracy curve at that range (0.33–0.36), not a bug. Reach was the fix: accuracy falls linearly over the weapon's range, so a 150 m launcher hits at 100 m with 0.42 instead of 0.33.
+
+**What changed, by step:**
+- **Tools:** `Killed { by: Cause }` and `Explosion { from: Blast }` (`Blast::Ability` also names the caster's side: both sides use the barrage); `harness battle --ledger`, `--set`, `--defense`, the assault started by the harness; `harness sweep --vary --watch`; seeds run in parallel (20 full battles in about 9 s); the three forced-axis missions; a respond file's line ability (the air strike) cast from the staging point toward the sector.
+- **AT teams:** preferred targets rank first; a soldier aimed at a non-preferred target switches to a preferred one when his shot comes due (`Combat::distracted`), and a seated one moves to the wall facing it; when a squad's candidates mix kinds, every member of the preferred ones is tried before the others. AT launcher range 110 → 150, AT team sight 130 → 150, autocannon range 140 → 120.
+- **The bridge blast** is the bridge's rectangle grown by the margin, and the wiring spot is one free cell beyond it (`Map::clear_of_blast`). Over 20 seeds of *Delay/demolish* the blast killed 249 defenders before, 0 after.
+- **Roads** are Tiled polylines (`roads` layer, `MapDef.roads`), painted onto the terrain by the importer and stroked smooth by the client (battlefield, minimap, mission cards).
+- **River town:** every road redrawn with bends and split at its bridges; Church lane (Farm lane → West road → the Main road → Church hill); the West road village (Smithy, Post office, Cottage, Schoolhouse); an orchard and a hedgerow in West road; a house behind the line at each bridge's west end (Toll house, Boathouse, Sluice house).
+- **Numbers:** rifle squad 100 → 85 cp (it was below half the median kills per point); `wire.work` 360 → 600 (*Delay/demolish* was won in 60 s on every seed once the autocannon stopped pinning the engineers from the east bank); *Hold the line*'s tiers 1,600 / 2,100 / 2,800 / 3,400 → 1,740 / 1,850 / 2,450 / 2,750.
+- **The example defense** and its respond file; `river-town.defense.json` gained a rifle squad in the Bakery (the cheaper rifles left 150 unspent). Tests that pinned the rifle's price (sim, River town prep, e2e) and the old wiring work now use the new numbers.
+
+**Differences from the plan:**
+- **No `weapon.others`.** With preferred candidates strictly first, one factor on all the others changes nothing about their order: there's only one other kind. It comes back when a weapon weighs two kinds differently.
+- **The new search applies only when a squad's candidates mix kinds.** Searching every member costs line-of-fire checks; a rifle or MG squad never has armor among its candidates (it can't hurt it), so infantry fire is unchanged, rng draw for rng draw.
+- **The balance suite is in the harness** (`crates/harness/src/balance.rs`), not `crates/sim/tests/river_balance.rs`: it needs the battle loop and the respond defense, which live there. `npm run test:balance` runs `cargo test --release -p harness -- --ignored`.
+- **The tiers' Gold** is just above the respond run's median, not on it: wins cluster at 1,795 (the line held, nothing retaken), the median of both runs, so Gold on the median would be the example's plateau.
+- **Waves are unchanged** (Decision 10): with the units and the map settled, the example wins 16 and the respond run 20, so there was no wave to fix.
+- **The plan said cells for `demolition.margin`;** it's meters (2 m). The spot is one free cell past the cells it touches.
+
+**Open, for M12:**
+- ***Delay/demolish* is a race, not a delay.** Wiring is won if it's done before the first push reaches the bridge, and lost if not: 540 engineer-seconds wins 19 at 90 s, 720 wins 3. No `wire.work` gives a median win after 6 minutes, and the score rewards blowing early (`secondsLeft` 5 per second). A delay needs a rule: the bridges can't be blown before a time, or the score stops paying for early blows. 5 of its 7 losses are still `bridges standing`.
+- **Pushes come every 150–290 s (median 197), not 90–150.** Every push waits out `staging.max` (120 s): 80% of its squads never reach the staging zone. `staging.max` 90 made the example lose more and the respond run gain nothing; a shorter wait needs the squads to gather faster, a doctrine change. Every push is reported at least 30 s before it launches.
+- **Not done here:** the manual play-through (does the AT team in the house burn the cars, do the roads read, is a push visible 20 s ahead, does the drone earn its cost, is Diamond reachable by hand) and the WASM step time in the browser at 4x. `npm run test:determinism` reports the WASM step time in Node.
+- **MG teams carry the defense** (28 kills per 100 cp, twice the AT team's), but a defense of MG teams alone loses 15 of 20 (they can't hurt armor), so they aren't dominant by Decision 7's measure.
+- **The minefield** kills 401 over 20 seeds at the Town bridge exit and none at the ford: it's as good as where it lies.
 
 ---
 

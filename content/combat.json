@@ -15,5 +15,5 @@
   "movingAccuracy": 0.5,
   "scanInterval": 0.5,
   "demolition": { "damage": 200, "suppression": 1.0, "margin": 2 },
-  "wire": { "work": 360, "reach": 10 }
+  "wire": { "work": 600, "reach": 10 }
 }

@@ -1,6 +1,6 @@
 use super::*;
 use crate::behavior::{Stance, Stances};
-use crate::core::events::HitSource;
+use crate::core::events::{Blast, Cause};
 use crate::core::ids::{AgentId, DestructibleId};
 use crate::core::math::{Vec2, vec2};
 use crate::forces::{Side, SquadOrder};
@@ -83,7 +83,7 @@ fn death(w: &World, squad: SquadId) -> Death {
         agent,
         squad,
         at: Vec2::ZERO,
-        source: HitSource::Explosion,
+        source: Cause::Blast { from: Blast::Mine },
     }
 }
 

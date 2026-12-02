@@ -18,8 +18,8 @@ export type MapViewProps = {
 };
 
 /**
- * The map in small (plan M11.1, Decision 8), as SVG in cell units: the terrain picture,
- * each sector washed in its holder's color (enemy-held stronger than contested), the
+ * The map in small (plan M11.1, Decision 8), as SVG in cell units: the terrain picture
+ * with the roads stroked over it, each sector washed in its holder's color (enemy-held stronger than contested), the
  * sectors to keep outlined, and the camera's view. For the minimap and the mission cards.
  */
 export function MapView({ picture, washes, keep, view, onLook, label }: MapViewProps) {
@@ -58,6 +58,9 @@ export function MapView({ picture, washes, keep, view, onLook, label }: MapViewP
       onPointerCancel={() => (dragging.current = false)}
     >
       <image href={picture.terrain} x="0" y="0" width={width} height={height} preserveAspectRatio="none" className="map-terrain" />
+      {picture.roads.map((r, i) => (
+        <path key={`road-${i}`} d={r.path} strokeWidth={r.width} className="map-road" />
+      ))}
       {picture.sectors.map((d, i) => {
         const wash = washes[i] ?? 'none';
         return wash === 'none' ? null : <path key={i} d={d} className={`wash wash-${wash}`} />;
