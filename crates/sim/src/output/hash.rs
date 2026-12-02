@@ -109,7 +109,9 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
     hash_structure_defs(h, content);
     let c = content.combat();
     for kind in GroundKind::ALL {
-        h.u8(u8::from(c.blocks_sight(kind))).f32(c.cover(kind));
+        h.u8(u8::from(c.blocks_sight(kind)))
+            .f32(c.cover(kind))
+            .f32(c.blast_cover(kind));
     }
     h.f32(c.hill.sight)
         .f32(c.hill.range)
@@ -320,7 +322,7 @@ fn hash_prep(h: &mut Fnv1a, w: &World) {
             .u32(s.area.max.x)
             .u32(s.area.max.y);
         match s.state {
-            StructureState::Standing => h.u8(0),
+            StructureState::Standing { hp } => h.u8(0).f32(hp),
             StructureState::Armed { charges } => h.u8(1).u32(charges),
         };
     }
@@ -376,7 +378,7 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
             h.u8(kind as u8);
         }
         match s.effect {
-            StructureEffect::Ground(kind) => h.u8(0).u8(kind as u8),
+            StructureEffect::Ground { ground, hp } => h.u8(0).u8(ground as u8).f32(hp),
             StructureEffect::Mines(m) => h
                 .u8(1)
                 .u32(m.charges)

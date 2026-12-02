@@ -104,11 +104,12 @@ Units don't have a side; a mission says which side each squad fights on.
 |---|---|
 | `blocksSight` | Per kind of ground: `true` where nobody sees (or shoots) through. Forest and buildings in the slice. A soldier at the edge of a wood sees out and is seen; one cell deeper, he's hidden |
 | `cover` | Per kind of ground: how much harder a soldier standing there is to hit (0.4 = 40 % fewer hits). Negative is exposed: a soldier in a ford is easier to hit. −1–0.9 |
+| `blastCover` | Per kind of ground: how much less a blast (a shell, a bomb, a mine, a demolition) does to a soldier standing there, damage and suppression alike (0.7 = 70 % less). A garrison sits on `building`: its walls shield it until the building comes down. 0–1 |
 | `hill` | `{ sight, range }`: factors for a squad looking from, or a soldier firing from, a hill. 1–2 |
 | `suppression` | `{ recovery, accuracy, fireRate, speed, suppressed, pinned, proneCover }`: recovery per second; what a suppression of 1 does to hit chance, time between shots and speed; from `suppressed` a soldier is drawn as suppressed (visual only); from `pinned` he keeps his head down (doesn't move or start a shot, unless his squad runs) and gets `proneCover` on top of his ground's. `0 < suppressed < pinned ≤ 1`, prone cover 0–0.9 |
 | `movingAccuracy` | Hit chance factor while moving, 0–1 |
 | `scanInterval` | Seconds between a squad's searches for target squads |
-| `demolition` | `{ damage, suppression, margin }`: the blast of a blown bridge or building, which hits everyone within its area plus `margin` m |
+| `demolition` | `{ damage, suppression, margin }`: the blast of a blown bridge or building (blown, or shelled down to 0 hp), which hits everyone within its area plus `margin` m. A building that comes down also kills everyone sitting in it |
 | `wire` | `{ work, reach }`: what it takes to wire a bridge. `work` is engineer-seconds (1–10,000): each soldier of a squad ordered to wire it adds one second of work per second while he stands within `reach` m of it (1–30), isn't pinned, and his squad isn't falling back or routed; only in the assault. 600 means a full squad of six takes 100 s, three soldiers 200 s. Work never decays, and the next squad picks up where the last stopped. A bridge is wired once its side's work reaches `work`; then `blow` destroys it (as `demolition`), with whatever stands on and near it |
 
 Suppression is a number per soldier, 0–1. "Suppressed" and "pinned" are derived from it, never stored.
@@ -147,7 +148,7 @@ The same number drives both:
 - **pathing**: flow fields prefer cheap ground, so vehicles take roads and go round forest, and foot soldiers cross the ford where vehicles can't;
 - **speed**: on a cell with cost 2.5 (foot in the ford) a soldier moves at speed / 2.5.
 
-Ground changes during a battle: a blown bridge leaves `water` (or whatever is under it), a destroyed building `rubble`; a structure that changes the ground turns its cells into its kind, and selling it back gives the ground under it back. Fields of the classes whose costs changed are rebuilt.
+Ground changes during a battle: a blown bridge leaves `water` (or whatever is under it), a destroyed building `rubble` (impassable for both shipped classes: a ruin is an obstacle, and nobody garrisons it); a structure that changes the ground turns its cells into its kind, and selling it back, or shelling it to 0 hp, gives the ground under it back. Fields of the classes whose costs changed are rebuilt.
 
 ## Structures (`structures.json`)
 
@@ -157,7 +158,7 @@ Ground changes during a battle: a blown bridge leaves `water` (or whatever is un
 | `cost` | What one costs in prep | 0–100,000 |
 | `size` | `{ width, height }` in cells, unturned (a turned one swaps them) | 1–32 each |
 | `on` | The kinds of ground every one of its cells may stand on | known kinds, not `building`, `water`, `sandbags`, `roadblock` |
-| `effect` | `{ "kind": "ground", "ground": "sandbags" \| "roadblock" }`: its cells become that ground (movement cost, cover and sight from the tables). Or `{ "kind": "mines", "charges", "chance", "blast": { "radius", "damage", "suppression" } }`: a minefield | charges 1–100, chance 0–10 per second, radius 0.5–20 m |
+| `effect` | `{ "kind": "ground", "ground": "sandbags" \| "roadblock", "hp" }`: its cells become that ground (movement cost, cover and sight from the tables); each impact that touches it takes its `structureDamage` off `hp` (1–10,000), and at 0 it's gone. Or `{ "kind": "mines", "charges", "chance", "blast": { "radius", "damage", "suppression" } }`: a minefield | charges 1–100, chance 0–10 per second, radius 0.5–20 m |
 
 **Minefields.** Each tick, each enemy soldier standing in a field sets off one of its mines with `chance` per second, at most one mine per field per tick. A mine is a blast at the soldier (`radius` m, everyone in it, friends too); a field with no charges left is gone. A side's own soldiers never set off its own mines, and the enemy never sees them (only the blasts).
 
@@ -255,7 +256,7 @@ What a side can call in during the assault, for command points. Both sides use t
 |---|---|---|
 | `delay` | `seconds` (0–60) | Waits before the next step |
 | `repeat` | `count` (1–50), `interval` (0.05–10 s), `step` | Its `step` `count` times, `interval` apart; the steps after it start `count × interval` after its first. A repeat can't hold a repeat |
-| `impact` | `place`, `radius` (0.5–50 m), `damage` (0–1,000), `suppression` (0–1) | A blast: everyone within `radius`, friend or foe, takes `damage` and `suppression` (no falloff; buildings and bridges are untouched). `place`: `scatter` (uniform over the target: the disc, or a line's corridor), `along` (evenly along a line: the *i*-th of the repeat's `count`; line targets only) or `center` |
+| `impact` | `place`, `radius` (0.5–50 m), `damage` (0–1,000), `suppression` (0–1), `structureDamage` (0–1,000) | A blast: everyone within `radius`, friend or foe, takes `damage` and `suppression` (no falloff; less on ground with `blastCover`, such as a building). Every building, sandbag position and roadblock it touches loses `structureDamage` hit points; a building at 0 comes down (as `demolition`, killing its garrison) and leaves rubble. Bridges and minefields are untouched. `place`: `scatter` (uniform over the target: the disc, or a line's corridor), `along` (evenly along a line: the *i*-th of the repeat's `count`; line targets only) or `center` |
 | `reveal` | `radius` (1–200 m), `seconds` (1–120) | The caster's side sees everything within `radius` of the target, forest and buildings too, for `seconds` |
 
 The warning a strike gives is the time to its first step that does something: every strike is in both sides' snapshots from its cast, so the client draws its circle (or corridor) with a ring closing until then. **A new ability is a new entry here:** a mortar is a short `delay` and a few `scatter` impacts; a flare is a `reveal` with no delay. A new kind of step needs code (one variant and one handler in `crates/sim/src/abilities/`).

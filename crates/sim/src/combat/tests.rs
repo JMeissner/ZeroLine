@@ -266,11 +266,20 @@ fn a_blast_hits_everyone_inside_once_and_nobody_outside() {
         },
         damage: 70.0,
         suppression: 0.5,
+        structure_damage: 0.0,
         from: Blast::Mine,
     });
     let mut hits = EventQueue::default();
     let mut out = EventQueue::default();
-    explode(&w.spatial, &explosions, &mut hits, &mut out);
+    explode(
+        &w.spatial,
+        &w.map,
+        &w.content,
+        &explosions,
+        &EventQueue::default(),
+        &mut hits,
+        &mut out,
+    );
     let targets: Vec<AgentId> = hits.iter().map(|h| h.target).collect();
     let ids: Vec<AgentId> = w.forces.agents.iter().map(|(id, _)| id).collect();
     assert_eq!(targets, ids[..2]);

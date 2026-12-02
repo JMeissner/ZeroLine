@@ -25,6 +25,7 @@ pub(super) fn play(
             radius,
             damage,
             suppression,
+            structure_damage,
         } => explosions.push(Explosion {
             area: BlastArea::Circle {
                 at: strike.impact_point(ability, place, index, of, rng),
@@ -32,6 +33,7 @@ pub(super) fn play(
             },
             damage,
             suppression,
+            structure_damage,
             from: Blast::Ability {
                 ability: strike.ability.0,
                 side: strike.side,

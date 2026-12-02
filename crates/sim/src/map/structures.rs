@@ -7,9 +7,10 @@ use slotmap::SlotMap;
 
 use crate::core::grid::{Cell, CellRect};
 use crate::core::ids::{StructureDefId, StructureId, key_from_parts, key_parts};
+use crate::core::math::Scalar;
 use crate::forces::Side;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Structure {
     pub def: StructureDefId,
     pub side: Side,
@@ -17,10 +18,10 @@ pub struct Structure {
     pub state: StructureState,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StructureState {
-    /// Sandbags, a roadblock: it's there.
-    Standing,
+    /// Sandbags, a roadblock: it's there, with `hp` hit points left.
+    Standing { hp: Scalar },
     /// A minefield with `charges` mines left.
     Armed { charges: u32 },
 }
@@ -29,7 +30,7 @@ impl Structure {
     /// Mines left (0 for anything but a minefield).
     pub fn charges(&self) -> u32 {
         match self.state {
-            StructureState::Standing => 0,
+            StructureState::Standing { .. } => 0,
             StructureState::Armed { charges } => charges,
         }
     }
@@ -154,7 +155,7 @@ mod tests {
             def: StructureDefId(0),
             side: Side::Defender,
             area: rect(0, 0, 0, 0),
-            state: StructureState::Standing,
+            state: StructureState::Standing { hp: 100.0 },
         });
         let r = StructureRef::of(a);
         assert_eq!(

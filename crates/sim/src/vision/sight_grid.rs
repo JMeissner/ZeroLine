@@ -127,6 +127,7 @@ mod tests {
             &mut EventQueue::default(),
             &mut EventQueue::default(),
             &mut EventQueue::default(),
+            &mut EventQueue::default(),
         );
         g.patch(map.ground(), content.combat(), area);
         assert!(!g.blocks(1, 1));

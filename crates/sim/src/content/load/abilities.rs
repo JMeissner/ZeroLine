@@ -124,9 +124,11 @@ fn primitive(step: &StepDef, path: &str, line: bool, r: &mut Report<'_>) -> bool
             radius,
             damage,
             suppression,
+            structure_damage,
         } => {
             r.between(&field("radius"), radius, IMPACT_RADIUS);
             r.between(&field("damage"), damage, DAMAGE);
+            r.between(&field("structureDamage"), structure_damage, DAMAGE);
             r.between(&field("suppression"), suppression, UNIT);
             if place == ImpactPlace::Along && !line {
                 r.push(format!("{path}: \"along\" needs a line target"));

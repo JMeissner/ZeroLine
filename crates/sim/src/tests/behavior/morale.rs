@@ -30,6 +30,7 @@ fn a_squad_that_loses_most_of_its_men_breaks_and_runs_without_firing() {
         },
         damage: 500.0,
         suppression: 1.0,
+        structure_damage: 0.0,
         from: crate::core::events::Blast::Mine,
     });
     step(&mut w, &[]);

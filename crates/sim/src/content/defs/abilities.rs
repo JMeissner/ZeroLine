@@ -59,12 +59,16 @@ pub enum StepDef {
         interval: Scalar,
         step: Box<StepDef>,
     },
-    /// A blast: every soldier within `radius` m takes `damage` and `suppression`.
+    /// A blast: every soldier within `radius` m takes `damage` and `suppression` (less in
+    /// a building: `combat.json`'s `blastCover`), and every building, sandbag position and
+    /// roadblock it touches takes `structureDamage` off its hit points.
     Impact {
         place: ImpactPlace,
         radius: Scalar,
         damage: Scalar,
         suppression: Scalar,
+        #[serde(rename = "structureDamage")]
+        structure_damage: Scalar,
     },
     /// The caster's side sees everything within `radius` m of the target for `seconds`.
     Reveal { radius: Scalar, seconds: Scalar },

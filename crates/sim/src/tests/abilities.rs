@@ -12,6 +12,7 @@ use crate::testing::{TestMap, TestWorld, at, step};
 use crate::tests::matchups::line;
 use crate::world::World;
 
+mod buildings;
 mod commander;
 mod content;
 mod credit;
@@ -19,9 +20,8 @@ mod credit;
 const TICKS_PER_SECOND: u32 = 20;
 const SEEDS: u64 = 20;
 
-/// 200 × 80 m of open ground, with a road along y = 40 m. The defender (the player) has
-/// every shipped ability and plenty of points (10, one every 5 s).
-fn open(seed: u64) -> TestWorld {
+/// 200 × 80 m of open ground, with a road along y = 40 m.
+fn road() -> TestMap {
     let rows: Vec<String> = (0..40)
         .map(|y| {
             if y == 20 {
@@ -32,14 +32,17 @@ fn open(seed: u64) -> TestWorld {
         })
         .collect();
     let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
-    TestWorld::shipped()
-        .seed(seed)
-        .map(TestMap::rows(&rows))
-        .abilities(
-            Side::Defender,
-            &["artillery_barrage", "recon_drone", "air_strike"],
-            (10, 5.0, 10),
-        )
+    TestMap::rows(&rows)
+}
+
+/// `road`, where the defender (the player) has every shipped ability and plenty of points
+/// (10, one every 5 s).
+fn open(seed: u64) -> TestWorld {
+    TestWorld::shipped().seed(seed).map(road()).abilities(
+        Side::Defender,
+        &["artillery_barrage", "recon_drone", "air_strike"],
+        (10, 5.0, 10),
+    )
 }
 
 fn cast(w: &World, ability: &str, target: Target) -> Command {

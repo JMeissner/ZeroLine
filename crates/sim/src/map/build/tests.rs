@@ -133,6 +133,7 @@ fn a_roadblock_on_a_bridge_falls_with_it() {
         &mut changes,
         &mut EventQueue::default(),
         &mut EventQueue::default(),
+        &mut EventQueue::default(),
     );
     assert!(map.structure(id).is_none());
     assert_eq!(

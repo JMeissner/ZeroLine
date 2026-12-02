@@ -182,6 +182,7 @@ fn a_destroyed_bridge_takes_no_more_work() {
         &mut EventQueue::default(),
         &mut EventQueue::default(),
         &mut EventQueue::default(),
+        &mut EventQueue::default(),
     );
     run(&mut w, 10);
     assert_eq!(w.charges.work(Side::Defender, NORTH), Duration(60));

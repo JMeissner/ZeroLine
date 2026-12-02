@@ -228,6 +228,7 @@ fn blow_the_bridge(w: &mut World) -> EventQueue<MapChanged> {
         &mut changed,
         &mut EventQueue::default(),
         &mut EventQueue::default(),
+        &mut EventQueue::default(),
     );
     changed
 }

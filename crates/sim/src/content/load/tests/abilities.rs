@@ -11,6 +11,7 @@ fn impact(place: ImpactPlace) -> StepDef {
         radius: 5.0,
         damage: 80.0,
         suppression: 0.8,
+        structure_damage: 40.0,
     }
 }
 
@@ -166,6 +167,7 @@ fn impacts_and_reveals_are_checked() {
             radius: 0.1,
             damage: 1001.0,
             suppression: 1.5,
+            structure_damage: -1.0,
         },
         StepDef::Repeat {
             count: 2,
@@ -181,6 +183,7 @@ fn impacts_and_reveals_are_checked() {
         [
             "ability \"test\": steps[0]: radius must be between 0.5 and 50, got 0.1",
             "ability \"test\": steps[0]: damage must be between 0 and 1000, got 1001",
+            "ability \"test\": steps[0]: structureDamage must be between 0 and 1000, got -1",
             "ability \"test\": steps[0]: suppression must be between 0 and 1, got 1.5",
             "ability \"test\": steps[0]: \"along\" needs a line target",
             "ability \"test\": steps[1].step: radius must be between 1 and 200, got 300",

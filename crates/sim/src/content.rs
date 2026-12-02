@@ -134,8 +134,11 @@ pub struct StructureKind {
 /// What a structure does, validated.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StructureEffect {
-    /// Its cells become this ground (`Sandbags`, `Roadblock`).
-    Ground(GroundKind),
+    /// Its cells become this ground (`Sandbags`, `Roadblock`). Blasts wear down its `hp`.
+    Ground {
+        ground: GroundKind,
+        hp: Scalar,
+    },
     Mines(Mines),
 }
 
@@ -171,7 +174,7 @@ impl StructureKind {
     /// The ground it makes, if it changes the ground.
     pub fn ground(&self) -> Option<GroundKind> {
         match self.effect {
-            StructureEffect::Ground(kind) => Some(kind),
+            StructureEffect::Ground { ground, .. } => Some(ground),
             StructureEffect::Mines(_) => None,
         }
     }
@@ -180,7 +183,7 @@ impl StructureKind {
     pub fn mines(&self) -> Option<&Mines> {
         match &self.effect {
             StructureEffect::Mines(m) => Some(m),
-            StructureEffect::Ground(_) => None,
+            StructureEffect::Ground { .. } => None,
         }
     }
 }
@@ -190,6 +193,7 @@ impl StructureKind {
 pub struct CombatRules {
     blocks_sight: [bool; GroundKind::COUNT],
     cover: [Scalar; GroundKind::COUNT],
+    blast_cover: [Scalar; GroundKind::COUNT],
     pub hill: HillDef,
     pub suppression: SuppressionDef,
     /// Suppression lost per tick.
@@ -214,6 +218,7 @@ impl CombatRules {
         CombatRules {
             blocks_sight: GroundKind::ALL.map(|k| def.blocks_sight.get(k)),
             cover: GroundKind::ALL.map(|k| def.cover.get(k)),
+            blast_cover: GroundKind::ALL.map(|k| def.blast_cover.get(k)),
             hill: def.hill,
             suppression: def.suppression,
             recovery: def.suppression.recovery * TICK_SECONDS,
@@ -238,6 +243,11 @@ impl CombatRules {
 
     pub fn cover(&self, kind: GroundKind) -> Scalar {
         self.cover[kind.index()]
+    }
+
+    /// How much less a blast does to a soldier on this ground (0–1).
+    pub fn blast_cover(&self, kind: GroundKind) -> Scalar {
+        self.blast_cover[kind.index()]
     }
 
     /// Whether a soldier with this much suppression is pinned (derived, never stored).

@@ -137,6 +137,7 @@ fn after_a_bridge_is_blown_the_field_takes_the_other_one() {
         &mut EventQueue::default(),
         &mut EventQueue::default(),
         &mut EventQueue::default(),
+        &mut EventQueue::default(),
     );
     let route = path(
         &field(&map, Cell { x: 1, y: 2 }, FOOT),
@@ -204,18 +205,19 @@ fn a_map_change_rebuilds_only_the_classes_it_affects() {
             &w.events.demolish,
             &mut w.events.map_changed,
             &mut w.events.explosions,
+            &mut w.events.collapses,
             &mut w.events.out,
         );
         let changes = std::mem::take(&mut w.events.map_changed);
         update(w, &changes);
         w.events.demolish.clear();
     };
-    // A house turned to rubble: foot can now cross it, vehicles still can't.
+    // A house turned to rubble changes neither: nobody crosses a house or its rubble.
     blow(&mut w, 2);
-    assert_eq!(w.flow_fields.builds(), 3);
+    assert_eq!(w.flow_fields.builds(), 2);
     // A blown bridge changes both.
     blow(&mut w, 0);
-    assert_eq!(w.flow_fields.builds(), 5);
+    assert_eq!(w.flow_fields.builds(), 4);
     assert_eq!(w.flow_fields.stale_count(), 0);
 }
 

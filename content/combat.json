@@ -9,6 +9,11 @@
     "hill": 0.1, "bridge": 0, "rubble": 0.4, "building": 0.9,
     "sandbags": 0.6, "roadblock": 0.3
   },
+  "blastCover": {
+    "open": 0, "road": 0, "forest": 0, "water": 0, "ford": 0,
+    "hill": 0, "bridge": 0, "rubble": 0, "building": 0.7,
+    "sandbags": 0, "roadblock": 0
+  },
   "hill": { "sight": 1.25, "range": 1.1 },
   "suppression": { "recovery": 0.12, "accuracy": 0.6, "fireRate": 1.0, "speed": 0.5,
                    "suppressed": 0.3, "pinned": 0.7, "proneCover": 0.2 },

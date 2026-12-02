@@ -13,6 +13,7 @@ const CHARGES: (u32, u32) = (1, 100);
 const CHANCE: (Scalar, Scalar) = (0.0, 10.0);
 const BLAST_RADIUS: (Scalar, Scalar) = (0.5, 20.0);
 const UNIT: (Scalar, Scalar) = (0.0, 1.0);
+const HP: (Scalar, Scalar) = (1.0, 10_000.0);
 /// The longest side a zone may be allowed to have, m.
 const ZONE_SIDE: Scalar = 400.0;
 
@@ -62,13 +63,15 @@ pub(super) fn structures(
             }
         }
         let effect = match &s.effect {
-            StructureEffectDef::Ground { ground } => {
+            StructureEffectDef::Ground { ground, hp } => {
+                r.between("hp", *hp, HP);
                 let kind = GroundKind::from_name(ground).filter(|k| STRUCTURE_GROUND.contains(k));
-                if let Some(kind) = kind {
-                    StructureEffect::Ground(kind)
-                } else {
+                if kind.is_none() {
                     r.push(format!("unknown ground \"{ground}\""));
-                    StructureEffect::Ground(GroundKind::Sandbags)
+                }
+                StructureEffect::Ground {
+                    ground: kind.unwrap_or(GroundKind::Sandbags),
+                    hp: *hp,
                 }
             }
             StructureEffectDef::Mines {

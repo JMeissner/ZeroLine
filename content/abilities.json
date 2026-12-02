@@ -5,7 +5,8 @@
     "steps": [
       { "kind": "delay", "seconds": 8 },
       { "kind": "repeat", "count": 16, "interval": 0.4,
-        "step": { "kind": "impact", "place": "scatter", "radius": 8, "damage": 50, "suppression": 0.8 } }
+        "step": { "kind": "impact", "place": "scatter", "radius": 8, "damage": 50, "suppression": 0.8,
+                  "structureDamage": 50 } }
     ] },
   { "id": "recon_drone", "name": "Recon drone", "cost": 2, "cooldown": 30,
     "target": { "kind": "area", "radius": 60 },
@@ -20,6 +21,7 @@
     "steps": [
       { "kind": "delay", "seconds": 6 },
       { "kind": "repeat", "count": 16, "interval": 0.1,
-        "step": { "kind": "impact", "place": "along", "radius": 8, "damage": 250, "suppression": 1.0 } }
+        "step": { "kind": "impact", "place": "along", "radius": 8, "damage": 250, "suppression": 1.0,
+                  "structureDamage": 300 } }
     ] }
 ]

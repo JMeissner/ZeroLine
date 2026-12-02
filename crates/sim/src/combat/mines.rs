@@ -64,6 +64,7 @@ pub fn mines(
                     },
                     damage: m.blast.damage,
                     suppression: m.blast.suppression,
+                    structure_damage: 0.0,
                     from: Blast::Mine,
                 });
                 spent.push(MineSpent { structure: id });

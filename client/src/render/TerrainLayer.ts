@@ -3,8 +3,19 @@ import type { Grid } from '../bridge/mapGrid';
 import type { DestructibleDef, MapDef, Terrain } from '../bridge/protocol';
 import { edges } from './edges';
 import type { Frame, Layer } from './Layer';
-import { BRIDGE, BRIDGE_EDGE, BUILDING, BUILDING_EDGE, HILL_CONTOUR, ROAD, RUBBLE, RUBBLE_EDGE } from './palette';
+import {
+  BRIDGE,
+  BRIDGE_EDGE,
+  BUILDING,
+  BUILDING_EDGE,
+  HILL_CONTOUR,
+  ROAD,
+  RUBBLE,
+  RUBBLE_CHUNKS,
+  RUBBLE_EDGE,
+} from './palette';
 import { roadCover } from './roads';
+import { rubbleChunks, type Shade } from './rubble';
 import { terrainPixels } from './terrainPixels';
 
 /** Outline widths, in meters. */
@@ -18,7 +29,8 @@ const RUBBLE_ALPHA = 0.75;
  * call and crisp at any zoom), the roads stroked over it as smooth lines (the cells under
  * them drawn as open ground), hill contours, and the bridges and buildings on top. A
  * destructible is redrawn when the snapshot says it was destroyed: a blown bridge isn't
- * drawn (the water under it shows), a destroyed building is drawn as rubble.
+ * drawn (the water under it shows), a destroyed building is drawn as rubble: dust, debris
+ * and the stubs of its walls.
  */
 export class TerrainLayer implements Layer {
   readonly container = new Container();
@@ -69,7 +81,7 @@ export class TerrainLayer implements Layer {
       this.destroyed[i] = destroyed;
       graphics.clear();
       if (!destroyed) this.drawIntact(graphics, def);
-      else if (def.kind === 'building') this.drawRubble(graphics, def);
+      else if (def.kind === 'building') this.drawRubble(graphics, def, i);
     });
   }
 
@@ -86,14 +98,22 @@ export class TerrainLayer implements Layer {
     return this.rect(g, d).fill(BUILDING).stroke({ width: BUILDING_EDGE_M, color: BUILDING_EDGE, alignment: 1 });
   }
 
-  /** A dusty patch with a broken outline: each side drawn as its two outer thirds. */
-  private drawRubble(g: Graphics, d: DestructibleDef): void {
+  /** A dusty patch strewn with debris, and a broken outline: each side drawn as its two
+   * outer thirds. `index` seeds the debris, so each building has its own. */
+  private drawRubble(g: Graphics, d: DestructibleDef, index: number): void {
     this.rect(g, d).fill({ color: RUBBLE, alpha: RUBBLE_ALPHA });
     const { cellSize } = this.map;
     const x0 = d.area.x * cellSize;
     const y0 = d.area.y * cellSize;
     const x1 = x0 + d.area.width * cellSize;
     const y1 = y0 + d.area.height * cellSize;
+    const chunks = rubbleChunks({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 }, index);
+    for (const shade of Object.keys(RUBBLE_CHUNKS) as Shade[]) {
+      const mine = chunks.filter((c) => c.shade === shade);
+      if (mine.length === 0) continue;
+      for (const c of mine) g.poly(c.points, true);
+      g.fill(RUBBLE_CHUNKS[shade]);
+    }
     const corners: [number, number][] = [
       [x0, y0],
       [x1, y0],

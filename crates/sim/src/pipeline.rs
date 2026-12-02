@@ -109,13 +109,15 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         &w.events.mine_spent,
         &mut w.events.map_changed,
     );
-    // Before vision, so a building blown this tick stops blocking sight this tick.
+    // After the abilities and mines, so their blasts wear buildings and structures down this
+    // tick. Before vision, so a building blown this tick stops blocking sight this tick.
     map::demolish(
         &mut w.map,
         &w.content,
         &w.events.demolish,
         &mut w.events.map_changed,
         &mut w.events.explosions,
+        &mut w.events.collapses,
         &mut w.events.out,
     );
     vision::update(
@@ -191,7 +193,10 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     );
     combat::explode(
         &w.spatial,
+        &w.map,
+        &w.content,
         &w.events.explosions,
+        &w.events.collapses,
         &mut w.events.hits,
         &mut w.events.out,
     );

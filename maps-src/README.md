@@ -25,7 +25,7 @@ These four, with these names, and optionally `roads`. Any other layer is an erro
 |---|---|---|
 | `terrain` | tile layer | One terrain tile per cell, placed as is (not flipped or rotated). No empty cells. |
 | `sectors` | object layer | Polygons or rectangles, each with a unique name and no class. Together they cover every cell exactly once (a cell belongs to the shape its center lies in). At most 62. |
-| `destructibles` | object layer | Unrotated rectangles snapped to the grid. Class `bridge` with property `hp` (float), or class `building` with `hp` (float) and `capacity` (int). Unique names. |
+| `destructibles` | object layer | Unrotated rectangles snapped to the grid. Class `bridge` with property `hp` (float), or class `building` with `hp` (float: what shells and bombs must take off it to bring it down, `structureDamage` in `abilities.json`) and `capacity` (int). Unique names. |
 | `spawns` | object layer | Points of class `entry`: where attackers enter. Points of class `rally`: each sector's rally point, exactly one per sector (it belongs to the sector it lies in). Points of class `staging`: where the attacker gathers before a push out of the sector, at most one per sector (a sector without one gathers at its rally point). Unique names across all three. |
 | `roads` (optional) | object layer | Polylines of class `road`, each with a unique name and a `width` property (float, meters). Draw them at any angle; a bend is more points (Tiled's polylines are straight segments). Unrotated, with every point inside the map. |
 

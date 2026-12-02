@@ -85,6 +85,7 @@ fn blow(w: &mut World, bridge: u16) {
         &mut EventQueue::default(),
         &mut EventQueue::default(),
         &mut EventQueue::default(),
+        &mut EventQueue::default(),
     );
 }
 

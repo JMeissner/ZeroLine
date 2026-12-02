@@ -21,8 +21,9 @@ use slotmap::SecondaryMap;
 
 use crate::content::Content;
 use crate::core::clock::Tick;
-use crate::core::events::{Cause, EventQueue, Explosion, Hit};
+use crate::core::events::{Blast, BlastArea, Cause, Collapse, EventQueue, Explosion, Hit};
 use crate::core::ids::{AgentId, SquadId};
+use crate::core::math::Scalar;
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
 use crate::forces::{Forces, Rosters, SquadRef};
@@ -146,32 +147,60 @@ pub fn fire(
     }
 }
 
-/// Each blast hits every agent in its area once (positions from the start of the tick, as
-/// in the spatial hash), and is shown as an `Explosion` (a rectangle as the circle around
-/// it).
+/// Each blast hits every agent in its area once, friend or foe (positions from the start of
+/// the tick, as in the spatial hash), with its damage and suppression × (1 − the
+/// `blastCover` of the ground he stands on), so a building's walls shield its garrison; it
+/// is shown as an `Explosion` (a rectangle as the circle around it). Then each collapse
+/// kills everyone inside the building that came down.
 pub fn explode(
     spatial: &SpatialHash,
+    map: &Map,
+    content: &Content,
     explosions: &EventQueue<Explosion>,
+    collapses: &EventQueue<Collapse>,
     hits: &mut EventQueue<Hit>,
     out: &mut EventQueue<PresentationEvent>,
 ) {
+    let rules = content.combat();
     for e in explosions {
         let (at, radius) = e.area.circle();
         spatial.for_each_within(at, radius, |entry| {
             if !e.area.contains(entry.pos) {
                 return;
             }
+            let shield = map
+                .ground_kind_at(entry.pos)
+                .map_or(0.0, |k| rules.blast_cover(k));
             hits.push(Hit {
                 target: entry.id,
                 source: Cause::Blast { from: e.from },
-                damage: e.damage,
-                suppression: e.suppression,
+                damage: e.damage * (1.0 - shield),
+                suppression: e.suppression * (1.0 - shield),
             });
         });
         out.push(PresentationEvent::Explosion {
             at,
             radius,
             from: e.from,
+        });
+    }
+    for c in collapses {
+        let inside = BlastArea::Rect {
+            min: c.min,
+            max: c.max,
+        };
+        let (at, radius) = inside.circle();
+        spatial.for_each_within(at, radius, |entry| {
+            if inside.contains(entry.pos) {
+                hits.push(Hit {
+                    target: entry.id,
+                    source: Cause::Blast {
+                        from: Blast::Demolition,
+                    },
+                    damage: Scalar::MAX,
+                    suppression: 1.0,
+                });
+            }
         });
     }
 }

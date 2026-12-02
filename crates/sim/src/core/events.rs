@@ -113,6 +113,22 @@ impl BlastArea {
         }
     }
 
+    /// Whether it reaches into the rectangle from `min` to `max` (m).
+    pub fn touches(self, min: Vec2, max: Vec2) -> bool {
+        match self {
+            BlastArea::Circle { at, radius } => {
+                let nearest = Vec2 {
+                    x: at.x.clamp(min.x, max.x),
+                    y: at.y.clamp(min.y, max.y),
+                };
+                (nearest - at).length_squared() <= radius * radius
+            }
+            BlastArea::Rect { min: a, max: b } => {
+                a.x <= max.x && min.x <= b.x && a.y <= max.y && min.y <= b.y
+            }
+        }
+    }
+
     /// Whether `p` is in it.
     pub fn contains(self, p: Vec2) -> bool {
         match self {
@@ -167,13 +183,24 @@ pub struct Cast {
     pub target: Target,
 }
 
-/// A blast: every agent in its area takes one hit. `combat::explode` turns it into `Hit`s.
+/// A blast: every agent in its area takes one hit (`combat::explode` turns it into `Hit`s),
+/// and every building and standing structure it touches loses `structure_damage` hit points
+/// (`map::demolish`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Explosion {
     pub area: BlastArea,
     pub damage: Scalar,
     pub suppression: Scalar,
+    pub structure_damage: Scalar,
     pub from: Blast,
+}
+
+/// A building came down (`map::demolish`): everyone inside its rectangle (m), the soldiers
+/// sitting in it, dies. `combat::explode` turns it into `Hit`s.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Collapse {
+    pub min: Vec2,
+    pub max: Vec2,
 }
 
 #[derive(Clone, Debug)]

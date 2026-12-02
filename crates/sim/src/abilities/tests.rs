@@ -240,6 +240,7 @@ fn shell(delay: f32) -> AbilityDef {
                 radius: 3.0,
                 damage: 10.0,
                 suppression: 0.5,
+                structure_damage: 0.0,
             },
         ],
     }

@@ -2,6 +2,7 @@
 // forest, gray buildings, brown hills); the final one comes with the art pass (M11).
 import type { Terrain } from '../bridge/protocol';
 import type { Visual } from '../bridge/snapshot';
+import type { Shade } from './rubble';
 
 /** A `Record`, so a new terrain kind is a compile error until it has a color. */
 export const TERRAIN_COLORS: Record<Terrain, number> = {
@@ -20,9 +21,14 @@ export const BRIDGE = 0x8f8678;
 export const BRIDGE_EDGE = 0x5a5348;
 export const BUILDING = 0x8a8d90;
 export const BUILDING_EDGE = 0x45484b;
-/** What a destroyed building leaves. */
+/** What a destroyed building leaves: dust, its broken walls, and debris (`rubble.ts`). */
 export const RUBBLE = 0x8a7a62;
 export const RUBBLE_EDGE = 0x5c4f3d;
+export const RUBBLE_CHUNKS: Record<Shade, number> = {
+  stone: 0xb5a98f,
+  dark: 0x4f453a,
+  brick: 0x93604a,
+};
 export const SECTOR_LINE = 0xe8ecd8;
 export const SECTOR_LABEL = 0xf2f4ea;
 /** Territory: each sector washed in its holder's side color (`SIDE_TINT`, so a red wash

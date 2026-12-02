@@ -184,9 +184,10 @@ fn a_garrison_beats_twice_its_number_in_the_open() {
 }
 
 #[test]
-fn blowing_the_house_hits_everyone_inside_and_the_survivors_step_out() {
+fn the_house_coming_down_kills_everyone_inside_and_leaves_rubble_nobody_enters() {
     let mut w = TestWorld::shipped()
-        .tune(|c| c.combat.demolition.damage = 50.0)
+        // No blast: the collapse alone kills.
+        .tune(|c| c.combat.demolition.damage = 0.0)
         .map(town())
         .squad(
             "rifle_squad",
@@ -194,32 +195,84 @@ fn blowing_the_house_hits_everyone_inside_and_the_survivors_step_out() {
             GARRISON,
             &line(146.0, 56.0, 10),
         )
+        // Just outside the west wall.
+        .squad(
+            "rifle_squad",
+            Side::Defender,
+            SquadOrder::Hold,
+            &[vec2(137.0, 52.0), vec2(137.0, 60.0)],
+        )
         .build();
-    let defenders = squads_of(&w, Side::Defender)[0];
-    sit_down(&mut w, defenders);
+    let [inside, outside] = squads_of(&w, Side::Defender)[..] else {
+        unreachable!()
+    };
+    sit_down(&mut w, inside);
     w.events.demolish.push(Demolish { target: HOUSE });
     step(&mut w, &[]);
-    let health = w
-        .content
-        .unit(w.forces.squads.get(defenders).unwrap().unit)
-        .health;
     assert!(
-        w.forces
-            .agents
-            .of_squad(defenders)
-            .all(|(_, a)| a.health < health),
-        "someone inside wasn't hit"
+        w.forces.squads.get(inside).is_none(),
+        "someone inside lived"
     );
-    for _ in 0..5 * TICKS_PER_SECOND {
-        step(&mut w, &[]);
-    }
-    assert_eq!(seated(&w, defenders).len(), 0);
-    for (_, a) in w.forces.agents.of_squad(defenders) {
-        let kind = w.map.ground_kind_at(a.pos);
+    assert_eq!(w.forces.agents.of_squad(outside).count(), 2);
+    let rubble = w.map.cell_center(w.map.destructible(HOUSE).area.min);
+    assert_eq!(w.map.ground_kind_at(rubble), Some(GroundKind::Rubble));
+    let rifles = w.forces.squads.get(outside).unwrap().unit;
+    assert!(!w.content.class_of(rifles).passable(GroundKind::Rubble));
+    let order = Command::new(Order::DebugGarrison {
+        squad: crate::forces::SquadRef::of(outside),
+        building: HOUSE,
+    });
+    let events = step(&mut w, &[order]).events;
+    assert!(
+        events.iter().any(|e| matches!(
+            e,
+            PresentationEvent::CommandRejected { reason, .. } if reason == "House is destroyed"
+        )),
+        "{events:?}"
+    );
+}
+
+#[test]
+fn the_walls_shield_the_garrison_from_a_shell() {
+    let mut w = TestWorld::shipped()
+        .map(town())
+        .squad(
+            "rifle_squad",
+            Side::Defender,
+            GARRISON,
+            &line(146.0, 56.0, 10),
+        )
+        .squad(
+            "rifle_squad",
+            Side::Attacker,
+            SquadOrder::Hold,
+            &[vec2(160.0, 56.0)],
+        )
+        .build();
+    let inside = squads_of(&w, Side::Defender)[0];
+    let outside = squads_of(&w, Side::Attacker)[0];
+    sit_down(&mut w, inside);
+    // A shell over the whole house and the soldier east of it.
+    w.events.explosions.push(crate::core::events::Explosion {
+        area: crate::core::events::BlastArea::Circle {
+            at: vec2(150.0, 56.0),
+            radius: 12.0,
+        },
+        damage: 50.0,
+        suppression: 0.8,
+        structure_damage: 0.0,
+        from: crate::core::events::Blast::Mine,
+    });
+    step(&mut w, &[]);
+    let shield = w.content.combat().blast_cover(GroundKind::Building);
+    for (_, a) in w.forces.agents.of_squad(inside) {
         assert!(
-            matches!(kind, Some(GroundKind::Rubble | GroundKind::Open)),
-            "{:?} on {kind:?}",
-            a.pos
+            (a.health - (100.0 - 50.0 * (1.0 - shield))).abs() < 1e-3,
+            "{}",
+            a.health
         );
+    }
+    for (_, a) in w.forces.agents.of_squad(outside) {
+        assert!((a.health - 50.0).abs() < 1e-3, "{}", a.health);
     }
 }

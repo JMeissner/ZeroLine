@@ -100,6 +100,7 @@ fn a_destroyed_building_frees_everyone_and_a_new_order_does_too() {
         &mut EventQueue::default(),
         &mut EventQueue::default(),
         &mut EventQueue::default(),
+        &mut EventQueue::default(),
     );
     update(&mut w);
     assert!(

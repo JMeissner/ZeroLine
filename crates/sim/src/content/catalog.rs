@@ -237,7 +237,7 @@ impl Catalog {
                     width: s.width,
                     height: s.height,
                     effect: match s.effect {
-                        StructureEffect::Ground(_) => "ground",
+                        StructureEffect::Ground { .. } => "ground",
                         StructureEffect::Mines(_) => "mines",
                     }
                     .into(),

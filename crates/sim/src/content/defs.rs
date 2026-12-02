@@ -255,6 +255,9 @@ pub struct CombatDef {
     /// How much a soldier standing on it is harder to hit: 0.35 = 35 % fewer hits.
     /// Negative is exposed (a ford).
     pub cover: PerGround<Scalar>,
+    /// How much less a blast does to a soldier standing on it (damage and suppression):
+    /// 0.7 = 70 % less. The walls of a building shield its garrison.
+    pub blast_cover: PerGround<Scalar>,
     pub hill: HillDef,
     pub suppression: SuppressionDef,
     /// Hit chance factor for a soldier who fires while moving.

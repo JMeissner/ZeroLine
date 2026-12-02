@@ -77,6 +77,11 @@ pub(super) fn combat(c: &CombatDef, problems: &mut Vec<ContentProblem>) {
             c.cover.get(kind),
             COVER,
         );
+        r.between(
+            &format!("blastCover of {}", kind.name()),
+            c.blast_cover.get(kind),
+            UNIT,
+        );
     }
     r.between("hill sight", c.hill.sight, HILL);
     r.between("hill range", c.hill.range, HILL);

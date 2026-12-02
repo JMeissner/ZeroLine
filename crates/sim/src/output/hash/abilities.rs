@@ -28,6 +28,7 @@ pub(super) fn hash_defs(h: &mut Fnv1a, content: &Content) {
                     radius,
                     damage,
                     suppression,
+                    structure_damage,
                 } => h
                     .u8(0)
                     .u8(match place {
@@ -39,7 +40,8 @@ pub(super) fn hash_defs(h: &mut Fnv1a, content: &Content) {
                     .u16(of)
                     .f32(radius)
                     .f32(damage)
-                    .f32(suppression),
+                    .f32(suppression)
+                    .f32(structure_damage),
                 Action::Reveal { radius, lasts } => h.u8(1).f32(radius).u32(lasts.0),
             };
         }

@@ -81,6 +81,19 @@ impl TestMap {
         self
     }
 
+    /// The last bridge's or building's hit points (100 unless set).
+    pub fn hp(mut self, hp: Scalar) -> TestMap {
+        match self.destructibles.last_mut() {
+            Some(
+                DestructibleDef::Bridge { hp: h, .. } | DestructibleDef::Building { hp: h, .. },
+            ) => {
+                *h = hp;
+            }
+            None => panic!("hp before any bridge or building"),
+        }
+        self
+    }
+
     pub fn entry(mut self, name: &str, at: Vec2) -> TestMap {
         self.entries.push(EntryDef {
             name: name.into(),

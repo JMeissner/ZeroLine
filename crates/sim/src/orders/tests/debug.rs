@@ -153,6 +153,7 @@ fn assault_and_garrison_orders() {
         &w.events.demolish,
         &mut w.events.map_changed,
         &mut w.events.explosions,
+        &mut w.events.collapses,
         &mut w.events.out,
     );
     w.events.out.clear();

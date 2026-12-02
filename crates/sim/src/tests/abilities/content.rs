@@ -122,6 +122,7 @@ fn mortar_and_flare() -> [AbilityDef; 2] {
                         radius: 4.0,
                         damage: 60.0,
                         suppression: 0.6,
+                        structure_damage: 0.0,
                     }),
                 },
             ],

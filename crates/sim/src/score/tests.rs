@@ -43,6 +43,7 @@ fn world(blown: bool) -> World {
             &mut changes,
             &mut crate::core::events::EventQueue::default(),
             &mut crate::core::events::EventQueue::default(),
+            &mut crate::core::events::EventQueue::default(),
         );
         crate::territory::update(
             &mut w.territory,

@@ -35,8 +35,9 @@ pub struct StructureSize {
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub enum StructureEffectDef {
     /// Its cells become this kind of ground (`"sandbags"`, `"roadblock"`): movement cost,
-    /// cover and sight follow the ground tables.
-    Ground { ground: String },
+    /// cover and sight follow the ground tables. Blasts (an impact's `structureDamage`)
+    /// wear down its `hp`; at 0 it's gone and the ground under it comes back.
+    Ground { ground: String, hp: Scalar },
     /// Mines that go off under enemy soldiers.
     Mines {
         /// How many mines the field holds.

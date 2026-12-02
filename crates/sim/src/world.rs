@@ -8,8 +8,8 @@ use crate::combat::Combat;
 use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::events::{
-    Broke, Build, Cast, Clear, Death, Demolish, Deploy, EventQueue, Explosion, Hit, MapChanged,
-    MineSpent, StartAssault, Withdraw,
+    Broke, Build, Cast, Clear, Collapse, Death, Demolish, Deploy, EventQueue, Explosion, Hit,
+    MapChanged, MineSpent, StartAssault, Withdraw,
 };
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
@@ -89,6 +89,7 @@ pub struct Events {
     pub cast: EventQueue<Cast>,
     pub map_changed: EventQueue<MapChanged>,
     pub explosions: EventQueue<Explosion>,
+    pub collapses: EventQueue<Collapse>,
     pub hits: EventQueue<Hit>,
     pub deaths: EventQueue<Death>,
     pub broke: EventQueue<Broke>,

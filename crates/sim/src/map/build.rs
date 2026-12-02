@@ -1,7 +1,7 @@
 //! Building: the only writer of structures (besides `demolish`, which takes down what
 //! stands on a blown bridge). `orders` checked every request; this applies them.
 
-use crate::content::Content;
+use crate::content::{Content, StructureEffect};
 use crate::core::events::{Build, Clear, EventQueue, MapChanged, MineSpent};
 use crate::map::{Map, Structure, StructureState};
 
@@ -27,10 +27,9 @@ pub fn build(
         }
     }
     for b in builds {
-        let kind = content.structure(b.def);
-        let state = match kind.mines() {
-            Some(m) => StructureState::Armed { charges: m.charges },
-            None => StructureState::Standing,
+        let state = match content.structure(b.def).effect {
+            StructureEffect::Mines(m) => StructureState::Armed { charges: m.charges },
+            StructureEffect::Ground { hp, .. } => StructureState::Standing { hp },
         };
         let s = Structure {
             def: b.def,

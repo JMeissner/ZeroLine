@@ -62,6 +62,7 @@ pub enum Action {
         radius: Scalar,
         damage: Scalar,
         suppression: Scalar,
+        structure_damage: Scalar,
     },
     /// The caster's side sees within `radius` of the target for `lasts`.
     Reveal { radius: Scalar, lasts: Duration },
@@ -102,6 +103,7 @@ fn action(step: &StepDef, index: u16, of: u16) -> Option<Action> {
             radius,
             damage,
             suppression,
+            structure_damage,
         } => Some(Action::Impact {
             place,
             index,
@@ -109,6 +111,7 @@ fn action(step: &StepDef, index: u16, of: u16) -> Option<Action> {
             radius,
             damage,
             suppression,
+            structure_damage,
         }),
         StepDef::Reveal { radius, seconds } => Some(Action::Reveal {
             radius,

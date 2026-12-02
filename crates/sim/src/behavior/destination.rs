@@ -187,6 +187,7 @@ mod tests {
             &mut crate::core::events::EventQueue::default(),
             &mut crate::core::events::EventQueue::default(),
             &mut crate::core::events::EventQueue::default(),
+            &mut crate::core::events::EventQueue::default(),
         );
         let house = SquadOrder::Garrison {
             building: DestructibleId(0),
