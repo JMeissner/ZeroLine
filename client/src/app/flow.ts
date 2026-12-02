@@ -11,7 +11,7 @@ import type { MissionId, Screen, ViewModel } from '../state/store';
 /** What the flow drives. */
 export type FlowDeps = {
   sim: {
-    restart(mission: MissionSetup): void;
+    restart(mission: MissionSetup, seed: bigint): void;
     setView(view: View): void;
     setPaused(paused: boolean): void;
     send(commands: { player: number; order: { kind: 'startAssault' } }[]): void;
@@ -22,6 +22,8 @@ export type FlowDeps = {
   listed: readonly MissionId[];
   /** Example defenses by mission (Load example defense). */
   examples?: Readonly<Record<MissionId, Defense>>;
+  /** The seed for the next battle (`app/seed.ts`): a fresh one each time, unless pinned. */
+  seed: () => bigint;
   /** Resets what the client keeps per battle besides the store (the tools, the debrief
    * marks, the approaches), for a battle about to start from `setup`. */
   onReset: (setup: MissionSetup) => void;
@@ -247,7 +249,7 @@ export class Flow {
     this.deps.onReset(setup);
     this.deps.view.setDebrief(undefined);
     this.setView(DEFAULT_VIEW);
-    this.deps.sim.restart(setup);
+    this.deps.sim.restart(setup, this.deps.seed());
   }
 
   private setView(view: View): void {

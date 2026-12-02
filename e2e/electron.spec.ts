@@ -48,7 +48,7 @@ test('A breach at North crossing in Electron: the sector falls, momentum rises',
   const app = await electron.launch({ args: ['desktop'] });
   try {
     const window = await app.firstWindow();
-    await window.goto('app://zeroline/index.html?mission=river-breach');
+    await window.goto('app://zeroline/index.html?mission=river-breach&seed=42');
     await expectBreach(window);
   } finally {
     await app.close();
@@ -59,7 +59,7 @@ test('The river-crossing battle runs in Electron; squads move; speed, camera and
   const app = await electron.launch({ args: ['desktop'] });
   try {
     const window = await app.firstWindow();
-    await window.goto('app://zeroline/index.html?mission=river-crossing&debug');
+    await window.goto('app://zeroline/index.html?mission=river-crossing&debug&seed=42');
     await expectGameScreen(window);
   } finally {
     await app.close();
@@ -71,7 +71,7 @@ test('Lose and retry in Electron: the debrief explains the loss; Change the defe
   const app = await electron.launch({ args: ['desktop'] });
   try {
     const window = await app.firstWindow();
-    await window.goto('app://zeroline/index.html?mission=river-hold');
+    await window.goto('app://zeroline/index.html?mission=river-hold&seed=42');
     await expectLoseAndRetry(window);
   } finally {
     await app.close();
@@ -83,9 +83,9 @@ test('A win and Delay/demolish in Electron', async () => {
   const app = await electron.launch({ args: ['desktop'] });
   try {
     const window = await app.firstWindow();
-    await window.goto('app://zeroline/index.html?mission=river-hold-quiet');
+    await window.goto('app://zeroline/index.html?mission=river-hold-quiet&seed=42');
     await expectWin(window);
-    await window.goto('app://zeroline/index.html?mission=river-wire');
+    await window.goto('app://zeroline/index.html?mission=river-wire&seed=42');
     await expectWireAndBlow(window);
   } finally {
     await app.close();
@@ -98,9 +98,9 @@ test('Menus in Electron: pause, Continue, no dead ends, and the HUD tidy at the 
   try {
     const window = await app.firstWindow();
     await expectPause(window);
-    await window.goto('app://zeroline/index.html');
+    await window.goto('app://zeroline/index.html?seed=42');
     await expectNoDeadEnds(window);
-    await window.goto('app://zeroline/index.html?debug');
+    await window.goto('app://zeroline/index.html?debug&seed=42');
     await expectLayout(window);
   } finally {
     await app.close();

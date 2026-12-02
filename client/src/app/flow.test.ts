@@ -27,6 +27,7 @@ describe('the screen flow', () => {
   let medals: [MissionId, Tier][];
   let resets: MissionSetup[];
   let quits: number;
+  let seed: bigint;
   let flow: Flow;
   const screen = () => screens.at(-1);
 
@@ -39,6 +40,7 @@ describe('the screen flow', () => {
     medals = [];
     resets = [];
     quits = 0;
+    seed = 0n;
     flow = new Flow({
       sim,
       view: {
@@ -51,6 +53,7 @@ describe('the screen flow', () => {
       missions: { town: MISSION, bridges: MISSION, debug: DEBUG },
       listed: ['town', 'bridges'],
       examples: { town: EXAMPLE },
+      seed: () => (seed += 1n),
       onReset: (setup) => resets.push(setup),
       onMedal: (mission, tier) => medals.push([mission, tier]),
       onQuit: () => (quits += 1),
@@ -170,6 +173,16 @@ describe('the screen flow', () => {
     flow.toTitle();
     flow.continue();
     expect(screen()).toEqual({ kind: 'title', overlay: 'none' });
+  });
+
+  it('every battle gets its own seed, a restart too', () => {
+    toBattle();
+    flow.pause();
+    flow.retry();
+    flow.pause();
+    flow.toMissions();
+    flow.choose('bridges');
+    expect(sim.restartSeeds).toEqual([1n, 2n, 3n]);
   });
 
   it('restart from the pause menu: prep with the last defense', () => {

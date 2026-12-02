@@ -37,10 +37,10 @@ import { parseMenu } from './menu';
 import { localPersist } from './persist';
 import { prepIntel } from './prepIntelText';
 import { loadBest, recordMedal } from './progress';
+import { pinnedSeed, seeds } from './seed';
 import { loadSettings, saveSettings } from './settings';
 import { ToolHost } from './ToolHost';
 
-const SEED = 42n;
 /** Casts, not checks: TS widens JSON strings, so `"impassable"` or `"attacker"` can't be
  * matched against their unions at compile time. The sim validates everything it gets. */
 const CONTENT = { units, weapons, movement, combat, behavior, structures, orders, territory, doctrines, abilities } as ContentDef;
@@ -84,6 +84,13 @@ export async function start(): Promise<void> {
    * clock stops at that tick so the picture can be taken. */
   const capture = params.has('capture');
   const captureTick = Number(params.get('capture') || 0);
+  /** A fresh seed each battle (`?seed=<n>` pins it); logged, so a playtest can be replayed. */
+  const nextSeed = seeds(pinnedSeed(params.get('seed')));
+  const seed = (): bigint => {
+    const s = nextSeed();
+    console.info(`Battle seed ${s} (?seed=${s} plays it again)`);
+    return s;
+  };
 
   const persist = localPersist();
   const view = useViewModel.getState();
@@ -114,6 +121,7 @@ export async function start(): Promise<void> {
     missions: MISSIONS,
     listed: LISTED,
     examples: EXAMPLES,
+    seed,
     onReset: prepare,
     onMedal: (mission, tier) => view.setBest(recordMedal(persist, useViewModel.getState().best, mission, tier)),
     onQuit: () => window.close(),
@@ -322,7 +330,7 @@ export async function start(): Promise<void> {
   const named = missionFromUrl(params);
   const first = MISSIONS[named ?? FIRST] ?? (riverTown as unknown as MissionSetup);
   prepare(first);
-  sim.start(CONTENT, map, first, SEED);
+  sim.start(CONTENT, map, first, seed());
   flow.open(named);
   if (capture) {
     sim.setView({ kind: 'all' });

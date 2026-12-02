@@ -35,7 +35,7 @@ if (!(await reachable())) {
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  await page.goto(`${URL}/?mission=${MISSION}&capture=${TICK}`);
+  await page.goto(`${URL}/?mission=${MISSION}&capture=${TICK}&seed=42`);
   await page.waitForSelector('body[data-captured]', { timeout: 120_000 });
   // A frame or two for the last snapshot to be drawn.
   await page.waitForTimeout(500);

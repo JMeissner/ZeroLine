@@ -10,6 +10,8 @@ export class FakeSimClient implements SimClient {
   readonly views: View[] = [];
   readonly sent: Command[] = [];
   readonly restarts: MissionSetup[] = [];
+  /** Each restart's seed, in the same order. */
+  readonly restartSeeds: bigint[] = [];
   disposed = false;
   private readonly listeners = new Listeners<SimEvent>();
 
@@ -33,8 +35,9 @@ export class FakeSimClient implements SimClient {
     this.sent.push(...commands);
   }
 
-  restart(mission: MissionSetup): void {
+  restart(mission: MissionSetup, seed: bigint): void {
     this.restarts.push(mission);
+    this.restartSeeds.push(seed);
   }
 
   onMessage(listener: (event: SimEvent) => void): Unsubscribe {

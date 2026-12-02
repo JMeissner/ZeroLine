@@ -12,7 +12,7 @@ test('The title, the mission list, the briefing, then prep: a squad bought into 
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/?seed=42');
   await expectPrep(page);
 
   test.expect(errors).toEqual([]);
@@ -23,7 +23,7 @@ test('The enemy commander: the radio says where it masses, the arrow shows it, t
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/?seed=42');
   await expectPrep(page);
   await expectCommander(page);
 
@@ -35,7 +35,7 @@ test('Abilities: the barrage costs its points, its circle is drawn, shells land;
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/?seed=42');
   await expectPrep(page, { lines: true });
   await expectAbilities(page);
   await expectEnemyArtillery(page);
@@ -48,7 +48,7 @@ test('A breach at North crossing: the sector falls, the news says so, momentum r
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/?mission=river-breach');
+  await page.goto('/?mission=river-breach&seed=42');
   await expectBreach(page);
 
   test.expect(errors).toEqual([]);
@@ -58,7 +58,7 @@ test('The river-crossing battle: 3,000 agents; squads move; speed, camera and th
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/?mission=river-crossing&debug');
+  await page.goto('/?mission=river-crossing&debug&seed=42');
   await expectGameScreen(page);
 
   test.expect(errors).toEqual([]);
@@ -69,7 +69,7 @@ test('Lose and retry: the line falls, the debrief says where it started; Change 
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/?mission=river-hold');
+  await page.goto('/?mission=river-hold&seed=42');
   await expectLoseAndRetry(page);
 
   test.expect(errors).toEqual([]);
@@ -80,7 +80,7 @@ test('A win: a squad advances to open ground; the line holds to 1:00, with a tie
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/?mission=river-hold-quiet');
+  await page.goto('/?mission=river-hold-quiet&seed=42');
   await expectWin(page);
 
   test.expect(errors).toEqual([]);
@@ -91,7 +91,7 @@ test('Delay/demolish: engineers wire North bridge, Blow brings it down, the miss
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/?mission=river-wire');
+  await page.goto('/?mission=river-wire&seed=42');
   await expectWireAndBlow(page);
 
   test.expect(errors).toEqual([]);
@@ -102,9 +102,9 @@ test('Menus: pause stops the clock, Quit to title keeps the battle for Continue;
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/?seed=42');
   await expectPause(page);
-  await page.goto('/');
+  await page.goto('/?seed=42');
   await expectSettings(page);
 
   test.expect(errors).toEqual([]);
@@ -115,9 +115,9 @@ test('No dead ends: every screen gets back to the title through the UI alone', a
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/?seed=42');
   await expectNoDeadEnds(page);
-  await page.goto('/?mission=river-hold');
+  await page.goto('/?mission=river-hold&seed=42');
   await expectDebriefToTitle(page);
 
   test.expect(errors).toEqual([]);
@@ -132,7 +132,7 @@ for (const viewport of [
     page.on('pageerror', (error) => errors.push(error.message));
 
     await page.setViewportSize(viewport);
-    await page.goto('/?debug');
+    await page.goto('/?debug&seed=42');
     await expectLayout(page);
     await expectMinimap(page);
 

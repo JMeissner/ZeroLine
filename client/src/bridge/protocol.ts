@@ -125,8 +125,9 @@ export type ToWorker =
   | { kind: 'setView'; view: View }
   /** Applied in the next step the worker runs. */
   | { kind: 'commands'; commands: Command[] }
-  /** A new battle on the same content, map and seed: `ready` and a snapshot follow. */
-  | { kind: 'restart'; mission: MissionSetup };
+  /** A new battle on the same content and map, with its own seed: `ready` and a snapshot
+   * follow. */
+  | { kind: 'restart'; mission: MissionSetup; seed: bigint };
 
 export type FromWorker =
   | { kind: 'ready'; status: SimStatus; layout: SnapshotLayout; clock: Clock; catalog: Catalog }

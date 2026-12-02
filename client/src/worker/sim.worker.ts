@@ -134,12 +134,13 @@ function postSnapshot(running: Running): void {
   );
 }
 
-/** Frees the battle and builds a new one from the same content, map and seed (plan M10,
- * Decision 13): no new WASM, no new map. */
-function restart(mission: MissionSetup): void {
+/** Frees the battle and builds a new one from the same content and map (plan M10,
+ * Decision 13): no new WASM, no new map. Each battle has its own seed. */
+function restart(mission: MissionSetup, seed: bigint): void {
   const clock = clockOf(host);
-  const ground = host.kind === 'running' || host.kind === 'failed' ? host.ground : undefined;
-  if (!ground) return;
+  const held = host.kind === 'running' || host.kind === 'failed' ? host.ground : undefined;
+  if (!held) return;
+  const ground = { ...held, seed };
   if (host.kind === 'running') {
     clearTimeout(host.timer);
     host.sim.free();
@@ -193,7 +194,7 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
       if (host.kind === 'running') host.queued.push(...message.commands);
       break;
     case 'restart':
-      restart(message.mission);
+      restart(message.mission, message.seed);
       break;
   }
 };
