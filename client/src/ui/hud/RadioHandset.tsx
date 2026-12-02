@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import type { IntelView } from '../../bridge/snapshot';
 import { KEYS } from '../../state/keys';
 import { RADIO_LENGTH, type RadioLine, useViewModel } from '../../state/store';
@@ -6,13 +6,13 @@ import { clockText } from '../format';
 import { Icon } from '../kit/Icon';
 import { Kbd } from '../kit/Kbd';
 import { Panel } from '../kit/Panel';
+import { BARS, type Burst, live, type Net, spectrum } from './radioSpectrum';
 
 /** How long the newest hostile report stays highlighted, ms. */
 export const RADIO_HIGHLIGHT_MS = 4000;
-/** The tuning strip's bars, and where the own net's and the hostile peaks sit. */
-const BARS = 80;
-const OWN = 20;
-const HOSTILE = 56;
+/** The strip's frame time, ms, and its bars' full height, px. */
+const FRAME_MS = 80;
+const BAR_HEIGHT = 64;
 
 /** The intel the map's arrow is drawn from, as `massing:4`, `attacking:4` or `quiet` (for
  * the e2e tests). */
@@ -31,33 +31,68 @@ function useFresh(id: number | undefined): boolean {
   return id !== undefined && expired !== id;
 }
 
-/** A bar's height (0–1) in the strip: a quiet floor, and a peak at each net. Fixed, so
- * every render draws the same strip. */
-function barLevel(i: number): { level: number; net: 'own' | 'hostile' | 'none' } {
-  const floor = 0.1 + ((i * 37) % 11) / 100;
-  const own = 0.72 * Math.exp(-((i - OWN) ** 2) / 3.4);
-  const hostile = 0.82 * Math.exp(-((i - HOSTILE) ** 2) / 4.5);
-  if (own > floor && own > 0.16) return { level: own, net: 'own' };
-  if (hostile > floor && hostile > 0.16) return { level: hostile, net: 'hostile' };
-  return { level: floor, net: 'none' };
+/** The net a radio line comes in on. */
+function netOf(line: RadioLine): Net {
+  return line.kind === 'news' ? 'own' : 'hostile';
 }
 
-/** The tuning strip: decorative bars over a grid, the own net's peak in blue, a hostile peak
- * in red that jumps when a report comes in, and the tuned channel as a dashed line. */
-function TuningStrip({ jump }: { jump: boolean }) {
+/** The lines heard since the strip appeared, as bursts on their nets (one per net when
+ * several come in at once). Lines already on the radio when it appears make no burst. */
+function useBursts(radio: readonly RadioLine[]): RefObject<Burst[]> {
+  const bursts = useRef<Burst[]>([]);
+  const heard = useRef(radio[0]?.id ?? 0);
+  useEffect(() => {
+    const now = performance.now();
+    const nets = new Set(radio.filter((line) => line.id > heard.current).map(netOf));
+    heard.current = Math.max(heard.current, radio[0]?.id ?? 0);
+    if (nets.size === 0) return;
+    bursts.current = [...live(bursts.current, now).filter((b) => !nets.has(b.net)), ...[...nets].map((net) => ({ net, start: now }))];
+  }, [radio]);
+  return bursts;
+}
+
+/** Draws the strip's frames straight into the bars, a dozen a second (static looks right
+ * stepped, and React stays out of the loop). */
+function useStatic(bars: RefObject<(HTMLSpanElement | null)[]>, bursts: RefObject<Burst[]>) {
+  useEffect(() => {
+    if (typeof requestAnimationFrame !== 'function') return undefined;
+    let frame = 0;
+    let last = -Infinity;
+    const draw = (now: number) => {
+      frame = requestAnimationFrame(draw);
+      if (now - last < FRAME_MS) return;
+      last = now;
+      bursts.current = live(bursts.current, now);
+      spectrum(bursts.current, now, Math.random).forEach(({ level, net }, i) => {
+        const bar = bars.current[i];
+        if (!bar) return;
+        bar.style.height = `${Math.round(level * BAR_HEIGHT)}px`;
+        bar.className = `bar bar-${net}`;
+      });
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [bars, bursts]);
+}
+
+/** The tuning strip: grey static over a grid, a blue burst on the own net and a red one on
+ * the hostile net when a line comes in, and the tuned channel as a dashed line. */
+function TuningStrip({ radio }: { radio: readonly RadioLine[] }) {
+  const bars = useRef<(HTMLSpanElement | null)[]>([]);
+  const bursts = useBursts(radio);
+  useStatic(bars, bursts);
   return (
-    <div className={jump ? 'tuning jump' : 'tuning'} aria-hidden="true">
+    <div className="tuning" aria-hidden="true">
       <div className="tuning-bars">
-        {Array.from({ length: BARS }, (_, i) => {
-          const { level, net } = barLevel(i);
-          return (
-            <span
-              key={i}
-              className={`bar bar-${net}`}
-              style={{ height: `${Math.round(level * 64)}px`, animationDelay: `-${((i * 53) % 17) / 10}s` }}
-            />
-          );
-        })}
+        {Array.from({ length: BARS }, (_, i) => (
+          <span
+            key={i}
+            ref={(el) => {
+              bars.current[i] = el;
+            }}
+            className="bar bar-none"
+          />
+        ))}
       </div>
       <span className="tuned" />
       <span className="tuning-label own">Alpha</span>
@@ -116,7 +151,7 @@ export function RadioHandset({ onLog }: RadioHandsetProps) {
           <span className="off" />
         </span>
       </div>
-      <TuningStrip jump={fresh} />
+      <TuningStrip radio={radio} />
       {radio.length === 0 ? (
         <p className="radio-quiet muted">Nothing on the net yet.</p>
       ) : (

@@ -268,8 +268,7 @@
   box-sizing: border-box;
   border-right: 1px solid transparent;
   background-clip: padding-box;
-  transform-origin: 50% 100%;
-  animation: radio-bar 0.9s ease-in-out infinite alternate;
+  height: 6px;
 }
 
 .bar-none {
@@ -282,30 +281,6 @@
 
 .bar-hostile {
   background-color: var(--att);
-}
-
-.tuning.jump .bar-hostile {
-  animation: radio-jump 0.25s ease-in-out infinite alternate;
-}
-
-@keyframes radio-bar {
-  from {
-    transform: scaleY(0.45);
-  }
-
-  to {
-    transform: scaleY(1);
-  }
-}
-
-@keyframes radio-jump {
-  from {
-    transform: scaleY(0.8);
-  }
-
-  to {
-    transform: scaleY(1.15);
-  }
 }
 
 .tuned {
