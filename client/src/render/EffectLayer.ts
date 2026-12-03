@@ -2,7 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import type { Catalog, TickEvents } from '../bridge/protocol';
 import { BLAST_MS, Effects, FLIGHT_MS, IMPACT_MS, MARK_MS, tracerSegment } from './effects';
 import type { Frame, Layer } from './Layer';
-import { BLAST, DEATH_MARK, HIT_FLASH, MISS_PUFF, TRACER_TINT } from './palette';
+import { BLAST, DEATH_MARK, HIT_FLASH, MISS_PUFF, TRACER } from './palette';
 
 /** Tracer lengths by look, m. */
 const TRACER_M = { bullet: 6, shell: 5, rocket: 3 } as const;
@@ -53,7 +53,7 @@ export class EffectLayer implements Layer {
           g.stroke({ width: width * 0.6, color: MISS_PUFF, alpha: 0.35 });
         }
         g.moveTo(segment.tail.x, segment.tail.y).lineTo(segment.head.x, segment.head.y);
-        g.stroke({ width, color: TRACER_TINT[t.side], alpha: 0.9 });
+        g.stroke({ width, color: TRACER, alpha: 0.9 });
         continue;
       }
       const since = now - t.startMs - FLIGHT_MS[t.look];

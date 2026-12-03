@@ -47,8 +47,8 @@ export const ORDER_LINE = 0xa86f00;
 /** Hidden ground in the fog: a dark veil (color, opacity). */
 export const FOG = 0x2c333b;
 export const FOG_ALPHA = 0.38;
-/** Tracers by the shooter's side (defender, attacker). */
-export const TRACER_TINT = [0x2a6fe0, 0xe0501c] as const;
+/** Tracers and projectiles, the same white for both sides. */
+export const TRACER = 0xffffff;
 /** A hit's flash, a miss's puff, a blast's ring, a dead soldier's mark. */
 export const HIT_FLASH = 0xf0a020;
 export const MISS_PUFF = 0x8f887a;
