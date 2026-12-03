@@ -12,8 +12,8 @@ type Click =
 
 /**
  * The default tool. Click an own squad, structure or zone to select it. With a squad
- * selected (plan M10, Decision 10): click a zone or a standing building, or drag a new
- * zone, to send it there; engineers: click a standing bridge to wire it; click open ground
+ * selected (plan M10, Decision 10): click a zone (prep only: the context holds no zones in
+ * the battle) or a standing building, or drag a new zone, to send it there; engineers: click a standing bridge to wire it; click open ground
  * to advance there, Shift-click to assault. While a squad is selected an arrow runs from it
  * to the pointer (`blocked` outside the deployment area in prep). The squad panel's
  * Assault arms the next click to assault without Shift (`setNext`); it's back to advancing

@@ -78,13 +78,72 @@ fn heading_turns_at_the_limited_rate() {
     let mut w = TestWorld::new()
         .squad("soldier", Side::Attacker, to, &[at(40.0, 25.0)])
         .build();
+    face(&mut w, 0.0);
     desired_after(&mut w, 1);
     let heading = w.forces.agents.iter().next().unwrap().1.heading;
-    let step = w.content.steering().turn_rate * TICK_SECONDS;
-    assert!(angle_diff(0.0, heading).abs() - step < 1e-5, "{heading}");
+    let step = class_of(&w, "foot").turn_rate * TICK_SECONDS;
+    assert!(
+        (angle_diff(0.0, heading).abs() - step).abs() < 1e-5,
+        "{heading}"
+    );
     desired_after(&mut w, 20);
     let heading = w.forces.agents.iter().next().unwrap().1.heading;
     assert!(angle_diff(heading, PI).abs() < 1e-3, "{heading}");
+}
+
+fn class_of<'a>(w: &'a World, id: &str) -> &'a crate::content::MovementClass {
+    w.content
+        .classes()
+        .map(|(_, c)| c)
+        .find(|c| c.id == id)
+        .unwrap()
+}
+
+fn face(w: &mut World, heading: Scalar) {
+    for (_, a) in w.forces.agents.iter_mut() {
+        a.heading = heading;
+    }
+}
+
+#[test]
+fn a_vehicle_turns_at_its_class_rate() {
+    // Facing east, ordered west: the vehicle turns slower than a soldier would.
+    let to = SquadOrder::MoveTo { to: at(2.0, 25.0) };
+    let mut w = TestWorld::new()
+        .squad("jeep", Side::Attacker, to, &[at(40.0, 25.0)])
+        .build();
+    face(&mut w, 0.0);
+    let vehicle = class_of(&w, "vehicle").turn_rate;
+    assert!(vehicle < class_of(&w, "foot").turn_rate);
+    for ticks in 1..=5u8 {
+        desired_after(&mut w, 1);
+        let heading = w.forces.agents.iter().next().unwrap().1.heading;
+        let turned = vehicle * TICK_SECONDS * Scalar::from(ticks);
+        assert!(
+            (angle_diff(0.0, heading).abs() - turned).abs() < 1e-4,
+            "{heading} after {ticks}"
+        );
+    }
+}
+
+#[test]
+fn a_vehicle_easing_into_its_slot_keeps_its_heading() {
+    // A jeep facing north whose slot is half a meter east: it creeps there sideways.
+    let mut w = TestWorld::new()
+        .squad("jeep", Side::Defender, SquadOrder::Hold, &[at(10.0, 25.0)])
+        .build();
+    let id = w.forces.agents.iter().next().unwrap().0;
+    w.behavior.stances = Stances::default();
+    let post = at(10.05, 25.0);
+    w.behavior
+        .stances
+        .insert_for_test(id, Stance::Posted { post });
+    face(&mut w, -PI / 2.0);
+    let want = desired_after(&mut w, 1);
+    let a = w.forces.agents.get(id).unwrap();
+    assert!(want.length() < class_of(&w, "vehicle").hold_speed);
+    assert!(want.x > 0.0, "{want:?}");
+    assert!((a.heading + PI / 2.0).abs() < 1e-6, "{}", a.heading);
 }
 
 #[test]

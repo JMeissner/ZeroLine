@@ -27,7 +27,7 @@ import {
 } from './snapshot';
 
 export const TEST_LAYOUT: SnapshotLayout = {
-  version: 9,
+  version: 10,
   header: {
     bytes: 100,
     version: 0,
@@ -56,7 +56,7 @@ export const TEST_LAYOUT: SnapshotLayout = {
     objective: 92,
     ticksLeft: 96,
   },
-  agent: { stride: 20, prevX: 0, prevY: 4, x: 8, y: 12, style: 16 },
+  agent: { stride: 24, prevX: 0, prevY: 4, x: 8, y: 12, style: 16, facing: 20 },
   squad: {
     stride: 32,
     index: 0,
@@ -86,6 +86,10 @@ export type TestAgent = {
   /** Default `steady`. */
   visual?: Visual;
   seated?: boolean;
+  /** Radians, default 0. */
+  heading?: number;
+  /** Radians, default the heading. */
+  bearing?: number;
 };
 
 export type TestSquad = {
@@ -225,6 +229,8 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
     const visual = VISUALS.indexOf(a.visual ?? 'steady');
     const style = a.side | (visual << 8) | ((a.seated ? 1 : 0) << 12) | ((a.squadSlot ?? 0) << 16);
     view.setUint32(at + agent.style, style >>> 0, true);
+    const heading = a.heading ?? 0;
+    view.setUint32(at + agent.facing, (angleWord(heading) | (angleWord(a.bearing ?? heading) << 16)) >>> 0, true);
   });
   squads.forEach((s, i) => {
     const at = squadsAt + i * squad.stride;
@@ -272,6 +278,13 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   });
   fog.forEach((w, i) => view.setUint32(fogAt + i * layout.fog.stride, w >>> 0, true));
   return buffer;
+}
+
+/** An angle as a fraction of a full turn × 65536 (as the sim packs it). */
+function angleWord(radians: number): number {
+  const turn = Math.PI * 2;
+  const wrapped = ((radians % turn) + turn) % turn;
+  return Math.round((wrapped / turn) * 65536) & 0xffff;
 }
 
 /** The header's objective word for an outcome. */

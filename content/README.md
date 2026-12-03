@@ -156,6 +156,13 @@ The same number drives both:
 
 Ground changes during a battle: a blown bridge leaves `water` (or whatever is under it), a destroyed building `rubble` (impassable for both shipped classes: a ruin is an obstacle, and nobody garrisons it); a structure that changes the ground turns its cells into its kind, and selling it back, or shelling it to 0 hp, gives the ground under it back. Fields of the classes whose costs changed are rebuilt.
 
+A class also says how it turns:
+
+| Field | Meaning |
+|---|---|
+| `turnRate` | The fastest it turns, rad/s (foot 4.0; vehicle 1.5, a half turn in about 2 s). It moves along its heading, slower the further that is from where it wants to go |
+| `holdSpeed` | Wanting to move slower than this (m/s), it keeps its heading and creeps straight to where it wants to be, so a vehicle easing into its slot doesn't pivot. 0 for foot |
+
 ## Structures (`structures.json`)
 
 | Field | Meaning | Range |
@@ -275,7 +282,6 @@ The warning a strike gives is the time to its first step that does something: ev
 
 | Field | Meaning |
 |---|---|
-| `turnRate` | How fast an agent turns, rad/s |
 | `separationGap` | Room kept between two bodies, m (they push apart closer than `rA + rB + gap`) |
 | `separationStrength` | Push speed between two agents at the same spot, m/s (a faster unit pushes at its own speed) |
 | `spacing` | Distance between the soldiers of a squad that has arrived, m. Wider bodies use `2 × radius + gap` |

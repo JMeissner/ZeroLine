@@ -5,12 +5,13 @@
 //! it never spills across a river), one agent per free cell at the cell's center plus a
 //! seeded jitter of up to a quarter cell. Squads are filled one after another, so a
 //! squad's agents stand together. A wide body (a vehicle) also claims the cells around it.
+//! Each agent faces the group's `faces` point, give or take a seeded few degrees.
 
 use std::collections::VecDeque;
 
 use crate::content::{Content, MovementClass};
 use crate::core::grid::{Cell, Grid};
-use crate::core::math::{Scalar, vec2};
+use crate::core::math::{Scalar, vec2, wrap_angle};
 use crate::core::rng::Rng;
 use crate::forces::{Agent, Forces, Squad};
 use crate::map::{Ground, Map};
@@ -20,6 +21,8 @@ use crate::setup::FieldError;
 
 /// A group must fit within this distance of `at`, m.
 const MAX_SPREAD: Scalar = 200.0;
+/// How far a spawned agent's heading may be off the group's `faces` point, rad.
+const HEADING_JITTER: Scalar = 0.2;
 
 /// Spawns every group, in order. The groups must already be validated; `path` names the
 /// list in an error (`start.squads`).
@@ -60,9 +63,11 @@ pub fn spawn_groups(
                 }
                 let jitter = vec2(rng.range_f32(-0.25, 0.25), rng.range_f32(-0.25, 0.25));
                 let pos = map.cell_center(cell) + jitter * cell_size;
+                let heading =
+                    (group.faces - pos).angle() + rng.range_f32(-HEADING_JITTER, HEADING_JITTER);
                 forces
                     .agents
-                    .spawn(Agent::new(squad, pos, rng.angle(), unit.health));
+                    .spawn(Agent::new(squad, pos, wrap_angle(heading), unit.health));
             }
         }
     }
@@ -243,6 +248,27 @@ mod tests {
             for b in &p[i + 1..] {
                 assert!((*a - *b).length() > 2.0, "{a:?} {b:?}");
             }
+        }
+    }
+
+    #[test]
+    fn agents_spawn_facing_where_their_group_is_headed() {
+        // At the west edge, ordered east; then holding at the north edge (facing the
+        // middle of the map, south).
+        let map = TestMap::open(60, 30);
+        let mut east = group("light_armor", vec2(6.0, 30.0), 2);
+        east.order = crate::forces::SquadOrder::MoveTo {
+            to: vec2(110.0, 30.0),
+        };
+        let (forces, _) = spawn(&map, vec![east], 1).unwrap();
+        for (_, a) in forces.agents.iter() {
+            let off = crate::core::math::angle_diff(a.heading, 0.0);
+            assert!(off.abs() < HEADING_JITTER + 0.1, "{}", a.heading);
+        }
+        let (forces, _) = spawn(&map, vec![group("rifle_squad", vec2(60.0, 4.0), 1)], 1).unwrap();
+        for (_, a) in forces.agents.iter() {
+            let off = crate::core::math::angle_diff(a.heading, crate::core::math::PI / 2.0);
+            assert!(off.abs() < HEADING_JITTER + 0.3, "{}", a.heading);
         }
     }
 

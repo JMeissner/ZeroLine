@@ -15,8 +15,10 @@
 //!   toward its squad's slot (`Arrivals`), straight to the slot once inside the formation
 //!   with a clear line, slowing linearly to a stop within the slot's radius.
 //!
-//! Suppression slows it. Its heading turns toward what it wants at a limited rate, and it
-//! moves along its heading, slower the further that is from where it wants to go.
+//! Suppression slows it. Its heading turns toward what it wants at its movement class's
+//! rate, and it moves along its heading, slower the further that is from where it wants to
+//! go. Wanting less than its class's `hold_speed` (easing into a slot), it keeps its heading
+//! and creeps straight there, so a vehicle doesn't pivot at every small correction.
 
 use slotmap::SecondaryMap;
 
@@ -88,7 +90,6 @@ pub fn steer(
     zones: &Zones,
     rosters: &Rosters,
 ) {
-    let max_turn = content.steering().turn_rate * TICK_SECONDS;
     let arrivals = Arrivals::new(
         squads,
         &Bearings {
@@ -146,8 +147,9 @@ pub fn steer(
             *k += 1;
             *k - 1
         });
-        let want = wanted(agent, k, stances.get(id), &plans[agent.squad], &g);
-        turn(agent, want, max_turn);
+        let plan = &plans[agent.squad];
+        let want = wanted(agent, k, stances.get(id), plan, &g);
+        turn(agent, want, plan.class);
     }
 }
 
@@ -301,14 +303,20 @@ fn direction_vector(d: u8) -> Vec2 {
         })
 }
 
-/// Turns the heading toward `want` by at most `max_turn`, and moves along the heading:
-/// at full speed when facing `want`, not at all when facing away.
-fn turn(agent: &mut Agent, want: Vec2, max_turn: Scalar) {
+/// Turns the heading toward `want` by at most the class's turn in a tick, and moves along
+/// the heading: at full speed when facing `want`, not at all when facing away. Below the
+/// class's `hold_speed` it keeps its heading and moves along `want` itself.
+fn turn(agent: &mut Agent, want: Vec2, class: &MovementClass) {
     let speed = want.length();
     if speed < 1e-6 {
         agent.desired = Vec2::ZERO;
         return;
     }
+    if speed < class.hold_speed {
+        agent.desired = want;
+        return;
+    }
+    let max_turn = class.turn_rate * TICK_SECONDS;
     let diff = angle_diff(agent.heading, want.angle());
     agent.heading = wrap_angle(agent.heading + diff.clamp(-max_turn, max_turn));
     let facing = Vec2::from_angle(agent.heading);

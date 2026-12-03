@@ -42,7 +42,7 @@ describe('Effects', () => {
     const events: PresentationEvent[] = [
       shot(true),
       { kind: 'explosion', at: { x: 1, y: 2 }, radius: 10, from: { kind: 'mine' } },
-      { kind: 'killed', at: { x: 3, y: 4 }, unit: 0, side: 'defender', by: { kind: 'blast', from: { kind: 'mine' } } },
+      { kind: 'killed', at: { x: 3, y: 4 }, heading: 0, unit: 0, side: 'defender', by: { kind: 'blast', from: { kind: 'mine' } } },
     ];
     e.add([{ tick: 0, events }], 1, 50, 0);
     expect([e.tracers.length, e.blasts.length, e.marks.length]).toEqual([1, 1, 1]);
@@ -50,6 +50,13 @@ describe('Effects', () => {
     expect([e.tracers.length, e.blasts.length, e.marks.length]).toEqual([0, 1, 1]);
     e.expire(BLAST_MS + 1);
     expect([e.tracers.length, e.blasts.length, e.marks.length]).toEqual([0, 0, 1]);
+  });
+
+  it('leaves no mark where a vehicle died: its wreck is drawn instead', () => {
+    const e = new Effects(['bullet'], () => 0.5, (unit) => unit === 5);
+    const killed = (unit: number): PresentationEvent => ({ kind: 'killed', at: { x: 3, y: 4 }, heading: 0, unit, side: 'attacker', by: { kind: 'weapon', weapon: 0 } });
+    e.add([{ tick: 0, events: [killed(0), killed(5)] }], 1, 50, 0);
+    expect(e.marks.length).toBe(1);
   });
 
   it('caps the live tracers, dropping the oldest', () => {

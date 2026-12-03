@@ -97,6 +97,11 @@ pub struct MovementDef {
 pub struct MovementClassDef {
     pub id: String,
     pub name: String,
+    /// The fastest the class turns, rad/s.
+    pub turn_rate: Scalar,
+    /// Wanting to move slower than this (m/s), it keeps its heading and creeps along what
+    /// it wants: a vehicle easing into its slot doesn't pivot. 0 for foot.
+    pub hold_speed: Scalar,
     pub cost: GroundCosts,
 }
 
@@ -171,13 +176,11 @@ impl Cost {
     }
 }
 
-/// How agents steer and keep apart. The same for every unit.
+/// How agents steer and keep apart. The same for every unit (turning is per movement class).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct SteeringDef {
-    /// The fastest an agent turns, rad/s.
-    pub turn_rate: Scalar,
     /// Space kept between two bodies, m: agents push apart closer than `rA + rB + gap`.
     pub separation_gap: Scalar,
     /// Push speed (m/s) between two agents at the same spot; falls off linearly to 0.

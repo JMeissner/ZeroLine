@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SnapshotLayout } from './protocol';
-import { decodeSnapshot, fogVisible, Side, seatedOf, sideOf, squadSlotOf, visualOf } from './snapshot';
+import { bearingOf, decodeSnapshot, fogVisible, headingOf, Side, seatedOf, sideOf, squadSlotOf, visualOf, zonesShown } from './snapshot';
 import { packSnapshot, TEST_LAYOUT } from './testSnapshots';
 
 describe('decodeSnapshot', () => {
@@ -21,6 +21,27 @@ describe('decodeSnapshot', () => {
     expect(s.floats[stride + prevY]).toBe(0.25);
     expect(sideOf(s.words[stride + style] ?? -1)).toBe(Side.Attacker);
     expect(squadSlotOf(s.words[stride + style] ?? 0)).toBe(300);
+  });
+
+  it('reads where an agent faces and where its weapon points', () => {
+    const buffer = packSnapshot(1, {
+      agents: [
+        { prev: [0, 0], pos: [0, 0], side: Side.Attacker, heading: Math.PI / 2, bearing: Math.PI },
+        { prev: [0, 0], pos: [0, 0], side: Side.Attacker, heading: -Math.PI / 2 },
+      ],
+    });
+
+    const s = decodeSnapshot(buffer, TEST_LAYOUT);
+
+    const { stride, facing } = s.fields;
+    const first = s.words[facing] ?? 0;
+    expect(headingOf(first)).toBeCloseTo(Math.PI / 2, 4);
+    expect(bearingOf(first)).toBeCloseTo(Math.PI, 4);
+    // Packed as a fraction of a turn: -π/2 reads back as 3π/2, and without a target the
+    // weapon points ahead.
+    const second = s.words[stride + facing] ?? 0;
+    expect(headingOf(second)).toBeCloseTo((3 * Math.PI) / 2, 4);
+    expect(bearingOf(second)).toBeCloseTo((3 * Math.PI) / 2, 4);
   });
 
   it('reads squads and destructibles after the agents', () => {
@@ -164,6 +185,13 @@ describe('decodeSnapshot', () => {
     expect(decodeSnapshot(packSnapshot(0, {}), TEST_LAYOUT).phase).toBe('assault');
   });
 
+  it('shows zones only in prep', () => {
+    const zones = [{ ref: { index: 1, version: 1 }, area: { x: 1, y: 2, width: 3, height: 4 }, squads: 0 }];
+    expect(zonesShown({ phase: 'prep', zones })).toEqual(zones);
+    expect(zonesShown({ phase: 'assault', zones })).toEqual([]);
+    expect(zonesShown({ phase: 'resolved', zones })).toEqual([]);
+  });
+
   it('reads the sectors, the momentum and the waves after the structures (v6)', () => {
     const sectors = [
       { holder: Side.Defender, capture: 0, contested: false, supplied: true, forward: false },
@@ -198,13 +226,13 @@ describe('decodeSnapshot', () => {
   });
 
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 10 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 9.*version 10/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 11 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 10.*version 11/);
   });
 
   it('rejects a truncated snapshot', () => {
     const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 106);
-    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 124/);
+    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 128/);
   });
 
   it('reads the command points, the abilities, the strikes and the effects (v8)', () => {

@@ -1,6 +1,6 @@
 import { decodeSectors, type Grid } from '../bridge/mapGrid';
 import { type Catalog, type Command, type MapDef, PLAYER, type Vec2 } from '../bridge/protocol';
-import { sameRef, Side, type Snapshot } from '../bridge/snapshot';
+import { sameRef, Side, type Snapshot, zonesShown } from '../bridge/snapshot';
 import type { Marks, MarkShape } from '../render/Layer';
 import type { SelectionView, ToolChoice, ToolState, ViewModel } from '../state/store';
 import { BuildTool } from '../tools/BuildTool';
@@ -158,7 +158,7 @@ export class ToolHost {
     const width = this.map.width;
     return {
       squads: snapshot.squads,
-      zones: snapshot.zones,
+      zones: zonesShown(snapshot),
       structures: snapshot.structures,
       destructibles: this.map.destructibles,
       destroyed: snapshot.destroyed,

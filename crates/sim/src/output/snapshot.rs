@@ -1,4 +1,4 @@
-//! The packed snapshot (v9). The layout is defined **only here**; the client reads it from
+//! The packed snapshot (v10). The layout is defined **only here**; the client reads it from
 //! `SnapshotLayout::CURRENT` (sent over by the worker), never from its own copy.
 //!
 //! Little-endian, every field 4-byte aligned, so the client can read it through typed-array
@@ -8,7 +8,7 @@
 //! | Section       | Record                                                             | Bytes |
 //! |---------------|--------------------------------------------------------------------|-------|
 //! | header        | version, tick, agent count, squad count, destructible count, viewer (0 defender, 1 attacker, 255 all), fog words, phase (0 prep, 1 assault), the viewer's budget (0 for `All` and a side without one), zone count, structure count, sector count, momentum × 255, waves arrived, waves in total, ticks to the next wave at the current momentum (`u32::MAX` when none is coming, or in prep) (u32); the intel (u32): kind bits 0–7 (0 quiet, 1 massing, 2 attacking), sector bits 8–23, armor bit 24, reserve committed bit 25; the intel's staging point x, y (f32); the viewer's command points (u32): points bits 0–7, max 8–15, progress toward the next × 255 16–23 (0 for `All`); ability count, strike count, effect count (u32); the objective (u32): outcome bits 0–7 (0 none, 1 won, 2 lost), reason bits 8–15 (the `WinReason`/`LossReason` index), the lost sector bits 16–31; ticks left on the objective's clock (u32; `u32::MAX` without an objective, in prep, or once resolved); phase 2 is resolved | 100 |
-//! | agent         | `prev_x`, `prev_y`, x, y (f32); style (u32): side bits 0–7, visual state 8–11 (0 steady, 1 suppressed, 2 pinned, 3 routing), seated bit 12, squad slot index 16–31 | 20 |
+//! | agent         | `prev_x`, `prev_y`, x, y (f32); style (u32): side bits 0–7, visual state 8–11 (0 steady, 1 suppressed, 2 pinned, 3 routing), seated bit 12, squad slot index 16–31; facing (u32): heading bits 0–15, bearing (where its weapon points: toward the target it's engaging, else the heading) 16–31, each a fraction of a full turn × 65536 | 24 |
 //! | squad         | ref index, ref version (u32); info (u32): unit bits 0–15, side 16–23, status 24–31; strength (u32): alive bits 0–15, mean suppression × 255 bits 16–23, morale × 255 bits 24–31 (own squads; 0 for enemies); centroid x, y, target x, y (f32) | 32 |
 //! | destructible  | state (u32): destroyed bit 0, the viewer's wiring × 127 / `wire.work` bits 1–7 (127 wired; 0 for buildings, `All`, and once destroyed), holder's side bits 8–15 (255 none), seated soldiers bits 16–31 | 4 |
 //! | zone          | ref index, ref version (u32); origin (u32): x bits 0–15, y 16–31; size (u32): width bits 0–15, height 16–31 (cells); squads holding it (u32) | 20 |
@@ -181,6 +181,7 @@ pub struct AgentLayout {
     pub x: u32,
     pub y: u32,
     pub style: u32,
+    pub facing: u32,
 }
 
 /// Offsets within one squad record.
@@ -292,7 +293,7 @@ pub struct FogLayout {
 
 impl SnapshotLayout {
     pub const CURRENT: SnapshotLayout = SnapshotLayout {
-        version: 9,
+        version: 10,
         header: HeaderLayout {
             bytes: 100,
             version: 0,
@@ -322,12 +323,13 @@ impl SnapshotLayout {
             ticks_left: 96,
         },
         agent: AgentLayout {
-            stride: 20,
+            stride: 24,
             prev_x: 0,
             prev_y: 4,
             x: 8,
             y: 12,
             style: 16,
+            facing: 20,
         },
         squad: SquadLayout {
             stride: 32,

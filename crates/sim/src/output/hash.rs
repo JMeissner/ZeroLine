@@ -130,7 +130,7 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
         .u32(c.wire.work.0)
         .f32(c.wire.reach);
     for (_, c) in content.classes() {
-        h.bytes(c.id.as_bytes());
+        h.bytes(c.id.as_bytes()).f32(c.turn_rate).f32(c.hold_speed);
         for kind in GroundKind::ALL {
             match c.cost(kind) {
                 Some(f) => h.f32(f),
@@ -139,8 +139,7 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
         }
     }
     let s = content.steering();
-    h.f32(s.turn_rate)
-        .f32(s.separation_gap)
+    h.f32(s.separation_gap)
         .f32(s.separation_strength)
         .f32(s.spacing)
         .u32(s.lookahead)

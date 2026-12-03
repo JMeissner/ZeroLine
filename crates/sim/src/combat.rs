@@ -81,6 +81,11 @@ impl Combat {
         matches!((aimed, first), (Some(a), Some(f)) if !prefers(a) && prefers(f))
     }
 
+    #[cfg(test)]
+    pub fn aim_for_test(&mut self, agent: AgentId, aim: Aim) {
+        self.aims.insert(agent, aim);
+    }
+
     /// Every aim, in agent slot order (for the state hash).
     pub fn aims(&self) -> impl Iterator<Item = (AgentId, &Aim)> {
         self.aims.iter()

@@ -307,15 +307,21 @@ impl BehaviorRules {
 pub struct MovementClass {
     pub id: String,
     pub name: String,
+    /// The fastest it turns, rad/s.
+    pub turn_rate: Scalar,
+    /// Below this wanted speed (m/s) it keeps its heading.
+    pub hold_speed: Scalar,
     costs: [Option<Scalar>; GroundKind::COUNT],
 }
 
 impl MovementClass {
-    pub fn new(id: String, name: String, costs: &GroundCosts) -> MovementClass {
+    pub fn new(def: &MovementClassDef) -> MovementClass {
         MovementClass {
-            id,
-            name,
-            costs: GroundKind::ALL.map(|kind| costs.get(kind).factor()),
+            id: def.id.clone(),
+            name: def.name.clone(),
+            turn_rate: def.turn_rate,
+            hold_speed: def.hold_speed,
+            costs: GroundKind::ALL.map(|kind| def.cost.get(kind).factor()),
         }
     }
 

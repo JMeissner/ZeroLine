@@ -85,6 +85,7 @@ pub fn snapshot(w: &World, view: View) -> Snapshot {
         abilities: &w.abilities,
         effects: &w.effects,
         charges: &w.charges,
+        combat: &w.combat,
     };
     pack(&sources, view)
 }

@@ -474,6 +474,7 @@ fn groups(
             unit,
             side: group.side,
             at: group.at,
+            faces: group.order.to().unwrap_or(map.bounds().center()),
             count: group.count,
             order: group.order,
         });

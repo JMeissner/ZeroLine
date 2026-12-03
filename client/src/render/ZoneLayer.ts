@@ -1,6 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { CellArea, MapDef } from '../bridge/protocol';
-import { Side, sameRef } from '../bridge/snapshot';
+import { Side, sameRef, zonesShown } from '../bridge/snapshot';
 import type { Frame, Layer } from './Layer';
 import { LABEL_HALO, PREVIEW_BLOCKED, PREVIEW_OK, ZONE_FILL_ALPHA, ZONE_LABEL, ZONE_SELECTED_ALPHA, ZONE_TINT } from './palette';
 
@@ -14,9 +14,9 @@ export function zoneLabel(squads: number): string {
 }
 
 /**
- * The viewer's zones: outlined rectangles with a light fill in the side's color, the
- * selected one brighter, each labeled with how many squads hold it. And the zone a tool is
- * dragging (red where it can't go).
+ * The viewer's zones, in prep only: outlined rectangles with a light fill in the side's
+ * color, the selected one brighter, each labeled with how many squads hold it. And the zone
+ * a tool is dragging (red where it can't go), in any phase.
  */
 export class ZoneLayer implements Layer {
   readonly container = new Container();
@@ -30,7 +30,7 @@ export class ZoneLayer implements Layer {
   update({ snapshot, marks, camera }: Frame): void {
     const g = this.graphics.clear();
     const px = 1 / camera.zoom;
-    const zones = snapshot?.zones ?? [];
+    const zones = snapshot ? zonesShown(snapshot) : [];
     // Zones are the viewer's own (both sides' in the `all` view, drawn as the defender's).
     const tint = ZONE_TINT[snapshot?.viewer === Side.Attacker ? 1 : 0];
     zones.forEach((zone, i) => {

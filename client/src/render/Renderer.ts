@@ -3,6 +3,7 @@ import { decodeSectors } from '../bridge/mapGrid';
 import type { Catalog, MapDef, MissionResult, TickEvents } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
 import { AgentLayer } from './AgentLayer';
+import { AgentPicture } from './agentPicture';
 import type { Approach } from './approach';
 import { ApproachLayer } from './ApproachLayer';
 import {
@@ -25,6 +26,7 @@ import { EffectLayer } from './EffectLayer';
 import { FogLayer } from './FogLayer';
 import type { MapLook } from './ground/look';
 import { IntelLayer } from './IntelLayer';
+import { MarkerLayer } from './MarkerLayer';
 import { ObjectiveLayer } from './ObjectiveLayer';
 import { DebriefLayer } from './DebriefLayer';
 import { DeploymentLayer } from './DeploymentLayer';
@@ -35,6 +37,8 @@ import { StrikeLayer } from './StrikeLayer';
 import { StructureLayer } from './StructureLayer';
 import { TerrainLayer } from './TerrainLayer';
 import { TerritoryLayer } from './TerritoryLayer';
+import { VehicleLayer } from './VehicleLayer';
+import { WreckLayer } from './WreckLayer';
 import { ZoneLayer } from './ZoneLayer';
 
 /** Around the map, when it's narrower than the canvas. */
@@ -71,14 +75,16 @@ type Shown = {
   effects: EffectLayer;
   territory: TerritoryLayer;
   intel: IntelLayer;
+  wrecks: WreckLayer;
   strikes: StrikeLayer;
   approaches: ApproachLayer;
 };
 
 /**
  * The battlefield canvas. Owns the Pixi app and the camera; draws its layers in order
- * (terrain, structures, territory, deployment area, zones, fog, the enemy's plan, agents,
- * strikes, effects, overlay, the debrief's marks) under the camera. Nothing is drawn before
+ * (terrain, structures, territory, deployment area, zones, fog, the enemy's plan, wrecks,
+ * agents: dots, their markers, vehicles; strikes, effects, overlay, the debrief's marks)
+ * under the camera. Nothing is drawn before
  * `showMap`, so a map the sim rejected is never drawn; showing the same map again (a
  * restart) keeps the terrain and the camera and starts every other layer fresh. The view
  * fills the canvas, or a frame in it (`fitInto`, the debrief). The canvas carries
@@ -88,7 +94,11 @@ type Shown = {
  */
 export class Renderer {
   private readonly world = new Container();
+  /** What the agent layers share each frame; they outlive a restart. */
+  private readonly picture = new AgentPicture();
   private readonly agents: AgentLayer;
+  private readonly markers: MarkerLayer;
+  private readonly vehicles: VehicleLayer;
   private readonly input: CameraInput;
   private shown: Shown | undefined;
   private latest: Latest | undefined;
@@ -108,7 +118,9 @@ export class Renderer {
     private readonly app: Application,
     private readonly options: RendererOptions,
   ) {
-    this.agents = AgentLayer.create(app.renderer);
+    this.agents = AgentLayer.create(app.renderer, this.picture);
+    this.markers = MarkerLayer.create(app.renderer, this.picture);
+    this.vehicles = new VehicleLayer(app.renderer, this.picture);
     this.world.visible = false;
     app.stage.addChild(this.world);
     this.viewport = { width: app.screen.width, height: app.screen.height };
@@ -186,10 +198,11 @@ export class Renderer {
   showMap(map: MapDef, catalog: Catalog): void {
     const look = this.look;
     if (!look) throw new Error('Renderer.showMap: setLook first');
-    this.agents.setCatalog(catalog);
+    this.picture.setCatalog(catalog);
     const same = this.shown?.map === map ? this.shown : undefined;
+    const kept: Layer[] = [this.agents, this.markers, this.vehicles];
     for (const layer of this.shown?.layers ?? []) {
-      if (layer !== this.agents && layer !== same?.terrain) layer.destroy();
+      if (!kept.includes(layer) && layer !== same?.terrain) layer.destroy();
     }
     this.latest = undefined;
     const effects = new EffectLayer(catalog);
@@ -197,6 +210,7 @@ export class Renderer {
     const terrain = same?.terrain ?? new TerrainLayer(map, look);
     const territory = new TerritoryLayer(map, sectors);
     const intel = new IntelLayer(map, sectors);
+    const wrecks = new WreckLayer(this.app.renderer, catalog);
     const strikes = new StrikeLayer(catalog);
     const debrief = new DebriefLayer(map);
     const approaches = new ApproachLayer(this.approaches, map.width * map.cellSize);
@@ -211,7 +225,10 @@ export class Renderer {
       // Over the fog: the approaches are what the player is told, not what they see.
       approaches,
       intel,
+      wrecks,
       this.agents,
+      this.markers,
+      this.vehicles,
       strikes,
       effects,
       new OverlayLayer(catalog, map),
@@ -221,7 +238,7 @@ export class Renderer {
     this.world.addChild(...layers.map((l) => l.container));
     const bounds = { width: map.width * map.cellSize, height: map.height * map.cellSize };
     const camera = same?.camera ?? fit(this.viewport, bounds);
-    this.shown = { map, bounds, camera, terrain, layers, debrief, effects, territory, intel, strikes, approaches };
+    this.shown = { map, bounds, camera, terrain, layers, debrief, effects, territory, intel, wrecks, strikes, approaches };
     this.world.visible = true;
     this.applyCamera();
   }
@@ -243,6 +260,7 @@ export class Renderer {
     this.shown?.effects.add(events, tick, tickMs);
     this.shown?.territory.addEvents(events);
     this.shown?.intel.addEvents(events);
+    this.shown?.wrecks.addEvents(events);
     for (const { events: list } of events) this.blasts += list.filter((e) => e.kind === 'explosion').length;
     this.app.canvas.dataset.blasts = String(this.blasts);
   }
@@ -265,7 +283,7 @@ export class Renderer {
 
   destroy(): void {
     this.input.detach();
-    for (const layer of this.shown?.layers ?? [this.agents]) layer.destroy();
+    for (const layer of this.shown?.layers ?? [this.agents, this.markers, this.vehicles]) layer.destroy();
     this.app.destroy(true);
   }
 
@@ -285,6 +303,7 @@ export class Renderer {
       snapshot: latest?.snapshot,
       alpha: latest ? alphaAt(performance.now(), latest.receivedAtMs, latest.tickMs) : 1,
       camera: shown.camera,
+      view: viewRect(shown.camera, this.viewport),
       marks: this.marks,
     };
     for (const layer of shown.layers) layer.update(frame);

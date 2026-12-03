@@ -2,17 +2,15 @@ import { Container, Graphics, Text } from 'pixi.js';
 import { decodeSectors } from '../bridge/mapGrid';
 import type { MapDef, MissionResult } from '../bridge/protocol';
 import { type DebriefMark, debriefMarks } from './debrief';
-import { arrowPolygon } from './intel';
+import { solidArrow } from './IntelLayer';
 import type { Frame, Layer } from './Layer';
-import { DEBRIEF_LOSS, DEBRIEF_MARK, INTEL, LABEL_HALO } from './palette';
+import { DEBRIEF_LOSS, DEBRIEF_MARK, INTEL, INTEL_HEAD_PX, INTEL_LINE_PX, LABEL_HALO } from './palette';
 
 /** Sizes in screen px, constant at every zoom. */
 const RING_PX = 9;
 const CROSS_PX = 7;
 const LINE_PX = 2;
 const LABEL_PX = 11;
-const ARROW_PX = 6;
-const HEAD_PX = 16;
 /** A strike's circle, m. */
 const STRIKE_M = 20;
 
@@ -78,7 +76,7 @@ export class DebriefLayer implements Layer {
           g.circle(mark.at.x, mark.at.y, RING_PX * px).fill({ color: DEBRIEF_LOSS, alpha: 0.85 });
           break;
         case 'push':
-          g.poly(arrowPolygon(mark.from, mark.to, ARROW_PX * px, HEAD_PX * px)).fill({ color: INTEL, alpha: 0.7 });
+          solidArrow(g, mark.from, mark.to, { width: INTEL_LINE_PX * px, head: INTEL_HEAD_PX * px, color: INTEL, alpha: 1 });
           break;
         case 'strike':
           g.circle(mark.at.x, mark.at.y, STRIKE_M).stroke({ width: LINE_PX * px, color: INTEL, alpha: 0.35 });

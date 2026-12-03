@@ -219,14 +219,14 @@ fn classes(defs: &[MovementClassDef], problems: &mut Vec<ContentProblem>) -> Vec
                 r.between(&format!("cost of {}", kind.name()), f, COST);
             }
         }
+        r.positive("turnRate", class.turn_rate);
+        r.non_negative("holdSpeed", class.hold_speed);
         if class.cost.open.factor().is_none() {
             r.push("open ground must be passable".into());
         }
         seen.push(&class.id);
     }
-    defs.iter()
-        .map(|c| MovementClass::new(c.id.clone(), c.name.clone(), &c.cost))
-        .collect()
+    defs.iter().map(MovementClass::new).collect()
 }
 
 fn steering(s: &SteeringDef, problems: &mut Vec<ContentProblem>) {
@@ -234,7 +234,6 @@ fn steering(s: &SteeringDef, problems: &mut Vec<ContentProblem>) {
         problems,
         subject: ContentSubject::Steering,
     };
-    r.positive("turnRate", s.turn_rate);
     r.non_negative("separationGap", s.separation_gap);
     r.non_negative("separationStrength", s.separation_strength);
     r.positive("spacing", s.spacing);

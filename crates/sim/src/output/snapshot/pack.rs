@@ -2,29 +2,32 @@
 //! viewer may see), destructibles in map order, the viewer's zones and the structures it
 //! may see in store order, every sector in map order, the viewer's abilities in mission
 //! order, every strike and the viewer's effects in store order, then the viewer's fog.
-//! Visual states are derived here, never stored.
+//! Visual states and where a weapon points are derived here, never stored.
 
 use slotmap::SecondaryMap;
 
 use crate::abilities::{Abilities, Effects};
+use crate::combat::Combat;
 use crate::demolition::Charges;
 
 mod abilities;
+mod agents;
 mod objective;
 use crate::ai::{Intel, Reserve};
-use crate::behavior::{SquadStatus, SquadSummary, Stance, Stances, objective};
+use crate::behavior::{SquadStatus, SquadSummary, Stances, objective};
 use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::ids::SquadId;
 use crate::core::math::{Scalar, Vec2};
 use crate::economy::Economy;
-use crate::forces::{Agent, Forces, PerSide, Side, Squad, SquadRef};
+use crate::forces::{Forces, PerSide, Side, SquadRef};
 use crate::map::{CellArea, Map, StructureRef};
 use crate::mission::{Mission, Phase, Waves};
-use crate::output::snapshot::{LAYOUT, NO_WAVE, Snapshot, View, Visual};
+use crate::output::snapshot::{LAYOUT, NO_WAVE, Snapshot, View};
 use crate::territory::{self, Territory};
 use crate::vision::Vision;
 use crate::zones::{self, ZoneRef, Zones};
+use agents::{Held, Seen};
 
 /// What a snapshot is packed from.
 pub struct Sources<'a> {
@@ -51,29 +54,8 @@ pub struct Sources<'a> {
     pub effects: &'a Effects,
     /// Each side's work on each bridge.
     pub charges: &'a Charges,
-}
-
-/// What the viewer sees of one squad.
-#[derive(Clone, Copy, Default)]
-struct Seen {
-    count: u32,
-    sum: Vec2,
-    suppression: Scalar,
-}
-
-/// Who sits in one building, as the viewer sees it.
-#[derive(Clone, Copy, Default)]
-pub(super) struct Held {
-    pub(super) side: Option<Side>,
-    pub(super) all: u32,
-    pub(super) visible: u32,
-}
-
-/// What the agent section found, for the squad and destructible sections.
-struct Agents {
-    count: u32,
-    seen: SecondaryMap<SquadId, Seen>,
-    held: Vec<Held>,
+    /// Who each soldier aims at (for where a turret points).
+    pub combat: &'a Combat,
 }
 
 #[allow(clippy::cast_possible_truncation)] // counts are far below u32::MAX
@@ -140,7 +122,7 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     ] {
         word(&mut bytes, v);
     }
-    let agents = agents(src, view, &mut bytes);
+    let agents = agents::agents(src, view, &mut bytes);
     let squads = squads(src, view, &agents.seen, &mut bytes);
     objective::buildings(src, view, &agents.held, &mut bytes);
     let zone_count = zone_records(src, view, &mut bytes);
@@ -267,53 +249,8 @@ pub(super) fn word(bytes: &mut Vec<u8>, v: u32) {
     bytes.extend_from_slice(&v.to_le_bytes());
 }
 
-fn float(bytes: &mut Vec<u8>, v: f32) {
+pub(super) fn float(bytes: &mut Vec<u8>, v: f32) {
     bytes.extend_from_slice(&v.to_le_bytes());
-}
-
-/// The agent records the viewer may see; and, from every agent, what's seen of each squad
-/// and who sits in each building.
-fn agents(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> Agents {
-    let forces = src.forces;
-    let mut out = Agents {
-        count: 0,
-        seen: SecondaryMap::new(),
-        held: vec![Held::default(); src.map.destructibles().len()],
-    };
-    for (id, agent) in forces.agents.iter() {
-        let Some(squad) = forces.squads.get(agent.squad) else {
-            continue;
-        };
-        let visible = match view {
-            View::All => true,
-            View::Side { side } => squad.side == side || src.vision.sees(side, agent.pos),
-        };
-        let stance = src.stances.get(id);
-        if let Stance::Seated { building, .. } = stance
-            && let Some(h) = out.held.get_mut(building.index())
-        {
-            h.side = Some(squad.side);
-            h.all += 1;
-            h.visible += u32::from(visible);
-        }
-        if !visible {
-            continue;
-        }
-        out.count += 1;
-        for v in [agent.prev_pos.x, agent.prev_pos.y, agent.pos.x, agent.pos.y] {
-            float(bytes, v);
-        }
-        let seated = matches!(stance, Stance::Seated { .. });
-        word(bytes, style(agent, squad, seated, src.content));
-        let Some(s) = out.seen.entry(agent.squad) else {
-            continue;
-        };
-        let s = s.or_insert_with(Seen::default);
-        s.count += 1;
-        s.sum += agent.pos;
-        s.suppression += agent.suppression;
-    }
-    out
 }
 
 /// One record per squad with a visible member. Returns how many.
@@ -370,26 +307,4 @@ fn squads(
         }
     }
     count
-}
-
-/// Side in bits 0–7, visual state in bits 8–11, seated in bit 12, the squad's slot index in
-/// bits 16–31 (so the client can highlight a squad).
-fn style(agent: &Agent, squad: &Squad, seated: bool, content: &Content) -> u32 {
-    let slot = SquadRef::of(agent.squad).index & 0xffff;
-    let visual = visual(agent, squad, content) as u32;
-    u32::from(squad.side as u8) | (visual << 8) | (u32::from(seated) << 12) | (slot << 16)
-}
-
-/// Routing outranks pinned, and pinned outranks suppressed.
-fn visual(agent: &Agent, squad: &Squad, content: &Content) -> Visual {
-    let s = &content.combat().suppression;
-    if squad.state.routed() {
-        Visual::Routing
-    } else if agent.suppression >= s.pinned {
-        Visual::Pinned
-    } else if agent.suppression >= s.suppressed {
-        Visual::Suppressed
-    } else {
-        Visual::Steady
-    }
 }

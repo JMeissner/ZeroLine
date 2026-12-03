@@ -26,6 +26,8 @@ export type AgentFields = {
   x: number;
   y: number;
   style: number;
+  /** Heading in bits 0–15, bearing (where its weapon points) in bits 16–31: read with `headingOf` and `bearingOf`. */
+  facing: number;
 };
 
 /** Squad statuses, in the order of their codes in bits 24–31 of a squad's info. */
@@ -227,6 +229,18 @@ export function seatedOf(style: number): boolean {
   return ((style >>> 12) & 1) === 1;
 }
 
+const TURN = Math.PI * 2;
+
+/** Where the agent faces, in radians (0–2π; 0 is +x, π/2 is +y), from its facing word. */
+export function headingOf(facing: number): number {
+  return ((facing & 0xffff) / 65536) * TURN;
+}
+
+/** Where the agent's weapon points, in radians: toward its target, else its heading. */
+export function bearingOf(facing: number): number {
+  return ((facing >>> 16) / 65536) * TURN;
+}
+
 /** The side code of "nobody" in a destructible's state. */
 const NO_HOLDER = 255;
 
@@ -236,6 +250,12 @@ export function sameRef(a: SquadRef | undefined, b: SquadRef | undefined): boole
 }
 
 export const sameSquad = sameRef;
+
+/** The zones the player sees and clicks: the plan, so only in prep. In the battle a squad's
+ * orders take it out of its zone, and the zone would only linger, empty. */
+export function zonesShown(snapshot: Pick<Snapshot, 'phase' | 'zones'>): readonly ZoneView[] {
+  return snapshot.phase === 'prep' ? snapshot.zones : [];
+}
 
 const WORD = 4;
 
@@ -397,6 +417,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       x: agent.x / WORD,
       y: agent.y / WORD,
       style: agent.style / WORD,
+      facing: agent.facing / WORD,
     },
     squads,
     destructibles,

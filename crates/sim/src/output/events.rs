@@ -33,9 +33,10 @@ pub enum PresentationEvent {
         hit: bool,
     },
     /// A soldier of `side` (`unit` is an index into the catalog's units) died at `at`, by
-    /// a shot or a blast.
+    /// a shot or a blast, facing `heading` (rad: where a wreck points).
     Killed {
         at: Vec2,
+        heading: Scalar,
         unit: u16,
         side: Side,
         by: Cause,

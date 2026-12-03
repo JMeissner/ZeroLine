@@ -149,7 +149,10 @@ pub fn waves(
         }
         let at_entries: Vec<Group> = groups
             .iter()
-            .map(|g| g.at(map.entries[g.entry].at))
+            .map(|g| {
+                let faces = g.order.to().unwrap_or(map.bounds().center());
+                g.at(map.entries[g.entry].at, faces)
+            })
             .collect();
         crate::forces::spawn_groups(
             &at_entries,

@@ -115,7 +115,7 @@ pub fn reinforce(
             let entry = map.entries[g.entry].at;
             let toward = mission.home.get(crate::setup::WAVE_SIDE.other());
             let to = g.order.to().unwrap_or(toward);
-            g.at(territory::arrival(map, &forward, entry, to))
+            g.at(territory::arrival(map, &forward, entry, to), to)
         })
         .collect();
     // The room at the entries was checked at load, on a map without structures; a group

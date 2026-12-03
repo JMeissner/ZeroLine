@@ -236,7 +236,7 @@ describe('the client wiring', () => {
       6,
       [
         { kind: 'shot', from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, weapon: 0, side: 'defender', hit: true },
-        { kind: 'killed', at: { x: 1, y: 1 }, unit: 0, side: 'attacker', by: { kind: 'weapon', weapon: 0 } },
+        { kind: 'killed', at: { x: 1, y: 1 }, heading: 0, unit: 0, side: 'attacker', by: { kind: 'weapon', weapon: 0 } },
         { kind: 'squadDestroyed', squad: ARMOR.ref, side: 'attacker', unit: 0, at: { x: 1, y: 1 } },
       ],
       [],
@@ -287,7 +287,7 @@ describe('the client wiring', () => {
   it('counts kills per side and shots over the last game second', () => {
     ready();
     const shot = { kind: 'shot', from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, weapon: 0, side: 'attacker', hit: false } as const;
-    snapshot(10, [shot, shot, { kind: 'killed', at: { x: 1, y: 1 }, unit: 0, side: 'defender', by: { kind: 'weapon', weapon: 0 } }]);
+    snapshot(10, [shot, shot, { kind: 'killed', at: { x: 1, y: 1 }, heading: 0, unit: 0, side: 'defender', by: { kind: 'weapon', weapon: 0 } }]);
     const battle = screen.getByTestId('battle');
     expect(battle).toHaveTextContent('defenders: 0 seen · 1 killed');
     expect(battle).toHaveTextContent('shots/s 2');

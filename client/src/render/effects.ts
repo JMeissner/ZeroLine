@@ -35,9 +35,12 @@ export class Effects {
   readonly blasts: Blast[] = [];
   readonly marks: Mark[] = [];
 
+  /** `wrecked(unit)`: whether a dead soldier of that unit leaves a wreck (drawn by
+   * WreckLayer) instead of a mark. */
   constructor(
     private readonly looks: readonly Look[],
     private readonly random: Random = Math.random,
+    private readonly wrecked: (unit: number) => boolean = () => false,
   ) {}
 
   /**
@@ -65,7 +68,7 @@ export class Effects {
             this.blasts.push({ at: e.at, radius: e.radius, startMs });
             break;
           case 'killed':
-            this.marks.push({ at: e.at, startMs });
+            if (!this.wrecked(e.unit)) this.marks.push({ at: e.at, startMs });
             break;
           default:
             break;

@@ -47,18 +47,19 @@ fn packs_the_documented_bytes() {
     let w = |v: u32| v.to_le_bytes().to_vec();
     let f = |v: f32| v.to_le_bytes().to_vec();
     let expected: Vec<u8> = [
-        // header: version 9, tick 7, 3 agents, 2 squads, 1 destructible, view all, no fog,
+        // header: version 10, tick 7, 3 agents, 2 squads, 1 destructible, view all, no fog,
         // the assault, no budget, no zones, no structures, 1 sector, no momentum, no waves
         // (0 of 0, none coming), quiet (no intel, at the origin); no command points, no
         // abilities, strikes or effects; no objective, no clock
-        w(9), w(7), w(3), w(2), w(1), w(255), w(0), w(1), w(0), w(0), w(0),
+        w(10), w(7), w(3), w(2), w(1), w(255), w(0), w(1), w(0), w(0), w(0),
         w(1), w(0), w(0), w(0), w(u32::MAX), w(0), f(0.0), f(0.0),
         w(0), w(0), w(0), w(0), w(0), w(u32::MAX),
-        // agent 0: prev (1, 2), pos (1.5, 2.5), attacker, squad slot 1
-        f(1.0), f(2.0), f(1.5), f(2.5), w(1 | (1 << 16)),
+        // agent 0: prev (1, 2), pos (1.5, 2.5), attacker, squad slot 1, facing east with
+        // nothing to aim at
+        f(1.0), f(2.0), f(1.5), f(2.5), w(1 | (1 << 16)), w(0),
         // agents 1 and 2: defenders in squad slot 2
-        f(-1.0), f(0.25), f(-1.0), f(0.25), w(2 << 16),
-        f(1.0), f(0.25), f(1.0), f(0.25), w(2 << 16),
+        f(-1.0), f(0.25), f(-1.0), f(0.25), w(2 << 16), w(0),
+        f(1.0), f(0.25), f(1.0), f(0.25), w(2 << 16), w(0),
         // squad 1: ref (1, 1), unit 0, attacker, moving, 1 alive, calm, full morale;
         // centroid (1.5, 2.5), target (20, 10)
         w(1), w(1), w((1 << 16) | (1 << 24)), w(1 | (255 << 24)), f(1.5), f(2.5), f(20.0), f(10.0),
@@ -206,6 +207,7 @@ fn combat_events_serialize_to_tagged_json() {
     );
     let killed = PresentationEvent::Killed {
         at: at(1.0, 2.0),
+        heading: 0.5,
         unit: 5,
         side: Side::Attacker,
         by: crate::core::events::Cause::Blast {
@@ -217,7 +219,7 @@ fn combat_events_serialize_to_tagged_json() {
     };
     assert_eq!(
         serde_json::to_string(&killed).unwrap(),
-        r#"{"kind":"killed","at":{"x":1.0,"y":2.0},"unit":5,"side":"attacker","by":{"kind":"blast","from":{"kind":"ability","ability":2,"side":"defender"}}}"#
+        r#"{"kind":"killed","at":{"x":1.0,"y":2.0},"heading":0.5,"unit":5,"side":"attacker","by":{"kind":"blast","from":{"kind":"ability","ability":2,"side":"defender"}}}"#
     );
 }
 

@@ -1,7 +1,7 @@
 import type { Container } from 'pixi.js';
 import type { CellArea, SquadRef, StructureRef, Vec2, ZoneRef } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
-import type { Camera } from './camera';
+import type { Camera, Rect } from './camera';
 
 /** What a layer gets each frame. */
 export type Frame = {
@@ -11,6 +11,8 @@ export type Frame = {
   alpha: number;
   /** For keeping line widths and labels at a constant size on screen. */
   camera: Camera;
+  /** What the camera shows, m. */
+  view: Rect;
   /** What the active tool has selected, and the shape it's drawing. */
   marks: Marks;
 };

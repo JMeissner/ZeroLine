@@ -155,6 +155,7 @@ Make the battlefield readable before the art pass:
 - `npm run check` passes.
 
 **Plan:** [plans/m11-3c-unit-looks.md](plans/m11-3c-unit-looks.md)
+**Status:** done, 2026-12-03.
 
 #### M11.3: Art pass
 Replace placeholder visuals: the River town map (terrain, water, bridges, buildings, forest), unit and structure sprites for both sides, the visual states from M5 (suppressed, pinned, routing) and the territory wash. Ability and effect visuals: telegraphs, impacts, smoke, tracers, explosions, bridge blow. Colors and shapes stay readable at 3,000 dots.

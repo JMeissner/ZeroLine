@@ -75,12 +75,13 @@ pub fn despawn_dead(
     // Per squad hit: where its last soldier to die this tick fell.
     let mut hit_squads: Vec<(SquadId, crate::core::math::Vec2)> = Vec::new();
     for d in deaths {
-        if forces.agents.remove(d.agent).is_none() {
+        let Some(agent) = forces.agents.remove(d.agent) else {
             continue;
-        }
+        };
         if let Some(squad) = forces.squads.get(d.squad) {
             out.push(PresentationEvent::Killed {
                 at: d.at,
+                heading: agent.heading,
                 unit: squad.unit.0,
                 side: squad.side,
                 by: d.source,

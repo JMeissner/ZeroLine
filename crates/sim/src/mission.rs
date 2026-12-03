@@ -76,12 +76,13 @@ pub struct WaveGroup {
 }
 
 impl WaveGroup {
-    /// The group, arriving at `at`.
-    pub fn at(&self, at: Vec2) -> Group {
+    /// The group, arriving at `at` and facing `faces`.
+    pub fn at(&self, at: Vec2, faces: Vec2) -> Group {
         Group {
             unit: self.unit,
             side: crate::setup::WAVE_SIDE,
             at,
+            faces,
             count: self.count,
             order: self.order,
         }
@@ -94,6 +95,9 @@ pub struct Group {
     pub unit: UnitDefId,
     pub side: Side,
     pub at: Vec2,
+    /// The point its agents face as they spawn: where it's headed, so a column doesn't
+    /// start sideways.
+    pub faces: Vec2,
     pub count: u32,
     pub order: SquadOrder,
 }

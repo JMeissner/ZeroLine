@@ -3,6 +3,7 @@ import type { Catalog, TickEvents } from '../bridge/protocol';
 import { BLAST_MS, Effects, FLIGHT_MS, IMPACT_MS, MARK_MS, tracerSegment } from './effects';
 import type { Frame, Layer } from './Layer';
 import { BLAST, DEATH_MARK, HIT_FLASH, MISS_PUFF, TRACER } from './palette';
+import { leavesWreck } from './wrecks';
 
 /** Tracer lengths by look, m. */
 const TRACER_M = { bullet: 6, shell: 5, rocket: 3 } as const;
@@ -17,7 +18,8 @@ const MARK_M = 0.7;
 /** How often the (slowly fading) death marks are redrawn, ms. */
 const MARK_REDRAW_MS = 500;
 
-/** Shots, blasts and deaths: tracers flying to their targets, flashes, puffs, rings, marks. */
+/** Shots, blasts and deaths: tracers flying to their targets, flashes, puffs, rings, marks
+ * (a vehicle leaves a wreck instead: WreckLayer). */
 export class EffectLayer implements Layer {
   readonly container = new Container();
   private readonly marks = new Graphics();
@@ -27,7 +29,11 @@ export class EffectLayer implements Layer {
   private marksCount = 0;
 
   constructor(catalog: Catalog) {
-    this.effects = new Effects(catalog.weapons.map((w) => w.look));
+    this.effects = new Effects(
+      catalog.weapons.map((w) => w.look),
+      Math.random,
+      (unit) => leavesWreck(catalog.units, unit),
+    );
     this.container.addChild(this.marks, this.live);
   }
 

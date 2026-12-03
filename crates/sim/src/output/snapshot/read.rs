@@ -2,7 +2,7 @@
 //! it in TypeScript (`client/src/bridge/snapshot.ts`), from the same layout.
 
 use crate::behavior::SquadStatus;
-use crate::core::math::{Vec2, vec2};
+use crate::core::math::{Scalar, TAU, Vec2, vec2};
 use crate::forces::{Side, SquadRef};
 use crate::map::{CellArea, StructureRef};
 use crate::mission::Phase;
@@ -23,6 +23,10 @@ pub struct AgentRecord {
     pub visual: Visual,
     pub seated: bool,
     pub squad_slot: u16,
+    /// Where it faces, radians (0–τ, to a 65536th of a turn).
+    pub heading: Scalar,
+    /// Where its weapon points, radians.
+    pub bearing: Scalar,
 }
 
 /// One squad record, read back.
@@ -321,6 +325,8 @@ impl Snapshot {
             let at = LAYOUT.header.bytes as usize + i * a.stride as usize;
             let f = |o: u32| self.float(at + o as usize);
             let style = self.word(at + a.style as usize);
+            let facing = self.word(at + a.facing as usize);
+            let turn = |w: u32| Scalar::from((w & 0xffff) as u16) / 65536.0 * TAU;
             AgentRecord {
                 prev: vec2(f(a.prev_x), f(a.prev_y)),
                 pos: vec2(f(a.x), f(a.y)),
@@ -328,6 +334,8 @@ impl Snapshot {
                 visual: Visual::from_code(((style >> 8) & 0xf) as u8).expect("a packed visual"),
                 seated: style & (1 << 12) != 0,
                 squad_slot: (style >> 16) as u16,
+                heading: turn(facing),
+                bearing: turn(facing >> 16),
             }
         })
     }

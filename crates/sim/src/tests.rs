@@ -121,7 +121,7 @@ fn the_map_and_the_content_are_part_of_the_state_hash() {
     let b = Sim::new(&shipped_content_def(), &other, &small_setup(), 1).unwrap();
     assert_ne!(a, b.state_hash());
     let mut content = shipped_content_def();
-    content.movement.steering.turn_rate = 4.5;
+    content.movement.classes[0].turn_rate = 4.5;
     let c = Sim::new(&content, &small_map(), &small_setup(), 1).unwrap();
     assert_ne!(a, c.state_hash());
 }

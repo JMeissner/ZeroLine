@@ -39,6 +39,12 @@ export const DOT_STATE: Record<Visual, { toward: number; amount: number; scale: 
   pinned: { toward: 0x000000, amount: 0.55, scale: 0.75 },
   routing: { toward: 0xffffff, amount: 0.45, scale: 1 },
 };
+/** The silhouette above an MG, AT, assault or engineer soldier's dot: ink, whatever his
+ * side or state (his dot shows those). */
+export const MARKER = INK;
+/** A destroyed vehicle's wreck (defender, attacker): its greys tinted toward its side's
+ * color, muted, so whose it was still reads. */
+export const WRECK_TINT = [0x9fb2d8, 0xd8a29e] as const;
 /** A building's outline in its holder's side color (defender, attacker). */
 export const HOLDER_TINT = SIDE_TINT;
 /** The selected squad's ring, and the line to its order's target. */
@@ -76,17 +82,18 @@ export const DEPLOY_DIM = 0x2c333b;
 export const DEPLOY_DIM_ALPHA = 0.42;
 /** The attacker's entry points in prep. */
 export const ENTRY_ARROW = SIDE_TINT[1];
-/** The enemy commander's plan (the intel arrow): in the attacker's color, so it reads as
- * "theirs"; its opacity, a report's flash on top, and the reserve's thinner arrow. */
+/** The enemy commander's plan (the massing outline and its line): in the attacker's color,
+ * so it reads as "theirs"; the reserve's line in a lighter red. */
 export const INTEL = SIDE_TINT[1];
-export const INTEL_ALPHA = 0.55;
-export const INTEL_FLASH_ALPHA = 0.4;
 export const INTEL_RESERVE = 0xe07a6a;
 /** Abilities in flight: the warning circle or corridor in the caster's side color (defender,
  * attacker); its fill once landing; a reveal's thin circle. */
 export const STRIKE_TINT = SIDE_TINT;
 export const STRIKE_FILL_ALPHA = 0.12;
 export const REVEAL_ALPHA = 0.7;
+/** The intel marks' line width and chevron head, screen px (like the strikes' lines). */
+export const INTEL_LINE_PX = 2;
+export const INTEL_HEAD_PX = 10;
 
 /** The debrief: the player's squads that broke or were destroyed, and the sectors lost. */
 export const DEBRIEF_MARK = INK;
