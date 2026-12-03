@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { EDITOR_MAPS } from './e2e/editorMaps';
+import { EDITOR_BUILT, EDITOR_MAPS, EDITOR_MISSIONS } from './e2e/editorMaps';
 
 // Smoke tests against the built client (`npm run build` first).
 export default defineConfig({
@@ -17,7 +17,7 @@ export default defineConfig({
     {
       name: 'editor',
       testMatch: 'editor.spec.ts',
-      use: { browserName: 'chromium', baseURL: 'http://localhost:4173', viewport: { width: 1600, height: 900 } },
+      use: { browserName: 'chromium', baseURL: 'http://localhost:4173', viewport: { width: 1600, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] },
     },
     {
       name: 'electron',
@@ -28,7 +28,8 @@ export default defineConfig({
     command: 'npm run preview -w client',
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
-    // The map editor's files (client/vite/mapFiles.ts) go to a scratch folder, not maps-src/.
-    env: { ZEROLINE_MAPS_DIR: EDITOR_MAPS },
+    // The map editor's files (client/vite/mapFiles.ts) go to scratch folders, not maps-src/
+    // and content/.
+    env: { ZEROLINE_MAPS_DIR: EDITOR_MAPS, ZEROLINE_MISSIONS_DIR: EDITOR_MISSIONS, ZEROLINE_BUILT_DIR: EDITOR_BUILT },
   },
 });

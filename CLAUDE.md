@@ -16,13 +16,13 @@ Rust simulation core → WebAssembly (in a Web Worker) · TypeScript + Vite · P
 crates/sim/        pure deterministic simulation (no I/O, no time, no rendering)
 crates/map-source/ vector map sources (maps-src/*.map.json) → MapDef: curves, rasterization, checks
 crates/sim-wasm/   thin wasm-bindgen wrapper + generated TS types (tsify)
-crates/map-wasm/   the map compiler for the editor (wasm-bindgen), kept out of the game's sim.wasm
+crates/map-wasm/   the editor's Rust: compiler, bridges, resize, mission check and starter, views (wasm-bindgen), kept out of the game's sim.wasm
 crates/harness/    native CLI: headless battles, replays, sweeps, benches, maps
 client/src/        app, bridge, worker, render, tools, state, ui, events, content
 client/src/editor/ the map editor (client/editor.html): doc, tools, canvas, ui; the game never imports it
 desktop/           Electron shell
-content/           JSON definitions (units, structures, abilities, modifiers, maps, missions)
-maps-src/          map sources (.map.json); build with `harness map build`
+content/           JSON definitions (units, structures, abilities, modifiers, maps, missions); missions/<map>/<id>.json for editor maps
+maps-src/          map sources (.map.json); build with `harness map build`; templates/ (tracing images) is git-ignored
 ```
 
 Dependencies point one way: `content → sim → sim-wasm → client/bridge → render | ui | tools`, wired by `client/src/app`. `render`, `ui` and `tools` never import each other.
@@ -72,7 +72,8 @@ npm run test:river         River town's map, missions and placements (~2 min)
 npm run test:determinism   native vs. WASM state-hash comparison
 npm run test:e2e           Playwright smoke test
 npm run build:maps         maps-src/*.map.json → content/maps/*.json, .drawing.json, .svg (harness map build)
-npm run check:maps         fail if content/maps is out of date with maps-src
+npm run check:maps         fail if content/maps is out of date with maps-src (or holds a map whose source is gone)
+npm run check:missions     every mission checked (harness mission check --all) and its schema up to date
 npm run check              all of the above (run before calling work done)
 npm run test:balance       River town's balance targets (minutes; not part of check)
 cargo bench                tick performance (budget: ≤ 12 ms per tick in WASM at 3,000 agents)
@@ -86,6 +87,8 @@ Run `test:fast` after every change, then the groups that match what you touched;
 |---|---|
 | Combat, behavior, morale, movement, territory, the AI or abilities (code or `content/*.json` tuning) | `test:slow`, `test:river` |
 | River town: `maps-src/river-town.map.json`, `content/maps/river-town.*`, `content/missions/river-town*`, `content/debug/river-*` | `test:river`, `check:maps` |
+| Any map source, `content/map-style.json`, or `map-source` | `check:maps`, `test:river` (River town must stay clean of warnings) |
+| Missions or the setup's types (`sim/src/setup*`) | `check:missions` |
 | `sim-wasm`, `core/math.rs`, the rng, anything in the tick's order or the state hash | `test:determinism` |
 | Client screens, input, the worker or the bridge | `test:e2e` |
 | Lint-only, docs, a UI string | nothing more |
@@ -120,6 +123,8 @@ cargo run -p harness --release -- sweep --content content --map content/maps/riv
   --mission content/missions/river-town.json --defense content/missions/river-town.example.json \
   --vary weapons.at_launcher.range=110,130,150 --watch at_team
 ```
+
+Missions for maps made in the editor live in `content/missions/<map>/<id>.json`; `battle` and `sweep` then find the map from the folder (`--map` can go). `harness mission new <map> <id>` writes the starter for a built map, `mission check <file> | --all` lists every problem by field with a hint, `mission describe <file>` puts it in words (waves, soldiers, arrivals, budget, tiers), `mission schema` writes `content/missions/mission.schema.json`. `harness map resize <file> --left 50 --top -20 …` grows or crops a map (meters; the editor's Resize… also moves its tracing images and missions). The skills `.claude/skills/map-design` and `.claude/skills/mission-design` walk through both.
 
 `--respond <file>` plays a defense that reads the enemy commander's reports (on each `Massing`, its reserve squads go to the named sector's zone); `--explain` prints the candidates' scores whenever the commander picks a new target; a respond file with `"barrage": "<ability id>"` also casts it at each `Massing`'s staging point (a line ability such as `air_strike` from there toward the named sector), and one with `"blow": "wired"` blows each bridge as soon as the defender has wired it (`river-town-bridges.respond.json`); `--without-abilities <side>` drops a side's abilities from the mission. Each line ends with the command points spent and strikes per side (`CP D 12/4 · A 15/5`) and the reports as a timeline (`M Old town 0s · A 120s · R 190s …`):
 

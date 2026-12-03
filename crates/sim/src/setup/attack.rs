@@ -27,6 +27,7 @@ const INTERVAL: (Scalar, Scalar) = (10.0, 1200.0);
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Attack {
     /// A doctrine `id` from `doctrines.json`. Without one, the waves are scripted: each
     /// group carries its own order.
@@ -52,6 +53,7 @@ impl Default for Attack {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct WaveDef {
     pub groups: Vec<WaveGroupDef>,
 }
@@ -61,6 +63,7 @@ pub struct WaveDef {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct WaveGroupDef {
     /// A unit `id` from `units.json`.
     pub unit: String,

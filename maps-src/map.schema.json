@@ -475,6 +475,13 @@
     "Road": {
       "type": "object",
       "properties": {
+        "bridges": {
+          "description": "Where the road crosses water a bridge is built; these name them, or set their hp,\ncrossing by crossing along the road.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoadBridge"
+          }
+        },
         "class": {
           "description": "A key of `roads.classes` in the style: `primary`, `secondary`, `minor`, `track`, `path`.",
           "type": "string"
@@ -534,6 +541,23 @@
         "class",
         "points"
       ]
+    },
+    "RoadBridge": {
+      "description": "A bridge the compiler builds where a road crosses water: what it's called and how much it\ntakes, both optional (`<road name> bridge`, the style's hp).",
+      "type": "object",
+      "properties": {
+        "hp": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
     },
     "Sector": {
       "type": "object",

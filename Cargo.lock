@@ -1174,6 +1174,7 @@ dependencies = [
  "criterion",
  "libm",
  "proptest",
+ "schemars",
  "serde",
  "serde_json",
  "slotmap",

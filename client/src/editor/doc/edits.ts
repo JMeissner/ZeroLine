@@ -173,3 +173,64 @@ export function toggleCorner(doc: Doc, key: FeatureKey, index: number): Doc {
   const next = corners.includes(index) ? corners.filter((c) => c !== index) : [...corners, index].sort((a, b) => a - b);
   return replaceFeature(doc, key.list, withCorners(f, next) as Features[typeof key.list]);
 }
+
+/** A point scaled by `(sx, sy)` about `pivot`. */
+const scalePoint = (p: Point, pivot: Point, sx: number, sy: number): Point => [pivot[0] + (p[0] - pivot[0]) * sx, pivot[1] + (p[1] - pivot[1]) * sy];
+
+/** A point turned by `angle` radians about `pivot`. */
+const turnPoint = (p: Point, pivot: Point, angle: number): Point => {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const [dx, dy] = [p[0] - pivot[0], p[1] - pivot[1]];
+  return [pivot[0] + dx * c - dy * s, pivot[1] + dx * s + dy * c];
+};
+
+/** A rectangle on the cell grid around two corners, at least a cell a side. */
+function gridRect(a: Point, b: Point, cell: number): [number, number, number, number] {
+  const snap = (v: number) => Math.round(v / cell) * cell;
+  const [x0, x1] = [snap(Math.min(a[0], b[0])), snap(Math.max(a[0], b[0]))];
+  const [y0, y1] = [snap(Math.min(a[1], b[1])), snap(Math.max(a[1], b[1]))];
+  return [x0, y0, Math.max(cell, x1 - x0), Math.max(cell, y1 - y0)];
+}
+
+/** Applies `point` to every point of the features; a building or bridge stays square to the
+ * grid: `rect` decides where it goes. */
+function transformFeatures(doc: Doc, keys: readonly FeatureKey[], point: (p: Point) => Point, rect: (r: [number, number, number, number]) => [number, number, number, number], angle = 0): Doc {
+  let next = doc;
+  for (const key of keys) {
+    const f = featureAt(next, key);
+    if (!f) continue;
+    let changed: Feature;
+    if ('points' in f) changed = { ...f, points: f.points.map((p) => snapVertex(point(p))) };
+    else if ('rect' in f) changed = { ...f, rect: rect(f.rect as [number, number, number, number]) };
+    else if ('text' in f) changed = { ...f, at: snapVertex(point(f.at)), ...(angle !== 0 ? { angle: Math.round(((f.angle ?? 0) + (angle * 180) / Math.PI) * 10) / 10 } : {}) };
+    else changed = { ...f, at: snapVertex(point(f.at)) };
+    next = replaceFeature(next, key.list, changed as Features[typeof key.list]);
+  }
+  return next;
+}
+
+/** The features scaled by `(sx, sy)` about `pivot`; buildings and bridges move and resize on
+ * the grid. */
+export function scaleFeatures(doc: Doc, keys: readonly FeatureKey[], pivot: Point, sx: number, sy: number): Doc {
+  return transformFeatures(
+    doc,
+    keys,
+    (p) => scalePoint(p, pivot, sx, sy),
+    ([x, y, w, h]) => gridRect(scalePoint([x, y], pivot, sx, sy), scalePoint([x + w, y + h], pivot, sx, sy), doc.cellSize),
+  );
+}
+
+/** The features turned by `angle` radians about `pivot`; buildings and bridges stay square
+ * to the grid and only their middle moves. */
+export function rotateFeatures(doc: Doc, keys: readonly FeatureKey[], pivot: Point, angle: number): Doc {
+  return transformFeatures(
+    doc,
+    keys,
+    (p) => turnPoint(p, pivot, angle),
+    ([x, y, w, h]) => {
+      const [cx, cy] = turnPoint([x + w / 2, y + h / 2], pivot, angle);
+      return gridRect([cx - w / 2, cy - h / 2], [cx + w / 2, cy + h / 2], doc.cellSize);
+    },
+    angle,
+  );
+}

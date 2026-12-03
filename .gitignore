@@ -7,3 +7,6 @@ test-results/
 playwright-report/
 .run/
 *.log
+
+# The map editor's tracing images (often third-party and large): kept beside the maps, not in git.
+maps-src/templates/

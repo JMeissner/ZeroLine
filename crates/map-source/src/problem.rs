@@ -169,6 +169,8 @@ pub fn meters(p: Point) -> String {
 #[derive(Debug, Default)]
 pub struct FeatureIndex {
     by_name: BTreeMap<(Place, String), FeatureRef>,
+    /// The road each bridge built over a crossing belongs to, by the bridge's name.
+    derived: BTreeMap<String, FeatureRef>,
 }
 
 impl FeatureIndex {
@@ -177,6 +179,11 @@ impl FeatureIndex {
         self.by_name
             .entry((place, feature.name.clone()))
             .or_insert(feature);
+    }
+
+    /// Remembers that the bridge `name` was built where `road` crosses water.
+    pub fn add_derived(&mut self, name: &str, road: FeatureRef) {
+        self.derived.entry(name.to_owned()).or_insert(road);
     }
 
     fn find(&self, places: &[Place], name: &str) -> Option<(Place, FeatureRef)> {
@@ -197,7 +204,16 @@ impl FeatureIndex {
                     .at(at);
             }
             MapSubject::Sector(name) => (&[Place::Sectors], name),
-            MapSubject::Destructible(name) => (&[Place::Buildings, Place::Bridges], name),
+            MapSubject::Destructible(name) => {
+                if let Some(road) = self.derived.get(name) {
+                    return Problem::error(
+                        Place::Roads,
+                        format!("bridge \"{name}\": {}", p.problem),
+                    )
+                    .about(road.clone());
+                }
+                (&[Place::Buildings, Place::Bridges], name)
+            }
             MapSubject::Entry(name)
             | MapSubject::RallyPoint(name)
             | MapSubject::StagingPoint(name) => (&[Place::Points], name),

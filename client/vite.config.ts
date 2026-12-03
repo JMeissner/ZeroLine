@@ -19,6 +19,6 @@ export default defineConfig({
     // React or listens to DOM events starts with `// @vitest-environment jsdom`.
     environment: 'node',
     setupFiles: ['./vitest.setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'vite/**/*.test.ts'],
   },
 });

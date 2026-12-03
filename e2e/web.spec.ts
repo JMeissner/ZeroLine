@@ -7,6 +7,7 @@ import { expectGameScreen } from './expectGameScreen';
 import { expectLayout, expectMinimap } from './expectLayout';
 import { expectDebriefToTitle, expectNoDeadEnds, expectPause, expectSettings } from './expectMenus';
 import { expectPrep } from './expectPrep';
+import { toPrep } from './openMission';
 
 test('The title, the mission list, the briefing, then prep: a squad bought into a zone, sandbags refused in the river, the assault started', async ({ page }) => {
   const errors: string[] = [];
@@ -139,3 +140,19 @@ for (const viewport of [
     test.expect(errors).toEqual([]);
   });
 }
+
+test('Your maps: a mission made in the editor opens from the list on its own map and reaches prep', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await page.goto('/?seed=42');
+  await test.expect(page.getByTestId('title')).toBeVisible();
+  await page.getByRole('button', { name: /^Missions/ }).click();
+  const yours = page.getByTestId('your-maps');
+  await test.expect(yours).toContainText('Practice field');
+  await yours.getByRole('button', { name: 'Play Hold the farm' }).click();
+  await test.expect(page).toHaveURL(/\?map=practice-field&mission=practice-field%2Fhold-the-farm/);
+  await toPrep(page, /Hold Farm/);
+
+  test.expect(errors).toEqual([]);
+});

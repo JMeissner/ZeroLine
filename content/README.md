@@ -25,7 +25,11 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 | `missions/river-town.defense-reserve.json` | The same units and structures, with the rifle squads of the North crossing, Mill bridge and ford lines taken out as a mobile reserve waiting in Old town, and a zone for it behind each crossing. With `river-town.respond.json` (`harness battle --respond`): a defense that reads the reports; with `river-town.respond-shells.json`, one that also shells each gathering |
 | `missions/river-town.abilities.json` | The full defense, then the player's barrage, drone and air strike in the assault. For tests and the determinism check |
 | `maps/*.json`, `maps/*.drawing.json`, `maps/*.svg` | Maps, built by `harness map build` from `maps-src/` (see `maps-src/README.md`): the simulation's grids, how the map looks, and its picture. Don't edit by hand |
-| `map-style.json` | What each kind of map feature becomes in the simulation's grid and how it looks (after MapTiler Basic): area, line and road kinds, lane widths, contour lines, building and bridge looks and defaults, label sizes, minimum widths. Read by `harness map` |
+| `map-style.json` | What each kind of map feature becomes in the simulation's grid and how it looks (after MapTiler Basic): area, line and road kinds, lane widths, contour lines, building and bridge looks and defaults, label sizes, minimum widths, and `lint`: the gameplay warnings' thresholds (`sectorCover`, `entryToRally`, `entryToDeploy` m, and the `vehicleClass` every sector must be reachable by), set from River town. Read by `harness map` and the editor |
+| `shipped.json` | `{ "maps": ["river-town"] }`: the maps that ship with the game. The map editor hides them and refuses their names; their missions sit directly in `missions/` |
+| `missions/starter.json` | The template of a map's first mission (the editor's Test play, *New mission*, `harness mission new`): briefing, budget, what's for sale, the doctrine, the waves (per wave, the groups each entry sends), abilities, `hold` (seconds) and the score |
+| `missions/<map>/<id>.json` | A mission for a map made in the editor (`maps-src/<map>.map.json`): the folder names the map. `<id>.example.json` beside it is its example defense. The game lists them under **Your maps** |
+| `missions/mission.schema.json` | The mission format as a JSON Schema, generated from the setup types by `harness mission schema`; `check:missions` fails when it's out of date |
 | `fonts/` | Noto Sans, the font map labels are set in (OFL; `OFL.txt`) |
 | `debug/river-crossing.json` | The demo battle (starts in the assault): squad groups on River town, 3,000 agents; they advance, fight, break and rally |
 | `debug/river-battle.json` | A smaller battle at Town bridge: 74 defenders (rifle squads garrisoning the Town hall, Inn and Bakery, MG teams at the bridge exit, AT teams behind) against a 162-soldier assault over the bridge. For tests and `harness battle` |
@@ -320,6 +324,26 @@ A mission names the player's side, each side's home, who holds which sector at t
 
   A zone is an index into the defense's `zones`; buildings and bridges are named; a squad sent to a point or a bridge spawns around it (the bridge's end nearer the defender's home). An entry the player couldn't have bought is an error that names it (`setup.start.defense.squads[3]: Outside your deployment area`).
 - `"kind": "assault"`: a debug or test battle with both sides placed, `{ "kind": "assault", "squads": [ …squad groups… ] }`, running from tick 0.
+
+### Missions for any map
+
+A mission for a map made in the editor lives in `missions/<map>/<id>.json` (`<id>`: lowercase words joined by `-`); the folder says which map it plays on, so `harness battle` and `sweep` find the map without `--map`. River town's missions stay where they are, named after it.
+
+```
+cargo run -p harness --release -- mission new test-valley hold          # the starter, for a built map
+cargo run -p harness --release -- mission check content/missions/test-valley/hold.json
+cargo run -p harness --release -- mission check --all                   # every mission (npm run check:missions)
+cargo run -p harness --release -- mission describe content/missions/test-valley/hold.json
+cargo run -p harness --release -- mission schema                        # content/missions/mission.schema.json
+```
+
+- `new` writes the starter (`missions/starter.json`): the attacker holds the sectors its entries lie in (all but one, at most), the defender the rest and deploys there and holds the sector of its home (the rally point farthest from the first entry); every wave comes in at every entry. On a map where every sector has an entry there's no ground to stage on: the waves assault the defender's home without a doctrine.
+- `check` lists every problem, one per part of the mission (homes, territory, start, attack, abilities, briefing, objective; a part whose inputs failed isn't checked), as `error: mission › attack.waves[1].groups[0].from: no entry named "North" (entries: East road, Mill lane)`, and places the example defense (`<id>.example.json`) as **Load example defense** does. Then the warnings: a deployment sector less than `entryToDeploy` m on foot from an entry the attack uses. It's `map_source::mission::check`, which the editor runs on every edit too. The game's `Sim::new` fails with the first of the same problems (`MissionSetup::validate`).
+- `describe`: the sides, homes, deployment area and what's for sale (and what the budget buys of each unit), each wave with its squads, soldiers, armour, entries and arrival at momentum 0, the entries used and not, the abilities, the objective and the score's tiers.
+
+**In the editor**, *Map | Missions* shows the map read-only in the game's look with the open mission over it: sectors washed in their holder's colour, the deployment area hatched, the kept sectors outlined in amber, bridges to blow crossed out, each side's home. The mission tools set them with a click (*Territory*, *Deploy*, *Keep*, *Bridges*, the homes); the form sets the briefing (40 and 400 characters), objective, score, prep, doctrine, interval, waves (unit, count and entry per group, with a timeline) and each side's abilities. It has its own undo, **Save mission**, and **Test play mission** (the game at `?map=<map>&mission=<map>/<id>`). Its problems are listed by field; a click goes to the field. Renaming a sector, entry or bridge on the map renames it in every mission of the map; what other map edits break (a sector merged away) shows under *Missions* in the map's Problems. **Resize…** moves the missions with the map.
+
+**In the game**, the mission list shows the editor's built maps under **Your maps**, each with its missions; Play loads the map and the mission's briefing. Best medals are kept per `<map>/<id>`.
 
 **Prep.** The player deploys squads into zones (rectangles they draw) or buildings, and builds structures, all inside the deployment area; the budget pays, and anything sold back in prep (a squad, a structure, a zone with its squads) is refunded in full. The squads holding a zone split it along its long side, each a share as long as its squad size; soldiers spread over their share, and a squad that fell back returns to it after it rallies. The simulation runs during prep, so deployed squads walk to their posts. In the assault, squads can still be sent anywhere; nothing can be bought or sold.
 

@@ -7,6 +7,7 @@ use sim::core::math::vec2;
 use sim::map::{CellArea, DestructibleDef, EntryDef, RallyPointDef, StagingPointDef};
 
 use crate::Frame;
+use crate::crossings::DerivedBridge;
 use crate::ground::line_points;
 use crate::problem::{FeatureIndex, FeatureRef, Place, Problem, meters};
 use crate::source::{MapSource, PointKind, Rect};
@@ -155,12 +156,14 @@ fn duplicates(list: &[(Place, &str, &str)], problems: &mut Vec<Problem>) {
     }
 }
 
-/// Bridges, then buildings, as the simulation's destructibles: a destructible's id is its
-/// place in this list, and command logs name bridges by it.
+/// Bridges drawn by hand, the bridges built where roads cross water, then buildings, as the
+/// simulation's destructibles: a destructible's id is its place in this list, and command
+/// logs name bridges by it.
 pub fn destructibles(
     source: &MapSource,
     style: &MapStyle,
     frame: &Frame,
+    derived: &[DerivedBridge],
     index: &mut FeatureIndex,
     problems: &mut Vec<Problem>,
 ) -> Vec<DestructibleDef> {
@@ -185,6 +188,28 @@ pub fn destructibles(
             area,
             #[allow(clippy::cast_possible_truncation)] // hp is a few hundred
             hp: b.hp.unwrap_or(d.bridge_hp) as f32,
+        });
+    }
+    for b in derived {
+        if let Some(road) = source.roads.iter().find(|r| r.id == b.road) {
+            index.add_derived(&b.name, FeatureRef::new(&road.id, &road.name));
+        }
+        let Some(area) = rectangle(
+            b.rect,
+            0.0,
+            d.min_side,
+            frame,
+            Place::Roads,
+            &FeatureRef::new(&b.road, &b.name),
+            problems,
+        ) else {
+            continue;
+        };
+        defs.push(DestructibleDef::Bridge {
+            name: b.name.clone(),
+            area,
+            #[allow(clippy::cast_possible_truncation)] // hp is a few hundred
+            hp: b.hp as f32,
         });
     }
     for b in &source.buildings {

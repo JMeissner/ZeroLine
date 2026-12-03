@@ -162,6 +162,47 @@ pub fn init(
     }
 }
 
+/// The sight cells (`SightGrid`'s 4 m cells) one eye at `at` sees out to `range` m, with its
+/// ground's bonus as a squad's (a hill sees farther): the map editor's Sight tool. The same
+/// shadowcasting as the fog, on `sight`, built once per map.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
+pub fn seen_from(
+    sight: &SightGrid,
+    map: &Map,
+    content: &Content,
+    at: Vec2,
+    range: Scalar,
+) -> Vec<crate::core::grid::Cell> {
+    let bonus = if map.ground_kind_at(at) == Some(GroundKind::Hill) {
+        content.combat().hill.sight
+    } else {
+        1.0
+    };
+    let eye = Eye::new(sight, Side::Defender, at, range * bonus);
+    let (w, h) = (sight.width() as i32, sight.height() as i32);
+    let mut out = Vec::new();
+    shadowcast::cast(
+        (eye.x, eye.y),
+        eye.radius,
+        |x, y| sight.blocks(x, y),
+        |x, y| {
+            if x >= 0 && y >= 0 && x < w && y < h {
+                out.push(crate::core::grid::Cell {
+                    x: x as u32,
+                    y: y as u32,
+                });
+            }
+        },
+    );
+    out.sort_by_key(|c| (c.y, c.x));
+    out.dedup();
+    out
+}
+
 /// What the eyes are cast from.
 struct Eyes<'a> {
     map: &'a Map,

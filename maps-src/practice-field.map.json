@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "name": "Practice field",
+  "cellSize": 2,
+  "size": { "width": 480, "height": 320 },
+  "elevation": 100,
+  "areas": [
+    { "id": "a1", "name": "Farm wood", "kind": "forest", "points": [[30, 30], [120, 24], [140, 90], [60, 110]], "smooth": true },
+    { "id": "a2", "name": "Bank wood", "kind": "forest", "points": [[170, 210], [230, 200], [236, 280], [176, 290]], "smooth": true },
+    { "id": "a3", "name": "East copse", "kind": "forest", "points": [[320, 220], [400, 214], [410, 280], [330, 290]], "smooth": true },
+    { "id": "a4", "name": "Barley", "kind": "field", "points": [[30, 190], [140, 190], [140, 290], [30, 290]], "smooth": false }
+  ],
+  "hills": [
+    { "id": "h1", "name": "Lookout", "height": 10, "points": [[300, 30], [420, 30], [430, 110], [310, 110]], "smooth": true }
+  ],
+  "lines": [
+    { "id": "l1", "name": "Mill river", "kind": "river", "width": 14, "points": [[250, -6], [244, 100], [256, 220], [250, 326]], "smooth": true }
+  ],
+  "roads": [
+    { "id": "r1", "name": "Field road", "class": "secondary", "points": [[0, 160], [120, 158], [300, 162], [480, 160]], "smooth": true },
+    { "id": "r2", "name": "Farm track", "class": "track", "points": [[90, 160], [90, 40]], "smooth": false }
+  ],
+  "buildings": [
+    { "id": "b1", "name": "Farmhouse", "rect": [60, 140, 14, 10], "angle": 0 },
+    { "id": "b2", "name": "Barn", "rect": [100, 170, 16, 12], "angle": 0 },
+    { "id": "b3", "name": "Mill", "rect": [206, 140, 12, 10], "angle": 0 },
+    { "id": "b4", "name": "Cottage", "rect": [330, 170, 10, 8], "angle": 0 }
+  ],
+  "bridges": [],
+  "sectors": [
+    { "id": "s1", "name": "Farm", "points": [[0, 0], [160, 0], [160, 320], [0, 320]], "smooth": false },
+    { "id": "s2", "name": "Riverside", "points": [[160, 0], [250, 0], [250, 320], [160, 320]], "smooth": false },
+    { "id": "s3", "name": "East bank", "points": [[250, 0], [480, 0], [480, 320], [250, 320]], "smooth": false }
+  ],
+  "points": [
+    { "id": "p1", "kind": "entry", "name": "East road", "at": [477, 160] },
+    { "id": "p2", "kind": "rally", "name": "Farmyard", "at": [80, 130] },
+    { "id": "p3", "kind": "rally", "name": "Mill yard", "at": [200, 120] },
+    { "id": "p4", "kind": "rally", "name": "East green", "at": [380, 130] }
+  ],
+  "approaches": [
+    { "id": "ap1", "entry": "East road", "points": [[477, 160], [300, 162], [200, 160]], "smooth": false }
+  ],
+  "labels": [
+    { "id": "t1", "kind": "place", "text": "PRACTICE FIELD", "at": [80, 300], "angle": 0 }
+  ]
+}

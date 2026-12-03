@@ -1,0 +1,144 @@
+{
+  "player": "defender",
+  "home": {
+    "defender": {
+      "x": 80.0,
+      "y": 130.0
+    },
+    "attacker": {
+      "x": 477.0,
+      "y": 160.0
+    }
+  },
+  "territory": {
+    "defender": [
+      "Farm",
+      "Riverside"
+    ],
+    "attacker": [
+      "East bank"
+    ]
+  },
+  "attack": {
+    "doctrine": "steamroller",
+    "interval": 90.0,
+    "waves": [
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "East road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "East road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "East road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "East road"
+          },
+          {
+            "unit": "light_armor",
+            "count": 1,
+            "from": "East road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "East road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "East road"
+          }
+        ]
+      }
+    ]
+  },
+  "abilities": {
+    "defender": {
+      "use": [
+        "artillery_barrage",
+        "recon_drone",
+        "air_strike"
+      ],
+      "commandPoints": {
+        "start": 3,
+        "every": 15.0,
+        "max": 10
+      }
+    },
+    "attacker": {
+      "use": [
+        "artillery_barrage"
+      ],
+      "commandPoints": {
+        "start": 0,
+        "every": 30.0,
+        "max": 6
+      }
+    }
+  },
+  "briefing": {
+    "name": "Hold the farm",
+    "text": "A practice map made in the editor. The enemy comes down the road from the east and over the mill bridge. Hold the farm for five minutes."
+  },
+  "objective": {
+    "kind": "holdTheLine",
+    "keep": [
+      "Farm"
+    ],
+    "seconds": 300.0
+  },
+  "score": {
+    "per": {
+      "held": 400,
+      "retaken": 200,
+      "kept": 10,
+      "budget": 1,
+      "secondsLeft": 5
+    },
+    "tiers": {
+      "silver": 1000,
+      "gold": 1500,
+      "platinum": 2000,
+      "diamond": 2500
+    }
+  },
+  "start": {
+    "kind": "prep",
+    "budget": 2000,
+    "deploy": [
+      "Farm",
+      "Riverside"
+    ],
+    "units": [
+      "rifle_squad",
+      "mg_team",
+      "at_team",
+      "engineers"
+    ],
+    "structures": [
+      "sandbags",
+      "roadblock",
+      "minefield"
+    ]
+  }
+}

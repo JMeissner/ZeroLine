@@ -8,6 +8,7 @@ import type { EditorContext, EditorTool, Effect, Sketch } from './Tool';
 
 export class MeasureTool implements EditorTool {
   readonly choice: ToolChoice = { kind: 'measure' };
+  readonly hint = 'Drag from one point to another · the rings are the weapons’ ranges';
   private from: Point | undefined;
   private to: Point | undefined;
   private held = false;

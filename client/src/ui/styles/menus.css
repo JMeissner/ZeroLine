@@ -391,3 +391,48 @@
   height: 36px;
   padding: 0 16px;
 }
+
+/* Maps made in the editor, under the shipped missions. */
+.your-maps {
+  margin-top: 28px;
+}
+
+.your-map {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-solid);
+  margin: 10px 0;
+  padding: 10px 14px;
+}
+
+.your-map-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.your-map-head img {
+  width: 120px;
+  height: 75px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+
+.your-map ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.your-mission {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.your-mission p {
+  margin: 2px 0;
+}

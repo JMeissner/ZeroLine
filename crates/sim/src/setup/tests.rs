@@ -380,3 +380,31 @@ fn a_doctrine_gives_the_orders() {
         "setup.territory.attacker: a doctrine needs ground to stage on"
     );
 }
+
+#[test]
+fn check_lists_a_problem_per_part_and_validate_gives_the_first() {
+    let mut setup = mission(Prep {
+        deploy: vec!["Nowhere".into()],
+        ..prep()
+    });
+    setup.home.defender = vec2(-5.0, 1.0);
+    setup.attack.waves[0].groups[0].from = "North".into();
+    let problems = setup.check(&shipped_content(), &map());
+    let fields: Vec<&str> = problems.iter().map(|p| p.field.as_str()).collect();
+    assert_eq!(
+        fields,
+        [
+            "home.defender",
+            "start.deploy[0]",
+            "attack.waves[0].groups[0].from"
+        ]
+    );
+    assert_eq!(
+        setup.validate(&shipped_content(), &map()).unwrap_err(),
+        problems[0]
+    );
+    assert_eq!(
+        mission(prep()).check(&shipped_content(), &map()),
+        Vec::new()
+    );
+}

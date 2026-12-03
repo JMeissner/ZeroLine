@@ -10,12 +10,14 @@ mod abilities;
 mod attack;
 mod defense;
 mod objective;
+mod starter;
 mod territory;
 
 pub use abilities::{AbilitiesDef, CommandPointsDef, MAX_ABILITIES, SideAbilitiesDef};
 pub use attack::{Attack, MAX_WAVES, WAVE_SIDE, WaveDef, WaveGroupDef};
 pub use defense::{Defense, DefensePlace, DefenseSquad, DefenseStructure, DefenseZone};
 pub use objective::{Briefing, ObjectiveDef, ScoreDef};
+pub use starter::{StarterGroup, StarterTemplate, starter};
 
 use crate::mission::CommanderKind;
 
@@ -40,6 +42,7 @@ pub const MAX_BUDGET: u32 = 1_000_000;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct MissionSetup {
     /// The side `PlayerId(0)` commands.
     pub player: Side,
@@ -71,6 +74,7 @@ pub struct MissionSetup {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Start {
     /// Debug and test battles: both sides placed, the assault running from tick 0.
     Assault { squads: Vec<SquadGroup> },
@@ -81,6 +85,7 @@ pub enum Start {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Prep {
     pub budget: u32,
     /// Sector names: where the player may deploy and build.
@@ -98,6 +103,7 @@ pub struct Prep {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct SquadGroup {
     /// A unit `id` from `units.json`.
     pub unit: String,
@@ -188,86 +194,143 @@ impl MissionSetup {
     /// Checks the homes, the territory, the start and the attack against the content and
     /// the map, and returns the mission and the groups to spawn now. Whether there's room
     /// for a group is checked by spawning it (`forces::spawn_groups`), each wave on a
-    /// scratch copy at its entries.
+    /// scratch copy at its entries. Fails with the first problem `check` finds.
     pub fn validate(
         &self,
         content: &Content,
         map: &Map,
     ) -> Result<(Mission, Vec<Group>), FieldError> {
-        territory::home(&self.home, content, map)?;
-        let starting = territory::starting(&self.territory, map)?;
-        let (mut mission, groups) = match &self.start {
-            Start::Assault { squads } => {
-                let groups = groups(squads, "start.squads", content, map)?;
-                let mission = Mission {
-                    player: self.player,
-                    opens: Phase::Assault {
-                        since: crate::core::clock::Tick(0),
-                    },
-                    budget: 0,
-                    deploy_sectors: Vec::new(),
-                    deploy: Grid::new(
-                        map.terrain.width(),
-                        map.terrain.height(),
-                        map.cell_size(),
-                        false,
-                    ),
-                    units: Vec::new(),
-                    structures: Vec::new(),
-                    home: self.home,
-                    starting: PerSide {
-                        defender: Vec::new(),
-                        attacker: Vec::new(),
-                    },
-                    waves: Vec::new(),
-                    interval: Duration(0),
-                    commander: CommanderKind::Scripted,
-                    abilities: crate::forces::PerSide {
-                        defender: crate::mission::SideAbilities::default(),
-                        attacker: crate::mission::SideAbilities::default(),
-                    },
-                    briefing: None,
-                    objective: None,
-                };
-                (mission, groups)
-            }
-            Start::Prep(prep) => (
-                prep_mission(self.player, self.home, prep, content, map)?,
-                Vec::new(),
-            ),
-        };
-        let placed: u64 = groups
-            .iter()
-            .map(|g| u64::from(g.count) * u64::from(content.unit(g.unit).squad_size))
-            .sum();
-        let attack = attack::waves(&self.attack, placed, content, map)?;
-        if matches!(attack.commander, CommanderKind::Doctrine(_)) && starting.attacker.is_empty() {
-            return Err(FieldError::new(
+        self.resolve(content, map)
+            .map_err(|mut problems| problems.swap_remove(0))
+    }
+
+    /// Every problem with the setup, in the order `validate` meets them: one per part
+    /// (homes, territory, start, attack, abilities, briefing, objective), skipping a check
+    /// whose inputs already failed. Empty when it's valid.
+    pub fn check(&self, content: &Content, map: &Map) -> Vec<FieldError> {
+        self.resolve(content, map).err().unwrap_or_default()
+    }
+
+    fn resolve(
+        &self,
+        content: &Content,
+        map: &Map,
+    ) -> Result<(Mission, Vec<Group>), Vec<FieldError>> {
+        let mut problems = Vec::new();
+        keep(&mut problems, territory::home(&self.home, content, map));
+        let starting = keep(&mut problems, territory::starting(&self.territory, map));
+        let start = keep(
+            &mut problems,
+            match &self.start {
+                Start::Assault { squads } => groups(squads, "start.squads", content, map)
+                    .map(|groups| (assault_mission(self.player, self.home, map), groups)),
+                Start::Prep(prep) => prep_mission(self.player, self.home, prep, content, map)
+                    .map(|mission| (mission, Vec::new())),
+            },
+        );
+        let placed: u64 = start.as_ref().map_or(0, |(_, groups)| {
+            groups
+                .iter()
+                .map(|g| u64::from(g.count) * u64::from(content.unit(g.unit).squad_size))
+                .sum()
+        });
+        let attack = keep(
+            &mut problems,
+            attack::waves(&self.attack, placed, content, map),
+        );
+        if let (Some(attack), Some(starting)) = (&attack, &starting)
+            && matches!(attack.commander, CommanderKind::Doctrine(_))
+            && starting.attacker.is_empty()
+        {
+            problems.push(FieldError::new(
                 "territory.attacker",
                 "a doctrine needs ground to stage on",
             ));
+        }
+        let abilities = keep(
+            &mut problems,
+            abilities::abilities(&self.abilities, content),
+        );
+        if let Some(b) = &self.briefing {
+            keep(&mut problems, objective::briefing(b));
+        }
+        let objective = match (&starting, &attack) {
+            (Some(starting), Some(attack)) => keep(
+                &mut problems,
+                objective::objective(
+                    self.objective.as_ref(),
+                    self.score.as_ref(),
+                    &objective::Context {
+                        player: self.player,
+                        prep: matches!(self.start, Start::Prep(_)),
+                        waves: attack.waves.len(),
+                        starting,
+                        map,
+                    },
+                ),
+            ),
+            _ => None,
+        };
+        let (
+            Some(starting),
+            Some((mut mission, groups)),
+            Some(attack),
+            Some(abilities),
+            Some(objective),
+        ) = (starting, start, attack, abilities, objective)
+        else {
+            return Err(problems);
+        };
+        if !problems.is_empty() {
+            return Err(problems);
         }
         mission.starting = starting;
         mission.waves = attack.waves;
         mission.interval = attack.interval;
         mission.commander = attack.commander;
-        mission.abilities = abilities::abilities(&self.abilities, content)?;
-        if let Some(b) = &self.briefing {
-            objective::briefing(b)?;
-        }
+        mission.abilities = abilities;
         mission.briefing.clone_from(&self.briefing);
-        mission.objective = objective::objective(
-            self.objective.as_ref(),
-            self.score.as_ref(),
-            &objective::Context {
-                player: self.player,
-                prep: matches!(self.start, Start::Prep(_)),
-                waves: mission.waves.len(),
-                starting: &mission.starting,
-                map,
-            },
-        )?;
+        mission.objective = objective;
         Ok((mission, groups))
+    }
+}
+
+/// The value of a check that passed; a failed one's problem joins `problems`.
+fn keep<T>(problems: &mut Vec<FieldError>, result: Result<T, FieldError>) -> Option<T> {
+    result.map_err(|e| problems.push(e)).ok()
+}
+
+/// A battle with both sides placed: no prep, nothing for sale, the assault from tick 0.
+fn assault_mission(player: Side, home: PerSide<Vec2>, map: &Map) -> Mission {
+    Mission {
+        player,
+        opens: Phase::Assault {
+            since: crate::core::clock::Tick(0),
+        },
+        budget: 0,
+        deploy_sectors: Vec::new(),
+        deploy: Grid::new(
+            map.terrain.width(),
+            map.terrain.height(),
+            map.cell_size(),
+            false,
+        ),
+        units: Vec::new(),
+        structures: Vec::new(),
+        home,
+        starting: PerSide {
+            defender: Vec::new(),
+            attacker: Vec::new(),
+        },
+        waves: Vec::new(),
+        interval: Duration(0),
+        commander: CommanderKind::Scripted,
+        abilities: PerSide {
+            defender: crate::mission::SideAbilities::default(),
+            attacker: crate::mission::SideAbilities::default(),
+        },
+        briefing: None,
+        objective: None,
     }
 }
 

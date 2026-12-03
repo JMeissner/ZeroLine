@@ -22,7 +22,7 @@ fn root() -> PathBuf {
 fn args(mission: &str) -> BattleArgs {
     BattleArgs {
         content: root().join("content"),
-        map: root().join("content/maps/river-town.json"),
+        map: Some(root().join("content/maps/river-town.json")),
         mission: root().join(mission),
         commands: None,
         defense: None,

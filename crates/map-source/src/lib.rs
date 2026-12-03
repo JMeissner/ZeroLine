@@ -5,10 +5,14 @@
 //! source. Every problem is reported in one run. Curve maths and rasterization live here
 //! once, for the CLI and (through WASM) the editor.
 
+pub mod analysis;
 mod contours;
+pub mod crossings;
 pub mod curve;
 pub mod drawing;
+pub mod edit;
 mod ground;
+pub mod mission;
 mod objects;
 pub mod overlay;
 mod polyline;
@@ -25,6 +29,7 @@ mod write;
 
 use sim::map::{LegendEntry, MapDef, MapSubject, Terrain, write_rows};
 
+use crate::crossings::DerivedBridge;
 use crate::drawing::Drawing;
 use crate::problem::{FeatureIndex, Place, Problem};
 use crate::source::{FORMAT, MapSource, Point};
@@ -68,6 +73,9 @@ impl Frame {
 pub struct Compiled {
     pub def: MapDef,
     pub drawing: Drawing,
+    /// The bridges built where roads cross water, in the order of the map's destructibles
+    /// (after the hand-drawn bridges, before the buildings).
+    pub bridges: Vec<DerivedBridge>,
     pub problems: Vec<Problem>,
 }
 
@@ -98,12 +106,14 @@ pub fn compile(source: &MapSource, style: &MapStyle) -> Result<Compiled, Vec<Pro
     objects::names(source, &mut problems);
 
     let terrain = ground::paint(source, style, &frame, &mut problems);
+    let bridges = crossings::bridges(source, style, &frame, &terrain, &mut problems);
     let sectors = sectors::sectors(source, style, &frame, &mut index, &mut problems);
-    let destructibles = objects::destructibles(source, style, &frame, &mut index, &mut problems);
+    let destructibles =
+        objects::destructibles(source, style, &frame, &bridges, &mut index, &mut problems);
     let points = objects::points(source, &mut index);
     objects::approaches(source, &mut problems);
     objects::labels(source, &frame, &mut problems);
-    let drawing = drawing::draw(source, style, &frame, &mut problems);
+    let drawing = drawing::draw(source, style, &frame, &bridges, &mut problems);
 
     let symbol = |t: &Terrain| {
         SYMBOLS
@@ -140,12 +150,31 @@ pub fn compile(source: &MapSource, style: &MapStyle) -> Result<Compiled, Vec<Pro
                 .map(|p| index.locate(p, frame.cell)),
         );
     }
+    // The gameplay warnings need a map that builds.
+    if !problems.iter().any(Problem::is_error)
+        && let Ok(map) = sim::map::Map::load(&def)
+    {
+        problems.extend(analysis::lint::lint(source, style, &def, &map));
+    }
     problem::sort(&mut problems);
     Ok(Compiled {
         def,
         drawing,
+        bridges,
         problems,
     })
+}
+
+/// The bridge to draw by hand where a road of `source` crosses water nearest `at` (m), as
+/// the compiler would build it, or why there's none.
+pub fn propose_bridge(
+    source: &MapSource,
+    style: &MapStyle,
+    at: Point,
+) -> Result<source::Rect, String> {
+    let frame = frame(source).map_err(|_| "The map's size is wrong".to_owned())?;
+    let terrain = ground::paint(source, style, &frame, &mut Vec::new());
+    crossings::propose(source, style, &frame, &terrain, at)
 }
 
 /// A map file's contents: pretty JSON with a trailing newline.

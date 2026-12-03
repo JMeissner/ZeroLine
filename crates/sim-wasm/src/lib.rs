@@ -93,6 +93,18 @@ impl SimHandle {
     }
 }
 
+/// The mission a map without missions of its own is played with (the map editor's Test
+/// play): made from `content/missions/starter.json`. Fails when the map doesn't load.
+#[wasm_bindgen(js_name = starterMission)]
+pub fn starter_mission(
+    map: &Ts<MapDef>,
+    template: &Ts<sim::setup::StarterTemplate>,
+) -> Result<Ts<MissionSetup>, JsError> {
+    let map =
+        sim::map::Map::load(&map.to_rust()?).map_err(|_| JsError::new("the map has errors"))?;
+    Ok(sim::setup::starter(&map, &template.to_rust()?).into_ts()?)
+}
+
 /// Where each field sits in a packed snapshot. The client's only source for the layout.
 #[wasm_bindgen(js_name = snapshotLayout)]
 pub fn snapshot_layout() -> Result<Ts<SnapshotLayout>, JsError> {

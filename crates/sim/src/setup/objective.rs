@@ -23,6 +23,7 @@ const TEXT_CHARS: usize = 400;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum ObjectiveDef {
     /// Keep the `keep` sectors for `seconds` of the assault.
     HoldTheLine { keep: Vec<String>, seconds: Scalar },
@@ -38,6 +39,7 @@ pub enum ObjectiveDef {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Briefing {
     pub name: String,
     pub text: String,
@@ -47,6 +49,7 @@ pub struct Briefing {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ScoreDef {
     pub per: ScoreWeights,
     pub tiers: TierThresholds,

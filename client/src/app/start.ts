@@ -12,7 +12,7 @@ import riverCrossing from '../../../content/debug/river-crossing.json';
 import riverHold from '../../../content/debug/river-hold.json';
 import riverHoldQuiet from '../../../content/debug/river-hold-quiet.json';
 import riverWire from '../../../content/debug/river-wire.json';
-import testPlay from '../../../content/debug/test-play.json';
+import starterTemplate from '../../../content/missions/starter.json';
 import menuJson from '../../../content/menu.json';
 import riverTown from '../../../content/missions/river-town.json';
 import riverTownBridges from '../../../content/missions/river-town-bridges.json';
@@ -25,15 +25,16 @@ import units from '../../../content/units.json';
 import weapons from '../../../content/weapons.json';
 import { decodeSectors } from '../bridge/mapGrid';
 import type { Drawing } from '../bridge/mapSource';
+import { starter, type StarterTemplate } from '../bridge/starter';
 import { type ContentDef, type Defense, type MapDef, type MissionSetup, PLAYER, SPEEDS, type Speed } from '../bridge/protocol';
 import { WorkerSimClient } from '../bridge/WorkerSimClient';
 import { loadMapFont } from '../render/ground/font';
 import type { MapLook } from '../render/ground/look';
 import { Renderer } from '../render/Renderer';
-import { type Settings, useViewModel } from '../state/store';
+import { type Settings, useViewModel, type YourMap } from '../state/store';
 import { App, type UiActions } from '../ui/App';
 import { approaches } from './approaches';
-import { missionCard } from './briefingText';
+import { missionCard, setupObjectiveText } from './briefingText';
 import { connectSim } from './connectSim';
 import { Flow } from './flow';
 import { type Action, actionFor } from './keys';
@@ -41,7 +42,6 @@ import { mapPicture } from './mapPicture';
 import { parseMenu } from './menu';
 import { localPersist } from './persist';
 import { prepIntel } from './prepIntelText';
-import { TEST_PLAY, type TestPlayTemplate, testPlayMission } from './testPlay';
 import { loadBest, recordMedal } from './progress';
 import { pinnedSeed, seeds } from './seed';
 import { loadSettings, saveSettings } from './settings';
@@ -65,19 +65,35 @@ const MISSIONS = {
   'river-hold-quiet': riverHoldQuiet,
   'river-wire': riverWire,
 } as unknown as Record<string, MissionSetup>;
+/** The missions made for maps from the editor: `content/missions/<map>/<id>.json` (not the
+ * examples), keyed `<map>/<id>`. Each plays on its own map (`?map=<map>`). */
+const YOUR_MISSIONS: Record<string, MissionSetup> = Object.fromEntries(
+  Object.entries(import.meta.glob(['../../../content/missions/*/*.json', '!../../../content/missions/*/*.example.json'], { eager: true, import: 'default' })).flatMap(
+    ([path, setup]) => {
+      const m = /missions\/([^/]+)\/([^/]+)\.json$/.exec(path);
+      return m ? [[`${m[1]}/${m[2]}`, setup as MissionSetup]] : [];
+    },
+  ),
+);
+Object.assign(MISSIONS, YOUR_MISSIONS);
 /** Example defenses, by mission: `content/missions/<id>.example.json` (M11.2 ships the
  * first). */
 const EXAMPLES: Record<string, Defense> = Object.fromEntries(
-  Object.entries(import.meta.glob('../../../content/missions/*.example.json', { eager: true, import: 'default' })).map(([path, defense]) => [
-    /([^/]+)\.example\.json$/.exec(path)?.[1] ?? path,
-    defense as Defense,
-  ]),
+  Object.entries(import.meta.glob(['../../../content/missions/*.example.json', '../../../content/missions/*/*.example.json'], { eager: true, import: 'default' })).map(
+    ([path, defense]) => [
+      // `river-town` for missions/river-town.example.json, `valley/hold` for missions/valley/hold.example.json.
+      /missions\/(?:([^/]+)\/)?([^/]+)\.example\.json$/.exec(path)?.slice(1).filter(Boolean).join('/') ?? path,
+      defense as Defense,
+    ],
+  ),
 );
 /** The maps by name: `content/maps/<name>.json` (the sim's), `<name>.drawing.json` (the
  * battlefield's look) and `<name>.svg` (the minimap's and the cards'), each in its own chunk
  * or file, loaded when the map is played. */
 const MAP_FILES = import.meta.glob<{ default: unknown }>('../../../content/maps/*.json');
 const MAP_SVGS = import.meta.glob<string>('../../../content/maps/*.svg', { query: '?url', import: 'default' });
+/** The mission `?map=<name>` plays on a map without missions: the starter. */
+const TEST_PLAY = 'test-play';
 /** The map played unless `?map=<name>` names another. */
 const FIRST_MAP = 'river-town';
 const MENU = parseMenu(menuJson, Object.keys(MISSIONS));
@@ -154,7 +170,12 @@ export async function start(): Promise<void> {
     onSettingsChange: applySettings,
     onQuit: () => flow.quit(),
     onTitle: () => flow.toTitle(),
-    onChoose: (mission) => flow.choose(mission),
+    onChoose: (mission) => {
+      // A mission of another map plays on its map: the page loads it.
+      const map = mapOf(mission);
+      if (map !== mapName) window.location.assign(`?map=${encodeURIComponent(map)}&mission=${encodeURIComponent(mission)}`);
+      else flow.choose(mission);
+    },
     onRecover: () => flow.recover(),
     onToPrep: () => flow.toPrep(),
     onPause: () => flow.pause(),
@@ -180,9 +201,9 @@ export async function start(): Promise<void> {
     onChangeDefense: () => flow.retry(),
     onFrame: (rect) => parts.renderer?.fitInto(rect),
   };
-  createRoot(ui).render(createElement(App, { actions }));
-
   const mapName = params.get('map') ?? FIRST_MAP;
+  createRoot(ui).render(createElement(App, { actions }));
+  view.setYourMaps(yourMaps());
   const [{ map, look, svg }, renderer] = await Promise.all([
     loadMap(mapName),
     Renderer.mount(battlefield, { onZoom: view.setZoom, onCamera: view.setCamera, quality: settings.quality }),
@@ -194,7 +215,7 @@ export async function start(): Promise<void> {
   view.setPicture(mapPicture(map, svg));
   // The map editor's Test play: another map has no missions of its own, so it gets one
   // made for it, and the list (River town's missions) stays empty.
-  if (mapName !== FIRST_MAP) MISSIONS[TEST_PLAY] = testPlayMission(map, testPlay as TestPlayTemplate);
+  if (mapName !== FIRST_MAP) MISSIONS[TEST_PLAY] = await starter(map, starterTemplate as StarterTemplate);
   view.setMissions(
     (mapName === FIRST_MAP ? LISTED : []).flatMap((id, i) => {
       const setup = MISSIONS[id];
@@ -363,6 +384,37 @@ export async function start(): Promise<void> {
     });
   }
   setInterval(() => view.setFps(renderer.fps()), FPS_SAMPLE_MS);
+}
+
+/** The map a mission plays on: `<map>` of `<map>/<id>`, else the first map. */
+function mapOf(mission: string): string {
+  return mission.includes('/') ? (mission.split('/')[0] ?? FIRST_MAP) : FIRST_MAP;
+}
+
+/** The editor's maps that are built, with their missions; pictures fill in as they load. */
+function yourMaps(): YourMap[] {
+  const by = new Map<string, YourMap>();
+  for (const [id, setup] of Object.entries(YOUR_MISSIONS)) {
+    const map = mapOf(id);
+    if (!MAP_FILES[`../../../content/maps/${map}.json`]) continue;
+    const entry = by.get(map) ?? { map, title: titleOf(map), picture: undefined, missions: [] };
+    entry.missions.push({ id, name: setup.briefing?.name ?? id, objective: setupObjectiveText(setup), brief: setup.briefing?.text ?? '' });
+    by.set(map, entry);
+  }
+  const maps = [...by.values()].sort((a, b) => a.map.localeCompare(b.map));
+  for (const m of maps) {
+    void MAP_SVGS[`../../../content/maps/${m.map}.svg`]?.().then((url) => {
+      const now = useViewModel.getState().yourMaps;
+      useViewModel.getState().setYourMaps(now.map((x) => (x.map === m.map ? { ...x, picture: url } : x)));
+    });
+  }
+  return maps;
+}
+
+/** `test-valley` → `Test valley`. */
+function titleOf(name: string): string {
+  const words = name.replaceAll('-', ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** One step up or down the speeds, stopping at the ends. */

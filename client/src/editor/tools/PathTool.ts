@@ -44,6 +44,11 @@ export class PathTool implements EditorTool {
 
   constructor(readonly choice: PathChoice) {}
 
+  get hint(): string {
+    const closes = this.choice.kind === 'area' || this.choice.kind === 'hill';
+    return `Click to add points · Alt for a sharp corner · ${closes ? 'Enter or a click on the first point' : 'Enter or a double click'} to finish · Esc to drop`;
+  }
+
   private get list(): PathList {
     return LIST[this.choice.kind];
   }

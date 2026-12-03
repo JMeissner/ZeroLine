@@ -51,6 +51,20 @@ pub enum MapCommand {
     /// Describe a map source in words: features, sector terrain and borders, roads, water
     /// crossings, walking distances from each entry.
     Describe(describe::DescribeArgs),
+    /// Grow or crop a map source at its edges (meters, whole cells; negative crops), moving
+    /// every feature with the map. Writes the file in place and lists what was cut or removed.
+    Resize {
+        /// A .map.json file.
+        path: PathBuf,
+        #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
+        left: f64,
+        #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
+        top: f64,
+        #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
+        right: f64,
+        #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
+        bottom: f64,
+    },
     /// Write the source format's JSON Schema (also written by `build` on a directory).
     Schema {
         #[arg(long, default_value = "maps-src/map.schema.json")]
@@ -75,6 +89,21 @@ pub fn run(command: &MapCommand) -> bool {
         MapCommand::New(args) => new::run(args),
         MapCommand::Describe(args) => describe::run(args),
         MapCommand::Schema { out, check } => schema::write(out, *check),
+        MapCommand::Resize {
+            path,
+            left,
+            top,
+            right,
+            bottom,
+        } => resize(
+            path,
+            map_source::edit::Edges {
+                left: *left,
+                top: *top,
+                right: *right,
+                bottom: *bottom,
+            },
+        ),
     }
 }
 
@@ -93,8 +122,12 @@ fn build(input: &Path, out: Option<&Path>, check: bool, style: &Path) -> bool {
         eprintln!("--out needs a single {SUFFIX} file, not a directory");
         return false;
     }
-    // A directory of sources also holds their schema.
+    // A directory of sources also holds their schema; checked, nothing may be built from a
+    // source that's gone (a map renamed or deleted).
     let mut ok = !input.is_dir() || schema::write(&input.join(schema::FILE), check);
+    if input.is_dir() && check && out.is_none() {
+        ok &= no_orphans(input, Path::new("content/maps"));
+    }
     for file in files {
         let target = out.map_or_else(
             || PathBuf::from("content/maps").join(format!("{}.json", stem(&file))),
@@ -155,12 +188,79 @@ fn build_one(file: &Path, target: &Path, check: bool, style: &MapStyle) -> bool 
     true
 }
 
+/// Fails, naming them, if `built` holds maps whose source isn't in `sources`.
+fn no_orphans(sources: &Path, built: &Path) -> bool {
+    let orphans = orphans(sources, built);
+    for name in &orphans {
+        eprintln!(
+            "{}/{name}.json has no source {}/{name}{SUFFIX}; remove content/maps/{name}.* or restore the source",
+            display(built),
+            display(sources)
+        );
+    }
+    orphans.is_empty()
+}
+
+/// The names of the maps built into `built` (`<name>.json`, `.drawing.json` or `.svg`)
+/// whose source isn't in `sources`, sorted.
+fn orphans(sources: &Path, built: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(built) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            let file = e.file_name().to_string_lossy().into_owned();
+            [".drawing.json", ".json", ".svg"]
+                .iter()
+                .find_map(|ext| file.strip_suffix(ext).map(str::to_owned))
+        })
+        .filter(|name| !sources.join(format!("{name}{SUFFIX}")).exists())
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
 /// `content/maps/x.svg` beside `content/maps/x.json`.
 fn sibling(target: &Path, extension: &str) -> PathBuf {
     let stem = target
         .file_stem()
         .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
     target.with_file_name(format!("{stem}.{extension}"))
+}
+
+fn resize(file: &Path, edges: map_source::edit::Edges) -> bool {
+    let name = display(file);
+    let source = std::fs::read_to_string(file)
+        .map_err(|e| format!("can't read the file: {e}"))
+        .and_then(|text| map_source::parse(&text).map_err(|p| p.to_string()));
+    let resized = source.and_then(|s| map_source::edit::resize(&s, edges));
+    let (source, report) = match resized {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("{name}: {e}");
+            return false;
+        }
+    };
+    if let Err(e) = std::fs::write(file, map_source::source_json(&source)) {
+        eprintln!("{name}: {e}");
+        return false;
+    }
+    println!(
+        "{name}: now {} × {} m",
+        source.size.width, source.size.height
+    );
+    for r in &report.clipped {
+        println!("  cut at the edge: {r}");
+    }
+    for r in &report.removed {
+        println!("  removed: {r}");
+    }
+    println!(
+        "its missions didn't move (the editor moves them); check them: harness mission check --all"
+    );
+    true
 }
 
 fn check(file: &Path, style: &Path) -> bool {
@@ -196,11 +296,23 @@ fn compile(file: &Path, style: &MapStyle) -> Option<(MapSource, map_source::Comp
     }
 }
 
+/// The style, with the movement classes from `movement.json` beside it (for the lint's
+/// vehicle check; left out when there's none).
 fn load_style(path: &Path) -> Option<MapStyle> {
     let style = std::fs::read_to_string(path)
         .map_err(|e| format!("can't read the file: {e}"))
         .and_then(|text| map_source::parse_style(&text));
-    style.map_err(|e| eprintln!("{}: {e}", display(path))).ok()
+    let style = style
+        .map_err(|e| eprintln!("{}: {e}", display(path)))
+        .ok()?;
+    let movement = path.with_file_name("movement.json");
+    match std::fs::read_to_string(&movement) {
+        Ok(text) => style
+            .with_movement(&text)
+            .map_err(|e| eprintln!("{}: {e}", display(&movement)))
+            .ok(),
+        Err(_) => Some(style),
+    }
 }
 
 /// `320 × 200 cells (640 × 400 m), 8 sectors, 12 borders, 3 bridges, 9 buildings, 3 entries`
@@ -325,6 +437,27 @@ mod tests {
             &style()
         ));
         assert!(!target.exists());
+    }
+
+    #[test]
+    fn built_maps_without_a_source_are_found() {
+        let dir = std::env::temp_dir().join(format!("zeroline-orphans-{}", std::process::id()));
+        let (sources, built) = (dir.join("src"), dir.join("maps"));
+        std::fs::create_dir_all(&sources).unwrap();
+        std::fs::create_dir_all(&built).unwrap();
+        std::fs::write(sources.join("kept.map.json"), "{}").unwrap();
+        for file in [
+            "kept.json",
+            "kept.svg",
+            "gone.json",
+            "gone.drawing.json",
+            "gone.svg",
+        ] {
+            std::fs::write(built.join(file), "x").unwrap();
+        }
+        assert_eq!(orphans(&sources, &built), ["gone"]);
+        assert!(!no_orphans(&sources, &built));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

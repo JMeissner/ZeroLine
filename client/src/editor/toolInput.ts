@@ -1,9 +1,12 @@
 // Pointer and keys on the canvas → the active tool → its effects on the editor's state.
 // Left button and keys go to the tool; the camera has the wheel, right and middle drag,
-// WASD and Home (EditorCanvas). Shortcuts: tool letters, Ctrl+Z / Ctrl+Y, Ctrl+S.
-import type { Point } from './doc/doc';
+// WASD and Home (EditorCanvas). Shortcuts: tool letters, Ctrl+Z / Ctrl+Y, Ctrl+S,
+// Ctrl+Shift+S (Save as), Ctrl+C / Ctrl+V, and ? (help).
 import { useEditor } from './doc/store';
+import type { Point } from './doc/doc';
+import type { Templates } from './doc/store';
 import type { EditorContext, EditorTool, Effect, Modifiers } from './tools/Tool';
+import { MissionTool } from './mission/MissionTool';
 import { makeTool } from './tools/tools';
 import { TOOL_KEYS } from './ui/Toolbar';
 
@@ -19,19 +22,40 @@ export type ToolInput = {
   apply(effects: readonly Effect[]): void;
 };
 
+/** What the input asks of the rest of the editor. */
+export type InputHooks = {
+  save(): void;
+  saveAs(): void;
+  help(): void;
+  /** Copies the selection; pastes at the pointer (m). */
+  copy(): void;
+  paste(at: Point): void;
+  /** Something changed: redraw. */
+  changed(): void;
+  templates(templates: Templates, save: boolean): void;
+  askDistance(template: string, a: Point, b: Point): void;
+};
+
 export function attachToolInput(
   canvas: HTMLCanvasElement,
   worldAt: (screen: { x: number; y: number }) => Point,
   context: () => EditorContext | undefined,
-  shortcuts: { save(): void; changed(): void },
+  shortcuts: InputHooks,
 ): ToolInput {
   const editor = useEditor;
-  let tool = makeTool(editor.getState().tool);
+  const pick = (s: ReturnType<typeof editor.getState>): EditorTool => (s.mode === 'missions' ? new MissionTool(s.missionTool) : makeTool(s.tool));
+  let tool = pick(editor.getState());
+  editor.getState().setHint(tool.hint);
   editor.subscribe((s, before) => {
-    if (s.tool !== before.tool) tool = makeTool(s.tool);
+    if (s.tool !== before.tool || s.mode !== before.mode || s.missionTool !== before.missionTool) {
+      tool = pick(s);
+      s.setHint(tool.hint);
+    }
   });
   let last: { time: number; x: number; y: number } | undefined;
   let held = false;
+  /** The pointer's last place on the canvas (m), for a paste. */
+  let pointer: Point | undefined;
 
   const apply = (effects: readonly Effect[]) => {
     const s = editor.getState();
@@ -49,6 +73,20 @@ export function attachToolInput(
           break;
         case 'status':
           s.setStatus(e.text);
+          break;
+        case 'templates':
+          shortcuts.templates(e.templates, e.save);
+          s.setStatus(e.label);
+          break;
+        case 'askDistance':
+          shortcuts.askDistance(e.template, e.a, e.b);
+          break;
+        case 'tool':
+          s.setTool(e.tool);
+          break;
+        case 'missionEdit':
+          s.editMission(e.doc, e.group);
+          s.setStatus(e.label);
           break;
       }
     }
@@ -76,6 +114,7 @@ export function attachToolInput(
     run((c) => tool.down(worldAt(p), c, modifiers(event, double ? 2 : 1)));
   });
   canvas.addEventListener('pointermove', (event) => {
+    pointer = worldAt(local(event));
     run((c) => tool.move(worldAt(local(event)), c, modifiers(event)));
   });
   canvas.addEventListener('pointerup', (event) => {
@@ -92,7 +131,23 @@ export function attachToolInput(
     const key = event.key.toLowerCase();
     if (ctrl && key === 's') {
       event.preventDefault();
-      shortcuts.save();
+      if (event.shiftKey) shortcuts.saveAs();
+      else shortcuts.save();
+      return;
+    }
+    if (ctrl && key === 'c' && s.mode === 'map') {
+      event.preventDefault();
+      shortcuts.copy();
+      return;
+    }
+    if (ctrl && key === 'v' && s.mode === 'map') {
+      event.preventDefault();
+      if (pointer) shortcuts.paste(pointer);
+      return;
+    }
+    if (event.key === '?') {
+      event.preventDefault();
+      shortcuts.help();
       return;
     }
     if (ctrl && (key === 'y' || (key === 'z' && event.shiftKey))) {
@@ -107,6 +162,8 @@ export function attachToolInput(
       shortcuts.changed();
       return;
     }
+    // In Missions mode the map is read-only: its tools sleep.
+    if (s.mode !== 'map') return;
     const choice = !ctrl && !event.altKey ? TOOL_KEYS[key] : undefined;
     if (choice) {
       s.setTool(choice);

@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
-import type { ToolChoice } from '../doc/store';
-import type { StyleInfo } from '../doc/style';
+import type { MissionToolChoice, Mode, ToolChoice } from '../doc/store';
+import type { Range, StyleInfo } from '../doc/style';
 import type { EditorActions } from './actions';
 
-type Props = { tool: ToolChoice; style: StyleInfo; actions: EditorActions };
+type Props = { mode: Mode; tool: ToolChoice; missionTool: MissionToolChoice; style: StyleInfo; ranges: readonly Range[]; actions: EditorActions };
 
-/** The tools, each with its kind where it has one. The letter is its key. */
-export function Toolbar({ tool, style, actions }: Props) {
+/** The tools, each with its kind where it has one. The letter is its key. In Missions mode,
+ * the mission tools instead. */
+export function Toolbar({ mode, tool, missionTool, style, ranges, actions }: Props) {
+  if (mode === 'missions') return <MissionToolbar tool={missionTool} actions={actions} />;
   const button = (choice: ToolChoice, label: string, key: string, children?: ReactNode) => (
     <div className="ed-tool" key={label}>
       <button type="button" className="ed-tool-button" aria-pressed={tool.kind === choice.kind} title={`${label} (${key})`} onClick={() => actions.onTool(choice)}>
@@ -44,9 +46,49 @@ export function Toolbar({ tool, style, actions }: Props) {
       {button({ kind: 'approach' }, 'Approach', 'E')}
       {button({ kind: 'label' }, 'Label', 'T')}
       {button({ kind: 'measure' }, 'Measure', 'M')}
+      {button({ kind: 'template', step: 'arrange' }, 'Template', 'I')}
+      {button(
+        { kind: 'sight', range: DEFAULT_SIGHT },
+        'Sight',
+        'O',
+        tool.kind === 'sight' && (
+          <select aria-label="Range" value={tool.range} onChange={(e) => actions.onTool({ kind: 'sight', range: Number(e.target.value) })}>
+            {ranges.map((r) => (
+              <option key={r.range} value={r.range}>
+                {r.range} m · {r.name}
+              </option>
+            ))}
+          </select>
+        ),
+      )}
     </nav>
   );
 }
+
+/** What a click on the map changes in the open mission. */
+function MissionToolbar({ tool, actions }: { tool: MissionToolChoice; actions: EditorActions }) {
+  const same = (a: MissionToolChoice, b: MissionToolChoice) => a.kind === b.kind && (a.kind !== 'home' || (b.kind === 'home' && a.side === b.side));
+  const button = (choice: MissionToolChoice, label: string, title: string) => (
+    <div className="ed-tool" key={label}>
+      <button type="button" className="ed-tool-button" aria-pressed={same(tool, choice)} title={title} onClick={() => actions.onMissionTool(choice)}>
+        <span>{label}</span>
+      </button>
+    </div>
+  );
+  return (
+    <nav className="ed-toolbar" aria-label="Mission tools">
+      {button({ kind: 'territory' }, 'Territory', 'Click a sector to pass it to the other side')}
+      {button({ kind: 'deploy' }, 'Deploy', 'Click a defender’s sector to let the player deploy there')}
+      {button({ kind: 'keep' }, 'Keep', 'Click a defender’s sector the objective keeps')}
+      {button({ kind: 'demolish' }, 'Bridges', 'Click a bridge to make it a demolish target')}
+      {button({ kind: 'home', side: 'defender' }, 'Defender home', 'Click or drag where the defender’s shaken squads go')}
+      {button({ kind: 'home', side: 'attacker' }, 'Attacker home', 'Click or drag where the attacker’s shaken squads go')}
+    </nav>
+  );
+}
+
+/** A rifle squad's sight. */
+export const DEFAULT_SIGHT = 140;
 
 /** The tool each letter picks (W, A, S and D pan, as in the game). */
 export const TOOL_KEYS: Record<string, ToolChoice> = {
@@ -62,4 +104,6 @@ export const TOOL_KEYS: Record<string, ToolChoice> = {
   e: { kind: 'approach' },
   t: { kind: 'label' },
   m: { kind: 'measure' },
+  i: { kind: 'template', step: 'arrange' },
+  o: { kind: 'sight', range: DEFAULT_SIGHT },
 };

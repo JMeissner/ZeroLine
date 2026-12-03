@@ -3,7 +3,7 @@
 // and a newer one replaces it. Only the newest result matters.
 import type { CompiledMap, MapSource } from './mapSource';
 
-export type ToMapCompiler = { kind: 'init'; style: string } | { kind: 'compile'; id: number; source: MapSource };
+export type ToMapCompiler = { kind: 'init'; style: string; movement: string } | { kind: 'compile'; id: number; source: MapSource };
 
 export type FromMapCompiler =
   | { kind: 'compiled'; id: number; result: CompiledMap; ms: number }
@@ -22,10 +22,11 @@ export class MapCompileClient {
 
   constructor(
     style: string,
+    movement: string,
     private readonly onCompiled: (compiled: Compiled) => void,
   ) {
     this.worker.onmessage = (event: MessageEvent<FromMapCompiler>) => this.receive(event.data);
-    this.post({ kind: 'init', style });
+    this.post({ kind: 'init', style, movement });
   }
 
   compile(source: MapSource): void {

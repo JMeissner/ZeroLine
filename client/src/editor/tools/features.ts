@@ -104,3 +104,57 @@ export function snapped(p: Point, context: EditorContext, skip?: FeatureKey): { 
   const t = i === undefined ? undefined : targets[i];
   return t ? { at: t, target: true } : { at: snapVertex(p), target: false };
 }
+
+/** `[x0, y0, x1, y1]` (m). */
+export type Box = [number, number, number, number];
+
+/** The box two corners make, either way round. */
+export function boxOf(a: Point, b: Point): Box {
+  return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+}
+
+const inBox = (p: Point, [x0, y0, x1, y1]: Box) => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1;
+
+/** Whether the segment `a`–`b` crosses the box's edge or lies in it. */
+function segmentTouches(a: Point, b: Point, box: Box): boolean {
+  if (inBox(a, box) || inBox(b, box)) return true;
+  const [x0, y0, x1, y1] = box;
+  const edges: [Point, Point][] = [
+    [[x0, y0], [x1, y0]],
+    [[x1, y0], [x1, y1]],
+    [[x1, y1], [x0, y1]],
+    [[x0, y1], [x0, y0]],
+  ];
+  const side = (p: Point, q: Point, r: Point) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  return edges.some(([c, d]) => side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b));
+}
+
+/** The visible, unlocked features wholly inside `box`, or (`touch`) touching it. Sectors are
+ * only picked when wholly inside, so a box over a village doesn't take the sector too. */
+export function featuresIn(doc: Doc, box: Box, touch: boolean, context: EditorContext): FeatureKey[] {
+  const out: FeatureKey[] = [];
+  for (const list of LISTS) {
+    if (context.hidden.includes(list) || context.locked.includes(list)) continue;
+    for (const f of doc[list] as Feature[]) {
+      const line = outline(list, f, context.flatten);
+      const closed = 'rect' in f || (isPathList(list) && isRing(list));
+      const inside = line.every((p) => inBox(p, box));
+      const touches =
+        touch && list !== 'sectors' && (line.some((p, i) => segmentTouches(p, line[(i + 1) % line.length] ?? p, box) && (closed || i < line.length - 1)) || insideRing([box[0], box[1]], closed ? line : []));
+      if (inside || touches) out.push({ list, id: f.id });
+    }
+  }
+  return out;
+}
+
+/** The box around the features' outlines. */
+export function boxAround(doc: Doc, keys: readonly FeatureKey[], flatten: EditorContext['flatten']): Box | undefined {
+  const points = keys.flatMap((k) => {
+    const f = (doc[k.list] as Feature[]).find((x) => x.id === k.id);
+    return f ? outline(k.list, f, flatten) : [];
+  });
+  if (points.length === 0) return undefined;
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}

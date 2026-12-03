@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { FILE_NAME, sizeProblem, titleOf } from '../doc/newMap';
+import type { MapEntry } from '../doc/entries';
+import { sizeProblem, titleOf } from '../doc/newMap';
+import { nameProblem } from '../mapFile';
 import type { EditorActions } from './actions';
 
-type Props = { files: readonly string[]; actions: EditorActions };
+type Props = { files: readonly MapEntry[]; actions: EditorActions };
 
 /** Name, size and base height of a new map. */
 export function NewMapDialog({ files, actions }: Props) {
@@ -10,7 +12,7 @@ export function NewMapDialog({ files, actions }: Props) {
   const [width, setWidth] = useState(640);
   const [height, setHeight] = useState(400);
   const [elevation, setElevation] = useState(100);
-  const fileProblem = !FILE_NAME.test(file) ? 'lowercase words joined by -' : files.includes(file) ? 'a map with this name exists' : undefined;
+  const fileProblem = nameProblem(file, files);
   const widthProblem = sizeProblem(width);
   const heightProblem = sizeProblem(height);
   const ok = !fileProblem && !widthProblem && !heightProblem;

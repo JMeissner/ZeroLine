@@ -3,6 +3,7 @@ mod balance;
 mod battle;
 mod hash;
 mod maps;
+mod missions;
 mod overrides;
 mod respond;
 mod sweep;
@@ -57,6 +58,9 @@ enum Command {
     /// Build and check vector map sources (maps-src/*.map.json).
     #[command(subcommand)]
     Map(maps::MapCommand),
+    /// Make, check and describe missions (content/missions/<map>/<id>.json).
+    #[command(subcommand)]
+    Mission(missions::MissionCommand),
 }
 
 fn main() -> ExitCode {
@@ -87,13 +91,16 @@ fn main() -> ExitCode {
             vary,
             watch,
         } => report(sweep::run(&battle, &vary.0, watch.as_deref())),
-        Command::Map(command) => {
-            if maps::run(&command) {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
-            }
-        }
+        Command::Map(command) => exit(maps::run(&command)),
+        Command::Mission(command) => exit(missions::run(&command)),
+    }
+}
+
+fn exit(ok: bool) -> ExitCode {
+    if ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }
 

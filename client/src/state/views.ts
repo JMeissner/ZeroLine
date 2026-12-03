@@ -21,6 +21,17 @@ export type BestMedals = Readonly<Record<MissionId, Tier>>;
 /** Who holds a sector. */
 export type Holder = 'defender' | 'attacker';
 
+/** A map made in the editor, with its missions (`content/missions/<map>/<id>.json`), for
+ * the mission list's Your maps. */
+export type YourMap = {
+  /** The map's file name (`test-valley`). */
+  map: string;
+  title: string;
+  /** The map's picture's URL, once it's known. */
+  picture: string | undefined;
+  missions: { id: MissionId; name: string; objective: string; brief: string }[];
+};
+
 /** A mission's card in the list, and its briefing's menu copy (`content/menu.json` and the
  * setup; no sim needed). */
 export type MissionCard = {

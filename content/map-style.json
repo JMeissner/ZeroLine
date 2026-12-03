@@ -47,6 +47,7 @@
     "contour": { "size": 3, "color": "#9b8a5f", "halo": { "color": "#e8e5d8", "width": 0.8 }, "spacing": 150 }
   },
   "minWidth": { "area": 6, "hill": 20, "sector": 6 },
+  "lint": { "sectorCover": 0.005, "entryToRally": 90, "entryToDeploy": 100, "vehicleClass": "vehicle" },
   "destructibles": {
     "hpPerSquareMeter": 3.5,
     "squareMetersPerSoldier": 12,

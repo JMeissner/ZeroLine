@@ -30,8 +30,9 @@
     "test:e2e": "playwright test",
     "build:maps": "cargo run -q -p harness --release -- map build maps-src",
     "check:maps": "cargo run -q -p harness --release -- map build maps-src --check",
+    "check:missions": "cargo run -q -p harness --release -- mission check --all && cargo run -q -p harness --release -- mission schema --check",
     "capture:backdrop": "node scripts/capture-backdrop.mjs",
-    "check": "npm run build && npm run check:maps && npm run lint && npm run test:rust && npm test && npm run test:determinism && npm run test:e2e"
+    "check": "npm run build && npm run check:maps && npm run check:missions && npm run lint && npm run test:rust && npm test && npm run test:determinism && npm run test:e2e"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

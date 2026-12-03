@@ -1,10 +1,10 @@
 // The editor's tools turn pointer and key input, in meters, into document edits. They hold
 // only their own gesture (the points of a road being drawn, a drag), never the document;
 // `editor/start.ts` applies what they return.
-import type { Flatten } from '../../bridge/mapSource';
-import type { Terrain } from '../../bridge/protocol';
+import type { Flatten, Rect } from '../../bridge/mapSource';
 import type { Doc, FeatureKey, ListName, Point } from '../doc/doc';
-import type { ToolChoice, Vertex } from '../doc/store';
+import type { MissionSetup } from '../../bridge/protocol';
+import type { Templates, ToolChoice, Vertex } from '../doc/store';
 import type { Sketch } from '../doc/sketch';
 import type { Range, StyleInfo } from '../doc/style';
 
@@ -20,9 +20,24 @@ export type EditorContext = {
   style: StyleInfo;
   hidden: readonly ListName[];
   locked: readonly ListName[];
-  /** The terrain of the cell under a point, from the latest compile (may lag an edit). */
-  terrainAt: (p: Point) => Terrain | undefined;
+  /** The bridge the compiler would build where a road crosses water nearest a point, or
+   * why there's none. */
+  proposeBridge: (at: Point) => Rect | string;
   ranges: readonly Range[];
+  /** The tracing images; only the template tool changes them. */
+  templates: Templates;
+  /** In Missions mode, the open mission and what lies where on the built map. */
+  mission: MissionContext | undefined;
+  /** The sight cells an eye sees (the latest build's), or nothing without a build. */
+  sightFrom?: ((at: Point, range: number) => { cell: number; cells: ArrayLike<number> }) | undefined;
+};
+
+export type MissionContext = {
+  doc: MissionSetup;
+  /** The sector's name at a point (m), from the latest build. */
+  sectorAt: (p: Point) => string | undefined;
+  /** The bridge's name at a point (m), drawn by hand or built over a crossing. */
+  bridgeAt: (p: Point) => string | undefined;
 };
 
 /** The keys held during a pointer event, and its click count (2 for a double click). */
@@ -35,10 +50,18 @@ export type Effect =
   | { kind: 'edit'; doc: Doc; label: string; group?: string }
   | { kind: 'select'; selection: FeatureKey[] }
   | { kind: 'vertex'; vertex: Vertex | undefined }
-  | { kind: 'status'; text: string };
+  | { kind: 'status'; text: string }
+  /** The tracing images changed; `save` writes the sidecar (a gesture's end, not its moves). */
+  | { kind: 'templates'; templates: Templates; label: string; save: boolean }
+  /** Ask for the true distance between two points on a template, and rescale it. */
+  | { kind: 'askDistance'; template: string; a: Point; b: Point }
+  | { kind: 'tool'; tool: ToolChoice }
+  | { kind: 'missionEdit'; doc: MissionSetup; label: string; group?: string };
 
 export interface EditorTool {
   readonly choice: ToolChoice;
+  /** One line on how to use it, for the status bar. */
+  readonly hint: string;
   /** A left button press. */
   down(at: Point, context: EditorContext, modifiers: Modifiers): Effect[];
   /** The pointer moved, with the button held or not. */

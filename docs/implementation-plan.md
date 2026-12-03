@@ -123,6 +123,24 @@ Replace Tiled with a custom editor and draw maps as vectors. Maps are authored a
 **Done when:** River town is built from the new format and passes its river, slow and balance tests; nothing on the battlefield, minimap or mission cards is pixelated; a new map can be made in the editor and played; Claude can make one from the CLI; Tiled and its importer are gone.
 **Plan:** [plans/m11-3a-map-editor.md](plans/m11-3a-map-editor.md)
 
+#### M11.3b: Map and mission editor
+Make the editor a complete author tool:
+- tracing images
+- your own maps opened and saved, with the shipped ones protected
+- bridges where a road crosses water
+- missions for any map, made in the editor and through `harness mission`
+- Save as, rename and delete
+- resize
+- crash recovery
+- box select, copy and paste, rotate and scale
+- sight, route and vehicle views
+- gameplay warnings
+- help
+- an e2e test per flow
+
+**Done when:** a new map can be traced from an image and given a mission in the editor or from the CLI, then played from the game's menu; River town can't be opened or saved there; and `npm run check` passes.
+**Plan:** [plans/m11-3b-editor-missions.md](plans/m11-3b-editor-missions.md)
+
 #### M11.3: Art pass
 Replace placeholder visuals: the River town map (terrain, water, bridges, buildings, forest), unit and structure sprites for both sides, the visual states from M5 (suppressed, pinned, routing) and the territory wash. Ability and effect visuals: telegraphs, impacts, smoke, tracers, explosions, bridge blow. Colors and shapes stay readable at 3,000 dots.
 **Done when:** the whole mission is played with final art and no placeholders remain. Suppressed and routing dots, telegraphs and fog are still readable at full density, and the frame rate holds.

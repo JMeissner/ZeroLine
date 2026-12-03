@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Frame;
 use crate::contours::{contours, level_text};
+use crate::crossings::DerivedBridge;
 use crate::curve::flatten;
 use crate::ground::road_line;
 use crate::polyline::round;
@@ -89,10 +90,12 @@ fn edge(points: Vec<Point>, closed: bool, e: &Edge) -> Figure {
 
 /// The look of `source`. Features the compiler rejects (unknown kinds, too few points) are
 /// left out; they're already reported. Labels of an unknown kind are reported here.
+#[allow(clippy::too_many_lines)] // one pass per kind of feature, in drawing order
 pub fn draw(
     source: &MapSource,
     style: &MapStyle,
     frame: &Frame,
+    derived: &[DerivedBridge],
     problems: &mut Vec<Problem>,
 ) -> Drawing {
     let size = [
@@ -163,6 +166,9 @@ pub fn draw(
         structure(&mut structures, b.rect, &style.buildings);
     }
     for b in &source.bridges {
+        structure(&mut structures, b.rect, &style.bridges);
+    }
+    for b in derived {
         structure(&mut structures, b.rect, &style.bridges);
     }
 
@@ -256,7 +262,10 @@ mod tests {
             cell: 2.0,
         };
         let mut problems = Vec::new();
-        (draw(&source, &shipped(), &frame, &mut problems), problems)
+        (
+            draw(&source, &shipped(), &frame, &[], &mut problems),
+            problems,
+        )
     }
 
     fn texts(figures: &[Figure]) -> Vec<&str> {

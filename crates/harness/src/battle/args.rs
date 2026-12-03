@@ -26,9 +26,10 @@ pub struct BattleArgs {
     /// The content directory (units, weapons, movement and combat JSON), e.g. content.
     #[arg(long)]
     pub content: PathBuf,
-    /// Map JSON, for example content/maps/river-town.json.
+    /// Map JSON, for example content/maps/river-town.json. Left out, the mission's folder
+    /// names it: content/missions/<map>/<id>.json plays content/maps/<map>.json.
     #[arg(long)]
-    pub map: PathBuf,
+    pub map: Option<PathBuf>,
     /// Mission JSON, for example content/debug/river-battle.json.
     #[arg(long)]
     pub mission: PathBuf,
@@ -94,7 +95,11 @@ impl BattleArgs {
         Ok(Files {
             content: overrides::content_values(&self.content)?,
             mission: load_json(&self.mission)?,
-            map: load_json(&self.map)?,
+            map: load_json(&crate::missions::map_of(
+                self.map.as_deref(),
+                &self.mission,
+                &self.content,
+            )?)?,
             commands: self
                 .commands
                 .as_deref()

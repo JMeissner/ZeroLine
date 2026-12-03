@@ -18,6 +18,10 @@ export class PlaceTool implements EditorTool {
 
   constructor(readonly choice: PlaceChoice) {}
 
+  get hint(): string {
+    return this.choice.kind === 'label' ? 'Click to place a label · drag one to move it' : `Click to place a ${this.choice.pointKind} point · drag one to move it`;
+  }
+
   down(at: Point, context: EditorContext): Effect[] {
     const list = this.choice.kind === 'label' ? 'labels' : 'points';
     const hit = pick(context.doc, at, context, [list]);

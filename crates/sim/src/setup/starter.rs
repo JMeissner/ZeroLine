@@ -1,0 +1,204 @@
+//! The mission a map gets before anyone writes one (`content/missions/starter.json`): the
+//! map editor's Test play, a new mission in the editor and `harness mission new`. The
+//! attacker holds the sectors its entries lie in (unless that's every sector), the defender
+//! the rest and deploys there; every wave comes in at every entry. The defender holds the
+//! sector of its home: the rally point farthest from the first entry.
+
+use serde::{Deserialize, Serialize};
+
+use crate::core::ids::SectorId;
+use crate::core::math::{Scalar, vec2};
+use crate::forces::{PerSide, Side, SquadOrder};
+use crate::map::Map;
+use crate::setup::{
+    AbilitiesDef, Attack, Briefing, MissionSetup, ObjectiveDef, Prep, ScoreDef, Start, WaveDef,
+    WaveGroupDef,
+};
+
+/// What a starter mission is made from, besides the map.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct StarterTemplate {
+    pub briefing: Briefing,
+    pub budget: u32,
+    /// Unit ids for sale.
+    pub units: Vec<String>,
+    /// Structure ids for sale.
+    pub structures: Vec<String>,
+    /// The enemy commander's (`doctrines.json`). On a map where every sector has an entry
+    /// there's no ground to stage on: the waves assault the defender's home instead.
+    pub doctrine: String,
+    /// Seconds between waves.
+    pub interval: Scalar,
+    /// Per wave, the groups each entry sends.
+    pub waves: Vec<Vec<StarterGroup>>,
+    #[serde(default)]
+    pub abilities: AbilitiesDef,
+    /// Seconds to hold the home sector.
+    pub hold: Scalar,
+    pub score: ScoreDef,
+}
+
+/// `count` squads of `unit`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct StarterGroup {
+    pub unit: String,
+    pub count: u32,
+}
+
+/// The starter mission for `map`.
+pub fn starter(map: &Map, t: &StarterTemplate) -> MissionSetup {
+    let sectors: Vec<SectorId> = map.sectors.iter().map(|(id, _)| id).collect();
+    let mut entered: Vec<SectorId> = map
+        .entries
+        .iter()
+        .map(|e| map.sectors.sector_at(e.at))
+        .collect();
+    entered.sort_by_key(|s| s.index());
+    entered.dedup();
+    let attacker: Vec<SectorId> = if entered.len() < sectors.len() {
+        entered
+    } else {
+        Vec::new()
+    };
+    let defender: Vec<SectorId> = sectors
+        .iter()
+        .copied()
+        .filter(|s| !attacker.contains(s))
+        .collect();
+    let names = |list: &[SectorId]| -> Vec<String> {
+        list.iter()
+            .map(|&s| map.sectors.get(s).name.clone())
+            .collect()
+    };
+
+    let bounds = map.bounds();
+    let first_entry = map
+        .entries
+        .first()
+        .map_or(vec2(bounds.width / 2.0, bounds.height / 2.0), |e| e.at);
+    // The defender's rally point farthest from the first entry (the first of equals).
+    let mut home: Option<(Scalar, SectorId)> = None;
+    for &s in &defender {
+        let d = (map.rally_point(s) - first_entry).length_squared();
+        if home.is_none_or(|(best, _)| d > best) {
+            home = Some((d, s));
+        }
+    }
+    let home_sector = home.map(|(_, s)| s);
+    let defender_home = home_sector.map_or(first_entry, |s| map.rally_point(s));
+
+    let doctrine = !attacker.is_empty();
+    let order = (!doctrine).then_some(SquadOrder::Assault { to: defender_home });
+    let waves = t
+        .waves
+        .iter()
+        .map(|groups| WaveDef {
+            groups: map
+                .entries
+                .iter()
+                .flat_map(|e| {
+                    groups.iter().map(move |g| WaveGroupDef {
+                        unit: g.unit.clone(),
+                        count: g.count,
+                        from: e.name.clone(),
+                        order,
+                    })
+                })
+                .collect(),
+        })
+        .collect();
+    let defender_names = names(&defender);
+    MissionSetup {
+        player: Side::Defender,
+        home: PerSide {
+            defender: defender_home,
+            attacker: first_entry,
+        },
+        territory: PerSide {
+            defender: defender_names.clone(),
+            attacker: names(&attacker),
+        },
+        attack: Attack {
+            doctrine: doctrine.then(|| t.doctrine.clone()),
+            interval: t.interval,
+            waves,
+        },
+        abilities: t.abilities.clone(),
+        briefing: Some(t.briefing.clone()),
+        objective: home_sector.map(|s| ObjectiveDef::HoldTheLine {
+            keep: vec![map.sectors.get(s).name.clone()],
+            seconds: t.hold,
+        }),
+        score: home_sector.map(|_| t.score),
+        start: Start::Prep(Prep {
+            budget: t.budget,
+            deploy: defender_names,
+            units: t.units.clone(),
+            structures: t.structures.clone(),
+            defense: crate::setup::Defense::default(),
+        }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{TestMap, shipped_content};
+
+    fn template() -> StarterTemplate {
+        serde_json::from_str(include_str!("../../../../content/missions/starter.json"))
+            .expect("content/missions/starter.json is a starter template")
+    }
+
+    #[test]
+    fn the_attacker_holds_where_its_entries_are_and_the_defender_holds_its_home() {
+        let row = "W".repeat(40) + &"E".repeat(40);
+        let sectors = vec![row.as_str(); 40];
+        let map = Map::load(
+            &TestMap::open(80, 40)
+                .sectors(&sectors)
+                .entry("East road", vec2(150.0, 40.0))
+                .build(),
+        )
+        .unwrap();
+        let setup = starter(&map, &template());
+        assert_eq!(setup.territory.attacker, ["Sector E"]);
+        assert_eq!(setup.territory.defender, ["Sector W"]);
+        assert_eq!(setup.attack.doctrine.as_deref(), Some("steamroller"));
+        assert!(
+            matches!(&setup.objective, Some(ObjectiveDef::HoldTheLine { keep, .. }) if keep == &["Sector W"])
+        );
+        assert!(
+            setup
+                .attack
+                .waves
+                .iter()
+                .all(|w| w.groups.iter().all(|g| g.from == "East road"))
+        );
+        assert_eq!(setup.check(&shipped_content(), &map), Vec::new());
+    }
+
+    #[test]
+    fn with_an_entry_in_every_sector_the_waves_assault_the_home() {
+        let map = Map::load(
+            &TestMap::open(80, 40)
+                .entry("Gate", vec2(10.0, 40.0))
+                .build(),
+        )
+        .unwrap();
+        let setup = starter(&map, &template());
+        assert_eq!(setup.territory.attacker, Vec::<String>::new());
+        assert_eq!(setup.attack.doctrine, None);
+        assert!(matches!(
+            setup.attack.waves[0].groups[0].order,
+            Some(SquadOrder::Assault { .. })
+        ));
+        assert_eq!(setup.check(&shipped_content(), &map), Vec::new());
+    }
+}

@@ -178,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    fn a_new_map_builds_without_problems() {
+    fn a_new_map_builds_without_errors() {
         for (w, h) in [(640.0, 400.0), (200.0, 120.0), (2048.0, 64.0)] {
             let source = fresh(
                 "Test",
@@ -189,11 +189,8 @@ mod tests {
                 100.0,
             );
             let compiled = map_source::compile(&source, &style()).unwrap();
-            assert!(
-                compiled.problems.is_empty(),
-                "{w}x{h}: {:?}",
-                compiled.problems
-            );
+            // A bare map's only problems are gameplay warnings (no cover yet).
+            assert_eq!(compiled.errors(), 0, "{w}x{h}: {:?}", compiled.problems);
             assert_eq!(compiled.def.entries[0].name, "East edge");
         }
     }

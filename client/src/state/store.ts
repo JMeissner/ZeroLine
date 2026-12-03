@@ -47,6 +47,7 @@ import type {
   Settings,
   TitleView,
   WorldRect,
+  YourMap,
 } from './views';
 import { DEFAULT_SETTINGS } from './views';
 
@@ -65,6 +66,7 @@ export type {
   TimelineMark,
   TitleView,
   WorldRect,
+  YourMap,
 } from './views';
 export { DEFAULT_SETTINGS } from './views';
 
@@ -227,6 +229,8 @@ export type ViewModel = {
   /** The missions screen's highlighted card (the last mission played, by default). */
   highlight: MissionId | undefined;
   missions: MissionCard[];
+  /** The maps made in the editor and their missions. */
+  yourMaps: YourMap[];
   title: TitleView;
   /** The map as a picture, once it has loaded. */
   picture: MapPicture | undefined;
@@ -274,6 +278,7 @@ export type ViewModel = {
   setSuspended: (suspended: MissionId | undefined) => void;
   setHighlight: (highlight: MissionId | undefined) => void;
   setMissions: (missions: MissionCard[]) => void;
+  setYourMaps: (yourMaps: YourMap[]) => void;
   setTitle: (title: TitleView) => void;
   setPicture: (picture: MapPicture | undefined) => void;
   setBriefing: (briefing: BriefingView | undefined) => void;
@@ -324,6 +329,7 @@ export const useViewModel = create<ViewModel>()((set) => ({
   suspended: undefined,
   highlight: undefined,
   missions: [],
+  yourMaps: [],
   title: NO_TITLE,
   picture: undefined,
   briefing: undefined,
@@ -354,6 +360,7 @@ export const useViewModel = create<ViewModel>()((set) => ({
   setSuspended: (suspended) => set({ suspended }),
   setHighlight: (highlight) => set({ highlight }),
   setMissions: (missions) => set({ missions }),
+  setYourMaps: (yourMaps) => set({ yourMaps }),
   setTitle: (title) => set({ title }),
   setPicture: (picture) => set({ picture }),
   setBriefing: (briefing) => set({ briefing }),

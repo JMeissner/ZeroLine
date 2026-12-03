@@ -16,5 +16,10 @@
   "abilities": {
     "defender": { "use": ["artillery_barrage", "recon_drone", "air_strike"], "commandPoints": { "start": 3, "every": 15, "max": 10 } },
     "attacker": { "use": ["artillery_barrage"], "commandPoints": { "start": 0, "every": 30, "max": 6 } }
+  },
+  "hold": 300,
+  "score": {
+    "per": { "held": 400, "retaken": 200, "kept": 10, "budget": 1, "secondsLeft": 5 },
+    "tiers": { "silver": 1000, "gold": 1500, "platinum": 2000, "diamond": 2500 }
   }
 }

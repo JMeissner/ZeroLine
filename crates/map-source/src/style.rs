@@ -7,7 +7,10 @@ mod paint;
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
+use sim::content::{MovementClassDef, MovementDef};
 use sim::map::Terrain;
+
+use crate::analysis::lint::LintRules;
 
 use paint::opaque;
 pub use paint::{ContourStyle, Edge, Halo, LabelStyle, StructurePaint};
@@ -29,6 +32,22 @@ pub struct MapStyle {
     pub bridges: StructurePaint,
     /// Text kinds: `place` and `water` (the source's labels), `road`, `contour`.
     pub labels: BTreeMap<String, LabelStyle>,
+    /// The gameplay warnings' thresholds.
+    pub lint: LintRules,
+    /// The movement classes (`content/movement.json`), for the lint's vehicle check: not in
+    /// the style file; set by `with_movement`.
+    #[serde(skip)]
+    pub movement: Vec<MovementClassDef>,
+}
+
+impl MapStyle {
+    /// The style with the content's movement classes (`movement.json`'s text).
+    pub fn with_movement(mut self, movement: &str) -> Result<MapStyle, String> {
+        let def: MovementDef =
+            serde_json::from_str(movement).map_err(|e| format!("isn't movement content: {e}"))?;
+        self.movement = def.classes;
+        Ok(self)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -156,8 +175,10 @@ impl DestructibleDefaults {
 /// The style shipped in `content/map-style.json`, for tests.
 #[cfg(test)]
 pub fn shipped() -> MapStyle {
-    serde_json::from_str(include_str!("../../../content/map-style.json"))
+    serde_json::from_str::<MapStyle>(include_str!("../../../content/map-style.json"))
         .expect("content/map-style.json is a valid style")
+        .with_movement(include_str!("../../../content/movement.json"))
+        .expect("content/movement.json is valid")
 }
 
 #[cfg(test)]

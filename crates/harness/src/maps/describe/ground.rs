@@ -1,11 +1,10 @@
 //! What needs the loaded map: each sector's terrain, its neighbours, and how far it is on
 //! foot from each entry.
 
-use std::cmp::Reverse;
-use std::collections::BinaryHeap;
 use std::fmt::Write;
 
-use sim::core::grid::{Cell, Grid};
+use map_source::analysis::walk;
+use sim::core::grid::Cell;
 use sim::map::{Map, MapDef, Terrain};
 
 pub fn write(out: &mut String, map: &Map, def: &MapDef) {
@@ -100,17 +99,12 @@ fn distances(out: &mut String, map: &Map) {
         "\non foot from each entry (m to the sector's nearest cell / its rally point; water only by bridge or ford)\n"
     );
     let ground = map.ground();
-    let walkable = Grid::from_cells(
-        ground.width(),
-        ground.height(),
-        ground.cell_size(),
-        ground.as_slice().iter().map(|g| g.walkable()).collect(),
-    );
+    let walkable = walk::on_foot(map);
     let cell = f64::from(map.cell_size());
     let sectors = map.sectors.grid();
     for entry in &map.entries {
         let start = ground.cell_of(entry.at);
-        let cost = walk(&walkable, start);
+        let cost = walk::walk(&walkable, start);
         let mut nearest = vec![u64::MAX; map.sectors.len()];
         for (i, c) in cost.iter().enumerate() {
             let s = sectors.get(sectors.cell_at(i)).index();
@@ -133,80 +127,7 @@ fn distances(out: &mut String, map: &Map) {
     }
 }
 
-/// Thousandths of a cell per straight step and per diagonal one.
-const STRAIGHT: u64 = 1000;
-const DIAGONAL: u64 = 1414;
-
-/// The cost to walk from `start` to every cell (`u64::MAX`: can't), stepping to the eight
-/// neighbours and never cutting a corner past a cell that can't be walked, as movement does.
-fn walk(walkable: &Grid<bool>, start: Cell) -> Vec<u64> {
-    let mut cost = vec![u64::MAX; walkable.len()];
-    let mut queue = BinaryHeap::new();
-    cost[walkable.index(start)] = 0;
-    queue.push(Reverse((0, walkable.index(start))));
-    while let Some(Reverse((c, i))) = queue.pop() {
-        if c > cost[i] {
-            continue;
-        }
-        let here = walkable.cell_at(i);
-        for (dx, dy) in [
-            (1, 0),
-            (-1, 0),
-            (0, 1),
-            (0, -1),
-            (1, 1),
-            (1, -1),
-            (-1, 1),
-            (-1, -1),
-        ] {
-            let Some(next) = walkable.offset(here, dx, dy) else {
-                continue;
-            };
-            let open = |dx, dy| {
-                walkable
-                    .offset(here, dx, dy)
-                    .is_some_and(|n| *walkable.get(n))
-            };
-            if !*walkable.get(next) || (dx != 0 && dy != 0 && !(open(dx, 0) && open(0, dy))) {
-                continue;
-            }
-            let step = if dx != 0 && dy != 0 {
-                DIAGONAL
-            } else {
-                STRAIGHT
-            };
-            let j = walkable.index(next);
-            if c + step < cost[j] {
-                cost[j] = c + step;
-                queue.push(Reverse((c + step, j)));
-            }
-        }
-    }
-    cost
-}
-
 /// `320`, or `none` when it can't be reached.
-#[allow(clippy::cast_precision_loss)] // costs are far below 2^52
 fn meters(cost: u64, cell: f64) -> String {
-    if cost == u64::MAX {
-        "none".to_owned()
-    } else {
-        format!("{:.0}", cost as f64 / STRAIGHT as f64 * cell)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_walk_goes_round_a_wall_without_cutting_its_corner() {
-        // 3 × 3, the middle column blocked except at the bottom.
-        let cells = vec![true, false, true, true, false, true, true, true, true];
-        let grid = Grid::from_cells(3, 3, 2.0, cells);
-        let cost = walk(&grid, Cell { x: 0, y: 0 });
-        // Down, along the bottom and up: every diagonal would cut the wall's corner.
-        assert_eq!(cost[grid.index(Cell { x: 2, y: 0 })], 6 * STRAIGHT);
-        assert_eq!(cost[grid.index(Cell { x: 1, y: 0 })], u64::MAX);
-    }
+    walk::meters(cost, cell).map_or_else(|| "none".to_owned(), |m| format!("{m:.0}"))
 }

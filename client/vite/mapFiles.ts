@@ -1,60 +1,55 @@
-// The map editor's file access (plan M11.3a, Decision 2): lists, reads and writes
-// `maps-src/*.map.json` for `editor.html`, and tells the open editor when a file changes on
-// disk, so edits made elsewhere (by hand, by Claude) show up live.
+// The map editor's file access (plans M11.3a, Decision 2, and M11.3b): the routes of
+// mapRoutes.ts for `editor.html`, and server-sent events that tell the open editor when a
+// file changes on disk, so edits made elsewhere (by hand, by Claude) show up live:
 //
-//   GET  /__maps/list           ["river-town", …]
-//   GET  /__maps/file/<name>    the file's text
-//   PUT  /__maps/file/<name>    writes it atomically; `?new` refuses to replace a file (409)
-//   GET  /__maps/events         server-sent events: { kind: "changed", name } and, after a
-//                               save on the dev server, { kind: "built", name, ok, output }
+//   GET /__maps/events   { kind: "changed", name }, { kind: "missionChanged", map, id } and,
+//                        after a save on the dev server, { kind: "built", name, ok, output }
 //
-// On the dev server a save also runs `harness map build` on that file, so the game can play
-// it. The preview server (the e2e tests) only reads and writes. `ZEROLINE_MAPS_DIR` points
-// it at another folder.
+// Shipped maps (content/shipped.json) are hidden: no route reads or writes them and no event
+// names them. On the dev server a save also runs `harness map build` on that file, so the
+// game can play it. The preview server (the e2e tests) only reads and writes, in the
+// folders mapDirs.ts takes from the environment.
 import { spawn } from 'node:child_process';
-import { type FSWatcher, existsSync, mkdirSync, watch } from 'node:fs';
-import { readFile, readdir, rename, writeFile } from 'node:fs/promises';
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { type FSWatcher, mkdirSync, watch } from 'node:fs';
+import type { ServerResponse } from 'node:http';
 import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { Connect, Plugin } from 'vite';
+import { HttpError, isShipped, type MapDirs, mapDirs, NAME, ROOT, SUFFIX } from './mapDirs.ts';
+import { reply, route } from './mapRoutes.ts';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const SUFFIX = '.map.json';
-/** A map's name is its file stem: lowercase words joined by `-`. */
-const NAME = /^[a-z0-9][a-z0-9-]*$/;
 /** Changes to one file within this long are one change (editors write in steps). */
 const SETTLE_MS = 150;
 
 export type MapEvent =
   | { kind: 'changed'; name: string }
+  | { kind: 'missionChanged'; map: string; id: string }
   | { kind: 'built'; name: string; ok: boolean; output: string };
 
 export function mapFiles(): Plugin {
-  const dir = process.env.ZEROLINE_MAPS_DIR ?? join(ROOT, 'maps-src');
+  const dirs = mapDirs();
   const clients = new Set<ServerResponse>();
   const send = (event: MapEvent) => {
     for (const client of clients) client.write(`data: ${JSON.stringify(event)}\n\n`);
   };
-  let watcher: FSWatcher | undefined;
-  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const watchers: FSWatcher[] = [];
   const startWatching = () => {
-    if (watcher) return;
-    mkdirSync(dir, { recursive: true });
-    watcher = watch(dir, (_event, file) => {
-      const name = file?.toString().endsWith(SUFFIX) ? file.toString().slice(0, -SUFFIX.length) : undefined;
-      if (!name || !NAME.test(name)) return;
-      clearTimeout(timers.get(name));
-      timers.set(
-        name,
-        setTimeout(() => {
-          timers.delete(name);
-          send({ kind: 'changed', name });
-        }, SETTLE_MS),
-      );
-    });
+    if (watchers.length > 0) return;
+    for (const dir of [dirs.maps, dirs.missions]) mkdirSync(dir, { recursive: true });
+    const settle = settled(send);
+    watchers.push(
+      watch(dirs.maps, (_event, file) => {
+        const name = file?.toString().endsWith(SUFFIX) ? file.toString().slice(0, -SUFFIX.length) : undefined;
+        if (name && NAME.test(name) && !isShipped(dirs, name)) settle(`map:${name}`, { kind: 'changed', name });
+      }),
+      watch(dirs.missions, { recursive: true }, (_event, file) => {
+        const [map, rest, more] = (file?.toString() ?? '').split(/[\\/]/);
+        const id = rest?.endsWith('.json') ? rest.slice(0, -'.json'.length) : undefined;
+        if (!map || !id || more !== undefined || !NAME.test(map) || !NAME.test(id) || isShipped(dirs, map)) return;
+        settle(`mission:${map}/${id}`, { kind: 'missionChanged', map, id });
+      }),
+    );
   };
-  const builds = mapBuilds(dir, send);
+  const builds = mapBuilds(dirs, send);
 
   const handler =
     (build: boolean): Connect.NextHandleFunction =>
@@ -62,31 +57,47 @@ export function mapFiles(): Plugin {
       const url = new URL(req.url ?? '/', 'http://localhost');
       if (!url.pathname.startsWith('/__maps/')) return next();
       startWatching();
-      const route = url.pathname.slice('/__maps/'.length);
-      if (route === 'events') return events(res, clients);
-      if (route === 'list' && req.method === 'GET') return void list(dir, res);
-      const name = route.startsWith('file/') ? decodeURIComponent(route.slice('file/'.length)) : undefined;
-      if (name === undefined || !NAME.test(name)) return reply(res, 404, `no such map: ${route}`);
-      const file = join(dir, `${name}${SUFFIX}`);
-      if (req.method === 'GET') return void read(file, res);
-      if (req.method === 'PUT') {
-        return void save(req, res, file, url.searchParams.has('new')).then((saved) => {
-          if (saved && build) builds.request(name);
+      if (url.pathname === '/__maps/events') return events(res, clients);
+      route(dirs, req, res, url)
+        .then((done) => {
+          if (done === undefined) reply(res, 404, `no such route: ${url.pathname}`);
+          else if (done.kind === 'saved') builds.request(done.name, build);
+        })
+        .catch((e: unknown) => {
+          if (res.headersSent) return;
+          if (e instanceof HttpError) reply(res, e.status, e.message);
+          else reply(res, 500, e instanceof Error ? e.message : String(e));
         });
-      }
-      return reply(res, 405, 'GET or PUT');
     };
 
+  const close = () => {
+    for (const w of watchers) w.close();
+  };
   return {
     name: 'zeroline-map-files',
     configureServer(server) {
       server.middlewares.use(handler(true));
-      server.httpServer?.on('close', () => watcher?.close());
+      server.httpServer?.on('close', close);
     },
     configurePreviewServer(server) {
       server.middlewares.use(handler(false));
-      server.httpServer?.on('close', () => watcher?.close());
+      server.httpServer?.on('close', close);
     },
+  };
+}
+
+/** Sends an event once its file has been quiet for `SETTLE_MS`. */
+function settled(send: (event: MapEvent) => void) {
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  return (key: string, event: MapEvent) => {
+    clearTimeout(timers.get(key));
+    timers.set(
+      key,
+      setTimeout(() => {
+        timers.delete(key);
+        send(event);
+      }, SETTLE_MS),
+    );
   };
 }
 
@@ -97,57 +108,9 @@ function events(res: ServerResponse, clients: Set<ServerResponse>): void {
   res.on('close', () => clients.delete(res));
 }
 
-async function list(dir: string, res: ServerResponse): Promise<void> {
-  const files = existsSync(dir) ? await readdir(dir) : [];
-  const names = files
-    .filter((f) => f.endsWith(SUFFIX))
-    .map((f) => f.slice(0, -SUFFIX.length))
-    .filter((n) => NAME.test(n))
-    .sort();
-  res.writeHead(200, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(names));
-}
-
-async function read(file: string, res: ServerResponse): Promise<void> {
-  try {
-    const text = await readFile(file, 'utf8');
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(text);
-  } catch {
-    reply(res, 404, 'no such map');
-  }
-}
-
-/** Writes beside the file and renames over it, so a reader never sees half a file. */
-async function save(req: IncomingMessage, res: ServerResponse, file: string, fresh: boolean): Promise<boolean> {
-  if (fresh && existsSync(file)) {
-    reply(res, 409, 'a map with this name exists');
-    return false;
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) chunks.push(chunk as Buffer);
-  const text = Buffer.concat(chunks).toString('utf8');
-  try {
-    JSON.parse(text);
-  } catch {
-    reply(res, 400, 'not JSON');
-    return false;
-  }
-  const temporary = `${file}.${process.pid}.tmp`;
-  await writeFile(temporary, text, 'utf8');
-  await rename(temporary, file);
-  reply(res, 200, 'saved');
-  return true;
-}
-
-function reply(res: ServerResponse, status: number, message: string): void {
-  res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end(message);
-}
-
 /** `harness map build` on saved files, one at a time; a file saved again while it builds is
  * built once more afterwards. */
-function mapBuilds(dir: string, send: (event: MapEvent) => void) {
+function mapBuilds(dirs: MapDirs, send: (event: MapEvent) => void) {
   const waiting = new Set<string>();
   let running = false;
   const next = () => {
@@ -155,8 +118,11 @@ function mapBuilds(dir: string, send: (event: MapEvent) => void) {
     if (running || name === undefined) return;
     waiting.delete(name);
     running = true;
-    const file = relative(ROOT, join(dir, `${name}${SUFFIX}`)).replaceAll('\\', '/');
-    const child = spawn('cargo', ['run', '-q', '-p', 'harness', '--release', '--', 'map', 'build', file], { cwd: ROOT, shell: process.platform === 'win32' });
+    const path = (p: string) => relative(ROOT, p).replaceAll('\\', '/');
+    const file = path(join(dirs.maps, `${name}${SUFFIX}`));
+    const out = path(join(dirs.built, `${name}.json`));
+    const args = ['run', '-q', '-p', 'harness', '--release', '--', 'map', 'build', file, '--out', out];
+    const child = spawn('cargo', args, { cwd: ROOT, shell: process.platform === 'win32' });
     let output = '';
     child.stdout.on('data', (d: Buffer) => (output += d.toString()));
     child.stderr.on('data', (d: Buffer) => (output += d.toString()));
@@ -172,8 +138,13 @@ function mapBuilds(dir: string, send: (event: MapEvent) => void) {
     child.on('close', (code) => done(code === 0));
   };
   return {
-    request(name: string) {
-      if (process.env.ZEROLINE_MAP_BUILD === 'off') return;
+    /** Builds `name`; with builds off (the preview server), says so at once, so Test play
+     * still opens the game on what was built before. */
+    request(name: string, build: boolean) {
+      if (!build || process.env.ZEROLINE_MAP_BUILD === 'off') {
+        send({ kind: 'built', name, ok: true, output: 'Not built: builds are off on this server' });
+        return;
+      }
       waiting.add(name);
       next();
     },

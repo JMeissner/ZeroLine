@@ -53,6 +53,7 @@ pub fn angle_diff(from: Scalar, to: Scalar) -> Scalar {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Vec2 {
     pub x: Scalar,
     pub y: Scalar,

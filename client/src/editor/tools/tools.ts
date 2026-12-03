@@ -6,6 +6,8 @@ import { PlaceTool } from './PlaceTool';
 import { RectTool } from './RectTool';
 import { SelectTool } from './SelectTool';
 import { SplitTool } from './SplitTool';
+import { SightTool } from './SightTool';
+import { TemplateTool } from './TemplateTool';
 import type { EditorTool } from './Tool';
 
 export function makeTool(choice: ToolChoice): EditorTool {
@@ -28,5 +30,9 @@ export function makeTool(choice: ToolChoice): EditorTool {
       return new SplitTool();
     case 'measure':
       return new MeasureTool();
+    case 'template':
+      return new TemplateTool(choice);
+    case 'sight':
+      return new SightTool(choice);
   }
 }

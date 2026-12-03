@@ -9,6 +9,8 @@ publish.workspace = true
 [features]
 # Generated TypeScript types for shared types (Setup, SnapshotLayout). Enabled only by sim-wasm.
 ts = ["dep:tsify", "dep:wasm-bindgen"]
+# A JSON Schema for missions (`harness mission schema` → content/missions/mission.schema.json).
+schema = ["dep:schemars"]
 
 [dependencies]
 libm.workspace = true
@@ -16,6 +18,7 @@ slotmap.workspace = true
 serde.workspace = true
 tsify = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
 
 [dev-dependencies]
 proptest.workspace = true

@@ -11,6 +11,9 @@ use super::*;
 use crate::raster::cells_near;
 use crate::style::shipped;
 
+mod crossings;
+mod lint;
+
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/maps")
@@ -82,11 +85,8 @@ fn at(c: &Compiled, x: usize, y: usize) -> char {
 #[test]
 fn the_small_fixture_compiles_to_its_golden_json() {
     let c = compile_file("small.map.json");
-    assert!(
-        c.problems.is_empty(),
-        "{}",
-        report("small.map.json", &c.problems)
-    );
+    // A map this small has gameplay warnings (an entry next to a rally point), no errors.
+    assert_eq!(c.errors(), 0, "{}", report("small.map.json", &c.problems));
     assert_golden("small.json", &to_json(&c.def));
 }
 
@@ -181,7 +181,7 @@ fn a_road_that_bulges_off_the_map_is_kept_on_it() {
                     "points": [[0, 1], [8, 0.2], [16, 1]] }]
     }));
     assert!(strokes(&c)[0].0.iter().all(|p| p[1] >= 0.0));
-    assert_eq!(messages(&c), Vec::<String>::new());
+    assert_eq!(c.errors(), 0, "{:?}", messages(&c));
 }
 
 #[test]

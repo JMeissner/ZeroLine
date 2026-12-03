@@ -8,6 +8,7 @@ import { type EditorContext, type EditorTool, type Effect, edit, type Modifiers,
 
 export class SplitTool implements EditorTool {
   readonly choice: ToolChoice = { kind: 'split' };
+  readonly hint = 'Click a line across a sector, edge to edge · Enter to cut it in two';
   private points: Point[] = [];
   private hover: Point | undefined;
 

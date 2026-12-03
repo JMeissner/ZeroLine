@@ -10,7 +10,7 @@ const post = (message: FromMapCompiler) => self.postMessage(message);
 self.onmessage = async (event: MessageEvent<ToMapCompiler>) => {
   const message = event.data;
   if (message.kind === 'init') {
-    compiler = init().then(() => new MapCompiler(message.style));
+    compiler = init().then(() => new MapCompiler(message.style, message.movement));
     return;
   }
   try {

@@ -1,19 +1,31 @@
 import type { ReactNode } from 'react';
+import type { DerivedBridge } from '../../bridge/mapSource';
 import { type Doc, type Feature, type FeatureKey, isPathList } from '../doc/doc';
 import type { StyleInfo } from '../doc/style';
 import type { EditorActions } from './actions';
+import { RoadBridges } from './RoadBridges';
 
-type Props = { doc: Doc; selection: readonly FeatureKey[]; style: StyleInfo; actions: EditorActions };
+type Props = {
+  doc: Doc;
+  selection: readonly FeatureKey[];
+  style: StyleInfo;
+  /** The bridges the last compile built where roads cross water. */
+  bridges: readonly DerivedBridge[];
+  actions: EditorActions;
+};
 
 /** The picked feature's fields, or the map's own when nothing is picked. */
-export function Inspector({ doc, selection, style, actions }: Props) {
+export function Inspector({ doc, selection, style, bridges, actions }: Props) {
   if (selection.length === 0) {
     return (
       <section className="ed-panel ed-inspector" aria-label="Inspector">
         <h2>Map</h2>
         <Text label="Name" value={doc.name} onChange={(name) => actions.onMap({ name })} />
         <Field label="Size">
-          {doc.size.width} × {doc.size.height} m
+          {doc.size.width} × {doc.size.height} m{' '}
+          <button type="button" className="btn btn-quiet" onClick={() => actions.onDialog('resize')}>
+            Resize…
+          </button>
         </Field>
         <NumberField label="Elevation (m)" value={doc.elevation ?? 0} onChange={(elevation) => actions.onMap({ elevation })} />
       </section>
@@ -61,6 +73,11 @@ export function Inspector({ doc, selection, style, actions }: Props) {
           <Choice label="Class" value={f.class} options={Object.keys(style.roadClasses)} onChange={(v) => set('class', v)} />
           <NumberField label="Lanes" value={f.lanes ?? style.roadClasses[f.class]?.lanes ?? 1} min={1} max={4} onChange={(v) => set('lanes', v)} />
           <Optional label="Width (m)" value={f.width} onChange={(v) => (v === undefined ? unset('width') : set('width', v))} />
+          <RoadBridges
+            given={f.bridges ?? []}
+            built={bridges.filter((b) => b.road === f.id)}
+            onChange={(list) => (list.length === 0 ? unset('bridges') : set('bridges', list))}
+          />
         </>
       )}
       {'width' in f && key.list === 'lines' && <NumberField label="Width (m)" value={f.width} min={1} onChange={(v) => set('width', v)} />}

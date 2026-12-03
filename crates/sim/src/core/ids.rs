@@ -55,6 +55,7 @@ pub struct SectorId(pub u16);
 )]
 #[serde(transparent)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct DestructibleId(pub u16);
 
 /// A unit definition: an index into `Content`'s units, in `units.json` order. Commands

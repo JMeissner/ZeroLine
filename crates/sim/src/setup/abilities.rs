@@ -20,6 +20,7 @@ const MAX_POINTS: (u32, u32) = (1, 99);
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct AbilitiesDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defender: Option<SideAbilitiesDef>,
@@ -30,6 +31,7 @@ pub struct AbilitiesDef {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct SideAbilitiesDef {
     /// Ability ids, in the order the ability bar shows them.
     #[serde(rename = "use")]
@@ -42,6 +44,7 @@ pub struct SideAbilitiesDef {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct CommandPointsDef {
     pub start: u32,
     pub every: Scalar,

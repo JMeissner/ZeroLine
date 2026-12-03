@@ -6,6 +6,8 @@ import type { Flatten, Problem } from '../../bridge/mapSource';
 import { type Doc, type Feature, type FeatureKey, isPathList, isRing, LISTS, type ListName, type Point, sameKey } from '../doc/doc';
 import type { Overlay, Vertex, View } from '../doc/store';
 import type { Sketch } from '../doc/sketch';
+import type { MissionPicture } from '../mission/missionFiles';
+import type { ViewsPicture } from '../views';
 
 export type OverlayInput = {
   doc: Doc;
@@ -19,6 +21,12 @@ export type OverlayInput = {
   flatten: Flatten;
   /** Screen px per meter. */
   zoom: number;
+  /** In Missions mode: who holds what, where the player deploys, what's kept and blown. */
+  mission?: MissionPicture | undefined;
+  /** The Routes and Vehicles overlays. */
+  views?: ViewsPicture | undefined;
+  /** The map's bounds after a resize being set up: `[x, y, width, height]` (m). */
+  bounds?: readonly [number, number, number, number] | undefined;
 };
 
 const COLORS: Record<ListName, number> = {
@@ -34,6 +42,12 @@ const COLORS: Record<ListName, number> = {
   labels: 0x2c3e50,
 };
 const SELECTED = 0x1f5fd1;
+/** The sides, as in the game (`--def`, `--att`), and the objective's amber. */
+const DEFENDER = 0x1f5fd1;
+const ATTACKER = 0xc8231d;
+const KEEP = 0xe0a000;
+const ROUTE = 0x6a1b9a;
+const HATCH_PX = 9;
 const PROBLEM = 0xd0021b;
 const WARNING = 0xe08a00;
 const GRID = 0x000000;
@@ -58,6 +72,8 @@ export class EditOverlay {
     for (const child of this.texts.removeChildren()) child.destroy();
     const { doc } = input;
     if (input.overlays.includes('grid')) this.grid(doc, px);
+    if (input.views) this.views(input.views, px);
+    if (input.mission) this.mission(input, input.mission, px);
     if (!input.hidden.includes('sectors')) this.sectors(input, px);
     if (input.view === 'edit') {
       for (const list of LISTS) {
@@ -72,6 +88,11 @@ export class EditOverlay {
     if (input.overlays.includes('problems')) this.problems(input, px);
     if (input.overlays.includes('ids')) this.ids(input, px);
     for (const s of input.sketches) this.sketch(s, input, px);
+    if (input.bounds) {
+      const [x, y, w, h] = input.bounds;
+      this.lines.rect(x, y, w, h).stroke({ width: 3 * px, color: WARNING });
+      this.text(`${w} × ${h} m`, [x + w / 2, y - 10 * px], WARNING, px, LABEL_PX + 1);
+    }
   }
 
   private outline(list: ListName, f: Feature, flatten: Flatten, color: number, width: number): void {
@@ -110,6 +131,71 @@ export class EditOverlay {
       const middle: Point = [ring.reduce((a, p) => a + p[0], 0) / n, ring.reduce((a, p) => a + p[1], 0) / n];
       this.text(s.name, middle, COLORS.sectors, px, LABEL_PX + 1);
     }
+  }
+
+  /** Cells vehicles can't enter, washed red; the walk from each entry to each rally point,
+   * with its length. */
+  private views(v: ViewsPicture, px: number): void {
+    const g = this.lines;
+    if (v.blocked) {
+      const { runs, cell } = v.blocked;
+      for (let i = 0; i + 2 < runs.length; i += 3) g.rect((runs[i] ?? 0) * cell, (runs[i + 1] ?? 0) * cell, (runs[i + 2] ?? 0) * cell, cell);
+      g.fill({ color: PROBLEM, alpha: 0.22 });
+    }
+    for (const r of v.routes ?? []) {
+      if (r.points.length < 2) continue;
+      g.poly(r.points.flat(), false).stroke({ width: 1.5 * px, color: ROUTE, alpha: 0.85, join: 'round' });
+      const end = r.points.at(-1);
+      if (end) this.text(`${r.entry} → ${r.sector} ${r.meters} m`, end, ROUTE, px, LABEL_PX - 1);
+    }
+  }
+
+  /** Sectors washed in their holder's color, the deployment area hatched, the kept sectors
+   * outlined in amber, bridges to blow crossed out, and each side's home. */
+  private mission(input: OverlayInput, m: MissionPicture, px: number): void {
+    const g = this.lines;
+    for (const s of input.doc.sectors) {
+      if (s.points.length < 3) continue;
+      const ring = input.flatten(s.points, s.smooth ?? false, true, s.corners ?? []);
+      const side = m.defender.includes(s.name) ? DEFENDER : m.attacker.includes(s.name) ? ATTACKER : undefined;
+      if (side !== undefined) g.poly(ring.flat(), true).fill({ color: side, alpha: 0.18 });
+      if (m.deploy.includes(s.name)) this.hatch(ring, DEFENDER, px);
+      if (m.keep.includes(s.name)) g.poly(ring.flat(), true).stroke({ width: 4 * px, color: KEEP, alpha: 0.9 });
+    }
+    for (const b of m.bridges) {
+      const [x, y, w, h] = b.rect;
+      g.rect(x, y, w, h).stroke({ width: (b.target ? 3 : 1.5) * px, color: b.target ? ATTACKER : 0x333333 });
+      if (b.target) {
+        g.moveTo(x, y).lineTo(x + w, y + h).moveTo(x + w, y).lineTo(x, y + h).stroke({ width: 2 * px, color: ATTACKER });
+        this.text(`blow ${b.name}`, [x + w / 2, y - 8 * px], ATTACKER, px, LABEL_PX);
+      }
+    }
+    for (const [side, at, color] of [
+      ['defender home', m.homes.defender, DEFENDER],
+      ['attacker home', m.homes.attacker, ATTACKER],
+    ] as const) {
+      g.circle(at[0], at[1], 7 * px).fill({ color, alpha: 0.9 }).stroke({ width: 2 * px, color: 0xffffff });
+      this.text(side, [at[0], at[1] + 14 * px], color, px, LABEL_PX - 1);
+    }
+  }
+
+  /** Diagonal lines across a ring's box, kept to the ring by a stencil-free test of each
+   * line's middle sample points. */
+  private hatch(ring: readonly Point[], color: number, px: number): void {
+    const xs = ring.map((p) => p[0]);
+    const ys = ring.map((p) => p[1]);
+    const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    const step = HATCH_PX * px;
+    const g = this.lines;
+    // Short dashes along each diagonal, drawn where they lie inside the ring.
+    for (let c = x0 - (y1 - y0); c < x1; c += step) {
+      for (let t = 0; t < y1 - y0; t += step / 2) {
+        const a: Point = [c + t, y0 + t];
+        const b: Point = [c + t + step / 4, y0 + t + step / 4];
+        if (inside(ring, a) && inside(ring, b)) g.moveTo(...a).lineTo(...b);
+      }
+    }
+    g.stroke({ width: px, color, alpha: 0.6 });
   }
 
   private handles(input: OverlayInput, key: FeatureKey, px: number): void {
@@ -189,6 +275,36 @@ export class EditOverlay {
       case 'cut':
         g.poly(s.points.flat(), false).stroke({ width: 2 * px, color: PROBLEM });
         break;
+      case 'sight': {
+        const c = s.cell;
+        for (let i = 0; i + 1 < s.cells.length; i += 2) g.rect((s.cells[i] ?? 0) * c, (s.cells[i + 1] ?? 0) * c, c, c);
+        g.fill({ color: 0xfff3a0, alpha: 0.45 });
+        g.circle(s.eye[0], s.eye[1], s.range).stroke({ width: px, color: SELECTED, alpha: 0.6 });
+        g.circle(s.eye[0], s.eye[1], 4 * px).fill(SELECTED);
+        this.text(`${s.range} m`, [s.eye[0], s.eye[1] - s.range], SELECTED, px, LABEL_PX);
+        break;
+      }
+      case 'marquee': {
+        const [a, b] = [s.from, s.to];
+        g.rect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]))
+          .fill({ color: SELECTED, alpha: 0.08 })
+          .stroke({ width: 1.5 * px, color: SELECTED, alpha: s.touch ? 0.6 : 1 });
+        break;
+      }
+      case 'frame': {
+        const h = HANDLE_PX * px;
+        g.poly(s.corners.flat(), true).stroke({ width: 1.5 * px, color: SELECTED, alpha: 0.8 });
+        for (const p of s.corners) g.rect(p[0] - h, p[1] - h, 2 * h, 2 * h).fill(0xffffff).stroke({ width: 1.5 * px, color: SELECTED });
+        g.circle(s.turn[0], s.turn[1], h).fill(0xffffff).stroke({ width: 1.5 * px, color: SELECTED });
+        break;
+      }
+      case 'template':
+        g.poly(s.corners.flat(), true).stroke({ width: 2 * px, color: SELECTED });
+        if (s.handles) {
+          const h = HANDLE_PX * px;
+          for (const p of s.corners) g.rect(p[0] - h, p[1] - h, 2 * h, 2 * h).fill(0xffffff).stroke({ width: 1.5 * px, color: SELECTED });
+        }
+        break;
       case 'measure': {
         const [a, b] = [s.from, s.to];
         for (const r of s.rings) {
@@ -212,6 +328,18 @@ export class EditOverlay {
     t.position.set(at[0], at[1]);
     this.texts.addChild(t);
   }
+}
+
+/** Even-odd: whether `p` lies inside the ring. */
+function inside(ring: readonly Point[], p: Point): boolean {
+  let yes = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i];
+    const b = ring[j];
+    if (!a || !b) continue;
+    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) yes = !yes;
+  }
+  return yes;
 }
 
 function corners([x, y, w, h]: readonly number[]): Point[] {

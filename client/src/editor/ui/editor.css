@@ -334,3 +334,185 @@
   gap: 6px;
   margin-top: 10px;
 }
+
+/* M11.3b: dialogs with lists, the help panel, the mission form. */
+.ed-dialog-wide {
+  width: min(760px, 92vw);
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
+.ed-banner + .ed-banner {
+  top: calc(var(--ed-bar) + 52px);
+}
+
+.ed-hint-line {
+  flex: 1;
+  margin: 0 12px;
+  color: var(--ink-3);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn-danger {
+  background: var(--att);
+  color: #fff;
+  border-color: var(--att);
+}
+
+.ed-maps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ed-maps li {
+  display: grid;
+  grid-template-columns: 96px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ed-maps li[aria-current='true'] strong::after {
+  content: ' · open';
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.ed-maps img {
+  width: 96px;
+  height: 60px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  background: var(--sunk);
+}
+
+.ed-maps .ed-buttons {
+  margin: 0;
+}
+
+.ed-map-text {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.ed-map-text strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.ed-subform {
+  margin-top: 10px;
+  padding: 8px;
+  background: var(--sunk);
+  border-radius: var(--radius);
+}
+
+.ed-help table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ed-help th {
+  width: 190px;
+  text-align: left;
+  font-weight: 400;
+  padding: 2px 8px 2px 0;
+  vertical-align: top;
+}
+
+.ed-help h3,
+.ed-mission-form h3 {
+  font-size: 12px;
+  margin: 12px 0 4px;
+  color: var(--ink-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ed-missions ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ed-missions li {
+  display: flex;
+  align-items: center;
+}
+
+.ed-missions li[aria-selected='true'] {
+  background: var(--def-bg);
+}
+
+.ed-field-tall {
+  align-items: start;
+}
+
+.ed-field textarea {
+  font: inherit;
+  min-width: 0;
+  resize: vertical;
+}
+
+.ed-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 8px;
+}
+
+.ed-grid2 .ed-field {
+  grid-template-columns: 1fr 64px;
+}
+
+.ed-checks,
+.ed-wave,
+.ed-side-abilities {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin: 6px 0;
+  padding: 4px 8px;
+}
+
+.ed-checks .ed-check {
+  display: inline-block;
+  margin: 2px 10px 2px 0;
+}
+
+.ed-group {
+  display: grid;
+  grid-template-columns: 1fr 52px 1fr auto;
+  gap: 4px;
+  margin: 3px 0;
+}
+
+.ed-group select,
+.ed-group input {
+  min-width: 0;
+  font: inherit;
+}
+
+.ed-timeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.ed-timeline span {
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--sunk);
+}
+
+[data-field]:focus {
+  outline: 2px solid var(--def);
+}

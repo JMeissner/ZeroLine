@@ -91,6 +91,47 @@ export function MissionsScreen({ onBack, onPlay }: MissionsScreenProps) {
           <Card key={card.id} card={card} highlighted={card.id === highlight} onPlay={() => onPlay(card.id)} />
         ))}
       </div>
+      <YourMaps onPlay={onPlay} />
     </div>
+  );
+}
+
+/** The maps made in the editor, each with its missions. */
+function YourMaps({ onPlay }: { onPlay: (mission: MissionId) => void }) {
+  const maps = useViewModel((vm) => vm.yourMaps);
+  const best = useViewModel((vm) => vm.best);
+  if (maps.length === 0) return null;
+  return (
+    <section className="your-maps" aria-label="Your maps" data-testid="your-maps">
+      <h2>Your maps</h2>
+      {maps.map((m) => (
+        <div key={m.map} className="your-map">
+          <div className="your-map-head">
+            {m.picture && <img src={m.picture} alt="" />}
+            <h3>{m.title}</h3>
+          </div>
+          <ul>
+            {m.missions.map((mission) => {
+              const tier = best[mission.id];
+              return (
+                <li key={mission.id} className="your-mission" data-mission={mission.id}>
+                  <div>
+                    <strong>{mission.name}</strong>
+                    <p className="objective-line">{mission.objective}</p>
+                    <p className="brief">{mission.brief}</p>
+                  </div>
+                  <span className="card-best">
+                    <MedalRow best={tier} />
+                  </span>
+                  <Button variant="secondary" className="play" onClick={() => onPlay(mission.id)} aria-label={`Play ${mission.name}`}>
+                    Play
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </section>
   );
 }

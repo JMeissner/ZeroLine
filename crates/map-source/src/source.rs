@@ -159,6 +159,23 @@ pub struct Road {
     /// Indices into `points` that stay sharp when `smooth`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub corners: Vec<usize>,
+    /// Where the road crosses water a bridge is built; these name them, or set their hp,
+    /// crossing by crossing along the road.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bridges: Vec<RoadBridge>,
+}
+
+/// A bridge the compiler builds where a road crosses water: what it's called and how much it
+/// takes, both optional (`<road name> bridge`, the style's hp).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RoadBridge {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hp: Option<f64>,
 }
 
 /// `[x, y, width, height]` in meters, on the cell grid.

@@ -69,7 +69,14 @@ pub fn describe(file: &str, source: &MapSource, compiled: &Compiled, style: &Map
     } else {
         None
     };
-    features::write(&mut out, source, style, def, map.as_ref());
+    features::write(
+        &mut out,
+        source,
+        style,
+        def,
+        &compiled.bridges,
+        map.as_ref(),
+    );
     crossings::write(&mut out, source, style, def);
     match &map {
         Some(map) => ground::write(&mut out, map, def),

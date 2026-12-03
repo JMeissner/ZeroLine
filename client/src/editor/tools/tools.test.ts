@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Flatten } from '../../bridge/mapSource';
-import type { Terrain } from '../../bridge/protocol';
+import type { Flatten, Rect } from '../../bridge/mapSource';
 import type { Doc, Point } from '../doc/doc';
 import { newMap } from '../doc/newMap';
 import { MeasureTool } from './MeasureTool';
 import { PathTool } from './PathTool';
 import { PlaceTool } from './PlaceTool';
-import { bridgeOnRoad, cellRect, RectTool } from './RectTool';
+import { cellRect, RectTool } from './RectTool';
 import { SelectTool } from './SelectTool';
 import { SplitTool } from './SplitTool';
 import { mergeSectors } from './sectors';
@@ -25,10 +24,12 @@ const STYLE: EditorContext['style'] = {
   minSide: 4,
 };
 
-/** A 200 × 100 m map at 1 px per meter (so "near" is 8 m), with a river from x 90 to 110. */
+/** A 200 × 100 m map at 1 px per meter (so "near" is 8 m); the compiler proposes a bridge
+ * over a river from x 90 to 110. */
 function context(doc: Doc, extra: Partial<EditorContext> = {}): EditorContext {
-  const terrainAt = (p: Point): Terrain => (p[0] >= 90 && p[0] < 110 ? 'water' : 'open');
-  return { doc, selection: [], vertex: undefined, zoom: 1, flatten: straight, style: STYLE, hidden: [], locked: [], terrainAt, ranges: [{ name: 'Rifle', range: 60 }], ...extra };
+  const proposeBridge = (p: Point): Rect | string => (p[0] >= 90 && p[0] < 110 ? [90, 48, 20, 6] : 'Click a road where it crosses water');
+  const templates = { list: [], selected: undefined, aspects: {} };
+  return { doc, selection: [], vertex: undefined, zoom: 1, flatten: straight, style: STYLE, hidden: [], locked: [], proposeBridge, ranges: [{ name: 'Rifle', range: 60 }], templates, mission: undefined, ...extra };
 }
 
 const MAP = newMap('Test', 200, 100, 100);
@@ -216,13 +217,12 @@ describe('RectTool', () => {
     expect(clicked.ctx.doc.buildings[0]?.rect).toEqual([46, 46, 10, 8]);
   });
 
-  it('proposes a bridge where a road crosses water, from land to land', () => {
-    const road = { id: 'r1', class: 'secondary', points: [[0, 51], [200, 51]] as Point[], smooth: true };
-    const ctx = context({ ...MAP, roads: [road] });
-    expect(bridgeOnRoad([100, 51], ctx)).toEqual([90, 48, 20, 6]);
-    expect(bridgeOnRoad([50, 51], ctx)).toBe('Click a road where it crosses water');
+  it('places the bridge the compiler proposes where a road crosses water', () => {
+    const ctx = context(MAP);
     const { ctx: after } = play(new RectTool({ kind: 'bridge' }), ctx, [click(100, 52)]);
     expect(after.doc.bridges).toEqual([{ id: 'x1', name: 'Bridge 1', rect: [90, 48, 20, 6] }]);
+    const missed = play(new RectTool({ kind: 'bridge' }), ctx, [click(50, 52)]);
+    expect(missed.effects).toEqual([{ kind: 'status', text: 'Click a road where it crosses water' }]);
   });
 });
 

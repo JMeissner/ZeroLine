@@ -85,7 +85,7 @@ fn args(mission: &str) -> BattleArgs {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     BattleArgs {
         content: root.join("content"),
-        map: root.join("content/maps/river-town.json"),
+        map: Some(root.join("content/maps/river-town.json")),
         mission: root.join(mission),
         commands: None,
         defense: None,

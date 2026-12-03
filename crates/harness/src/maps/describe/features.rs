@@ -2,6 +2,7 @@
 
 use std::fmt::Write;
 
+use map_source::crossings::DerivedBridge;
 use map_source::curve::flatten;
 use map_source::source::{MapSource, Point, Rect};
 use map_source::style::MapStyle;
@@ -9,9 +10,16 @@ use sim::map::{DestructibleDef, Map, MapDef};
 
 use super::{at, m, sector_of, who};
 
-pub fn write(out: &mut String, s: &MapSource, style: &MapStyle, def: &MapDef, map: Option<&Map>) {
+pub fn write(
+    out: &mut String,
+    s: &MapSource,
+    style: &MapStyle,
+    def: &MapDef,
+    derived: &[DerivedBridge],
+    map: Option<&Map>,
+) {
     shapes(out, s, style);
-    placed(out, s, def, map);
+    placed(out, s, def, derived, map);
 }
 
 /// Areas, hills, lines and roads.
@@ -68,7 +76,13 @@ fn shapes(out: &mut String, s: &MapSource, style: &MapStyle) {
 }
 
 /// Buildings, bridges, sectors, points, approaches and labels.
-fn placed(out: &mut String, s: &MapSource, def: &MapDef, map: Option<&Map>) {
+fn placed(
+    out: &mut String,
+    s: &MapSource,
+    def: &MapDef,
+    derived: &[DerivedBridge],
+    map: Option<&Map>,
+) {
     // `, in Old town` when the map loaded.
     let inside =
         |p: Point| map.map_or_else(String::new, |map| format!(", in {}", sector_of(map, p)));
@@ -88,15 +102,44 @@ fn placed(out: &mut String, s: &MapSource, def: &MapDef, map: Option<&Map>) {
             inside(middle(b.rect))
         );
     }
-    heading(out, "bridges", s.bridges.len());
+    // A bridge's place among the destructibles is how command logs name it.
+    let number = |name: &str| {
+        def.destructibles
+            .iter()
+            .position(|d| d.name() == name)
+            .map_or_else(String::new, |i| format!(", destructible {i}"))
+    };
+    let spans = |r: Rect| {
+        map.map_or_else(String::new, |map| {
+            let [a, z] = ends(r);
+            format!(", from {} to {}", sector_of(map, a), sector_of(map, z))
+        })
+    };
+    heading(out, "bridges", s.bridges.len() + derived.len());
     for b in &s.bridges {
         let hp = built(def, &b.name)
             .map_or_else(String::new, |d| format!(", hp {}", m(f64::from(d.hp()))));
-        let spans = map.map_or_else(String::new, |map| {
-            let [a, z] = ends(b.rect);
-            format!(", from {} to {}", sector_of(map, a), sector_of(map, z))
-        });
-        let _ = writeln!(out, "  {} {}{hp}{spans}", who(&b.id, &b.name), rect(b.rect));
+        let _ = writeln!(
+            out,
+            "  {} {}{hp}{}{}",
+            who(&b.id, &b.name),
+            rect(b.rect),
+            spans(b.rect),
+            number(&b.name)
+        );
+    }
+    for b in derived {
+        let _ = writeln!(
+            out,
+            "  \"{}\" {}, hp {}{}{}, built where road {} crosses water (crossing {})",
+            b.name,
+            rect(b.rect),
+            m(b.hp),
+            spans(b.rect),
+            number(&b.name),
+            b.road,
+            b.n
+        );
     }
     heading(out, "sectors", s.sectors.len());
     for sector in &s.sectors {

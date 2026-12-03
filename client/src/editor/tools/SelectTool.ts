@@ -1,7 +1,10 @@
 // Select, move and reshape. A click picks the feature under it (Shift adds or removes it);
-// dragging moves the selection. On one selected feature: drag a point to move it, click a
-// segment's middle to add one there, Alt-click a point to make it sharp or smooth again,
-// drag a road's edge to widen it (by whole lanes), drag a rectangle's corner to resize it.
+// dragging moves the selection; dragging on empty ground draws a box that picks what's
+// wholly inside it (Alt: what it touches; Shift adds). On one selected feature: drag a point
+// to move it, click a segment's middle to add one there, Alt-click a point to make it sharp
+// or smooth again, drag a road's edge to widen it (by whole lanes), drag a rectangle's corner
+// to resize it. Two or more get a frame: drag a corner to scale them (Shift keeps the aspect,
+// Alt scales about the middle), the top handle to turn them (Shift snaps to 15°).
 // Delete removes the picked point or the selection, Ctrl+D duplicates, Esc clears.
 import { type Doc, type FeatureKey, isPathList, type Point, sameKey } from '../doc/doc';
 import {
@@ -12,12 +15,14 @@ import {
   removeFeatures,
   removeVertex,
   replaceFeature,
+  rotateFeatures,
+  scaleFeatures,
   setVertex,
   snapVertex,
   toggleCorner,
 } from '../doc/edits';
 import type { ToolChoice } from '../doc/store';
-import { nearestPoint, outline, pick, roadWidth, snapped } from './features';
+import { type Box, boxAround, boxOf, featuresIn, nearestPoint, outline, pick, roadWidth, snapped } from './features';
 import { closestOnLine, distance } from './geometry';
 import { DRAG_PX, type EditorContext, type EditorTool, type Effect, edit, type Modifiers, reach, type Sketch } from './Tool';
 
@@ -29,22 +34,44 @@ type Drag =
   | { kind: 'vertex'; key: FeatureKey; index: number }
   | { kind: 'features'; keys: FeatureKey[]; base: Doc }
   | { kind: 'widen'; key: FeatureKey }
-  | { kind: 'corner'; key: FeatureKey; corner: number };
+  | { kind: 'corner'; key: FeatureKey; corner: number }
+  | { kind: 'scale'; keys: FeatureKey[]; base: Doc; box: Box; corner: number }
+  | { kind: 'turn'; keys: FeatureKey[]; base: Doc; centre: Point; from: number };
 
 type Gesture =
   | { kind: 'idle' }
   | { kind: 'pressed'; from: Point; drag: Drag; group: string }
-  | { kind: 'dragging'; from: Point; drag: Drag; group: string; snap: Point | undefined };
+  | { kind: 'dragging'; from: Point; drag: Drag; group: string; snap: Point | undefined }
+  /** A box being dragged out; a click (no drag) picks `click`, if anything. */
+  | { kind: 'marquee'; from: Point; to: Point; touch: boolean; click: FeatureKey | undefined };
+
+/** How far above the frame its turn handle sits, in screen px. */
+const TURN_PX = 24;
+const SNAP_TURN = Math.PI / 12;
 
 let gestures = 0;
 
 export class SelectTool implements EditorTool {
   readonly choice: ToolChoice = { kind: 'select' };
+  readonly hint = 'Click to pick · Shift adds · drag on empty ground to box-select · Alt for what the box touches';
   private gesture: Gesture = { kind: 'idle' };
 
   down(at: Point, context: EditorContext, modifiers: Modifiers): Effect[] {
     const group = `select-${++gestures}`;
     const press = (drag: Drag) => (this.gesture = { kind: 'pressed', from: at, drag, group });
+    const frame = this.frame(context);
+    if (frame) {
+      const keys = [...context.selection];
+      if (distance(frame.turn, at) <= reach(context)) {
+        press({ kind: 'turn', keys, base: context.doc, centre: frame.centre, from: Math.atan2(at[1] - frame.centre[1], at[0] - frame.centre[0]) });
+        return [];
+      }
+      const corner = nearestPoint(frame.corners, at, reach(context));
+      if (corner !== undefined) {
+        press({ kind: 'scale', keys, base: context.doc, box: frame.box, corner });
+        return [];
+      }
+    }
     const [only] = context.selection;
     const single = context.selection.length === 1 && only ? only : undefined;
     const feature = single && featureAt(context.doc, single);
@@ -87,11 +114,13 @@ export class SelectTool implements EditorTool {
       }
     }
     const hit = pick(context.doc, at, context);
-    if (!hit) {
-      this.gesture = { kind: 'idle' };
-      return modifiers.shift ? [] : [{ kind: 'select', selection: [] }];
+    const selected = hit !== undefined && context.selection.some((k) => sameKey(k, hit));
+    // Empty ground (sectors cover it all, so a sector not picked yet counts as ground too): a
+    // drag draws a box; a click clears the selection, or picks the sector.
+    if (!hit || (hit.list === 'sectors' && !selected)) {
+      this.gesture = { kind: 'marquee', from: at, to: at, touch: modifiers.alt, click: hit };
+      return [];
     }
-    const selected = context.selection.some((k) => sameKey(k, hit));
     if (modifiers.shift) {
       this.gesture = { kind: 'idle' };
       return [{ kind: 'select', selection: selected ? context.selection.filter((k) => !sameKey(k, hit)) : [...context.selection, hit] }];
@@ -101,9 +130,13 @@ export class SelectTool implements EditorTool {
     return selected ? [] : [{ kind: 'select', selection: keys }];
   }
 
-  move(at: Point, context: EditorContext): Effect[] {
+  move(at: Point, context: EditorContext, modifiers: Modifiers): Effect[] {
     const g = this.gesture;
     if (g.kind === 'idle') return [];
+    if (g.kind === 'marquee') {
+      this.gesture = { ...g, to: at, touch: modifiers.alt };
+      return [];
+    }
     if (g.kind === 'pressed') {
       if (distance(at, g.from) * context.zoom < DRAG_PX) return [];
       this.gesture = { ...g, kind: 'dragging', snap: undefined };
@@ -125,12 +158,28 @@ export class SelectTool implements EditorTool {
         return this.widen(drag.key, at, context, group);
       case 'corner':
         return this.resize(drag.key, drag.corner, at, context, group);
+      case 'scale':
+        return this.scale(drag, at, modifiers, group);
+      case 'turn': {
+        let angle = Math.atan2(at[1] - drag.centre[1], at[0] - drag.centre[0]) - drag.from;
+        if (modifiers.shift) angle = Math.round(angle / SNAP_TURN) * SNAP_TURN;
+        const degrees = Math.round((angle * 180) / Math.PI);
+        return [edit(rotateFeatures(drag.base, drag.keys, drag.centre, angle), `Turn ${degrees}°`, group)];
+      }
     }
   }
 
-  up(): Effect[] {
+  up(at: Point, context: EditorContext, modifiers: Modifiers): Effect[] {
+    const g = this.gesture;
     this.gesture = { kind: 'idle' };
-    return [];
+    if (g.kind !== 'marquee') return [];
+    if (distance(g.from, at) * context.zoom < DRAG_PX) {
+      if (g.click) return [{ kind: 'select', selection: modifiers.shift ? [...context.selection, g.click] : [g.click] }];
+      return modifiers.shift ? [] : [{ kind: 'select', selection: [] }];
+    }
+    const boxed = featuresIn(context.doc, boxOf(g.from, at), modifiers.alt, context);
+    const selection = modifiers.shift ? [...context.selection, ...boxed.filter((k) => !context.selection.some((s) => sameKey(s, k)))] : boxed;
+    return [{ kind: 'select', selection }, { kind: 'status', text: `${selection.length} picked` }];
   }
 
   key(key: string, context: EditorContext, modifiers: Modifiers): Effect[] {
@@ -152,9 +201,53 @@ export class SelectTool implements EditorTool {
     return [];
   }
 
-  sketches(): Sketch[] {
+  sketches(context: EditorContext): Sketch[] {
     const g = this.gesture;
-    return g.kind === 'dragging' && g.snap ? [{ kind: 'snap', at: g.snap }] : [];
+    const out: Sketch[] = [];
+    if (g.kind === 'dragging' && g.snap) out.push({ kind: 'snap', at: g.snap });
+    if (g.kind === 'marquee' && distance(g.from, g.to) * context.zoom >= DRAG_PX) out.push({ kind: 'marquee', from: g.from, to: g.to, touch: g.touch });
+    const frame = this.frame(context);
+    if (frame && g.kind !== 'marquee') out.push({ kind: 'frame', corners: frame.corners, turn: frame.turn });
+    return out;
+  }
+
+  /** The frame around two or more picked features that can all be changed. */
+  private frame(context: EditorContext): { box: Box; corners: Point[]; centre: Point; turn: Point } | undefined {
+    if (context.selection.length < 2 || context.selection.some((k) => context.locked.includes(k.list))) return undefined;
+    const box = boxAround(context.doc, context.selection, context.flatten);
+    if (!box) return undefined;
+    const [x0, y0, x1, y1] = box;
+    return {
+      box,
+      corners: [
+        [x0, y0],
+        [x1, y0],
+        [x1, y1],
+        [x0, y1],
+      ],
+      centre: [(x0 + x1) / 2, (y0 + y1) / 2],
+      turn: [(x0 + x1) / 2, y0 - TURN_PX / context.zoom],
+    };
+  }
+
+  /** The picked features scaled so the dragged corner follows the pointer: about the
+   * opposite corner (Alt: the middle), the aspect kept with Shift. */
+  private scale(drag: Extract<Drag, { kind: 'scale' }>, at: Point, modifiers: Modifiers, group: string): Effect[] {
+    const [x0, y0, x1, y1] = drag.box;
+    const corners: Point[] = [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ];
+    const corner = corners[drag.corner] ?? [x1, y1];
+    const pivot: Point = modifiers.alt ? [(x0 + x1) / 2, (y0 + y1) / 2] : (corners[(drag.corner + 2) % 4] ?? [x0, y0]);
+    const ratio = (v: number, from: number, to: number) => (to === from ? 1 : (v - from) / (to - from));
+    let sx = ratio(at[0], pivot[0], corner[0]);
+    let sy = ratio(at[1], pivot[1], corner[1]);
+    if (modifiers.shift) sx = sy = Math.max(Math.abs(sx), Math.abs(sy));
+    if (!(Math.abs(sx) > 0.01 && Math.abs(sy) > 0.01)) return [];
+    return [edit(scaleFeatures(drag.base, drag.keys, pivot, sx, sy), `Scale ${Math.round(sx * 100)}%`, group)];
   }
 
   /** The segment whose middle is under the pointer. */
