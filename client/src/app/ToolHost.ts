@@ -2,6 +2,7 @@ import { decodeSectors, type Grid } from '../bridge/mapGrid';
 import { type Catalog, type Command, type MapDef, PLAYER, type Vec2 } from '../bridge/protocol';
 import { sameRef, Side, type Snapshot, zonesShown } from '../bridge/snapshot';
 import type { Marks, MarkShape } from '../render/Layer';
+import { symbolStacks, symbolsOn } from '../render/symbols';
 import type { SelectionView, ToolChoice, ToolState, ViewModel } from '../state/store';
 import { BuildTool } from '../tools/BuildTool';
 import { DemolishTool } from '../tools/DemolishTool';
@@ -15,8 +16,9 @@ import { SquadNames } from './squadNames';
 /** The store setters the tools' state goes to. */
 export type ToolSink = Pick<ViewModel, 'setTool' | 'setSelection'>;
 
-/** Where the selection and the tool's shape are drawn (the renderer, or a fake in tests). */
-export type MarksTarget = { setMarks(marks: Marks): void };
+/** Where the selection and the tool's shape are drawn (the renderer, or a fake in tests),
+ * and its zoom (px per m; the map symbols depend on it). */
+export type MarksTarget = { setMarks(marks: Marks): void; zoom(): number | undefined };
 
 /** The tools Escape and a right click put away. */
 const PUT_AWAY = new Set(['deploy', 'build', 'ability']);
@@ -156,6 +158,7 @@ export class ToolHost {
     const { snapshot, catalog } = this.latest;
     const mask = this.deployable;
     const width = this.map.width;
+    const player = catalog.mission.player === 'attacker' ? Side.Attacker : Side.Defender;
     return {
       squads: snapshot.squads,
       zones: zonesShown(snapshot),
@@ -166,13 +169,30 @@ export class ToolHost {
       mapWidth: this.map.width,
       mapHeight: this.map.height,
       catalog,
-      player: catalog.mission.player === 'attacker' ? Side.Attacker : Side.Defender,
+      player,
       phase: snapshot.phase,
       budget: snapshot.budget,
       deployable: (x, y) => x >= 0 && x < width && y >= 0 && y < this.map.height && mask?.[y * width + x] === 1,
       command: snapshot.command,
       abilities: snapshot.abilities,
+      symbols: this.symbols(snapshot, player),
     };
+  }
+
+  /** The player's map symbols as the battlefield draws them now, their boxes in meters. */
+  private symbols(snapshot: Snapshot, player: Side): ToolContext['symbols'] {
+    const zoom = this.battlefield.zoom();
+    if (zoom === undefined || !symbolsOn(zoom)) return [];
+    return symbolStacks(snapshot.squads, zoom, snapshot.viewer)
+      .filter((stack) => stack.own)
+      .flatMap((stack) =>
+        stack.entries
+          .filter((e) => e.side === player)
+          .map((e) => ({
+            box: { x: stack.anchor.x + e.box.dx / zoom, y: stack.anchor.y + e.box.dy / zoom, width: e.box.width / zoom, height: e.box.height / zoom },
+            squads: e.squads,
+          })),
+      );
   }
 
   private refresh(): void {
@@ -276,7 +296,7 @@ function markShape(shape: Shape): MarkShape {
     case 'corridor':
       return { kind: 'corridor', from: shape.from, to: shape.to, width: shape.width, blocked };
     case 'order':
-      return { kind: 'order', from: shape.from, to: shape.to, order: shape.order, bridge: shape.bridge, blocked };
+      return { kind: 'order', from: shape.from, to: shape.to, order: shape.order, bridge: shape.bridge, zone: shape.zone, blocked };
   }
 }
 

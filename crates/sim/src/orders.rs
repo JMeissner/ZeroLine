@@ -24,6 +24,7 @@ mod prep;
 mod squads;
 #[cfg(test)]
 mod tests;
+mod zones;
 
 pub use command::{Command, Order, Place, PlayerId, ScheduledCommand, Target, due};
 pub use defense::place_defense;
@@ -133,7 +134,12 @@ fn apply_one(
         Order::Deploy { unit, to } => prep::deploy(unit, to, side, r, w)?,
         Order::Send { squad, to } => squads::send(squad, to, side, r, w)?,
         Order::Withdraw { squad } => prep::withdraw(squad, side, r, w)?,
-        Order::EraseZone { zone } => squads::erase_zone(zone, side, r, w)?,
+        Order::EraseZone { zone } => zones::erase_zone(zone, side, r, w)?,
+        Order::Relocate {
+            squad,
+            to,
+            approach,
+        } => zones::relocate(squad, to, approach, side, r, w)?,
         Order::Build {
             structure,
             at,

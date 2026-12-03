@@ -6,6 +6,7 @@ use crate::core::clock::Tick;
 use crate::core::math::vec2;
 use crate::forces::{Side, SquadOrder};
 use crate::orders::{Command, Order, Target};
+use crate::output::INCOMING_TICKS;
 use crate::testing::{TestMap, TestWorld, at, step};
 
 /// 48 × 4 m in the assault: a defender at the west end, forest at x = 20–28 m. The
@@ -101,7 +102,46 @@ fn the_ability_sections_pack_the_documented_bytes() {
     ]
     .concat();
     assert_eq!(&bytes[start..start + expected.len()], &expected[..]);
+    // Nothing lands within 1.5 s yet.
+    assert_eq!(word(l.header.incoming_count), 0);
     assert_eq!(start + expected.len() + s.fog().len() * 4, bytes.len());
+}
+
+#[test]
+fn the_incoming_impacts_are_where_and_when_the_shells_land() {
+    let mut w = casts(0);
+    // (tick it lands, where), from every snapshot's `incoming`.
+    let mut told: Vec<(u32, crate::core::math::Vec2)> = Vec::new();
+    let mut landed = Vec::new();
+    for _ in 0..400 {
+        for view in [
+            View::All,
+            View::of(Side::Defender),
+            View::of(Side::Attacker),
+        ] {
+            let s = snapshot(&w, view);
+            let strikes: Vec<_> = s.strikes().collect();
+            for i in s.incoming() {
+                assert!((1..=INCOMING_TICKS).contains(&i.ticks), "{i:?}");
+                assert_eq!(strikes[i.strike as usize].side, Side::Attacker);
+                let when = w.clock.0 + i.ticks;
+                if !told.contains(&(when, i.at)) {
+                    told.push((when, i.at));
+                }
+            }
+        }
+        let out = step(&mut w, &[]);
+        for e in &out.events {
+            if let PresentationEvent::Explosion { at, .. } = e {
+                landed.push((w.clock.0, *at));
+            }
+        }
+    }
+    assert!(landed.len() >= 3, "{landed:?}");
+    // Every shell was told about before it landed, at its tick and spot; and only those.
+    // (The clock is the tick just stepped; it lands in that step.)
+    let landed: Vec<_> = landed.into_iter().map(|(t, at)| (t - 1, at)).collect();
+    assert_eq!(told, landed);
 }
 
 #[test]

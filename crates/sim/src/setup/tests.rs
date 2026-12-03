@@ -129,7 +129,7 @@ fn errors_name_the_group_and_field() {
         "setup.start.squads[1].at: (25, 1) is outside the map"
     );
 
-    squads[1] = group("light_armor", vec2(9.0, 1.0), 1);
+    squads[1] = group("apc", vec2(9.0, 1.0), 1);
     assert_eq!(
         error(&battle(squads.clone())),
         "setup.start.squads[1].at: Vehicle can't stand on water"
@@ -149,7 +149,7 @@ fn errors_name_the_group_and_field() {
     };
     assert_eq!(
         error(&battle(squads.clone())),
-        "setup.start.squads[1].order.building: Light armor can't garrison"
+        "setup.start.squads[1].order.building: APC can't garrison"
     );
     squads[1].unit = "rifle_squad".into();
     squads[1].order = SquadOrder::Garrison {
@@ -160,12 +160,10 @@ fn errors_name_the_group_and_field() {
         "setup.start.squads[1].order.building: no such building: 3"
     );
 
-    squads[1].order = SquadOrder::HoldZone {
-        zone: crate::zones::ZoneRef {
-            index: 1,
-            version: 1,
-        },
-    };
+    squads[1].order = SquadOrder::hold_zone(crate::zones::ZoneRef {
+        index: 1,
+        version: 1,
+    });
     assert_eq!(
         error(&battle(squads.clone())),
         "setup.start.squads[1].order: a setup has no zones to hold"

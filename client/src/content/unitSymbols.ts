@@ -1,0 +1,54 @@
+// NATO-style unit symbols (APP-6 / MIL-STD-2525D land units), one table for the UI and the
+// battlefield: a frame (a rectangle for your units, a diamond for the enemy's, as the design
+// canvas has them) and each unit's mark inside, as SVG path data in a 24 × 16 box.
+//
+// The marks follow MIL-STD-2525D's land unit icons as milsymbol draws them
+// (github.com/spatialillusions/milsymbol, src/iconparts/ground.js), mapped from its friendly
+// frame (x 25–175, y 50–150) onto ours (x 1–23, y 1–15):
+// - infantry: the frame's diagonals (`GR.IC.FF.INFANTRY`);
+// - armour: the oval x 50–150, y 80–120 (`GR.IC.ARMOUR`); mechanized infantry is the
+//   short cross inside it (`GR.IC.COMBINED ARMS`);
+// - anti-armour: the inverted V from the bottom corners to the top (`GR.IC.FF.ANTITANK/ANTIARMOUR`);
+// - engineer: the bracket with its stem (`GR.IC.ENGINEER`);
+// - heavy (weapons): sector 2's "H" at the bottom (`GR.M2.HEAVY`), on the infantry cross.
+// APP-6 has no assault infantry: ours keeps the cross with a bar on top.
+import type { CatalogClass, CatalogUnit } from '../bridge/protocol';
+
+/** The box every symbol is drawn in, in px at size 1. */
+export const SYMBOL_BOX = { width: 24, height: 16 } as const;
+
+/** The frames: own units in a rectangle, the enemy's in a diamond. */
+export const FRAME = {
+  own: 'M1 1H23V15H1Z',
+  enemy: 'M12 0.8L23 8L12 15.2L1 8Z',
+} as const;
+
+/** Where a mark sits in the enemy's diamond: moved and scaled into its middle. */
+export const ENEMY_MARK = { x: 6.6, y: 4.4, scale: 0.45 } as const;
+
+const INFANTRY = 'M1 1L23 15M23 1L1 15';
+const ARMOUR = 'M15.67 5.2C19.33 5.2 19.33 10.8 15.67 10.8H8.33C4.67 10.8 4.67 5.2 8.33 5.2Z';
+const HEAVY = 'M10.5 11.4V14.2M13.5 11.4V14.2M10.5 12.8H13.5';
+
+/** Each unit's mark, by unit id. Every unit in `content/units.json` has one. */
+export const UNIT_MARKS: Readonly<Record<string, string>> = {
+  rifle_squad: INFANTRY,
+  assault_squad: `${INFANTRY}M9 3h6`,
+  mg_team: `${INFANTRY}${HEAVY}`,
+  at_team: 'M1 15L12 1.3L23 15',
+  engineers: 'M6.13 10.52V5.62H16.87V10.52M12 5.62V9.4',
+  apc: `M7.6 5.2L16.4 10.8M16.4 5.2L7.6 10.8${ARMOUR}`,
+};
+
+export type Movement = 'foot' | 'vehicle';
+
+/** A unit's mark: its own, or for one not in the table, the cross on foot and the oval
+ * for a vehicle. */
+export function markOf(unitId: string | undefined, movement: Movement): string {
+  return (unitId !== undefined && UNIT_MARKS[unitId]) || (movement === 'vehicle' ? ARMOUR : INFANTRY);
+}
+
+/** How a catalog unit moves, by its movement class's id. */
+export function movementOf(unit: CatalogUnit | undefined, classes: readonly CatalogClass[]): Movement {
+  return unit !== undefined && classes[unit.movement]?.id === 'vehicle' ? 'vehicle' : 'foot';
+}

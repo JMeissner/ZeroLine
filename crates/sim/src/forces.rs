@@ -24,7 +24,7 @@ pub use damage::{apply_hits, despawn_dead};
 pub use deploy::deploy;
 pub use rosters::{Roster, Rosters};
 pub use spawn::spawn_groups;
-pub use squads::{Squad, SquadOrder, SquadRef, Squads};
+pub use squads::{Squad, SquadOrder, SquadRef, Squads, ZoneApproach};
 
 use serde::{Deserialize, Serialize};
 

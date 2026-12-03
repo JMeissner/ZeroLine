@@ -269,3 +269,48 @@ fn the_same_seed_gives_the_same_impacts() {
     assert_eq!(impacts(5), impacts(5));
     assert_ne!(impacts(5), impacts(6));
 }
+
+#[test]
+fn an_impact_point_is_a_function_of_the_strike_and_its_beat() {
+    let w = TestWorld::new().build();
+    let ability = w.content.ability(id(&w, "artillery_barrage"));
+    let strike = |seed| Strike {
+        ability: id(&w, "artillery_barrage"),
+        side: Side::Defender,
+        target: point(25.0, 25.0),
+        cast: Tick(0),
+        next: 0,
+        seed,
+    };
+    let at = |s: Strike, beat| s.impact_point(ability, ImpactPlace::Scatter, 0, 1, beat);
+    assert_eq!(at(strike(7), 3), at(strike(7), 3));
+    assert_ne!(at(strike(7), 3), at(strike(7), 4));
+    assert_ne!(at(strike(7), 3), at(strike(8), 3));
+    // `impacts_between` lists the same points, at the beats' ticks.
+    let s = strike(7);
+    let all: Vec<Impact> = s
+        .impacts_between(ability, Tick(0), Tick(100 * SECOND))
+        .collect();
+    assert_ne!(all.len(), 0);
+    for impact in &all {
+        let b = ability.timeline[usize::from(impact.beat)];
+        assert_eq!(impact.tick, s.cast + b.at);
+        let crate::content::Action::Impact {
+            place, index, of, ..
+        } = b.action
+        else {
+            panic!("an impact's beat")
+        };
+        assert_eq!(
+            impact.at,
+            s.impact_point(ability, place, index, of, impact.beat)
+        );
+    }
+    // A window takes the impacts after its start, up to its end.
+    let first = all[0].tick;
+    assert_eq!(s.impacts_between(ability, first, first).count(), 0);
+    assert_eq!(
+        s.impacts_between(ability, Tick(first.0 - 1), first).count(),
+        1
+    );
+}

@@ -1,7 +1,8 @@
 //! Packing a snapshot for one `View`: agents and squads in store order (only what the
 //! viewer may see), destructibles in map order, the viewer's zones and the structures it
 //! may see in store order, every sector in map order, the viewer's abilities in mission
-//! order, every strike and the viewer's effects in store order, then the viewer's fog.
+//! order, every strike and the viewer's effects in store order, the incoming impacts, then
+//! the viewer's fog.
 //! Visual states and where a weapon points are derived here, never stored.
 
 use slotmap::SecondaryMap;
@@ -20,7 +21,7 @@ use crate::core::clock::Tick;
 use crate::core::ids::SquadId;
 use crate::core::math::{Scalar, Vec2};
 use crate::economy::Economy;
-use crate::forces::{Forces, PerSide, Side, SquadRef};
+use crate::forces::{Forces, PerSide, Side, SquadOrder, SquadRef};
 use crate::map::{CellArea, Map, StructureRef};
 use crate::mission::{Mission, Phase, Waves};
 use crate::output::snapshot::{LAYOUT, NO_WAVE, Snapshot, View};
@@ -119,6 +120,7 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
         counts.effects,
         objective::objective_word(src.phase),
         objective::ticks_left(src),
+        counts.incoming,
     ] {
         word(&mut bytes, v);
     }
@@ -273,13 +275,13 @@ fn squads(
         };
         let visible_centroid = s.sum / s.count as Scalar;
         let summary = src.summaries.get(id).copied();
-        let (centroid, status, target, morale) = if own {
+        let (centroid, status, target, morale, post) = if own {
             let centroid = summary.map_or(visible_centroid, |x| x.centroid);
             let status = summary.map_or(SquadStatus::Holding, |x| x.status);
             let target =
                 objective(squad, src.home, src.zones, src.map).map_or(centroid, |d| d.point);
             let morale = (squad.morale.clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
-            (centroid, status, target, morale)
+            (centroid, status, target, morale, post_word(squad.order))
         } else {
             // A running or pinned squad can be seen from across the field; orders can't.
             let status = if squad.state.routed() {
@@ -289,7 +291,7 @@ fn squads(
             } else {
                 SquadStatus::Unknown
             };
-            (visible_centroid, status, visible_centroid, 0)
+            (visible_centroid, status, visible_centroid, 0, 0)
         };
         count += 1;
         let info = u32::from(squad.unit.0)
@@ -305,6 +307,20 @@ fn squads(
             float(bytes, p.x);
             float(bytes, p.y);
         }
+        word(bytes, post);
     }
     count
+}
+
+/// An own squad's post word, from its order: kind bits 0–7 (0 none, 1 zone, 2 building),
+/// the zone's ref index or the destructible's index bits 8–31.
+fn post_word(order: SquadOrder) -> u32 {
+    match order {
+        SquadOrder::HoldZone { zone, .. } => 1 | (zone.index << 8),
+        SquadOrder::Garrison { building } => 2 | (u32::from(building.0) << 8),
+        SquadOrder::Hold
+        | SquadOrder::MoveTo { .. }
+        | SquadOrder::Assault { .. }
+        | SquadOrder::Wire { .. } => 0,
+    }
 }

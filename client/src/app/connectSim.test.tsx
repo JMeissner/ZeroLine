@@ -29,7 +29,7 @@ const MAP: MapDef = {
 };
 const CATALOG: Catalog = {
   units: [
-    { id: 'light_armor', name: 'Light armor', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false, wires: false, cost: 250 },
+    { id: 'apc', name: 'APC', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false, wires: false, cost: 250 },
     { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, cost: 100 },
   ],
   weapons: [{ id: 'autocannon', name: 'Autocannon', range: 140, look: 'shell' }],
@@ -39,8 +39,8 @@ const CATALOG: Catalog = {
   ],
   structures: [{ id: 'sandbags', name: 'Sandbag position', cost: 20, width: 4, height: 1, effect: 'ground', on: ['open'] }],
   abilities: [
-    { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8 },
-    { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6 },
+    { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0 },
+    { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6, impacts: 16, revealSeconds: 0 },
   ],
   sightGrid: { width: 4, height: 1, cellSize: 4 },
   mission: {
@@ -79,6 +79,9 @@ class FakeBattlefield implements Battlefield {
   }
   setMarks(marks: Marks): void {
     this.marks = marks;
+  }
+  zoom(): number | undefined {
+    return undefined;
   }
 }
 
@@ -219,13 +222,13 @@ describe('the client wiring', () => {
     snapshot(5, [
       {
         kind: 'commandRejected',
-        reason: "Light armor can't go there: ford",
+        reason: "APC can't go there: ford",
         command: { player: 0, order: { kind: 'debugMoveSquad', squad: ARMOR.ref, to: { x: 1, y: 1 } } },
       },
       { kind: 'demolished', target: 0 },
     ]);
     const log = screen.getByTestId('events');
-    expect(log).toHaveTextContent("Rejected: Light armor can't go there: ford");
+    expect(log).toHaveTextContent("Rejected: APC can't go there: ford");
     expect(log).toHaveTextContent('Town bridge destroyed');
   });
 
@@ -242,7 +245,7 @@ describe('the client wiring', () => {
       [],
     );
     const log = screen.getByTestId('events');
-    expect(log).toHaveTextContent('Light armor destroyed');
+    expect(log).toHaveTextContent('APC destroyed');
     expect(log.querySelectorAll('li')).toHaveLength(1);
     expect(battlefield.events.at(-1)?.tick).toBe(6);
   });
@@ -270,7 +273,7 @@ describe('the client wiring', () => {
       }),
     );
     const log = screen.getByTestId('events');
-    expect(Array.from(log.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['Light armor broke', 'Light armor rallied']);
+    expect(Array.from(log.querySelectorAll('li')).map((li) => li.textContent)).toEqual(['APC broke', 'APC rallied']);
   });
 
   it('names the building a squad took', () => {
@@ -381,7 +384,7 @@ describe('the client wiring', () => {
     expect(budget).toHaveTextContent('200 of 2,000 left');
     expect(screen.getByRole('button', { name: /Rifle squad/ })).toBeEnabled();
     expect(screen.getByRole('button', { name: /Rifle squad/ })).toHaveTextContent('Rifle squad 101001');
-    expect(screen.getByRole('button', { name: /Light armor/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /APC/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Sandbag position/ })).toHaveTextContent('Sandbag position203');
     fireEvent.click(screen.getByRole('button', { name: /Sandbag position/ }));
     expect(screen.getByRole('button', { name: /Sandbag position/ })).toHaveAttribute('aria-pressed', 'true');

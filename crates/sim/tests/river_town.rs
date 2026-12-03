@@ -164,7 +164,7 @@ fn foot_takes_the_ford() {
 
 #[test]
 fn vehicles_take_a_bridge() {
-    let mut sim = sim(vec![moving("light_armor", SOUTH_WOODS, MEADOW)]);
+    let mut sim = sim(vec![moving("apc", SOUTH_WOODS, MEADOW)]);
     let mill = bridge(sim.map(), "Mill bridge");
     let mut crossed = false;
     let arrived = run(&mut sim, 150, |sim| {
@@ -173,7 +173,7 @@ fn vehicles_take_a_bridge() {
         Vec::new()
     });
     assert!(arrived, "{:?}", squads(&sim));
-    assert!(crossed, "light armor didn't cross Mill bridge");
+    assert!(crossed, "the APC didn't cross Mill bridge");
 }
 
 #[test]
@@ -247,7 +247,7 @@ fn with_every_bridge_blown_vehicles_have_no_route_and_foot_fords() {
     let start = vec2(470.0, 200.0);
     let to = vec2(340.0, 200.0);
     let mut sim = sim(vec![
-        moving("light_armor", start, to),
+        moving("apc", start, to),
         moving("rifle_squad", vec2(480.0, 230.0), to),
     ]);
     let all: Vec<Command> = ["North bridge", "Town bridge", "Mill bridge"]

@@ -13,7 +13,7 @@ use crate::content::{Content, MovementClass};
 use crate::core::grid::{Cell, CellRect};
 use crate::core::ids::{SquadId, ZoneId, key_from_parts, key_parts};
 use crate::core::math::{Scalar, TAU, Vec2, vec2};
-use crate::forces::{Side, SquadOrder, Squads};
+use crate::forces::{Side, Squads};
 use crate::map::{CellArea, Map};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,6 +63,13 @@ impl Zones {
         self.store.get(id)
     }
 
+    /// Moves or resizes a zone in place: it keeps its ID, and its holders hold it there.
+    pub fn set_area(&mut self, id: ZoneId, area: CellArea) {
+        if let Some(zone) = self.store.get_mut(id) {
+            zone.area = area;
+        }
+    }
+
     /// The live zone a ref names. A stale or invented ref finds nothing.
     pub fn find(&self, r: ZoneRef) -> Option<ZoneId> {
         key_from_parts(r.index, r.version).filter(|&id| self.store.contains_key(id))
@@ -93,7 +100,7 @@ pub fn holders(zone: ZoneId, squads: &Squads) -> Vec<SquadId> {
     let r = ZoneRef::of(zone);
     squads
         .iter()
-        .filter(|(_, s)| s.order == SquadOrder::HoldZone { zone: r })
+        .filter(|(_, s)| s.order.zone() == Some(r))
         .map(|(id, _)| id)
         .collect()
 }
@@ -102,7 +109,7 @@ pub fn holders(zone: ZoneId, squads: &Squads) -> Vec<SquadId> {
 pub fn holder_counts(zones: &Zones, squads: &Squads) -> Vec<(ZoneId, u32)> {
     let mut counts: Vec<(ZoneId, u32)> = zones.iter().map(|(id, _)| (id, 0)).collect();
     for (_, s) in squads.iter() {
-        if let SquadOrder::HoldZone { zone } = s.order
+        if let Some(zone) = s.order.zone()
             && let Some(id) = zones.find(zone)
             && let Some(c) = counts.iter_mut().find(|(z, _)| *z == id)
         {

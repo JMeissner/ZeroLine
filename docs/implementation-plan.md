@@ -157,6 +157,22 @@ Make the battlefield readable before the art pass:
 **Plan:** [plans/m11-3c-unit-looks.md](plans/m11-3c-unit-looks.md)
 **Status:** done, 2026-12-03.
 
+#### M11.3d: Own ground, the APC, zones that follow, map symbols and strike visuals
+Finish readability before the art pass:
+- **Own ground:** sectors the player holds get no wash in play. The editor keeps its washes.
+- **The APC:** the light armor with the autocannon becomes the APC (`apc`).
+- **Zones that follow:** zones show in the battle again. A squad ordered from its zone to open ground takes the zone with it, unless the point is in a building or another zone.
+- **Map symbols:** zoomed out, squads show as NATO symbols, one per unit type, stacked per zone. Clicking a symbol selects its squad.
+- **Strike visuals:** artillery shells come down onto their impacts, a plane flies the air strike, and the recon drone flies in, circles and flies out.
+
+**Done when:**
+- Each of the five works in play on River town.
+- Both River town missions still meet their targets.
+- `npm run check` passes.
+
+**Plan:** [plans/m11-3d-symbols-zones-strikes.md](plans/m11-3d-symbols-zones-strikes.md)
+**Status:** done, 2026-12-03.
+
 #### M11.3: Art pass
 Replace placeholder visuals: the River town map (terrain, water, bridges, buildings, forest), unit and structure sprites for both sides, the visual states from M5 (suppressed, pinned, routing) and the territory wash. Ability and effect visuals: telegraphs, impacts, smoke, tracers, explosions, bridge blow. Colors and shapes stay readable at 3,000 dots.
 **Done when:** the whole mission is played with final art and no placeholders remain. Suppressed and routing dots, telegraphs and fog are still readable at full density, and the frame rate holds.

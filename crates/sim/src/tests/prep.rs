@@ -274,7 +274,7 @@ fn two_bridges() -> World {
     let mut w = TestWorld::shipped()
         .map(map)
         .squad(
-            "light_armor",
+            "apc",
             Side::Attacker,
             SquadOrder::MoveTo {
                 to: at(120.0, 21.0),

@@ -24,7 +24,7 @@ use crate::content::{Content, MovementClass};
 use crate::core::grid::Cell;
 use crate::core::ids::{SquadId, ZoneId};
 use crate::core::math::{Scalar, Vec2};
-use crate::forces::{PerSide, Rosters, SquadOrder, Squads};
+use crate::forces::{PerSide, Rosters, Squads};
 use crate::map::{CellArea, Map};
 use crate::movement::Goal;
 use crate::zones::{self, Zones, hex_points};
@@ -152,7 +152,7 @@ pub fn shares(
 ) -> SecondaryMap<SquadId, Share> {
     let mut holders: SecondaryMap<ZoneId, Vec<(SquadId, u32)>> = SecondaryMap::new();
     for (id, squad) in squads.iter() {
-        if let SquadOrder::HoldZone { zone } = squad.order
+        if let Some(zone) = squad.order.zone()
             && let Some(zone) = zones.find(zone)
             && let Some(list) = holders.entry(zone)
         {
@@ -235,7 +235,7 @@ mod tests {
         let map = Map::load(&TestMap::open(50, 50).build()).unwrap();
         let mut squads = Squads::default();
         let rifles = squads.spawn(moving("rifle_squad", at(10.0, 10.0), &content));
-        let armor = squads.spawn(moving("light_armor", at(50.0, 50.0), &content));
+        let armor = squads.spawn(moving("apc", at(50.0, 50.0), &content));
         let a = arrivals(&squads, &content, &map);
         let slot = a.slot(rifles).unwrap();
         assert_eq!(slot.point, at(10.0, 10.0));

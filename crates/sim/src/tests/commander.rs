@@ -306,7 +306,7 @@ fn held(w: &World) -> usize {
 
 #[test]
 fn a_target_cut_off_while_the_push_gathers_is_dropped() {
-    let wave = [("rifle_squad", 3), ("light_armor", 1)];
+    let wave = [("rifle_squad", 3), ("apc", 1)];
     let seeds = seeds_targeting(NORTH, 3, &wave);
     assert_ne!(seeds.len(), 0);
     for seed in seeds {

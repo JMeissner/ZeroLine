@@ -18,7 +18,7 @@ fn the_shipped_content_parses_and_is_valid() {
     let def = shipped_content_def();
     let content = Content::load(&def).expect("content/*.json is valid");
     assert_eq!(content.units().count(), 6);
-    let armor = content.unit_id("light_armor").unwrap();
+    let armor = content.unit_id("apc").unwrap();
     assert_eq!(content.class_of(armor).id, "vehicle");
     assert!(!content.class_of(armor).passable(GroundKind::Ford));
     assert_eq!(
@@ -57,16 +57,16 @@ fn names_must_not_be_empty() {
 
 #[test]
 fn unit_values_are_checked() {
-    let mut def = TestContent::new().unit("light_armor", "foot").build();
+    let mut def = TestContent::new().unit("apc", "foot").build();
     def.units[0].speed = 0.0;
     def.units[0].squad_size = 51;
     def.units[0].radius = Scalar::NAN;
     assert_eq!(
         messages(&def),
         [
-            "unit \"light_armor\": squadSize must be between 1 and 50, got 51",
-            "unit \"light_armor\": speed must be positive, got 0",
-            "unit \"light_armor\": radius must be between 0.1 and 5, got NaN",
+            "unit \"apc\": squadSize must be between 1 and 50, got 51",
+            "unit \"apc\": speed must be positive, got 0",
+            "unit \"apc\": radius must be between 0.1 and 5, got NaN",
         ]
     );
 }
@@ -314,7 +314,7 @@ fn loaded_behavior_counts_in_ticks() {
     assert_eq!(b.fall_back_for.0, 160);
     assert_eq!(b.contact_memory.0, 80);
     assert!((b.recovery - 0.03 / 20.0).abs() < 1e-7);
-    let armor = content.unit(content.unit_id("light_armor").unwrap());
+    let armor = content.unit(content.unit_id("apc").unwrap());
     assert!(!armor.garrison);
     assert!(armor.cover_search.abs() < 1e-6);
     assert!(content.combat().pinned(0.7));

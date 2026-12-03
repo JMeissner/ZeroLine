@@ -12,7 +12,7 @@
 use crate::content::BehaviorRules;
 use crate::core::clock::Tick;
 use crate::core::math::Scalar;
-use crate::forces::SquadOrder;
+use crate::forces::{SquadOrder, ZoneApproach};
 use crate::territory::Rally;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -39,9 +39,16 @@ impl SquadState {
             SquadOrder::Hold => SquadState::Holding,
             SquadOrder::MoveTo { .. }
             | SquadOrder::Garrison { .. }
-            | SquadOrder::HoldZone { .. }
+            | SquadOrder::HoldZone {
+                approach: ZoneApproach::Advance,
+                ..
+            }
             | SquadOrder::Wire { .. } => SquadState::Advancing,
-            SquadOrder::Assault { .. } => SquadState::Assaulting,
+            SquadOrder::Assault { .. }
+            | SquadOrder::HoldZone {
+                approach: ZoneApproach::Assault,
+                ..
+            } => SquadState::Assaulting,
         }
     }
 
@@ -124,7 +131,7 @@ pub fn next_state(state: SquadState, c: &SquadContext, rules: &BehaviorRules) ->
 }
 
 /// The state the order asks for (row 5 of the table). Holding a zone, and wiring a bridge,
-/// read like moving to a point.
+/// read like moving to a point; holding a zone approached by assault, like an assault.
 fn ordered(state: SquadState, c: &SquadContext, rules: &BehaviorRules) -> SquadState {
     match c.order {
         SquadOrder::Hold => SquadState::Holding,
@@ -136,6 +143,11 @@ fn ordered(state: SquadState, c: &SquadContext, rules: &BehaviorRules) -> SquadS
         {
             SquadState::Holding
         }
+        SquadOrder::Assault { .. }
+        | SquadOrder::HoldZone {
+            approach: ZoneApproach::Assault,
+            ..
+        } => SquadState::Assaulting,
         SquadOrder::MoveTo { .. } | SquadOrder::HoldZone { .. } | SquadOrder::Wire { .. }
             if c.engaged || c.suppression >= rules.contact_suppression =>
         {
@@ -149,7 +161,6 @@ fn ordered(state: SquadState, c: &SquadContext, rules: &BehaviorRules) -> SquadS
                 _ => SquadState::Advancing,
             }
         }
-        SquadOrder::Assault { .. } => SquadState::Assaulting,
         SquadOrder::Garrison { .. } if c.seated >= c.soldiers || c.seats_left == 0 => {
             SquadState::Holding
         }

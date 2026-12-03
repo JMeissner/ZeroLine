@@ -12,6 +12,7 @@ mod advance;
 mod budget;
 mod debug;
 mod demolition;
+mod relocate;
 
 /// 80 × 20 cells of 2 m: a pond at cells 30–32 × 10–12, the river at columns 65–66; a shed
 /// at (5, 3) and a barn across the river at (70, 3). The defender deploys west of the river
@@ -183,12 +184,12 @@ fn each_prep_rejection_has_a_short_reason_and_spends_nothing() {
     // Garrisons.
     let armor = deploy(
         &w,
-        "light_armor",
+        "apc",
         Place::Building {
             building: DestructibleId(0),
         },
     );
-    assert_eq!(reason(&mut w, armor), "Light armor can't garrison");
+    assert_eq!(reason(&mut w, armor), "APC can't garrison");
     // Ownership.
     let send = Order::Send {
         squad: enemy,
@@ -226,7 +227,7 @@ fn each_prep_rejection_has_a_short_reason_and_spends_nothing() {
     let twice = build(&w, "roadblock", 8, 10);
     assert_eq!(reason(&mut w, twice), "Overlaps Sandbag position");
     // The budget: 300 - 20 = 280 left.
-    let armor = deploy(&w, "light_armor", new_zone(ok));
+    let armor = deploy(&w, "apc", new_zone(ok));
     assert_eq!(
         rejections(&mut w, &[Command::new(armor)]),
         [] as [String; 0]
@@ -273,9 +274,7 @@ fn deploying_into_a_new_zone_an_existing_one_and_a_building() {
     assert_eq!(w.zones.len(), 1);
     assert_eq!(w.economy.budget(), 915);
     let (zone, _) = w.zones.iter().next().unwrap();
-    let held = SquadOrder::HoldZone {
-        zone: ZoneRef::of(zone),
-    };
+    let held = SquadOrder::hold_zone(ZoneRef::of(zone));
     assert_eq!(
         w.events.deploy.iter().map(|d| d.order).collect::<Vec<_>>(),
         [held]

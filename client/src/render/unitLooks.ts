@@ -30,7 +30,7 @@ const UNIT_LOOKS: Readonly<Record<string, UnitLook>> = {
   at_team: { kind: 'marked', marker: 'launcher' },
   assault_squad: { kind: 'marked', marker: 'smg' },
   engineers: { kind: 'marked', marker: 'spade' },
-  light_armor: { kind: 'vehicle', hull: { width: 0.6 }, turret: { pivot: -0.08, size: 0.62 } },
+  apc: { kind: 'vehicle', hull: { width: 0.6 }, turret: { pivot: -0.08, size: 0.62 } },
 };
 
 /** The look of a unit by its id: a plain dot for one not in the table. */

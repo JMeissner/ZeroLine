@@ -7,6 +7,7 @@ import {
   type DestructibleView,
   type EffectView,
   decodeSnapshot,
+  type IncomingView,
   type IntelView,
   LOSS_REASONS,
   type OutcomeView,
@@ -23,13 +24,15 @@ import {
   type Visual,
   type WavesView,
   WIN_REASONS,
+  NO_POST,
+  type SquadPost,
   type ZoneView,
 } from './snapshot';
 
 export const TEST_LAYOUT: SnapshotLayout = {
-  version: 10,
+  version: 11,
   header: {
-    bytes: 100,
+    bytes: 104,
     version: 0,
     tick: 4,
     agentCount: 8,
@@ -55,10 +58,11 @@ export const TEST_LAYOUT: SnapshotLayout = {
     effectCount: 88,
     objective: 92,
     ticksLeft: 96,
+    incomingCount: 100,
   },
   agent: { stride: 24, prevX: 0, prevY: 4, x: 8, y: 12, style: 16, facing: 20 },
   squad: {
-    stride: 32,
+    stride: 36,
     index: 0,
     version: 4,
     info: 8,
@@ -67,6 +71,7 @@ export const TEST_LAYOUT: SnapshotLayout = {
     centroidY: 20,
     targetX: 24,
     targetY: 28,
+    post: 32,
   },
   destructible: { stride: 4, state: 0 },
   zone: { stride: 20, index: 0, version: 4, origin: 8, size: 12, squads: 16 },
@@ -75,6 +80,7 @@ export const TEST_LAYOUT: SnapshotLayout = {
   ability: { stride: 8, def: 0, ready: 4 },
   strike: { stride: 28, info: 0, fromX: 4, fromY: 8, toX: 12, toY: 16, first: 20, end: 24 },
   effect: { stride: 20, info: 0, x: 4, y: 8, radius: 12, end: 16 },
+  incoming: { stride: 16, strike: 0, x: 4, y: 8, ticks: 12 },
   fog: { stride: 4 },
 };
 
@@ -106,6 +112,8 @@ export type TestSquad = {
   suppression?: number;
   /** 0–1, default 1. */
   morale?: number;
+  /** Default none. */
+  post?: SquadPost;
 };
 
 export type TestWorld = {
@@ -139,17 +147,19 @@ export type TestWorld = {
   abilities?: AbilityView[];
   strikes?: StrikeView[];
   effects?: EffectView[];
+  incoming?: IncomingView[];
 };
 
 export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOUT): ArrayBuffer {
   const { agents = [], squads = [], viewer = 'all', fog = [], phase = 'assault', budget = 0 } = world;
   const { zones = [], structures = [], sectors = [], momentum = 0 } = world;
-  const { abilities = [], strikes = [], effects = [] } = world;
+  const { abilities = [], strikes = [], effects = [], incoming = [] } = world;
   const command = world.command ?? { points: 0, max: 0, progress: 0 };
   const waves = world.waves ?? { arrived: 0, total: 0, nextInTicks: undefined };
   const destroyed: DestructibleView[] =
     world.destructibles ?? (world.destroyed ?? []).map((d) => ({ destroyed: d, holder: undefined, seated: 0, wiring: 0 }));
   const { header, agent, squad, destructible, zone, structure, sector, ability, strike, effect } = layout;
+  const incomingLayout = layout.incoming;
   const squadsAt = header.bytes + agents.length * agent.stride;
   const destructiblesAt = squadsAt + squads.length * squad.stride;
   const zonesAt = destructiblesAt + destroyed.length * destructible.stride;
@@ -158,7 +168,8 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   const abilitiesAt = sectorsAt + sectors.length * sector.stride;
   const strikesAt = abilitiesAt + abilities.length * ability.stride;
   const effectsAt = strikesAt + strikes.length * strike.stride;
-  const fogAt = effectsAt + effects.length * effect.stride;
+  const incomingAt = effectsAt + effects.length * effect.stride;
+  const fogAt = incomingAt + incoming.length * incomingLayout.stride;
   const buffer = new ArrayBuffer(fogAt + fog.length * layout.fog.stride);
   const view = new DataView(buffer);
   view.setUint32(header.version, layout.version, true);
@@ -193,6 +204,7 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   view.setUint32(header.abilityCount, abilities.length, true);
   view.setUint32(header.strikeCount, strikes.length, true);
   view.setUint32(header.effectCount, effects.length, true);
+  view.setUint32(header.incomingCount, incoming.length, true);
   abilities.forEach((a, i) => {
     const at = abilitiesAt + i * ability.stride;
     view.setUint32(at + ability.def, a.def, true);
@@ -215,6 +227,13 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
     view.setFloat32(at + effect.y, e.at.y, true);
     view.setFloat32(at + effect.radius, e.radius, true);
     view.setUint32(at + effect.end, e.endInTicks, true);
+  });
+  incoming.forEach((n, i) => {
+    const at = incomingAt + i * incomingLayout.stride;
+    view.setUint32(at + incomingLayout.strike, n.strike, true);
+    view.setFloat32(at + incomingLayout.x, n.at.x, true);
+    view.setFloat32(at + incomingLayout.y, n.at.y, true);
+    view.setUint32(at + incomingLayout.ticks, n.inTicks, true);
   });
   const area = (at: number, origin: number, size: number, a: CellArea) => {
     view.setUint32(at + origin, (a.x | (a.y << 16)) >>> 0, true);
@@ -246,6 +265,7 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
     view.setFloat32(at + squad.centroidY, s.centroid[1], true);
     view.setFloat32(at + squad.targetX, target[0], true);
     view.setFloat32(at + squad.targetY, target[1], true);
+    view.setUint32(at + squad.post, postWord(s.post ?? NO_POST), true);
   });
   destroyed.forEach((d, i) => {
     const wiring = Math.round(d.wiring * 127) << 1;
@@ -297,4 +317,16 @@ function objectiveWord(outcome: OutcomeView | undefined): number {
 /** A decoded snapshot: from a world, or (shorthand) just agents. */
 export function testSnapshot(tick: number, world: TestWorld | TestAgent[] = {}): Snapshot {
   return decodeSnapshot(packSnapshot(tick, Array.isArray(world) ? { agents: world } : world), TEST_LAYOUT);
+}
+
+/** A post's word, as the sim packs it. */
+function postWord(post: SquadPost): number {
+  switch (post.kind) {
+    case 'none':
+      return 0;
+    case 'zone':
+      return (1 | (post.index << 8)) >>> 0;
+    case 'building':
+      return (2 | (post.building << 8)) >>> 0;
+  }
 }

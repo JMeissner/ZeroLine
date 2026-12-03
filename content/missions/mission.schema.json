@@ -708,9 +708,13 @@
           ]
         },
         {
-          "description": "Hold a share of a zone: advance to it (stopping to fight on contact), spread over\nit, and go back to it after a fall back.",
+          "description": "Hold a share of a zone: go to it the `approach` way (an advance stops to fight on\ncontact), spread over it, and go back to it after a fall back.",
           "type": "object",
           "properties": {
+            "approach": {
+              "$ref": "#/$defs/ZoneApproach",
+              "default": "advance"
+            },
             "kind": {
               "type": "string",
               "const": "holdZone"
@@ -918,6 +922,21 @@
         "unit",
         "count",
         "from"
+      ]
+    },
+    "ZoneApproach": {
+      "description": "How a squad goes to the zone it's ordered to hold.",
+      "oneOf": [
+        {
+          "description": "Stopping to fight on contact.",
+          "type": "string",
+          "const": "advance"
+        },
+        {
+          "description": "Through fire, firing on the move, without stopping.",
+          "type": "string",
+          "const": "assault"
+        }
       ]
     },
     "ZoneRef": {

@@ -32,9 +32,7 @@ fn world() -> World {
     let squad = w.forces.squads.spawn(crate::forces::Squad::new(
         rifles,
         Side::Defender,
-        SquadOrder::HoldZone {
-            zone: ZoneRef::of(own),
-        },
+        SquadOrder::hold_zone(ZoneRef::of(own)),
     ));
     w.forces
         .agents

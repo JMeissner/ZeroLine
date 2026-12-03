@@ -72,7 +72,8 @@ pub(super) fn hash_state(h: &mut Fnv1a, w: &World) {
             .u16(s.ability.0)
             .u8(s.side as u8)
             .u32(s.cast.0)
-            .u16(s.next);
+            .u16(s.next)
+            .u64(s.seed);
         match s.target {
             Target::Point { at } => h.u8(0).f32(at.x).f32(at.y),
             Target::Line { from, toward } => {

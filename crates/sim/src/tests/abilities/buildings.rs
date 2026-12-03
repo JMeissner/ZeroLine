@@ -61,21 +61,28 @@ fn one_air_strike_brings_down_the_biggest_house_along_across_or_beside_it() {
 
 #[test]
 fn a_house_takes_a_couple_of_barrages() {
-    for (w, h, hp, fewest, most) in [
+    // Per seed, the fewest and most barrages; over the seeds, the mean's range. A seed whose
+    // shells scatter wide can need a fourth for a big house.
+    for (w, h, hp, fewest, most, mean) in [
         // The Town hall: 12 × 12 m, 600 hp.
-        (6, 6, 600.0, 2, 3),
+        (6, 6, 600.0, 2, 4, 2.0..=3.0),
         // The Church.
-        (8, 6, 800.0, 2, 3),
+        (8, 6, 800.0, 2, 4, 2.2..=3.2),
         // The Toll house: 8 × 8 m, 250 hp.
-        (4, 4, 250.0, 1, 3),
+        (4, 4, 250.0, 1, 3, 1.2..=2.2),
     ] {
+        let mut total = 0;
         for seed in 1..=SEEDS {
             let n = barrages_to_fall(seed, w, h, hp);
             assert!(
                 n.is_some_and(|n| (fewest..=most).contains(&n)),
                 "{w} × {h} cells, {hp} hp, seed {seed}: {n:?}"
             );
+            total += n.unwrap_or(0);
         }
+        #[allow(clippy::cast_precision_loss)] // small counts
+        let m = total as f32 / SEEDS as f32;
+        assert!(mean.contains(&m), "{w} × {h} cells, {hp} hp: mean {m}");
     }
 }
 

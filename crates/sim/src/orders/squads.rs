@@ -1,14 +1,13 @@
-//! Orders that move a side's own squads: `send`, `eraseZone`, `advance` and `assault`, and
-//! the checks of a `Place` that `deploy` shares.
+//! Orders that move a side's own squads: `send`, `advance` and `assault`, and the checks
+//! of a `Place` that `deploy` and `relocate` share.
 
-use crate::core::events::Withdraw;
 use crate::core::grid::CellRect;
 use crate::core::ids::{DestructibleId, UnitDefId, ZoneId};
 use crate::core::math::Vec2;
 use crate::forces::{Side, SquadOrder, SquadRef};
 use crate::map::{CellArea, cell_rect};
 use crate::orders::{Place, Reads, Writes, can_garrison, own, prep_now};
-use crate::zones::{self, Zone, ZoneRef, Zones};
+use crate::zones::{Zone, ZoneRef, Zones};
 
 /// A place that passed its checks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,45 +78,6 @@ pub(super) fn check_point(
     Ok(())
 }
 
-/// Erases an own zone. In prep its squads (and squads bought into it this tick) are sold
-/// back; in the assault they hold where they stand.
-pub(super) fn erase_zone(
-    zone: ZoneRef,
-    side: Side,
-    r: &Reads<'_>,
-    w: &mut Writes<'_>,
-) -> Result<(), String> {
-    let (id, z) = w.zones.lookup(zone).ok_or("no such zone")?;
-    own(z.side, side, "zone")?;
-    let holders = zones::holders(id, w.squads);
-    let prep = prep_now(r, w);
-    w.zones.remove(id);
-    let held = SquadOrder::HoldZone { zone };
-    if prep {
-        for squad in holders {
-            if w.events.withdraw.iter().any(|q| q.squad == squad) {
-                continue;
-            }
-            let unit = w.squads.get(squad).expect("a holder").unit;
-            w.economy.refund(r.content.unit(unit).cost);
-            w.events.withdraw.push(Withdraw { squad });
-        }
-        let (content, economy) = (r.content, &mut *w.economy);
-        w.events.deploy.retain(|d| {
-            let into = d.order == held;
-            if into {
-                economy.refund(content.unit(d.unit).cost);
-            }
-            !into
-        });
-    } else {
-        for squad in holders {
-            w.squads.get_mut(squad).expect("a holder").order = SquadOrder::Hold;
-        }
-    }
-    Ok(())
-}
-
 /// Checks a place for a squad of `unit`. `prep`: it must be inside the deployment area.
 pub(super) fn check(
     to: Place,
@@ -159,12 +119,10 @@ pub(super) fn check(
 /// The order a checked place gives, drawing the zone if it's new.
 pub(super) fn settle(target: Target, side: Side, zones: &mut Zones) -> SquadOrder {
     match target {
-        Target::Zone(id) => SquadOrder::HoldZone {
-            zone: ZoneRef::of(id),
-        },
-        Target::NewZone(area) => SquadOrder::HoldZone {
-            zone: ZoneRef::of(zones.insert(Zone { side, area })),
-        },
+        Target::Zone(id) => SquadOrder::hold_zone(ZoneRef::of(id)),
+        Target::NewZone(area) => {
+            SquadOrder::hold_zone(ZoneRef::of(zones.insert(Zone { side, area })))
+        }
         Target::Building(building) => SquadOrder::Garrison { building },
     }
 }

@@ -49,7 +49,7 @@ fn an_at_team_in_a_house_kills_two_armored_cars_driving_past_with_infantry() {
                 &line(145.0, 36.0, 3),
             )
             .squad(
-                "light_armor",
+                "apc",
                 Side::Attacker,
                 SquadOrder::Assault {
                     to: vec2(4.0, 65.0),
@@ -92,7 +92,7 @@ fn an_at_team_behind_sandbags_beats_an_armored_car_that_stops_at_the_edge_of_its
                 &line(41.0, 40.0, 3),
             )
             .squad(
-                "light_armor",
+                "apc",
                 Side::Attacker,
                 SquadOrder::MoveTo {
                     to: vec2(41.0, 40.0),
@@ -120,13 +120,7 @@ fn an_at_team_behind_sandbags_beats_an_armored_car_that_stops_at_the_edge_of_its
 fn an_armored_car_alone_beats_a_rifle_squad_in_the_open() {
     let (wins, _) = tally(
         |seed| {
-            let mut w = setup(
-                TestMap::open(150, 40),
-                "rifle_squad",
-                "light_armor",
-                90.0,
-                seed,
-            );
+            let mut w = setup(TestMap::open(150, 40), "rifle_squad", "apc", 90.0, seed);
             // One car: the second of the squad leaves.
             let cars = squads_of(&w, Side::Attacker)[0];
             let second = w.forces.agents.of_squad(cars).nth(1).unwrap().0;
@@ -161,7 +155,7 @@ fn a_soldier_aimed_at_a_rifleman_switches_to_a_car_that_comes_into_his_line_with
                 &line(151.0, 40.0, 3),
             )
             .squad(
-                "light_armor",
+                "apc",
                 Side::Attacker,
                 SquadOrder::Hold,
                 &[vec2(390.0, 40.0)],

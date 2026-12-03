@@ -36,6 +36,25 @@ impl Ability {
         self.timeline.last().map_or(Duration(0), |b| b.at)
     }
 
+    /// How many impacts its timeline has.
+    pub fn impacts(&self) -> u32 {
+        let n = self
+            .timeline
+            .iter()
+            .filter(|b| matches!(b.action, Action::Impact { .. }))
+            .count();
+        u32::try_from(n).unwrap_or(u32::MAX)
+    }
+
+    /// How long its (longest) reveal lasts; none for an ability without one.
+    pub fn reveal(&self) -> Duration {
+        let lasts = self.timeline.iter().filter_map(|b| match b.action {
+            Action::Reveal { lasts, .. } => Some(lasts.0),
+            Action::Impact { .. } => None,
+        });
+        Duration(lasts.max().unwrap_or(0))
+    }
+
     /// How far the target reaches from its point: an area's radius, half a line's length.
     pub fn reach(&self) -> Scalar {
         match self.target {

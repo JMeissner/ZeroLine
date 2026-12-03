@@ -22,7 +22,7 @@ describe('unit looks', () => {
     const vehicles = units.filter((u) => u.movement === 'vehicle');
     expect(vehicles.length).toBeGreaterThan(0);
     for (const u of vehicles) expect(['vehicle', 'dot']).toContain(lookOf(u.id).kind);
-    expect(lookOf('light_armor').kind).toBe('vehicle');
+    expect(lookOf('apc').kind).toBe('vehicle');
     // A vehicle without an entry still gets drawn: as a plain dot.
     expect(lookOf('new_apc')).toEqual(PLAIN);
   });
@@ -30,7 +30,7 @@ describe('unit looks', () => {
   it('gives each squad slot its unit look and body radius', () => {
     const catalog = [
       { id: 'mg_team', radius: 0.4 },
-      { id: 'light_armor', radius: 1.5 },
+      { id: 'apc', radius: 1.5 },
     ] as CatalogUnit[];
     const squad = (index: number, unit: number): SquadView => ({
       ref: { index, version: 1 },
@@ -42,6 +42,7 @@ describe('unit looks', () => {
       alive: 1,
       suppression: 0,
       morale: 1,
+      post: { kind: 'none' },
     });
     const bodies = bodiesBySlot([squad(3, 0), squad(0x10007, 1), squad(9, 5)], catalog);
     expect(bodies.get(3)).toEqual({ look: { kind: 'marked', marker: 'mg' }, radius: 0.4 });

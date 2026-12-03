@@ -1,11 +1,14 @@
 //! The ability sections of a snapshot (plan M9, Decision 13): the viewer's command points
 //! and abilities (in the mission's order), every strike in flight (in every view: the
-//! telegraph), and the viewer's effects (every one for `View::All`).
+//! telegraph), the viewer's effects (every one for `View::All`), and every impact landing
+//! within `INCOMING_TICKS` (in every view, as the telegraph is).
 
+use crate::abilities::Impact;
+use crate::core::clock::Tick;
 use crate::core::ids::AbilityDefId;
 use crate::forces::Side;
-use crate::output::snapshot::View;
 use crate::output::snapshot::pack::{Sources, float, unit_byte, word};
+use crate::output::snapshot::{INCOMING_TICKS, View};
 
 /// The header's ability, strike and effect counts.
 #[allow(clippy::struct_field_names)]
@@ -13,6 +16,7 @@ pub(super) struct Counts {
     pub abilities: u32,
     pub strikes: u32,
     pub effects: u32,
+    pub incoming: u32,
 }
 
 impl Counts {
@@ -26,6 +30,7 @@ impl Counts {
                 .iter()
                 .filter(|(_, e)| own(view, e.side))
                 .count() as u32,
+            incoming: incoming(src).count() as u32,
         }
     }
 }
@@ -57,7 +62,20 @@ pub(super) fn command_word(src: &Sources<'_>, view: View) -> u32 {
         | (unit_byte(src.economy.progress(side, src.mission)) << 16)
 }
 
-/// The ability, strike and effect records, in that order.
+/// Every impact landing in the next `INCOMING_TICKS`, with its strike's index in the strike
+/// section (store order), in strike then timeline order.
+fn incoming<'a>(src: &'a Sources<'a>) -> impl Iterator<Item = (u32, Impact)> + 'a {
+    let (now, until) = (src.clock, Tick(src.clock.0 + INCOMING_TICKS));
+    src.abilities
+        .strikes()
+        .zip(0u32..)
+        .flat_map(move |((_, s), i)| {
+            s.impacts_between(src.content.ability(s.ability), now, until)
+                .map(move |impact| (i, impact))
+        })
+}
+
+/// The ability, strike, effect and incoming records, in that order.
 pub(super) fn sections(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) {
     if let View::Side { side } = view {
         for &a in uses(src, view) {
@@ -85,5 +103,11 @@ pub(super) fn sections(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) {
         float(bytes, at.y);
         float(bytes, radius);
         word(bytes, e.ends_at.0.saturating_sub(src.clock.0));
+    }
+    for (strike, impact) in incoming(src) {
+        word(bytes, strike);
+        float(bytes, impact.at.x);
+        float(bytes, impact.at.y);
+        word(bytes, impact.tick.0 - src.clock.0);
     }
 }

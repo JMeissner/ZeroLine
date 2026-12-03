@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Grid } from '../bridge/mapGrid';
 import { type SectorView, Side } from '../bridge/snapshot';
-import { borders, contestedPulse, flashStrength, frontLine, markers, sectorKey, sectorRuns } from './territory';
+import { CAPTURE_ALPHA, CONTESTED_ALPHA, WASH_ALPHA } from './palette';
+import { borders, captureAlpha, contestedPulse, flashStrength, frontLine, markers, sectorKey, sectorRuns, washAlpha } from './territory';
 
 /** `AAB` / `ACB`: three sectors, 3 × 2 cells. */
 const GRID: Grid<number> = { width: 3, height: 2, cells: [0, 0, 1, 0, 2, 1] };
@@ -109,5 +110,33 @@ describe('sectorKey, pulses and flashes', () => {
     expect(flashStrength(750, 1500)).toBeCloseTo(0.5);
     expect(flashStrength(1500, 1500)).toBe(0);
     expect(flashStrength(-1, 1500)).toBe(0);
+  });
+});
+
+describe('washAlpha and captureAlpha', () => {
+  it('washes no own ground, in each view', () => {
+    expect(washAlpha(sector(Side.Defender), Side.Defender, 0)).toBe(0);
+    expect(washAlpha(sector(Side.Attacker), Side.Attacker, 0)).toBe(0);
+    // The debug view reads as the player (the defender).
+    expect(washAlpha(sector(Side.Defender), 'all', 0)).toBe(0);
+    expect(washAlpha(sector(Side.Defender, { contested: true }), Side.Defender, 500)).toBe(0);
+  });
+
+  it('keeps the wash on enemy ground, pulsing while contested', () => {
+    expect(washAlpha(sector(Side.Attacker), Side.Defender, 0)).toBe(WASH_ALPHA);
+    expect(washAlpha(sector(Side.Defender), Side.Attacker, 0)).toBe(WASH_ALPHA);
+    expect(washAlpha(sector(Side.Attacker), 'all', 0)).toBe(WASH_ALPHA);
+    expect(washAlpha(sector(Side.Attacker, { contested: true }), Side.Defender, 0)).toBeCloseTo(WASH_ALPHA * 0.7);
+  });
+
+  it('pulses an own contested sector on the capture layer, from a floor', () => {
+    const own = sector(Side.Defender, { contested: true });
+    expect(captureAlpha(own, Side.Defender, 500)).toBeCloseTo(CONTESTED_ALPHA);
+    expect(captureAlpha(own, Side.Defender, 0)).toBeCloseTo(CONTESTED_ALPHA * 0.7);
+    expect(captureAlpha({ ...own, capture: 0.8 }, Side.Defender, 500)).toBeCloseTo(0.8 * CAPTURE_ALPHA);
+    // Uncontested, or on enemy ground: the progress alone, no pulse.
+    expect(captureAlpha(sector(Side.Defender, { capture: 0.5 }), Side.Defender, 0)).toBeCloseTo(0.5 * CAPTURE_ALPHA);
+    expect(captureAlpha(sector(Side.Attacker, { contested: true, capture: 0.5 }), Side.Defender, 0)).toBeCloseTo(0.5 * CAPTURE_ALPHA);
+    expect(captureAlpha(sector(Side.Attacker, { contested: true }), Side.Defender, 0)).toBe(0);
   });
 });

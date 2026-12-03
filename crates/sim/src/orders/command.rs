@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::core::grid::Cell;
 use crate::core::ids::{AbilityDefId, DestructibleId, StructureDefId, UnitDefId};
 use crate::core::math::Vec2;
-use crate::forces::SquadRef;
+use crate::forces::{SquadRef, ZoneApproach};
 use crate::map::{CellArea, StructureRef};
 use crate::zones::ZoneRef;
 
@@ -53,6 +53,13 @@ pub enum Order {
     Deploy { unit: UnitDefId, to: Place },
     /// Send an own squad to hold a zone or into a building.
     Send { squad: SquadRef, to: Place },
+    /// Send an own squad that holds a zone to a point (m), and its zone with it: the only
+    /// holder moves the zone, a squad sharing one gets its own. It goes the `approach` way.
+    Relocate {
+        squad: SquadRef,
+        to: Vec2,
+        approach: ZoneApproach,
+    },
     /// Sell an own squad back, for its full cost. Prep only.
     Withdraw { squad: SquadRef },
     /// Erase an own zone. In prep its squads are sold back; in the assault they hold where

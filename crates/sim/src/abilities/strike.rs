@@ -1,6 +1,8 @@
-//! A strike: one cast ability in flight, and its target's geometry.
+//! A strike: one cast ability in flight, and its target's geometry. Where each impact lands
+//! is a pure function of the strike and its beat (plan M11.3d, Decision 8): scatter comes
+//! from the strike's own seed, so the snapshot can tell where a shell lands before it does.
 
-use crate::content::{Ability, TargetDef};
+use crate::content::{Ability, Action, TargetDef};
 use crate::core::clock::{Duration, Tick};
 use crate::core::ids::AbilityDefId;
 use crate::core::math::{Scalar, Vec2, vec2};
@@ -16,6 +18,17 @@ pub struct Strike {
     pub cast: Tick,
     /// The next beat of the ability's timeline.
     pub next: u16,
+    /// Drawn once from `World.rng` at the cast; each impact's scatter comes from
+    /// `Rng::new(seed, beat)`.
+    pub seed: u64,
+}
+
+/// One impact of a strike: its beat in the ability's timeline, when and where it lands.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Impact {
+    pub beat: u16,
+    pub tick: Tick,
+    pub at: Vec2,
 }
 
 impl Strike {
@@ -47,9 +60,36 @@ impl Strike {
         Duration((self.cast + ability.lasts()).0.saturating_sub(now.0))
     }
 
-    /// Where the `index`-th of `of` impacts lands.
+    /// The impacts landing after `from` and up to `to` (both ticks), in timeline order.
+    pub fn impacts_between<'a>(
+        &self,
+        ability: &'a Ability,
+        from: Tick,
+        to: Tick,
+    ) -> impl Iterator<Item = Impact> + 'a {
+        let strike = *self;
+        let timeline = &ability.timeline;
+        (0..timeline.len()).filter_map(move |i| {
+            let b = timeline[i];
+            let tick = strike.cast + b.at;
+            let beat = u16::try_from(i).expect("a timeline of at most 65,535 beats");
+            match b.action {
+                Action::Impact {
+                    place, index, of, ..
+                } if tick > from && tick <= to => Some(Impact {
+                    beat,
+                    tick,
+                    at: strike.impact_point(ability, place, index, of, beat),
+                }),
+                _ => None,
+            }
+        })
+    }
+
+    /// Where the `index`-th of `of` impacts lands, the strike's `beat`-th beat.
     ///
-    /// - `scatter`: uniform over the target (the disc; a line's corridor). Draws from `rng`.
+    /// - `scatter`: uniform over the target (the disc; a line's corridor), drawn from
+    ///   `Rng::new(seed, beat)`.
     /// - `along`: evenly along a line, `from + dir × length × (index + 0.5) / of`.
     /// - `center`: the point, or the line's middle.
     pub fn impact_point(
@@ -58,9 +98,10 @@ impl Strike {
         place: crate::content::ImpactPlace,
         index: u16,
         of: u16,
-        rng: &mut Rng,
+        beat: u16,
     ) -> Vec2 {
         use crate::content::ImpactPlace;
+        let rng = &mut Rng::new(self.seed, u64::from(beat));
         let (from, to) = self.span(ability);
         match (place, ability.target) {
             (ImpactPlace::Center, _) => from.lerp(to, 0.5),

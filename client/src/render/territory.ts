@@ -3,6 +3,7 @@
 // and which markers stand at the rally points. No Pixi here.
 import type { Grid } from '../bridge/mapGrid';
 import { type SectorView, Side, type Viewer } from '../bridge/snapshot';
+import { CAPTURE_ALPHA, CONTESTED_ALPHA, WASH_ALPHA } from './palette';
 
 /** A line from (x0, y0) to (x1, y1), in cells. */
 export type Segment = { x0: number; y0: number; x1: number; y1: number };
@@ -126,4 +127,19 @@ export function contestedPulse(ms: number): number {
 /** A flash's strength `ms` after it started, over `durationMs`: 1 → 0. */
 export function flashStrength(ms: number, durationMs: number): number {
   return ms < 0 || ms >= durationMs ? 0 : 1 - ms / durationMs;
+}
+
+/** A sector's wash alpha at `ms`: none on the viewer side's own ground (the defender's for
+ * `all`, as for flags), the holder's wash elsewhere, pulsing while contested. */
+export function washAlpha(sector: SectorView, viewer: Viewer, ms: number): number {
+  if (sector.holder === flagSide(viewer)) return 0;
+  return WASH_ALPHA * (sector.contested ? contestedPulse(ms) : 1);
+}
+
+/** The taker's progress over a sector at `ms`. On contested own ground it carries the
+ * pulse, from at least `CONTESTED_ALPHA`, so a fight there reads before progress shows. */
+export function captureAlpha(sector: SectorView, viewer: Viewer, ms: number): number {
+  const alpha = sector.capture * CAPTURE_ALPHA;
+  if (!sector.contested || sector.holder !== flagSide(viewer)) return alpha;
+  return Math.max(alpha, CONTESTED_ALPHA) * contestedPulse(ms);
 }

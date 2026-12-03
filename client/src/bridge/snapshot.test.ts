@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SnapshotLayout } from './protocol';
-import { bearingOf, decodeSnapshot, fogVisible, headingOf, Side, seatedOf, sideOf, squadSlotOf, visualOf, zonesShown } from './snapshot';
+import { bearingOf, decodeSnapshot, fogVisible, headingOf, postOf, Side, seatedOf, sideOf, squadSlotOf, visualOf, zonesShown } from './snapshot';
 import { packSnapshot, TEST_LAYOUT } from './testSnapshots';
 
 describe('decodeSnapshot', () => {
@@ -76,6 +76,7 @@ describe('decodeSnapshot', () => {
         alive: 7,
         suppression: 102 / 255,
         morale: 1,
+        post: { kind: 'none' },
       },
       {
         ref: { index: 2, version: 3 },
@@ -87,11 +88,23 @@ describe('decodeSnapshot', () => {
         alive: 1,
         suppression: 0,
         morale: 1,
+        post: { kind: 'none' },
       },
     ]);
     expect(s.destroyed).toEqual([false, true]);
     expect(s.viewer).toBe('all');
     expect(s.fog).toHaveLength(0);
+  });
+
+  it('reads each squad’s post (v11)', () => {
+    const squad = { side: Side.Defender, unit: 0, status: 'holding' as const, centroid: [0, 0] as [number, number] };
+    const posts = [{ kind: 'zone', index: 7 }, { kind: 'building', building: 300 }, { kind: 'none' }] as const;
+    const buffer = packSnapshot(1, {
+      squads: posts.map((post, i) => ({ ...squad, ref: { index: i + 1, version: 1 }, post })),
+    });
+    expect(decodeSnapshot(buffer, TEST_LAYOUT).squads.map((q) => q.post)).toEqual(posts);
+    expect(postOf(0)).toEqual({ kind: 'none' });
+    expect(postOf(1 | (0xffffff << 8))).toEqual({ kind: 'zone', index: 0xffffff });
   });
 
   it('reads the visual state, seats, morale and who holds a building (v4)', () => {
@@ -185,11 +198,14 @@ describe('decodeSnapshot', () => {
     expect(decodeSnapshot(packSnapshot(0, {}), TEST_LAYOUT).phase).toBe('assault');
   });
 
-  it('shows zones only in prep', () => {
-    const zones = [{ ref: { index: 1, version: 1 }, area: { x: 1, y: 2, width: 3, height: 4 }, squads: 0 }];
+  it('shows every zone in prep, and the held ones after', () => {
+    const area = { x: 1, y: 2, width: 3, height: 4 };
+    const empty = { ref: { index: 1, version: 1 }, area, squads: 0 };
+    const held = { ref: { index: 2, version: 1 }, area, squads: 2 };
+    const zones = [empty, held];
     expect(zonesShown({ phase: 'prep', zones })).toEqual(zones);
-    expect(zonesShown({ phase: 'assault', zones })).toEqual([]);
-    expect(zonesShown({ phase: 'resolved', zones })).toEqual([]);
+    expect(zonesShown({ phase: 'assault', zones })).toEqual([held]);
+    expect(zonesShown({ phase: 'resolved', zones })).toEqual([held]);
   });
 
   it('reads the sectors, the momentum and the waves after the structures (v6)', () => {
@@ -226,13 +242,13 @@ describe('decodeSnapshot', () => {
   });
 
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 11 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 10.*version 11/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 12 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 11.*version 12/);
   });
 
   it('rejects a truncated snapshot', () => {
     const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 106);
-    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 128/);
+    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 132/);
   });
 
   it('reads the command points, the abilities, the strikes and the effects (v8)', () => {
@@ -263,5 +279,24 @@ describe('decodeSnapshot', () => {
     expect(s.effects).toEqual([{ kind: 'reveal', side: Side.Defender, at: { x: 5, y: 6 }, radius: 60, endInTicks: 400 }]);
     // The fog comes after the effects.
     expect([...s.fog]).toEqual([0b101]);
+  });
+
+  it('reads the impacts coming, after the effects and before the fog (v11)', () => {
+    const incoming = [
+      { strike: 1, at: { x: 12.5, y: 40 }, inTicks: 3 },
+      { strike: 0, at: { x: 80, y: 2 }, inTicks: 30 },
+    ];
+    const buffer = packSnapshot(9, {
+      viewer: Side.Defender,
+      fog: [0b11],
+      effects: [{ kind: 'reveal', side: Side.Defender, at: { x: 5, y: 6 }, radius: 60, endInTicks: 400 }],
+      incoming,
+    });
+
+    const s = decodeSnapshot(buffer, TEST_LAYOUT);
+
+    expect(s.incoming).toEqual(incoming);
+    expect(s.effects).toHaveLength(1);
+    expect([...s.fog]).toEqual([0b11]);
   });
 });

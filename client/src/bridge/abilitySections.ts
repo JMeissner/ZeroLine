@@ -1,5 +1,6 @@
-// The ability sections of a snapshot (v8): the viewer's command points and abilities, every
-// strike in flight (in every view: the telegraph), and the viewer's effects (reveals).
+// The ability sections of a snapshot (v11): the viewer's command points and abilities, every
+// strike in flight (in every view: the telegraph), the viewer's effects (reveals), and the
+// impacts landing in the next 1.5 s (in every view).
 import type { SnapshotLayout, Vec2 } from './protocol';
 import type { Side } from './side';
 
@@ -35,18 +36,23 @@ export type StrikeView = {
 /** One of the viewer's effects: a reveal around `at`. */
 export type EffectView = { kind: 'reveal'; side: Side; at: Vec2; radius: number; endInTicks: number };
 
+/** An impact landing soon: where, when, and whose strike (its index in `strikes`). */
+export type IncomingView = { strike: number; at: Vec2; inTicks: number };
+
 export const NO_COMMAND: CommandView = { points: 0, max: 0, progress: 0 };
 
-/** The ability, strike and effect records, starting at `at`. */
+/** How many records each ability section holds. */
+export type AbilityCounts = { abilities: number; strikes: number; effects: number; incoming: number };
+
+/** The ability, strike, effect and incoming records, starting at `at`. */
 export function decodeAbilitySections(
   view: DataView,
   layout: SnapshotLayout,
   at: number,
-  abilityCount: number,
-  strikeCount: number,
-  effectCount: number,
-): { abilities: AbilityView[]; strikes: StrikeView[]; effects: EffectView[] } {
-  const { ability, strike, effect } = layout;
+  counts: AbilityCounts,
+): { abilities: AbilityView[]; strikes: StrikeView[]; effects: EffectView[]; incoming: IncomingView[] } {
+  const { ability, strike, effect, incoming: record } = layout;
+  const { abilities: abilityCount, strikes: strikeCount, effects: effectCount, incoming: incomingCount } = counts;
   const word = (offset: number) => view.getUint32(offset, true);
   const float = (offset: number) => view.getFloat32(offset, true);
   const strikesAt = at + abilityCount * ability.stride;
@@ -82,5 +88,11 @@ export function decodeAbilitySections(
       endInTicks: word(e + effect.end),
     });
   }
-  return { abilities, strikes, effects };
+  const incomingAt = effectsAt + effectCount * effect.stride;
+  const incoming: IncomingView[] = [];
+  for (let i = 0; i < incomingCount; i++) {
+    const r = incomingAt + i * record.stride;
+    incoming.push({ strike: word(r + record.strike), at: { x: float(r + record.x), y: float(r + record.y) }, inTicks: word(r + record.ticks) });
+  }
+  return { abilities, strikes, effects, incoming };
 }

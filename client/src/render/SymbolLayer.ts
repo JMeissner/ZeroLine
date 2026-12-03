@@ -1,0 +1,118 @@
+import { Container, Graphics, GraphicsPath, Rectangle, type Renderer, Sprite, Text, type Texture } from 'pixi.js';
+import type { Catalog } from '../bridge/protocol';
+import { sameRef, type Side } from '../bridge/snapshot';
+import { ENEMY_MARK, FRAME, markOf, movementOf, SYMBOL_BOX } from '../content/unitSymbols';
+import type { Frame, Layer } from './Layer';
+import { INK, LABEL_HALO, SYMBOL_EDGE, SYMBOL_FILL, SYMBOL_SELECTED_EDGE, SYMBOL_SELECTED_FILL } from './palette';
+import { SYMBOL_H, SYMBOL_W, symbolAlpha, symbolStacks } from './symbols';
+
+/** Textures are drawn this many times sharper than their screen size. */
+const RESOLUTION = 3;
+const COUNT_PX = 10;
+/** The symbol inside its box: the 24 × 16 drawing scaled to the box's width. */
+const DRAW_SCALE = SYMBOL_W / SYMBOL_BOX.width;
+
+/**
+ * Map symbols when zoomed out (`symbols.ts`): a NATO symbol per unit type in each stack,
+ * the same size on screen at every zoom, fading in below 4.4 px/m; a type with more than one
+ * squad there shows its count at the frame's right. A selected squad's symbol is darker.
+ * Textures (one per unit, side, frame and selection) are drawn from the shared table
+ * (`content/unitSymbols.ts`) when first needed; sprites and labels are pooled. `drawn`
+ * counts the symbols drawn (the canvas's `data-symbols`).
+ */
+export class SymbolLayer implements Layer {
+  readonly container = new Container();
+  /** How many symbols the last frame drew. */
+  drawn = 0;
+  private readonly sprites: Sprite[] = [];
+  private readonly counts: Text[] = [];
+  private readonly textures = new Map<string, Texture>();
+
+  constructor(
+    private readonly renderer: Renderer,
+    private readonly catalog: Catalog,
+  ) {}
+
+  update({ snapshot, camera, marks }: Frame): void {
+    const alpha = snapshot ? symbolAlpha(camera.zoom) : 0;
+    this.container.visible = alpha > 0;
+    this.container.alpha = alpha;
+    let n = 0;
+    let c = 0;
+    if (snapshot && alpha > 0) {
+      const px = 1 / camera.zoom;
+      for (const stack of symbolStacks(snapshot.squads, camera.zoom, snapshot.viewer)) {
+        for (const entry of stack.entries) {
+          const selected = entry.squads.some((r) => sameRef(r, marks.squad));
+          const sprite = this.sprite(n++);
+          sprite.texture = this.texture(entry.unit, entry.side, stack.own, selected);
+          sprite.position.set(stack.anchor.x + entry.box.dx * px, stack.anchor.y + entry.box.dy * px);
+          sprite.scale.set(px);
+          if (entry.squads.length > 1) {
+            const label = this.count(c++);
+            label.text = String(entry.squads.length);
+            label.position.set(stack.anchor.x + (entry.box.dx + SYMBOL_W + 2) * px, stack.anchor.y + (entry.box.dy + SYMBOL_H / 2) * px);
+            label.scale.set(px);
+          }
+        }
+      }
+    }
+    this.drawn = n;
+    this.sprites.forEach((s, i) => (s.visible = i < n));
+    this.counts.forEach((t, i) => (t.visible = i < c));
+  }
+
+  destroy(): void {
+    this.container.destroy({ children: true });
+    for (const t of this.textures.values()) t.destroy(true);
+  }
+
+  private sprite(i: number): Sprite {
+    let sprite = this.sprites[i];
+    if (!sprite) {
+      sprite = new Sprite();
+      this.sprites.push(sprite);
+      this.container.addChild(sprite);
+    }
+    return sprite;
+  }
+
+  private count(i: number): Text {
+    let label = this.counts[i];
+    if (!label) {
+      label = new Text({
+        text: '',
+        anchor: { x: 0, y: 0.5 },
+        style: { fontFamily: 'system-ui, sans-serif', fontSize: COUNT_PX, fontWeight: '600', fill: INK, stroke: { color: LABEL_HALO, width: 3, join: 'round' } },
+      });
+      this.counts.push(label);
+      this.container.addChild(label);
+    }
+    return label;
+  }
+
+  /** The symbol of `unit` for `side`, in its own frame or the enemy's, selected or not:
+   * drawn once, `SYMBOL_W × SYMBOL_H` px. */
+  private texture(unit: number, side: Side, own: boolean, selected: boolean): Texture {
+    const key = `${unit}:${side}:${own ? 'own' : 'enemy'}:${selected ? 1 : 0}`;
+    const cached = this.textures.get(key);
+    if (cached) return cached;
+    const def = this.catalog.units[unit];
+    const mark = new GraphicsPath(markOf(def?.id, movementOf(def, this.catalog.movementClasses)));
+    const fill = (selected ? SYMBOL_SELECTED_FILL : SYMBOL_FILL)[side];
+    const edge = (selected ? SYMBOL_SELECTED_EDGE : SYMBOL_EDGE)[side];
+    const g = new Graphics();
+    g.translateTransform(0, (SYMBOL_H - SYMBOL_BOX.height * DRAW_SCALE) / 2).scaleTransform(DRAW_SCALE, DRAW_SCALE);
+    g.path(new GraphicsPath(own ? FRAME.own : FRAME.enemy)).fill(fill).stroke({ width: 1.5, color: edge, join: 'miter' });
+    if (own) {
+      g.path(mark).stroke({ width: 1.3, color: edge });
+    } else {
+      g.translateTransform(ENEMY_MARK.x, ENEMY_MARK.y).scaleTransform(ENEMY_MARK.scale, ENEMY_MARK.scale);
+      g.path(mark).stroke({ width: 2.6, color: edge });
+    }
+    const texture = this.renderer.generateTexture({ target: g, frame: new Rectangle(0, 0, SYMBOL_W, SYMBOL_H), resolution: RESOLUTION, antialias: true });
+    g.destroy();
+    this.textures.set(key, texture);
+    return texture;
+  }
+}

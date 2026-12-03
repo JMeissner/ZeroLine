@@ -23,7 +23,7 @@
         { "unit": "assault_squad", "count": 2, "from": "North road" },
         { "unit": "rifle_squad", "count": 6, "from": "North road" },
         { "unit": "assault_squad", "count": 3, "from": "North road" },
-        { "unit": "light_armor", "count": 2, "from": "North road" },
+        { "unit": "apc", "count": 2, "from": "North road" },
         { "unit": "rifle_squad", "count": 6, "from": "North road" },
         { "unit": "assault_squad", "count": 2, "from": "North road" },
         { "unit": "rifle_squad", "count": 4, "from": "North road" }
@@ -36,7 +36,7 @@
       { "groups": [
         { "unit": "rifle_squad", "count": 2, "from": "North road" },
         { "unit": "assault_squad", "count": 2, "from": "North road" },
-        { "unit": "light_armor", "count": 1, "from": "North road" },
+        { "unit": "apc", "count": 1, "from": "North road" },
         { "unit": "rifle_squad", "count": 2, "from": "North road" }
       ] },
       { "groups": [

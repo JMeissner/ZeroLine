@@ -43,6 +43,13 @@ module.exports = {
       to: { path: '^client/src/(render|ui|tools|state|app)/' },
     },
     {
+      name: 'content-is-low-level',
+      comment: 'content/ (tables the UI and the battlefield share) imports nothing but bridge/.',
+      severity: 'error',
+      from: { path: '^client/src/content/' },
+      to: { path: '^client/src/', pathNot: '^client/src/(content|bridge)/' },
+    },
+    {
       name: 'nothing-imports-editor',
       comment: 'The map editor (editor.html) is an author tool: the game never imports it.',
       severity: 'error',

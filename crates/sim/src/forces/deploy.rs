@@ -32,7 +32,7 @@ pub fn deploy(
     let mut spawned: Vec<(SquadId, &Deploy)> = Vec::with_capacity(requests.len());
     for d in requests {
         let placeable = match d.order {
-            SquadOrder::HoldZone { zone } => zones.find(zone).is_some(),
+            SquadOrder::HoldZone { zone, .. } => zones.find(zone).is_some(),
             SquadOrder::Garrison { building } => map.intact_building(building).is_some(),
             SquadOrder::MoveTo { .. } | SquadOrder::Assault { .. } | SquadOrder::Wire { .. } => {
                 true
@@ -46,7 +46,7 @@ pub fn deploy(
     for (squad, d) in spawned {
         let unit = content.unit(d.unit);
         let points = match d.order {
-            SquadOrder::HoldZone { zone } => {
+            SquadOrder::HoldZone { zone, .. } => {
                 let zone = zones.find(zone).expect("checked above");
                 let shares = zones::shares_of(zone, zones, &forces.squads, content);
                 let share = shares
@@ -152,9 +152,7 @@ mod tests {
         q.push(Deploy {
             unit: w.content.unit_id("rifle_squad").unwrap(),
             side: Side::Defender,
-            order: SquadOrder::HoldZone {
-                zone: ZoneRef::of(zone),
-            },
+            order: SquadOrder::hold_zone(ZoneRef::of(zone)),
         });
         deploy(
             &q,

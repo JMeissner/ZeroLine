@@ -15,7 +15,7 @@ mod strike;
 #[cfg(test)]
 mod tests;
 
-pub use strike::{Strike, line_end};
+pub use strike::{Impact, Strike, line_end};
 
 use slotmap::SlotMap;
 
@@ -135,8 +135,8 @@ pub fn cooldown(
 }
 
 /// One tick of abilities: ends the effects past their time, starts this tick's casts (their
-/// cooldowns, `StrikeCalled`), does every strike's due beats in slot order, and removes the
-/// strikes that have played their last.
+/// cooldowns, `StrikeCalled`, a seed from `rng` each), does every strike's due beats in slot
+/// order, and removes the strikes that have played their last.
 #[allow(clippy::too_many_arguments)] // the stores a strike touches, spelled out
 pub fn run(
     abilities: &mut Abilities,
@@ -159,6 +159,7 @@ pub fn run(
             target: cast.target,
             cast: clock,
             next: 0,
+            seed: u64::from(rng.next_u32()),
         };
         out.push(PresentationEvent::StrikeCalled {
             side: cast.side,
@@ -172,7 +173,15 @@ pub fn run(
         while let Some(b) = ability.timeline.get(usize::from(strike.next))
             && strike.cast + b.at <= clock
         {
-            beat::play(strike, ability, b.action, clock, rng, explosions, effects);
+            beat::play(
+                strike,
+                ability,
+                b.action,
+                strike.next,
+                clock,
+                explosions,
+                effects,
+            );
             strike.next += 1;
         }
     }

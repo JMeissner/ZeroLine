@@ -3,7 +3,7 @@ import type { Catalog, DestructibleDef } from '../bridge/protocol';
 import { Side, type SquadView, type StructureView, type ZoneView } from '../bridge/snapshot';
 import { BuildTool } from './BuildTool';
 import { DeployTool } from './DeployTool';
-import { dragArea, footprintAt, isDrag } from './geometry';
+import { dragArea, footprintAt, isDrag, relocatedArea } from './geometry';
 import { SelectTool } from './SelectTool';
 import { DemolishTool } from './DemolishTool';
 import { destructibleAt, nearestSquad } from './hitTest';
@@ -22,6 +22,7 @@ function squad(index: number, x: number, y: number): SquadView {
     alive: 4,
     suppression: 0,
     morale: 1,
+    post: { kind: 'none' },
   };
 }
 
@@ -39,8 +40,8 @@ const CATALOG: Catalog = {
     { id: 'sandbags', name: 'Sandbag position', cost: 20, width: 4, height: 1, effect: 'ground', on: ['open'] },
   ],
   abilities: [
-    { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8 },
-    { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6 },
+    { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0 },
+    { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6, impacts: 16, revealSeconds: 0 },
   ],
   sightGrid: { width: 1, height: 1, cellSize: 4 },
   mission: {
@@ -78,6 +79,7 @@ const CONTEXT: ToolContext = {
     { def: 0, readyInTicks: 0 },
     { def: 1, readyInTicks: 0 },
   ],
+  symbols: [],
 };
 
 describe('hitTest', () => {
@@ -122,6 +124,14 @@ describe('geometry', () => {
   it('tells a drag from a click', () => {
     expect(isDrag({ x: 0, y: 0 }, { x: 2, y: 0 }, 2)).toBe(false);
     expect(isDrag({ x: 0, y: 0 }, { x: 3, y: 0 }, 2)).toBe(true);
+  });
+
+  it('centers a relocated zone on the cell under the pointer, inside the map', () => {
+    const area = { x: 10, y: 10, width: 5, height: 2 };
+    // As the sim's `relocate` test: cell (50, 10).
+    expect(relocatedArea(area, { x: 101, y: 21 }, 2, 100, 100)).toEqual({ x: 48, y: 9, width: 5, height: 2 });
+    expect(relocatedArea(area, { x: 1, y: 1 }, 2, 100, 100)).toEqual({ x: 0, y: 0, width: 5, height: 2 });
+    expect(relocatedArea(area, { x: 199, y: 199 }, 2, 100, 100)).toEqual({ x: 95, y: 98, width: 5, height: 2 });
   });
 });
 
@@ -252,6 +262,7 @@ describe('SelectTool', () => {
       to: { x: 80, y: 100 },
       order: 'advance',
       bridge: undefined,
+      zone: undefined,
       hint: 'ok',
     });
     // Outside the deployment area in prep: blocked; with Shift: an assault.
@@ -260,6 +271,65 @@ describe('SelectTool', () => {
     tool.onKey('Escape');
     tool.onPointerMove({ x: 80, y: 100 }, PREP);
     expect(tool.preview().shape).toBeUndefined();
+  });
+
+  it('takes a zone holder’s zone along to open ground, and sends it to buildings and zones', () => {
+    const tool = new SelectTool();
+    const holder = { ...OWN, post: { kind: 'zone', index: ZONE.ref.index } } as const;
+    const ASSAULT: ToolContext = { ...PREP, phase: 'assault', squads: [...CONTEXT.squads, holder] };
+    click(tool, 60, 120, ASSAULT);
+    expect(click(tool, 150, 150, ASSAULT)).toEqual([
+      { player: 0, order: { kind: 'relocate', squad: OWN.ref, to: { x: 150, y: 150 }, approach: 'advance' } },
+    ]);
+    tool.onPointerDown({ x: 150, y: 150 }, ASSAULT, { shift: true });
+    expect(tool.onPointerUp({ x: 150, y: 150 }, ASSAULT)).toEqual([
+      { player: 0, order: { kind: 'relocate', squad: OWN.ref, to: { x: 150, y: 150 }, approach: 'assault' } },
+    ]);
+    // The armed Assault, too.
+    tool.setNext('assault');
+    expect(click(tool, 150, 150, ASSAULT)[0]?.order).toMatchObject({ kind: 'relocate', approach: 'assault' });
+    // A building or a zone: send, as before.
+    expect(click(tool, 41, 41, ASSAULT)[0]?.order).toMatchObject({ kind: 'send', to: { kind: 'building', building: 1 } });
+    expect(click(tool, 20, 61, ASSAULT)[0]?.order).toMatchObject({ kind: 'send', to: { kind: 'zone', zone: ZONE.ref } });
+    // A squad that holds no zone advances.
+    const loose: ToolContext = { ...ASSAULT, squads: [...CONTEXT.squads, OWN] };
+    expect(click(tool, 150, 150, loose)[0]?.order.kind).toBe('advance');
+  });
+
+  it('outlines where the only holder’s zone would go, red outside the deployment area in prep', () => {
+    const tool = new SelectTool();
+    const holder = { ...OWN, post: { kind: 'zone', index: ZONE.ref.index } } as const;
+    const context: ToolContext = { ...PREP, squads: [...CONTEXT.squads, holder] };
+    click(tool, 60, 120, context);
+    tool.onPointerMove({ x: 61, y: 141 }, context);
+    expect(tool.preview().shape).toMatchObject({ order: 'advance', zone: { x: 25, y: 69, width: 10, height: 2 }, hint: 'ok' });
+    // Cell 46 is deployable, but the zone would reach cell 50.
+    tool.onPointerMove({ x: 93, y: 141 }, context);
+    expect(tool.preview().shape).toMatchObject({ zone: { x: 41, y: 69, width: 10, height: 2 }, hint: 'blocked' });
+    // A shared zone: the arrow only.
+    const shared: ToolContext = { ...context, zones: [{ ...ZONE, squads: 2 }] };
+    tool.onPointerMove({ x: 61, y: 141 }, shared);
+    expect(tool.preview().shape).toMatchObject({ order: 'advance', zone: undefined, hint: 'ok' });
+  });
+
+  it('selects through an own map symbol, each click the next squad, never an order', () => {
+    const tool = new SelectTool();
+    const second = { ...OWN, ref: { index: 8, version: 1 } };
+    const box = { x: 100, y: 100, width: 10, height: 8 };
+    const context: ToolContext = {
+      ...PREP,
+      phase: 'assault',
+      squads: [...PREP.squads, second],
+      symbols: [{ box, squads: [OWN.ref, second.ref] }],
+    };
+    expect(click(tool, 105, 104, context)).toEqual([]);
+    expect(tool.preview().selection).toEqual({ kind: 'squad', ref: OWN.ref });
+    expect(click(tool, 105, 104, context)).toEqual([]);
+    expect(tool.preview().selection).toEqual({ kind: 'squad', ref: second.ref });
+    expect(click(tool, 105, 104, context)).toEqual([]);
+    expect(tool.preview().selection).toEqual({ kind: 'squad', ref: OWN.ref });
+    // Off the symbol, the selected squad advances there.
+    expect(click(tool, 150, 150, context)[0]?.order.kind).toBe('advance');
   });
 
   it('clears a selection that disappears from the snapshot, and on Escape', () => {

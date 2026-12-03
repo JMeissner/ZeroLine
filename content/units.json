@@ -14,7 +14,7 @@
   { "id": "assault_squad", "name": "Assault squad", "squadSize": 10, "speed": 1.7, "movement": "foot", "radius": 0.4,
     "health": 100, "armor": 0, "sight": 120, "weapon": "smg",
     "nerve": 1.2, "cover": 8, "garrison": true, "cost": 110 },
-  { "id": "light_armor", "name": "Light armor", "squadSize": 2, "speed": 6.0, "movement": "vehicle", "radius": 1.5,
+  { "id": "apc", "name": "APC", "squadSize": 2, "speed": 6.0, "movement": "vehicle", "radius": 1.5,
     "health": 400, "armor": 1, "sight": 150, "weapon": "autocannon",
     "nerve": 2.0, "cover": 0, "garrison": false, "cost": 250 }
 ]

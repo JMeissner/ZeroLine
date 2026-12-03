@@ -62,7 +62,7 @@ fn size(unit: &str) -> usize {
     match unit {
         "mg_team" => 4,
         "at_team" => 3,
-        "light_armor" => 2,
+        "apc" => 2,
         _ => 10,
     }
 }
@@ -71,7 +71,7 @@ fn size(unit: &str) -> usize {
 /// holding, on `map` (an open strip by default). Supply is off (× 1 either way): these
 /// battles measure the combat, and the attacker stands in the defender's sector.
 pub(super) fn setup(map: TestMap, west: &str, east: &str, distance: Scalar, seed: u64) -> World {
-    let spacing = |unit: &str| if unit == "light_armor" { 4.0 } else { 2.0 };
+    let spacing = |unit: &str| if unit == "apc" { 4.0 } else { 2.0 };
     let place = |unit: &str, x: Scalar| -> Vec<Vec2> {
         line(x, MID, size(unit))
             .into_iter()
@@ -203,20 +203,14 @@ fn a_squad_in_a_ford_loses_to_one_on_the_bank() {
 }
 
 #[test]
-fn an_at_team_beats_light_armor() {
-    let (wins, _) = tally(
-        |seed| setup(strip(), "at_team", "light_armor", 90.0, seed),
-        180,
-    );
+fn an_at_team_beats_an_apc() {
+    let (wins, _) = tally(|seed| setup(strip(), "at_team", "apc", 90.0, seed), 180);
     assert!(share(wins[0]) >= 0.6, "{wins:?}");
 }
 
 #[test]
-fn rifles_cannot_hurt_light_armor_and_do_not_try() {
-    let (wins, battles) = tally(
-        |seed| setup(strip(), "rifle_squad", "light_armor", 90.0, seed),
-        180,
-    );
+fn rifles_cannot_hurt_an_apc_and_do_not_try() {
+    let (wins, battles) = tally(|seed| setup(strip(), "rifle_squad", "apc", 90.0, seed), 180);
     assert_eq!(wins[1], u32::try_from(SEEDS).unwrap(), "{wins:?}");
     assert!(battles.iter().all(|b| b.shots[0] == 0), "{battles:?}");
 }

@@ -1,6 +1,6 @@
-import { type Command, PLAYER, type Place, type Vec2 } from '../bridge/protocol';
-import { sameRef } from '../bridge/snapshot';
-import { cellOf, dragArea, everyCell, isDrag } from './geometry';
+import { type CellArea, type Command, PLAYER, type Place, type Vec2 } from '../bridge/protocol';
+import { sameRef, type ZoneView } from '../bridge/snapshot';
+import { cellOf, dragArea, everyCell, isDrag, relocatedArea } from './geometry';
 import { destructibleAt, nearestSquad, structureAt, zoneAt } from './hitTest';
 import type { Modifiers, OrderKind, Selection, Shape, Tool, ToolContext, ToolPreview } from './Tool';
 
@@ -8,17 +8,24 @@ import type { Modifiers, OrderKind, Selection, Shape, Tool, ToolContext, ToolPre
 type Click =
   | { kind: 'send'; to: Place }
   | { kind: 'wire'; bridge: number }
-  | { kind: 'point'; order: 'advance' | 'assault'; to: Vec2 };
+  | { kind: 'point'; order: 'advance' | 'assault'; to: Vec2 }
+  /** Open ground, for a squad that holds a zone: the zone goes with it. */
+  | { kind: 'relocate'; approach: 'advance' | 'assault'; to: Vec2; zone: ZoneView };
 
 /**
  * The default tool. Click an own squad, structure or zone to select it. With a squad
- * selected (plan M10, Decision 10): click a zone (prep only: the context holds no zones in
- * the battle) or a standing building, or drag a new zone, to send it there; engineers: click a standing bridge to wire it; click open ground
- * to advance there, Shift-click to assault. While a squad is selected an arrow runs from it
- * to the pointer (`blocked` outside the deployment area in prep). The squad panel's
- * Assault arms the next click to assault without Shift (`setNext`); it's back to advancing
- * after that order, or a new selection. Delete sells back the squad or structure (in prep),
- * or erases the zone; Escape clears. A selection that leaves the picture is cleared.
+ * selected (plan M10, Decision 10): click a zone (the context holds the zones shown: every
+ * one in prep, the held ones in the battle) or a standing building, or drag a new zone, to
+ * send it there; engineers: click a standing bridge to wire it; click open ground to
+ * advance there, Shift-click to assault. A squad that holds a zone takes its zone along to
+ * open ground (`relocate`, plan M11.3d, Decision 3). While a squad is selected an arrow
+ * runs from it to the pointer, outlining where its zone would go when it's the only holder
+ * (`blocked` outside the deployment area in prep). The squad panel's Assault arms the
+ * next click to assault without Shift (`setNext`); it's back to advancing after that
+ * order, or a new selection. Zoomed out, a click on an own map symbol selects its first
+ * squad, and each click again the next one (never an order). Delete sells back the squad
+ * or structure (in prep), or erases the zone; Escape clears. A selection that leaves the
+ * picture is cleared.
  */
 export class SelectTool implements Tool {
   readonly kind = 'select';
@@ -42,6 +49,19 @@ export class SelectTool implements Tool {
   }
 
   onPointerDown(at: Vec2, context: ToolContext, modifiers: Modifiers = { shift: false }): Command[] {
+    // A map symbol (zoomed out): its first squad, or the next one after the selected.
+    const symbol = context.symbols.find(({ box }) => at.x >= box.x && at.x < box.x + box.width && at.y >= box.y && at.y < box.y + box.height);
+    if (symbol) {
+      const selected = this.selectedSquad()?.ref;
+      const i = symbol.squads.findIndex((r) => sameRef(r, selected));
+      const ref = symbol.squads[(i + 1) % symbol.squads.length];
+      if (ref) {
+        if (!sameRef(ref, selected)) this.next = 'advance';
+        this.selection = { kind: 'squad', ref };
+        this.shape = undefined;
+        return [];
+      }
+    }
     const squad = nearestSquad(
       context.squads.filter((s) => s.side === context.player),
       at,
@@ -96,6 +116,9 @@ export class SelectTool implements Tool {
       case 'point':
         this.next = 'advance';
         return [{ player: PLAYER, order: { kind: click.order, squad, to: click.to } }];
+      case 'relocate':
+        this.next = 'advance';
+        return [{ player: PLAYER, order: { kind: 'relocate', squad, to: click.to, approach: click.approach } }];
     }
   }
 
@@ -142,10 +165,26 @@ export class SelectTool implements Tool {
     const squad = context.squads.find((s) => sameRef(s.ref, selected.ref));
     if (!squad) return undefined;
     const click = this.click(at, at, shift, context);
-    const order: OrderKind = click.kind === 'point' ? click.order : click.kind === 'wire' ? 'wire' : 'send';
+    const order: OrderKind =
+      click.kind === 'point' ? click.order : click.kind === 'relocate' ? click.approach : click.kind === 'wire' ? 'wire' : 'send';
+    // A shared zone's new size depends on squad sizes the tool doesn't track: arrow only.
+    const zone: CellArea | undefined =
+      click.kind === 'relocate' && click.zone.squads === 1
+        ? relocatedArea(click.zone.area, at, context.cellSize, context.mapWidth, context.mapHeight)
+        : undefined;
     const cell = cellOf(at, context.cellSize);
-    const blocked = click.kind === 'point' && context.phase === 'prep' && !context.deployable(cell.x, cell.y);
-    return { kind: 'order', from: squad.centroid, to: at, order, bridge: click.kind === 'wire' ? click.bridge : undefined, hint: blocked ? 'blocked' : 'ok' };
+    const toGround = click.kind === 'point' || click.kind === 'relocate';
+    const outside = !context.deployable(cell.x, cell.y) || (zone !== undefined && !everyCell(zone, context.deployable));
+    const blocked = toGround && context.phase === 'prep' && outside;
+    return {
+      kind: 'order',
+      from: squad.centroid,
+      to: at,
+      order,
+      bridge: click.kind === 'wire' ? click.bridge : undefined,
+      zone,
+      hint: blocked ? 'blocked' : 'ok',
+    };
   }
 
   /** What a press at `from` and release at `to` orders the selected squad to do. */
@@ -166,6 +205,11 @@ export class SelectTool implements Tool {
     if (hit !== undefined && standing && def?.kind === 'bridge' && wires) return { kind: 'wire', bridge: hit };
     const zone = zoneAt(context.zones, cellSize, to);
     if (zone) return { kind: 'send', to: { kind: 'zone', zone: zone.ref } };
-    return { kind: 'point', order: shift || this.next === 'assault' ? 'assault' : 'advance', to: { x: to.x, y: to.y } };
+    const order = shift || this.next === 'assault' ? 'assault' : 'advance';
+    const point = { x: to.x, y: to.y };
+    const post = squad?.post;
+    const held = post?.kind === 'zone' ? context.zones.find((z) => z.ref.index === post.index) : undefined;
+    if (held) return { kind: 'relocate', approach: order, to: point, zone: held };
+    return { kind: 'point', order, to: point };
   }
 }

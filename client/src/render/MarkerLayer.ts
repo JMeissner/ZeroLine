@@ -4,6 +4,7 @@ import { type AgentPicture, dotMeters } from './agentPicture';
 import { DOT_STATE, MARKER } from './palette';
 import type { Frame, Layer } from './Layer';
 import { FRAME_H, FRAME_W, MARKERS, markerPlacement, silhouette } from './markers';
+import { symbolsOn } from './symbols';
 import type { Marker } from './unitLooks';
 
 /** Rows between atlas frames, px, so a frame doesn't bleed into the next when scaled. */
@@ -14,6 +15,7 @@ const FRAME_PAD = 4;
  * engineer squad (their `UnitLook` is `marked`): one particle per marked agent, from a
  * four-frame atlas drawn at startup. It follows its dot and shrinks with it (a pinned
  * soldier's); its color is the map's ink, whatever his side or state (the dot shows those).
+ * Hidden while map symbols stand in for the squads (zoomed out).
  */
 export class MarkerLayer implements Layer {
   readonly container: ParticleContainer;
@@ -43,8 +45,9 @@ export class MarkerLayer implements Layer {
     return new MarkerLayer(atlas, frames, picture);
   }
 
-  update({ snapshot, alpha }: Frame): void {
-    if (!snapshot) return;
+  update({ snapshot, alpha, camera }: Frame): void {
+    this.container.visible = !symbolsOn(camera.zoom);
+    if (!snapshot || !this.container.visible) return;
     const { picture } = this;
     picture.update(snapshot, alpha);
     const { positions } = picture;

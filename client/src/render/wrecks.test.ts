@@ -3,7 +3,7 @@ import type { CatalogUnit, PresentationEvent } from '../bridge/protocol';
 import { Side } from '../bridge/snapshot';
 import { leavesWreck, wrecksOf } from './wrecks';
 
-const units = [{ id: 'rifle_squad' }, { id: 'light_armor' }, { id: 'new_apc' }] as CatalogUnit[];
+const units = [{ id: 'rifle_squad' }, { id: 'apc' }, { id: 'new_apc' }] as CatalogUnit[];
 
 const killed = (unit: number, side: 'defender' | 'attacker', heading: number): PresentationEvent => ({
   kind: 'killed',

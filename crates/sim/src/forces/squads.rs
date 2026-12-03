@@ -52,15 +52,48 @@ pub enum SquadOrder {
     Assault { to: Vec2 },
     /// Walk to the building and take seats inside.
     Garrison { building: DestructibleId },
-    /// Hold a share of a zone: advance to it (stopping to fight on contact), spread over
-    /// it, and go back to it after a fall back.
-    HoldZone { zone: ZoneRef },
+    /// Hold a share of a zone: go to it the `approach` way (an advance stops to fight on
+    /// contact), spread over it, and go back to it after a fall back.
+    HoldZone {
+        zone: ZoneRef,
+        #[serde(default)]
+        approach: ZoneApproach,
+    },
     /// Advance to the bridge's end nearer the side's home and wire it for demolition
     /// (engineers; `demolition::wire` counts the work).
     Wire { bridge: DestructibleId },
 }
 
+/// How a squad goes to the zone it's ordered to hold.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum ZoneApproach {
+    /// Stopping to fight on contact.
+    #[default]
+    Advance,
+    /// Through fire, firing on the move, without stopping.
+    Assault,
+}
+
 impl SquadOrder {
+    /// Hold `zone`, advancing to it.
+    pub fn hold_zone(zone: ZoneRef) -> SquadOrder {
+        SquadOrder::HoldZone {
+            zone,
+            approach: ZoneApproach::Advance,
+        }
+    }
+
+    /// The zone it holds, for `HoldZone`.
+    pub fn zone(self) -> Option<ZoneRef> {
+        match self {
+            SquadOrder::HoldZone { zone, .. } => Some(zone),
+            _ => None,
+        }
+    }
+
     /// The point it sends the squad to, for orders that name one.
     pub fn to(self) -> Option<Vec2> {
         match self {

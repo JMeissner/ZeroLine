@@ -11,10 +11,10 @@ pub use events::PresentationEvent;
 pub use hash::state_hash;
 pub use snapshot::{
     AbilityLayout, AbilityRecord, AgentLayout, AgentRecord, CommandRecord, DestructibleLayout,
-    DestructibleRecord, EffectLayout, EffectRecord, FogLayout, HeaderLayout, NO_CLOCK, NO_WAVE,
-    SectorLayout, SectorRecord, Snapshot, SnapshotLayout, Sources, SquadLayout, SquadRecord,
-    StrikeLayout, StrikeRecord, StructureLayout, StructureRecord, View, Visual, ZoneLayout,
-    ZoneRecord, pack, side_of,
+    DestructibleRecord, EffectLayout, EffectRecord, FogLayout, HeaderLayout, INCOMING_TICKS,
+    IncomingLayout, IncomingRecord, NO_CLOCK, NO_WAVE, SectorLayout, SectorRecord, Snapshot,
+    SnapshotLayout, Sources, SquadLayout, SquadPost, SquadRecord, StrikeLayout, StrikeRecord,
+    StructureLayout, StructureRecord, View, Visual, ZoneLayout, ZoneRecord, pack, side_of,
 };
 
 use serde::Serialize;
@@ -121,6 +121,8 @@ pub fn collect(events: &mut Events, vision: &Vision, map: &Map, mission: &Missio
 mod ability_tests;
 #[cfg(test)]
 mod objective_tests;
+#[cfg(test)]
+mod post_tests;
 #[cfg(test)]
 mod prep_tests;
 #[cfg(test)]

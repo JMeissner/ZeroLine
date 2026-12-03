@@ -25,7 +25,12 @@ export type ToolContext = {
   /** The player's command points, and its abilities' readiness. */
   command: CommandView;
   abilities: readonly AbilityView[];
+  /** The player's map symbols while zoomed out (none otherwise), drawn over the squads. */
+  symbols: readonly SymbolTarget[];
 };
+
+/** One of the player's map symbols: its box (m) and the squads it stands for, in order. */
+export type SymbolTarget = { box: { x: number; y: number; width: number; height: number }; squads: readonly SquadRef[] };
 
 /** The keys held during a click. */
 export type Modifiers = { shift: boolean };
@@ -44,12 +49,13 @@ export type OrderKind = 'advance' | 'assault' | 'wire' | 'send';
 
 /** A shape a tool draws while it's used: a zone being dragged, a structure's footprint, an
  * ability's circle under the pointer, its corridor (m), or the order a click would give the
- * selected squad (an arrow from it to the pointer; `bridge`: the bridge it would wire). */
+ * selected squad (an arrow from it to the pointer; `bridge`: the bridge it would wire;
+ * `zone`: where its zone would go with it). */
 export type Shape =
   | { kind: 'zone' | 'footprint'; area: CellArea; hint: Hint }
   | { kind: 'circle'; center: Vec2; radius: number; hint: Hint }
   | { kind: 'corridor'; from: Vec2; to: Vec2; width: number; hint: Hint }
-  | { kind: 'order'; from: Vec2; to: Vec2; order: OrderKind; bridge: number | undefined; hint: Hint };
+  | { kind: 'order'; from: Vec2; to: Vec2; order: OrderKind; bridge: number | undefined; zone: CellArea | undefined; hint: Hint };
 
 /** What a tool shows while active. */
 export type ToolPreview = { selection: Selection | undefined; shape: Shape | undefined };

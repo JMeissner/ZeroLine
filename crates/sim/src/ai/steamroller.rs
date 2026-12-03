@@ -180,8 +180,7 @@ impl Steamroller {
                 let zone = zones::zone_at(view, staging);
                 let mut followed = 0;
                 for s in &squads {
-                    let held =
-                        zone.is_some_and(|z| s.order == SquadOrder::HoldZone { zone: z.zone });
+                    let held = zone.is_some_and(|z| s.order.zone() == Some(z.zone));
                     if held && scoring::reaches(view, view.unit(s.unit).movement, target) {
                         out.commands.push(assault(s.squad, goal));
                         followed += s.soldiers;

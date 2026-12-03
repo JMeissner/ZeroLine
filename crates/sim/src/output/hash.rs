@@ -258,7 +258,9 @@ fn hash_order(h: &mut Fnv1a, order: SquadOrder) {
         SquadOrder::MoveTo { to } => h.u8(1).f32(to.x).f32(to.y),
         SquadOrder::Assault { to } => h.u8(2).f32(to.x).f32(to.y),
         SquadOrder::Garrison { building } => h.u8(3).u16(building.0),
-        SquadOrder::HoldZone { zone } => h.u8(4).u32(zone.index).u32(zone.version),
+        SquadOrder::HoldZone { zone, approach } => {
+            h.u8(4).u32(zone.index).u32(zone.version).u8(approach as u8)
+        }
         SquadOrder::Wire { bridge } => h.u8(5).u16(bridge.0),
     };
 }

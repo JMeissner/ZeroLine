@@ -39,7 +39,7 @@ pub fn report_defense(r: &DefenseReads<'_>) -> Defense {
         .collect();
     let place = |order: SquadOrder, centroid: Vec2| -> DefensePlace {
         match order {
-            SquadOrder::HoldZone { zone } => {
+            SquadOrder::HoldZone { zone, .. } => {
                 let index = r
                     .zones
                     .find(zone)

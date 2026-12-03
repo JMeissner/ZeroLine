@@ -41,9 +41,7 @@ fn foot(w: &World) -> MovementClassId {
 }
 
 fn vehicle(w: &World) -> MovementClassId {
-    w.content
-        .unit(w.content.unit_id("light_armor").unwrap())
-        .movement
+    w.content.unit(w.content.unit_id("apc").unwrap()).movement
 }
 
 #[test]

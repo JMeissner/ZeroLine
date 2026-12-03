@@ -3,5 +3,7 @@
 content/maps/*.json text eol=lf
 content/maps/*.svg text eol=lf
 maps-src/*.map.json text eol=lf
+maps-src/map.schema.json text eol=lf
 crates/map-source/tests/maps/* text eol=lf
 *.png binary
+content/missions/mission.schema.json text eol=lf

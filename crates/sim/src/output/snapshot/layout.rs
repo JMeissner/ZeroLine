@@ -1,0 +1,303 @@
+//! Where each field of a packed snapshot sits, in bytes: the layout table in `snapshot.rs`
+//! as offsets. The client reads it from `SnapshotLayout::CURRENT`.
+
+use serde::Serialize;
+
+/// Where each field sits in a packed snapshot. All values are in bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct SnapshotLayout {
+    pub version: u32,
+    pub header: HeaderLayout,
+    pub agent: AgentLayout,
+    pub squad: SquadLayout,
+    pub destructible: DestructibleLayout,
+    pub zone: ZoneLayout,
+    pub structure: StructureLayout,
+    pub sector: SectorLayout,
+    pub ability: AbilityLayout,
+    pub strike: StrikeLayout,
+    pub effect: EffectLayout,
+    pub incoming: IncomingLayout,
+    pub fog: FogLayout,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct HeaderLayout {
+    pub bytes: u32,
+    pub version: u32,
+    pub tick: u32,
+    pub agent_count: u32,
+    pub squad_count: u32,
+    pub destructible_count: u32,
+    pub viewer: u32,
+    pub fog_words: u32,
+    pub phase: u32,
+    pub budget: u32,
+    pub zone_count: u32,
+    pub structure_count: u32,
+    pub sector_count: u32,
+    pub momentum: u32,
+    pub waves_arrived: u32,
+    pub waves_total: u32,
+    pub next_wave: u32,
+    pub intel: u32,
+    pub intel_x: u32,
+    pub intel_y: u32,
+    pub command: u32,
+    pub ability_count: u32,
+    pub strike_count: u32,
+    pub effect_count: u32,
+    pub objective: u32,
+    pub ticks_left: u32,
+    pub incoming_count: u32,
+}
+
+/// Offsets within one agent record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct AgentLayout {
+    pub stride: u32,
+    pub prev_x: u32,
+    pub prev_y: u32,
+    pub x: u32,
+    pub y: u32,
+    pub style: u32,
+    pub facing: u32,
+}
+
+/// Offsets within one squad record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct SquadLayout {
+    pub stride: u32,
+    pub index: u32,
+    pub version: u32,
+    pub info: u32,
+    pub strength: u32,
+    pub centroid_x: u32,
+    pub centroid_y: u32,
+    pub target_x: u32,
+    pub target_y: u32,
+    pub post: u32,
+}
+
+/// Offsets within one destructible record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct DestructibleLayout {
+    pub stride: u32,
+    pub state: u32,
+}
+
+/// Offsets within one zone record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct ZoneLayout {
+    pub stride: u32,
+    pub index: u32,
+    pub version: u32,
+    pub origin: u32,
+    pub size: u32,
+    pub squads: u32,
+}
+
+/// Offsets within one structure record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct StructureLayout {
+    pub stride: u32,
+    pub index: u32,
+    pub version: u32,
+    pub info: u32,
+    pub origin: u32,
+    pub size: u32,
+    pub charges: u32,
+}
+
+/// Offsets within one sector record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct SectorLayout {
+    pub stride: u32,
+    pub state: u32,
+}
+
+/// Offsets within one ability record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct AbilityLayout {
+    pub stride: u32,
+    pub def: u32,
+    pub ready: u32,
+}
+
+/// Offsets within one strike record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct StrikeLayout {
+    pub stride: u32,
+    pub info: u32,
+    pub from_x: u32,
+    pub from_y: u32,
+    pub to_x: u32,
+    pub to_y: u32,
+    pub first: u32,
+    pub end: u32,
+}
+
+/// Offsets within one effect record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct EffectLayout {
+    pub stride: u32,
+    pub info: u32,
+    pub x: u32,
+    pub y: u32,
+    pub radius: u32,
+    pub end: u32,
+}
+
+/// Offsets within one incoming impact record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct IncomingLayout {
+    pub stride: u32,
+    pub strike: u32,
+    pub x: u32,
+    pub y: u32,
+    pub ticks: u32,
+}
+
+/// The fog section: `fogWords` words of `stride` bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct FogLayout {
+    pub stride: u32,
+}
+
+impl SnapshotLayout {
+    pub const CURRENT: SnapshotLayout = SnapshotLayout {
+        version: 11,
+        header: HeaderLayout {
+            bytes: 104,
+            version: 0,
+            tick: 4,
+            agent_count: 8,
+            squad_count: 12,
+            destructible_count: 16,
+            viewer: 20,
+            fog_words: 24,
+            phase: 28,
+            budget: 32,
+            zone_count: 36,
+            structure_count: 40,
+            sector_count: 44,
+            momentum: 48,
+            waves_arrived: 52,
+            waves_total: 56,
+            next_wave: 60,
+            intel: 64,
+            intel_x: 68,
+            intel_y: 72,
+            command: 76,
+            ability_count: 80,
+            strike_count: 84,
+            effect_count: 88,
+            objective: 92,
+            ticks_left: 96,
+            incoming_count: 100,
+        },
+        agent: AgentLayout {
+            stride: 24,
+            prev_x: 0,
+            prev_y: 4,
+            x: 8,
+            y: 12,
+            style: 16,
+            facing: 20,
+        },
+        squad: SquadLayout {
+            stride: 36,
+            index: 0,
+            version: 4,
+            info: 8,
+            strength: 12,
+            centroid_x: 16,
+            centroid_y: 20,
+            target_x: 24,
+            target_y: 28,
+            post: 32,
+        },
+        destructible: DestructibleLayout {
+            stride: 4,
+            state: 0,
+        },
+        zone: ZoneLayout {
+            stride: 20,
+            index: 0,
+            version: 4,
+            origin: 8,
+            size: 12,
+            squads: 16,
+        },
+        structure: StructureLayout {
+            stride: 24,
+            index: 0,
+            version: 4,
+            info: 8,
+            origin: 12,
+            size: 16,
+            charges: 20,
+        },
+        sector: SectorLayout {
+            stride: 4,
+            state: 0,
+        },
+        ability: AbilityLayout {
+            stride: 8,
+            def: 0,
+            ready: 4,
+        },
+        strike: StrikeLayout {
+            stride: 28,
+            info: 0,
+            from_x: 4,
+            from_y: 8,
+            to_x: 12,
+            to_y: 16,
+            first: 20,
+            end: 24,
+        },
+        effect: EffectLayout {
+            stride: 20,
+            info: 0,
+            x: 4,
+            y: 8,
+            radius: 12,
+            end: 16,
+        },
+        incoming: IncomingLayout {
+            stride: 16,
+            strike: 0,
+            x: 4,
+            y: 8,
+            ticks: 12,
+        },
+        fog: FogLayout { stride: 4 },
+    };
+}

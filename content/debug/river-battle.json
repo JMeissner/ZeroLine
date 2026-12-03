@@ -16,6 +16,6 @@
     { "unit": "rifle_squad", "side": "attacker", "at": { "x": 470, "y": 240 }, "count": 2, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
     { "unit": "rifle_squad", "side": "attacker", "at": { "x": 520, "y": 200 }, "count": 10, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
     { "unit": "assault_squad", "side": "attacker", "at": { "x": 560, "y": 200 }, "count": 4, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } },
-    { "unit": "light_armor", "side": "attacker", "at": { "x": 600, "y": 200 }, "count": 1, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } }
+    { "unit": "apc", "side": "attacker", "at": { "x": 600, "y": 200 }, "count": 1, "order": { "kind": "assault", "to": { "x": 330, "y": 200 } } }
   ] }
 }

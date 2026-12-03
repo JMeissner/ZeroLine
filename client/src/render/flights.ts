@@ -1,0 +1,162 @@
+// What comes down and what flies over (plan M11.3d, Decision 9): shells onto their blasts,
+// a plane along an air strike's line over its bombs, and a recon drone that flies in,
+// circles while its reveal lasts and flies home. Client-only and pure (times in render ms,
+// points in m), so it's tested without Pixi; `ShellLayer` and `FlightLayer` draw it.
+import type { Vec2 } from '../bridge/protocol';
+import type { Side } from '../bridge/snapshot';
+
+/** A shell shows over its last this many ms before it lands. */
+export const SHELL_MS = 600;
+/** An artillery shell's track on the ground, screen px: a steep fall from the caster's side. */
+export const SHELL_RUN_PX = 48;
+/** A plane keeps flying this long after its last bomb, ms. */
+export const PLANE_AFTER_MS = 4000;
+/** A strike with one bomb flies its line this fast, ms for the whole line. */
+export const PLANE_LINE_MS = 1500;
+/** Planes and drones are drawn this far past the map's edge, m (so they slide in). */
+export const FLIGHT_MARGIN_M = 40;
+/** A drone circles at this fraction of its reveal's radius, a lap in this many ms. */
+export const DRONE_ORBIT = 0.4;
+export const DRONE_LAP_MS = 9000;
+/** A drone flies home this long before it's gone, ms, at this speed, m/s. */
+export const DRONE_OUT_MS = 4000;
+export const DRONE_SPEED = 35;
+
+export type Bounds = { width: number; height: number };
+
+/** Where something is and which way it points (radians, 0 = +x). */
+export type Pose = { at: Vec2; heading: number };
+
+export function lerp(a: Vec2, b: Vec2, t: number): Vec2 {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+function headingOf(from: Vec2, to: Vec2): number {
+  return Math.atan2(to.y - from.y, to.x - from.x);
+}
+
+function inside(p: Vec2, bounds: Bounds, margin = 0): boolean {
+  return p.x >= -margin && p.y >= -margin && p.x <= bounds.width + margin && p.y <= bounds.height + margin;
+}
+
+/** How far a shell is along its track `msToImpact` before it lands: 0 as it appears, 1 as
+ * it lands; none outside its last `SHELL_MS`. */
+export function shellFraction(msToImpact: number): number | undefined {
+  if (msToImpact < 0 || msToImpact > SHELL_MS) return undefined;
+  return 1 - msToImpact / SHELL_MS;
+}
+
+/** Where an artillery shell's track starts: `run` m from its impact toward the caster's
+ * home (straight down onto it if they're the same point). */
+export function shellOrigin(impact: Vec2, home: Vec2, run: number): Vec2 {
+  const d = Math.hypot(home.x - impact.x, home.y - impact.y);
+  if (d < 1e-6) return impact;
+  return { x: impact.x + ((home.x - impact.x) / d) * run, y: impact.y + ((home.y - impact.y) / d) * run };
+}
+
+/** `toward` if it's on the map; otherwise where the way there from `from` (on the map)
+ * crosses the edge. */
+export function clampToMap(from: Vec2, toward: Vec2, bounds: Bounds): Vec2 {
+  if (inside(toward, bounds)) return toward;
+  let t = 1;
+  const dx = toward.x - from.x;
+  const dy = toward.y - from.y;
+  if (toward.x < 0) t = Math.min(t, -from.x / dx);
+  if (toward.x > bounds.width) t = Math.min(t, (bounds.width - from.x) / dx);
+  if (toward.y < 0) t = Math.min(t, -from.y / dy);
+  if (toward.y > bounds.height) t = Math.min(t, (bounds.height - from.y) / dy);
+  return lerp(from, toward, Math.max(0, t));
+}
+
+/**
+ * An air strike's plane: it flies the line `from` → `to` at a constant speed, over bomb
+ * *i* of *n* (at `(i + 0.5) / n` along the line, as the sim drops them) at its tick, the
+ * first at `firstMs` and the last at `endMs`. Beyond the line it keeps flying straight.
+ */
+export type Plane = { side: Side; from: Vec2; to: Vec2; firstMs: number; endMs: number; impacts: number };
+
+/** How far along its line (0 at `from`, 1 at `to`) the plane is at `nowMs`. */
+export function planeFraction(plane: Plane, nowMs: number): number {
+  const { firstMs, endMs, impacts: n } = plane;
+  if (n <= 1 || endMs <= firstMs) return 0.5 + (nowMs - firstMs) / PLANE_LINE_MS;
+  return (0.5 + ((n - 1) * (nowMs - firstMs)) / (endMs - firstMs)) / n;
+}
+
+/** Where the plane is at `nowMs`; none once it's gone (past the map, or `PLANE_AFTER_MS`
+ * after its last bomb) or before it reaches the map. */
+export function planePose(plane: Plane, nowMs: number, bounds: Bounds): Pose | undefined {
+  if (nowMs > plane.endMs + PLANE_AFTER_MS) return undefined;
+  const at = lerp(plane.from, plane.to, planeFraction(plane, nowMs));
+  if (!inside(at, bounds, FLIGHT_MARGIN_M)) return undefined;
+  return { at, heading: headingOf(plane.from, plane.to) };
+}
+
+/** A drone's life, as the frames see it. In orbit it waits for the viewer's reveal to show
+ * (an enemy's never does), then circles until it's gone, or its time is up. */
+export type DronePhase =
+  | { phase: 'inbound' }
+  | { phase: 'orbit'; reveal: 'awaited' | 'seen' }
+  | { phase: 'outbound'; since: number };
+
+/** A recon drone: from `entry` (its caster's home, on the map) to circle `center`,
+ * arriving at `arriveMs`, at most until `endsMs`, then home. */
+export type Drone = {
+  side: Side;
+  center: Vec2;
+  radius: number;
+  entry: Vec2;
+  home: Vec2;
+  startMs: number;
+  arriveMs: number;
+  endsMs: number;
+  state: DronePhase;
+};
+
+/** Whether the viewer's reveal at the drone's point shows this frame. */
+export type RevealSeen = 'shown' | 'none';
+
+/** The drone at `nowMs`, or none once it's flown home. */
+export function stepDrone(drone: Drone, nowMs: number, reveal: RevealSeen): Drone | undefined {
+  let { state } = drone;
+  if (state.phase === 'inbound' && nowMs >= drone.arriveMs) state = { phase: 'orbit', reveal: 'awaited' };
+  if (state.phase === 'orbit') {
+    if (state.reveal === 'awaited' && reveal === 'shown') state = { phase: 'orbit', reveal: 'seen' };
+    const over = state.reveal === 'seen' && reveal === 'none';
+    if (over || nowMs >= drone.endsMs) state = { phase: 'outbound', since: nowMs };
+  }
+  if (state.phase === 'outbound' && nowMs - state.since >= DRONE_OUT_MS) return undefined;
+  return state === drone.state ? drone : { ...drone, state };
+}
+
+/** The angle around the center the drone joins its orbit at: on the side it comes from. */
+function joinAngle(drone: Drone): number {
+  return headingOf(drone.center, drone.entry);
+}
+
+function orbitPose(drone: Drone, nowMs: number): Pose {
+  const r = drone.radius * DRONE_ORBIT;
+  const a = joinAngle(drone) + (2 * Math.PI * Math.max(0, nowMs - drone.arriveMs)) / DRONE_LAP_MS;
+  return { at: { x: drone.center.x + Math.cos(a) * r, y: drone.center.y + Math.sin(a) * r }, heading: a + Math.PI / 2 };
+}
+
+/** Where the drone is at `nowMs`, in its current phase. */
+export function dronePose(drone: Drone, nowMs: number): Pose {
+  const { state } = drone;
+  switch (state.phase) {
+    case 'inbound': {
+      const join = orbitPose(drone, drone.arriveMs).at;
+      const span = drone.arriveMs - drone.startMs;
+      const t = span > 0 ? Math.min(1, Math.max(0, (nowMs - drone.startMs) / span)) : 1;
+      return { at: lerp(drone.entry, join, t), heading: headingOf(drone.entry, join) };
+    }
+    case 'orbit':
+      return orbitPose(drone, nowMs);
+    case 'outbound': {
+      const from = orbitPose(drone, state.since).at;
+      const d = Math.hypot(drone.home.x - from.x, drone.home.y - from.y);
+      const dir = d > 1e-6 ? { x: (drone.home.x - from.x) / d, y: (drone.home.y - from.y) / d } : { x: 1, y: 0 };
+      const run = (DRONE_SPEED * (nowMs - state.since)) / 1000;
+      return { at: { x: from.x + dir.x * run, y: from.y + dir.y * run }, heading: Math.atan2(dir.y, dir.x) };
+    }
+  }
+}

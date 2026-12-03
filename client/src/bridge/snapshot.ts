@@ -11,12 +11,12 @@
 // so are the strikes: every ability in flight, from its cast, in every view (the telegraph).
 // The command points, the abilities and the effects (reveals) are the viewer's own, and so
 // is the wiring of each bridge. The objective's clock and outcome are public.
-import { type AbilityView, type CommandView, decodeAbilitySections, type EffectView, type StrikeView } from './abilitySections';
+import { type AbilityView, type CommandView, decodeAbilitySections, type EffectView, type IncomingView, type StrikeView } from './abilitySections';
 import type { CellArea, SnapshotLayout, SquadRef, StructureRef, Vec2, ZoneRef } from './protocol';
 import { Side } from './side';
 
 export { Side } from './side';
-export { type AbilityView, type CommandView, type EffectView, NO_COMMAND, type StrikeView } from './abilitySections';
+export { type AbilityView, type CommandView, type EffectView, type IncomingView, NO_COMMAND, type StrikeView } from './abilitySections';
 
 /** Offsets in 4-byte words, relative to one agent record. */
 export type AgentFields = {
@@ -74,7 +74,29 @@ export type SquadView = {
   suppression: number;
   /** 0–1; 0 for an enemy squad (its morale isn't known). */
   morale: number;
+  /** The zone or building its order holds (none for an enemy squad). */
+  post: SquadPost;
 };
+
+/** Where an own squad is posted: the zone (by its ref index) or the building (by its index
+ * in map order) its order holds. */
+export type SquadPost = { kind: 'none' } | { kind: 'zone'; index: number } | { kind: 'building'; building: number };
+
+export const NO_POST: SquadPost = { kind: 'none' };
+
+/** A squad's post, from its post word: kind bits 0–7 (0 none, 1 zone, 2 building), the index
+ * bits 8–31. */
+export function postOf(word: number): SquadPost {
+  const index = word >>> 8;
+  switch (word & 0xff) {
+    case 1:
+      return { kind: 'zone', index };
+    case 2:
+      return { kind: 'building', building: index };
+    default:
+      return NO_POST;
+  }
+}
 
 /** A bridge or building, as the viewer knows it. */
 export type DestructibleView = {
@@ -200,6 +222,8 @@ export type Snapshot = {
   abilities: AbilityView[];
   strikes: StrikeView[];
   effects: EffectView[];
+  /** The impacts landing in the next 1.5 s, every strike's (`flights.ts` draws them). */
+  incoming: IncomingView[];
   /** One bit per sight cell, row by row (bit `i % 32` of word `i / 32`): the viewer sees
    * it. Empty for the `all` view. */
   fog: Uint32Array;
@@ -251,10 +275,11 @@ export function sameRef(a: SquadRef | undefined, b: SquadRef | undefined): boole
 
 export const sameSquad = sameRef;
 
-/** The zones the player sees and clicks: the plan, so only in prep. In the battle a squad's
- * orders take it out of its zone, and the zone would only linger, empty. */
+/** The zones the player sees and clicks: every zone in prep (the plan); from the assault
+ * on, the zones some squad still holds. A zone whose squads were sent elsewhere or died
+ * would only linger, empty. */
 export function zonesShown(snapshot: Pick<Snapshot, 'phase' | 'zones'>): readonly ZoneView[] {
-  return snapshot.phase === 'prep' ? snapshot.zones : [];
+  return snapshot.phase === 'prep' ? snapshot.zones : snapshot.zones.filter((z) => z.squads > 0);
 }
 
 const WORD = 4;
@@ -303,6 +328,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   const abilityCount = word(header.abilityCount);
   const strikeCount = word(header.strikeCount);
   const effectCount = word(header.effectCount);
+  const incomingCount = word(header.incomingCount);
 
   const squadsAt = header.bytes + agentCount * agent.stride;
   const destructiblesAt = squadsAt + squadCount * squad.stride;
@@ -312,14 +338,15 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   const abilitiesAt = sectorsAt + sectorCount * sector.stride;
   const strikesAt = abilitiesAt + abilityCount * ability.stride;
   const effectsAt = strikesAt + strikeCount * strike.stride;
-  const fogAt = effectsAt + effectCount * effect.stride;
+  const incomingAt = effectsAt + effectCount * effect.stride;
+  const fogAt = incomingAt + incomingCount * layout.incoming.stride;
   const expected = fogAt + fogWords * fog.stride;
   if (buffer.byteLength !== expected) {
     throw new Error(
       `snapshot is ${buffer.byteLength} bytes, expected ${expected} for ${agentCount} agents, ` +
         `${squadCount} squads, ${destructibleCount} destructibles, ${zoneCount} zones, ` +
         `${structureCount} structures, ${sectorCount} sectors, ${abilityCount} abilities, ` +
-        `${strikeCount} strikes, ${effectCount} effects and ${fogWords} fog words`,
+        `${strikeCount} strikes, ${effectCount} effects, ${incomingCount} incoming and ${fogWords} fog words`,
     );
   }
   const area = (at: number, origin: number, size: number): CellArea => {
@@ -343,6 +370,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       alive: strength & 0xffff,
       suppression: ((strength >>> 16) & 0xff) / 255,
       morale: ((strength >>> 24) & 0xff) / 255,
+      post: postOf(word(at + squad.post)),
     });
   }
   const destructibles: DestructibleView[] = [];
@@ -390,7 +418,12 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       forward: ((state >>> 18) & 1) === 1,
     });
   }
-  const { abilities, strikes, effects } = decodeAbilitySections(view, layout, abilitiesAt, abilityCount, strikeCount, effectCount);
+  const { abilities, strikes, effects, incoming } = decodeAbilitySections(view, layout, abilitiesAt, {
+    abilities: abilityCount,
+    strikes: strikeCount,
+    effects: effectCount,
+    incoming: incomingCount,
+  });
   const command = word(header.command);
   const nextWave = word(header.nextWave);
   const intelWord = word(header.intel);
@@ -441,6 +474,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
     abilities,
     strikes,
     effects,
+    incoming,
     fog: new Uint32Array(buffer, fogAt, fogWords),
   };
 }

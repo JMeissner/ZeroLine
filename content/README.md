@@ -3,7 +3,7 @@
 Game data, read by the simulation. Every file is validated when a simulation starts (`Sim::new`); a broken value stops it with a message that names the file's entry and the problem, one per line:
 
 ```
-unit "light_armor": speed must be positive, got 0
+unit "apc": speed must be positive, got 0
 weapon "smg": accuracy far (0.5) is above near (0.4)
 movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 ```
@@ -76,7 +76,7 @@ Entries are named by `id`: `snake_case`, unique within the file. Other files ref
 | `movement` | A movement class `id` | must exist |
 | `radius` | Body radius, m: how much room it takes (separation, drawing) | 0.1–5 |
 | `health` | Hit points of one soldier (or vehicle) | > 0 |
-| `armor` | 0 soft (infantry), 1 light armor. Only weapons with `penetration ≥ armor` hurt it | 0–3 |
+| `armor` | 0 soft (infantry), 1 light armor (the APC, `apc`). Only weapons with `penetration ≥ armor` hurt it | 0–3 |
 | `sight` | How far the squad sees, m | 1–500 |
 | `weapon` | A weapon `id`; every soldier of the squad carries it. Its range must not exceed `sight` | must exist |
 | `nerve` | How well the squad takes losses and fire: its morale losses are divided by it | 0.1–10 |

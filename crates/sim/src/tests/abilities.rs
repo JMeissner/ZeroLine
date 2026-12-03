@@ -211,19 +211,19 @@ fn an_air_strike_destroys_armor_on_the_line_and_spares_armor_off_it() {
     for seed in 1..=SEEDS {
         let mut w = open(seed)
             .squad(
-                "light_armor",
+                "apc",
                 Side::Attacker,
                 SquadOrder::Hold,
                 &[at(60.0, 40.0), at(70.0, 40.0)],
             )
             .squad(
-                "light_armor",
+                "apc",
                 Side::Attacker,
                 SquadOrder::Hold,
                 &[at(95.0, 41.0), at(105.0, 39.0)],
             )
             .squad(
-                "light_armor",
+                "apc",
                 Side::Attacker,
                 SquadOrder::Hold,
                 &[at(80.0, 60.0), at(90.0, 60.0)],

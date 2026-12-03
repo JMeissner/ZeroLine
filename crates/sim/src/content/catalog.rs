@@ -58,6 +58,10 @@ pub struct CatalogAbility {
     pub look: AbilityLook,
     /// Seconds from the cast to the first impact (or reveal).
     pub warning: Scalar,
+    /// How many impacts it has (a plane's bombs are spread evenly over its line).
+    pub impacts: u32,
+    /// How long its reveal lasts, s (0: none). The enemy's drone circles this long.
+    pub reveal_seconds: Scalar,
 }
 
 /// One side's abilities and income in the mission.
@@ -254,6 +258,8 @@ impl Catalog {
                     target: a.target,
                     look: a.look,
                     warning: a.warning().seconds(),
+                    impacts: a.impacts(),
+                    reveal_seconds: a.reveal().seconds(),
                 })
                 .collect(),
             sight_grid,
@@ -318,7 +324,7 @@ mod tests {
             .build();
         let catalog = Catalog::new(&shipped_content(), grid, &w.mission);
         assert_eq!(catalog.units[0].name, "Rifle squad");
-        assert_eq!(catalog.units[5].id, "light_armor");
+        assert_eq!(catalog.units[5].id, "apc");
         assert_eq!(catalog.units[5].movement, 1);
         assert_eq!(catalog.movement_classes[1].name, "Vehicle");
         let json = serde_json::to_value(&catalog).unwrap();
@@ -346,6 +352,10 @@ mod tests {
         assert_eq!(json["abilities"][0]["target"]["kind"], "area");
         assert_eq!(json["abilities"][2]["target"]["length"], 100.0);
         assert_eq!(json["abilities"][1]["look"], "drone");
+        assert_eq!(json["abilities"][0]["impacts"], 16);
+        assert_eq!(json["abilities"][0]["revealSeconds"], 0.0);
+        assert_eq!(json["abilities"][1]["impacts"], 0);
+        assert_eq!(json["abilities"][1]["revealSeconds"], 20.0);
         assert_eq!(
             json["mission"]["abilities"]["defender"]["use"],
             serde_json::json!([])

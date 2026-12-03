@@ -6,8 +6,8 @@ import { lookOf, PLAIN } from './unitLooks';
 import { HULL_PX, vehiclePose } from './vehicles';
 
 describe('vehicles', () => {
-  const armor = lookOf('light_armor');
-  if (armor.kind !== 'vehicle') throw new Error('light armor is drawn as a vehicle');
+  const armor = lookOf('apc');
+  if (armor.kind !== 'vehicle') throw new Error('the APC is drawn as a vehicle');
 
   it('turn the hull by the heading and the turret by the bearing, both from the snapshot', () => {
     const s = testSnapshot(1, [{ prev: [0, 0], pos: [0, 0], side: Side.Attacker, heading: 1, bearing: 2.5 }]);

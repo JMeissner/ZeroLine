@@ -19,11 +19,13 @@ export const RUBBLE_CHUNKS: Record<Shade, number> = {
 };
 export const SECTOR_LINE = 0x5b665d;
 export const SECTOR_LABEL = INK;
-/** Territory: each sector washed in its holder's side color (`SIDE_TINT`, so a red wash
- * means red dots) at this opacity; the taker's color over it, up to this opacity at full
- * capture progress; a sector that changed hands flashes up to this opacity. */
+/** Territory: each enemy-held sector washed in its holder's side color (`SIDE_TINT`, so a
+ * red wash means red dots) at this opacity; own ground has none. The taker's color over a
+ * sector, up to this opacity at full capture progress; on contested own ground it pulses
+ * from at least `CONTESTED_ALPHA`. A sector that changed hands flashes up to this opacity. */
 export const WASH_ALPHA = 0.18;
 export const CAPTURE_ALPHA = 0.3;
+export const CONTESTED_ALPHA = 0.08;
 export const SECTOR_FLASH_ALPHA = 0.45;
 /** The front line: borders between sectors different sides hold. */
 export const FRONT_LINE = INK;
@@ -32,6 +34,12 @@ export const FLAG_POLE = INK;
 /** Agent dots by side (defender, attacker), and the selected squad's. */
 export const SIDE_TINT = [0x1f5fd1, 0xc8231d] as const;
 export const SELECTED_TINT = [0x0a2f7a, 0x6e0d08] as const;
+/** Map symbols when zoomed out, by side (defender, attacker): the frame's fill and its edge
+ * and mark (the design canvas's), and a selected squad's darker ones; the count beside. */
+export const SYMBOL_FILL = [0xdce7fb, 0xf9dcd9] as const;
+export const SYMBOL_EDGE = SIDE_TINT;
+export const SYMBOL_SELECTED_FILL = [0x9fbbee, 0xeba6a1] as const;
+export const SYMBOL_SELECTED_EDGE = SELECTED_TINT;
 /** How a dot's state changes its side color (moved `amount` toward `toward`) and size. */
 export const DOT_STATE: Record<Visual, { toward: number; amount: number; scale: number }> = {
   steady: { toward: 0x000000, amount: 0, scale: 1 },
@@ -91,6 +99,19 @@ export const INTEL_RESERVE = 0xe07a6a;
 export const STRIKE_TINT = SIDE_TINT;
 export const STRIKE_FILL_ALPHA = 0.12;
 export const REVEAL_ALPHA = 0.7;
+/** What comes down and flies over (`flights.ts`): a shell or bomb (body and streak, its
+ * size in screen px), a plane and a drone (length in screen px, their side's mark on the
+ * wings), and the shadow under each. */
+export const SHELL = 0x2a2622;
+export const SHELL_STREAK = 0xfff4d6;
+export const SHELL_PX = { length: 6, width: 2, streak: 14, shadow: 3 } as const;
+export const AIRCRAFT = 0x3d434a;
+export const AIRCRAFT_SHADOW = 0x000000;
+export const AIRCRAFT_SHADOW_ALPHA = 0.28;
+/** The shadow's offset from what casts it, screen px. */
+export const AIRCRAFT_SHADOW_PX = { x: 7, y: 9 } as const;
+export const PLANE_PX = 34;
+export const DRONE_PX = 20;
 /** The intel marks' line width and chevron head, screen px (like the strikes' lines). */
 export const INTEL_LINE_PX = 2;
 export const INTEL_HEAD_PX = 10;

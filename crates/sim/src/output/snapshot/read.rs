@@ -1,50 +1,19 @@
 //! Reading a packed snapshot back: for tests, the harness and the bench. The client reads
 //! it in TypeScript (`client/src/bridge/snapshot.ts`), from the same layout.
 
-use crate::behavior::SquadStatus;
-use crate::core::math::{Scalar, TAU, Vec2, vec2};
-use crate::forces::{Side, SquadRef};
+use crate::core::math::vec2;
+use crate::forces::Side;
 use crate::map::{CellArea, StructureRef};
 use crate::mission::Phase;
 use crate::objectives::{LossReason, Outcome, WinReason};
-use crate::output::snapshot::{LAYOUT, Snapshot, View, Visual, side_of};
+use crate::output::snapshot::{LAYOUT, Snapshot, View, side_of};
 use crate::zones::ZoneRef;
 
 mod abilities;
+mod forces;
 
-pub use abilities::{AbilityRecord, CommandRecord, EffectRecord, StrikeRecord};
-
-/// One agent record, read back (tests, the harness).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct AgentRecord {
-    pub prev: Vec2,
-    pub pos: Vec2,
-    pub side: u8,
-    pub visual: Visual,
-    pub seated: bool,
-    pub squad_slot: u16,
-    /// Where it faces, radians (0–τ, to a 65536th of a turn).
-    pub heading: Scalar,
-    /// Where its weapon points, radians.
-    pub bearing: Scalar,
-}
-
-/// One squad record, read back.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SquadRecord {
-    pub squad: SquadRef,
-    pub unit: u16,
-    pub side: u8,
-    pub status: SquadStatus,
-    /// Living soldiers (for an enemy squad: the visible ones).
-    pub alive: u16,
-    /// Their mean suppression, × 255.
-    pub suppression: u8,
-    /// × 255 (0 for an enemy squad).
-    pub morale: u8,
-    pub centroid: Vec2,
-    pub target: Vec2,
-}
+pub use abilities::{AbilityRecord, CommandRecord, EffectRecord, IncomingRecord, StrikeRecord};
+pub use forces::{AgentRecord, SquadPost, SquadRecord};
 
 /// One destructible record, read back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,8 +116,8 @@ impl Snapshot {
     }
 
     fn fog_start(&self) -> usize {
-        self.effects_start()
-            + self.count(LAYOUT.header.effect_count) * LAYOUT.effect.stride as usize
+        self.incoming_start()
+            + self.count(LAYOUT.header.incoming_count) * LAYOUT.incoming.stride as usize
     }
 
     /// Every sector, in map order.
@@ -314,54 +283,6 @@ impl Snapshot {
                 side: side_of((info >> 16) as u8),
                 area: self.area(at + s.origin as usize, at + s.size as usize),
                 charges: self.word(at + s.charges as usize),
-            }
-        })
-    }
-
-    #[allow(clippy::cast_possible_truncation)] // packed fields
-    pub fn agents(&self) -> impl Iterator<Item = AgentRecord> + '_ {
-        let a = LAYOUT.agent;
-        (0..self.count(LAYOUT.header.agent_count)).map(move |i| {
-            let at = LAYOUT.header.bytes as usize + i * a.stride as usize;
-            let f = |o: u32| self.float(at + o as usize);
-            let style = self.word(at + a.style as usize);
-            let facing = self.word(at + a.facing as usize);
-            let turn = |w: u32| Scalar::from((w & 0xffff) as u16) / 65536.0 * TAU;
-            AgentRecord {
-                prev: vec2(f(a.prev_x), f(a.prev_y)),
-                pos: vec2(f(a.x), f(a.y)),
-                side: style as u8,
-                visual: Visual::from_code(((style >> 8) & 0xf) as u8).expect("a packed visual"),
-                seated: style & (1 << 12) != 0,
-                squad_slot: (style >> 16) as u16,
-                heading: turn(facing),
-                bearing: turn(facing >> 16),
-            }
-        })
-    }
-
-    #[allow(clippy::cast_possible_truncation)] // packed fields
-    pub fn squads(&self) -> impl Iterator<Item = SquadRecord> + '_ {
-        let s = LAYOUT.squad;
-        let start = self.squads_start();
-        (0..self.count(LAYOUT.header.squad_count)).map(move |i| {
-            let at = start + i * s.stride as usize;
-            let f = |o: u32| self.float(at + o as usize);
-            let info = self.word(at + s.info as usize);
-            let strength = self.word(at + s.strength as usize);
-            SquadRecord {
-                squad: SquadRef {
-                    index: self.word(at + s.index as usize),
-                    version: self.word(at + s.version as usize),
-                },
-                unit: info as u16,
-                side: (info >> 16) as u8,
-                status: SquadStatus::from_code((info >> 24) as u8).expect("a packed status"),
-                alive: strength as u16,
-                suppression: (strength >> 16) as u8,
-                morale: (strength >> 24) as u8,
-                centroid: vec2(f(s.centroid_x), f(s.centroid_y)),
-                target: vec2(f(s.target_x), f(s.target_y)),
             }
         })
     }

@@ -37,6 +37,16 @@ pub struct StrikeRecord {
     pub end: u32,
 }
 
+/// One impact landing soon, read back.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct IncomingRecord {
+    /// Its strike's index in the strike section.
+    pub strike: u32,
+    pub at: Vec2,
+    /// Ticks until it lands.
+    pub ticks: u32,
+}
+
 /// One of the viewer's effects, read back.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EffectRecord {
@@ -63,6 +73,25 @@ impl Snapshot {
     pub(super) fn effects_start(&self) -> usize {
         self.strikes_start()
             + self.count(LAYOUT.header.strike_count) * LAYOUT.strike.stride as usize
+    }
+
+    pub(super) fn incoming_start(&self) -> usize {
+        self.effects_start()
+            + self.count(LAYOUT.header.effect_count) * LAYOUT.effect.stride as usize
+    }
+
+    /// The impacts landing within `INCOMING_TICKS`.
+    pub fn incoming(&self) -> impl Iterator<Item = IncomingRecord> + '_ {
+        let r = LAYOUT.incoming;
+        let start = self.incoming_start();
+        (0..self.count(LAYOUT.header.incoming_count)).map(move |i| {
+            let at = start + i * r.stride as usize;
+            IncomingRecord {
+                strike: self.word(at + r.strike as usize),
+                at: vec2(self.float(at + r.x as usize), self.float(at + r.y as usize)),
+                ticks: self.word(at + r.ticks as usize),
+            }
+        })
     }
 
     /// The viewer's command points (all 0 for `View::All`).

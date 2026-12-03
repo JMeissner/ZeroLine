@@ -40,7 +40,7 @@ pub(super) fn standing_orders(
         if ordered.contains(&s.squad) {
             continue;
         }
-        let there = zone.is_some_and(|z| s.order == SquadOrder::HoldZone { zone: z.zone });
+        let there = zone.is_some_and(|z| s.order.zone() == Some(z.zone));
         let joins = if everyone {
             !there
         } else {

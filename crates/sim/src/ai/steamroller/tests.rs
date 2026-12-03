@@ -131,7 +131,7 @@ fn it_waits_for_a_squad_then_masses_once_and_sends_everyone_to_one_zone() {
     assert!(
         attackers(&w)
             .iter()
-            .all(|a| a.2 == SquadOrder::HoldZone { zone })
+            .all(|a| a.2 == SquadOrder::hold_zone(zone))
     );
     let (min, max) = crate::zones::bounds(zones[0].1.area, w.map.cell_size());
     assert!(min.x < staging.x && staging.x < max.x && min.y < staging.y && staging.y < max.y);
@@ -204,7 +204,7 @@ fn it_launches_at_staging_max_regardless() {
 #[test]
 fn on_launch_the_reserve_stays_and_armor_and_assault_squads_go() {
     let mut w = world(
-        &[("rifle_squad", 4), ("assault_squad", 1), ("light_armor", 1)],
+        &[("rifle_squad", 4), ("assault_squad", 1), ("apc", 1)],
         |_| {},
     )
     .build();
@@ -314,7 +314,7 @@ fn a_push_is_spent_by_time_or_losses_and_its_survivors_regroup() {
 #[test]
 fn a_cut_target_is_dropped_for_a_new_massing_within_one_period() {
     // The defender's home in West north: the first push goes there.
-    let mut w = world(&[("rifle_squad", 2), ("light_armor", 1)], |_| {})
+    let mut w = world(&[("rifle_squad", 2), ("apc", 1)], |_| {})
         .home(Side::Defender, at(150.0, 50.0))
         .build();
     let mut log = Log::default();
@@ -358,7 +358,7 @@ fn every_command_the_push_issues_is_accepted() {
                 &[
                     ("rifle_squad", 3, SquadOrder::Hold),
                     ("assault_squad", 1, SquadOrder::Hold),
-                    ("light_armor", 1, SquadOrder::Hold),
+                    ("apc", 1, SquadOrder::Hold),
                 ],
                 &[("rifle_squad", 2, SquadOrder::Hold)],
                 &[("assault_squad", 2, SquadOrder::Hold)],

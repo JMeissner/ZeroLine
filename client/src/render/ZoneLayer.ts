@@ -14,14 +14,17 @@ export function zoneLabel(squads: number): string {
 }
 
 /**
- * The viewer's zones, in prep only: outlined rectangles with a light fill in the side's
- * color, the selected one brighter, each labeled with how many squads hold it. And the zone
- * a tool is dragging (red where it can't go), in any phase.
+ * The viewer's zones (`zonesShown`: every one in prep, the held ones after): outlined
+ * rectangles with a light fill in the side's color, the selected one brighter, each
+ * labeled with how many squads hold it. And the zone a tool is dragging (red where it
+ * can't go), in any phase. `drawn` counts the zones drawn (the canvas's `data-zones`).
  */
 export class ZoneLayer implements Layer {
   readonly container = new Container();
   private readonly graphics = new Graphics();
   private readonly labels: Text[] = [];
+  /** How many zones the last frame drew. */
+  drawn = 0;
 
   constructor(private readonly map: MapDef) {
     this.container.addChild(this.graphics);
@@ -31,6 +34,7 @@ export class ZoneLayer implements Layer {
     const g = this.graphics.clear();
     const px = 1 / camera.zoom;
     const zones = snapshot ? zonesShown(snapshot) : [];
+    this.drawn = zones.length;
     // Zones are the viewer's own (both sides' in the `all` view, drawn as the defender's).
     const tint = ZONE_TINT[snapshot?.viewer === Side.Attacker ? 1 : 0];
     zones.forEach((zone, i) => {

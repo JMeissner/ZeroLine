@@ -13,7 +13,7 @@ const MISSION: MissionView = {
   total: 2000,
   units: [
     { index: 0, id: 'rifle_squad', name: 'Rifle squad', cost: 100, soldiers: 10 },
-    { index: 5, id: 'light_armor', name: 'Light armor', cost: 250, soldiers: 2 },
+    { index: 5, id: 'apc', name: 'APC', cost: 250, soldiers: 2 },
   ],
   structures: [{ index: 0, id: 'sandbags', name: 'Sandbag position', cost: 20, soldiers: 0 }],
   assaultSeconds: 0,
@@ -32,7 +32,7 @@ describe('the build panel', () => {
   it('dims what’s too dear, gives each item its key, and sums what’s placed', () => {
     render(<BuildPanel onTool={() => {}} onLoadExample={() => {}} onClear={() => {}} />);
     expect(screen.getByRole('button', { name: /Rifle squad/ })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /Light armor/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /APC/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Sandbag position/ })).toHaveTextContent('3');
     expect(screen.getByTestId('placed')).toHaveTextContent('2 squads placed200');
     expect(screen.getByTestId('placed')).toHaveTextContent('1 structure placed20');

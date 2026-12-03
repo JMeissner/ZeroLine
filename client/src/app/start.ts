@@ -142,6 +142,7 @@ export async function start(): Promise<void> {
     const map = parts.map;
     if (!map) return;
     parts.renderer?.setApproaches(approaches(setup, map, decodeSectors(map), units));
+    parts.renderer?.setHomes(setup.home);
     view.setPrepIntel(prepIntel(setup, map, units));
   };
   const flow = new Flow({

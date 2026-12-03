@@ -239,7 +239,7 @@ mod tests {
     fn vehicles_claim_room_around_them() {
         let (forces, _) = spawn(
             &TestMap::open(30, 30),
-            vec![group("light_armor", vec2(30.0, 30.0), 4)],
+            vec![group("apc", vec2(30.0, 30.0), 4)],
             1,
         )
         .unwrap();
@@ -256,7 +256,7 @@ mod tests {
         // At the west edge, ordered east; then holding at the north edge (facing the
         // middle of the map, south).
         let map = TestMap::open(60, 30);
-        let mut east = group("light_armor", vec2(6.0, 30.0), 2);
+        let mut east = group("apc", vec2(6.0, 30.0), 2);
         east.order = crate::forces::SquadOrder::MoveTo {
             to: vec2(110.0, 30.0),
         };
@@ -278,7 +278,7 @@ mod tests {
         let g = || {
             vec![
                 group("rifle_squad", vec2(30.0, 30.0), 3),
-                group("light_armor", vec2(30.0, 30.0), 2),
+                group("apc", vec2(30.0, 30.0), 2),
             ]
         };
         let a = positions(&spawn(&map, g(), 7).unwrap().0);

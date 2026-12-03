@@ -49,7 +49,7 @@ fn candidates(w: &World, side: Side, unit: &str) -> Vec<SquadId> {
 }
 
 #[test]
-fn a_rifle_squad_never_picks_light_armor() {
+fn a_rifle_squad_never_picks_an_apc() {
     let mut w = TestWorld::shipped()
         .map(TestMap::open(100, 40))
         .squad(
@@ -58,16 +58,11 @@ fn a_rifle_squad_never_picks_light_armor() {
             SquadOrder::Hold,
             &line(20.0, 10),
         )
-        .squad(
-            "light_armor",
-            Side::Attacker,
-            SquadOrder::Hold,
-            &line(100.0, 2),
-        )
+        .squad("apc", Side::Attacker, SquadOrder::Hold, &line(100.0, 2))
         .build();
     fire_once(&mut w);
     assert_eq!(candidates(&w, Side::Defender, "rifle_squad"), []);
-    assert_eq!(candidates(&w, Side::Attacker, "light_armor").len(), 1);
+    assert_eq!(candidates(&w, Side::Attacker, "apc").len(), 1);
 }
 
 #[test]
@@ -82,15 +77,10 @@ fn an_at_team_prefers_armor_over_a_closer_rifle_squad() {
             SquadOrder::Hold,
             &line(60.0, 10),
         )
-        .squad(
-            "light_armor",
-            Side::Attacker,
-            SquadOrder::Hold,
-            &line(70.0, 2),
-        )
+        .squad("apc", Side::Attacker, SquadOrder::Hold, &line(70.0, 2))
         .build();
     fire_once(&mut w);
-    let armor = squad_of(&w, Side::Attacker, "light_armor");
+    let armor = squad_of(&w, Side::Attacker, "apc");
     let rifles = squad_of(&w, Side::Attacker, "rifle_squad");
     assert_eq!(candidates(&w, Side::Defender, "at_team"), [armor, rifles]);
 }

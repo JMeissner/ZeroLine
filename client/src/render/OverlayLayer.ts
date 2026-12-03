@@ -24,7 +24,8 @@ const ASSAULT_ARROW = 0xff5a46;
  * order's target, its building, or the rally point when it falls back), and its sight and
  * weapon range circles (from the catalog). And the order a click would give it: an arrow
  * to the pointer (the side's color for an advance, a chevroned red one for an assault),
- * with the bridge outlined for engineers that would wire it.
+ * with the bridge outlined for engineers that would wire it, and where the squad's zone
+ * would go with it.
  */
 export class OverlayLayer implements Layer {
   readonly container = new Container();
@@ -78,11 +79,17 @@ export class OverlayLayer implements Layer {
         g.poly(arrowPolygon(at, tip, (CHEVRON_PX / 2) * px, CHEVRON_PX * px)).fill({ color, alpha: 0.9 });
       }
     }
+    const { cellSize } = this.map;
     const bridge = shape.bridge === undefined ? undefined : this.map.destructibles[shape.bridge];
     if (bridge) {
-      const { cellSize } = this.map;
       const { x, y, width, height } = bridge.area;
       g.rect(x * cellSize, y * cellSize, width * cellSize, height * cellSize).stroke({ width: FULL_PX * px, color });
+    }
+    if (shape.zone) {
+      const { x, y, width, height } = shape.zone;
+      g.rect(x * cellSize, y * cellSize, width * cellSize, height * cellSize)
+        .fill({ color, alpha: 0.12 })
+        .stroke({ width: LINE_PX * px, color });
     }
   }
 

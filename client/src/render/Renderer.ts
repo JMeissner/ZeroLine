@@ -23,6 +23,7 @@ import {
 } from './camera';
 import { attachCameraInput, type CameraInput } from './cameraInput';
 import { EffectLayer } from './EffectLayer';
+import { FlightLayer, type Homes } from './FlightLayer';
 import { FogLayer } from './FogLayer';
 import type { MapLook } from './ground/look';
 import { IntelLayer } from './IntelLayer';
@@ -35,6 +36,7 @@ import { alphaAt } from './interpolate';
 import { OverlayLayer } from './OverlayLayer';
 import { StrikeLayer } from './StrikeLayer';
 import { StructureLayer } from './StructureLayer';
+import { SymbolLayer } from './SymbolLayer';
 import { TerrainLayer } from './TerrainLayer';
 import { TerritoryLayer } from './TerritoryLayer';
 import { VehicleLayer } from './VehicleLayer';
@@ -77,20 +79,26 @@ type Shown = {
   intel: IntelLayer;
   wrecks: WreckLayer;
   strikes: StrikeLayer;
+  flights: FlightLayer;
+  zones: ZoneLayer;
+  symbols: SymbolLayer;
   approaches: ApproachLayer;
 };
 
 /**
  * The battlefield canvas. Owns the Pixi app and the camera; draws its layers in order
  * (terrain, structures, territory, deployment area, zones, fog, the enemy's plan, wrecks,
- * agents: dots, their markers, vehicles; strikes, effects, overlay, the debrief's marks)
+ * agents: dots, their markers, vehicles; map symbols zoomed out; strikes and shells,
+ * effects, planes and drones, overlay, the debrief's marks)
  * under the camera. Nothing is drawn before
  * `showMap`, so a map the sim rejected is never drawn; showing the same map again (a
  * restart) keeps the terrain and the camera and starts every other layer fresh. The view
  * fills the canvas, or a frame in it (`fitInto`, the debrief). The canvas carries
  * `data-strikes` (strikes drawn), `data-blasts` (explosions shown so far), `data-outcome`
- * (`won`, `lost` or empty), `data-wired` (bridges the viewer has wired) and `data-camera`
- * (the view's center, m), for the e2e tests.
+ * (`won`, `lost` or empty), `data-wired` (bridges the viewer has wired), `data-zones`
+ * (zones drawn), `data-symbols` (map symbols drawn), `data-flights` (shells, planes and
+ * drones in the air) and `data-camera` (the view's center,
+ * m), for the e2e tests.
  */
 export class Renderer {
   private readonly world = new Container();
@@ -108,6 +116,7 @@ export class Renderer {
   private marks: Marks = NO_MARKS;
   private blasts = 0;
   private approaches: readonly Approach[] = [];
+  private homes: Homes | undefined;
   private look: MapLook | undefined;
   /** The part of the canvas the map is fitted into (the debrief's frame), and the camera
    * from before. */
@@ -166,6 +175,13 @@ export class Renderer {
     this.shown?.approaches.set(approaches);
   }
 
+  /** Each side's rear, where its shells, planes and drones come from (from the next
+   * `showMap` on, and now if a map is shown). */
+  setHomes(homes: Homes): void {
+    this.homes = homes;
+    this.shown?.flights.setHomes(homes);
+  }
+
   /** How the map looks, from the next `showMap` on. */
   setLook(look: MapLook): void {
     this.look = look;
@@ -214,13 +230,17 @@ export class Renderer {
     const strikes = new StrikeLayer(catalog);
     const debrief = new DebriefLayer(map);
     const approaches = new ApproachLayer(this.approaches, map.width * map.cellSize);
+    const zones = new ZoneLayer(map);
+    const symbols = new SymbolLayer(this.app.renderer, catalog);
+    const bounds = { width: map.width * map.cellSize, height: map.height * map.cellSize };
+    const flights = new FlightLayer(this.app.renderer, catalog, bounds, this.homes);
     const layers = [
       terrain,
       new StructureLayer(map, catalog),
       territory,
       new ObjectiveLayer(map, sectors, catalog),
       new DeploymentLayer(map, sectors, catalog),
-      new ZoneLayer(map),
+      zones,
       new FogLayer(catalog.sightGrid),
       // Over the fog: the approaches are what the player is told, not what they see.
       approaches,
@@ -229,16 +249,19 @@ export class Renderer {
       this.agents,
       this.markers,
       this.vehicles,
+      symbols,
       strikes,
+      flights.shells,
       effects,
+      // Over the fog and the blasts: they fly.
+      flights,
       new OverlayLayer(catalog, map),
       debrief,
     ];
     this.world.removeChildren();
     this.world.addChild(...layers.map((l) => l.container));
-    const bounds = { width: map.width * map.cellSize, height: map.height * map.cellSize };
     const camera = same?.camera ?? fit(this.viewport, bounds);
-    this.shown = { map, bounds, camera, terrain, layers, debrief, effects, territory, intel, wrecks, strikes, approaches };
+    this.shown = { map, bounds, camera, terrain, layers, debrief, effects, territory, intel, wrecks, strikes, flights, zones, symbols, approaches };
     this.world.visible = true;
     this.applyCamera();
   }
@@ -277,6 +300,11 @@ export class Renderer {
     return this.shown && screenToWorld(this.shown.camera, { x: p.x - view.x, y: p.y - view.y }, this.viewport);
   }
 
+  /** The camera's zoom (px per m), once a map is shown. For the tools (map symbols). */
+  zoom(): number | undefined {
+    return this.shown?.camera.zoom;
+  }
+
   fps(): number {
     return this.app.ticker.FPS;
   }
@@ -299,22 +327,32 @@ export class Renderer {
     const shown = this.shown;
     if (!shown) return;
     const latest = this.latest;
+    const nowMs = performance.now();
     const frame = {
       snapshot: latest?.snapshot,
-      alpha: latest ? alphaAt(performance.now(), latest.receivedAtMs, latest.tickMs) : 1,
+      alpha: latest ? alphaAt(nowMs, latest.receivedAtMs, latest.tickMs) : 1,
       camera: shown.camera,
       view: viewRect(shown.camera, this.viewport),
       marks: this.marks,
+      time: { nowMs, snapshotMs: latest?.receivedAtMs ?? nowMs, tickMs: latest?.tickMs ?? 50 },
     };
     for (const layer of shown.layers) layer.update(frame);
-    const data = this.app.canvas.dataset;
-    const strikes = String(shown.strikes.drawn);
-    if (data.strikes !== strikes) data.strikes = strikes;
-    const outcome = latest?.snapshot.outcome?.kind ?? '';
-    if (data.outcome !== outcome) data.outcome = outcome;
-    const wired = String(latest?.snapshot.destructibles.filter((d) => d.wiring >= 1).length ?? 0);
-    if (data.wired !== wired) data.wired = wired;
+    this.reportCounts(shown, latest?.snapshot);
     this.reportCamera(shown.camera);
+  }
+
+  /** What the e2e tests read off the canvas: counts of what's drawn, the outcome. */
+  private reportCounts(shown: Shown, snapshot: Snapshot | undefined): void {
+    const data = this.app.canvas.dataset;
+    const set = (key: string, value: string) => {
+      if (data[key] !== value) data[key] = value;
+    };
+    set('strikes', String(shown.strikes.drawn));
+    set('zones', String(shown.zones.drawn));
+    set('symbols', String(shown.symbols.drawn));
+    set('flights', String(shown.flights.drawn));
+    set('outcome', snapshot?.outcome?.kind ?? '');
+    set('wired', String(snapshot?.destructibles.filter((d) => d.wiring >= 1).length ?? 0));
   }
 
   /** The camera's view to `onCamera`, when it moved more than a meter. */

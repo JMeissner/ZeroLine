@@ -15,7 +15,12 @@ export type Frame = {
   view: Rect;
   /** What the active tool has selected, and the shape it's drawing. */
   marks: Marks;
+  /** The render clock: now and when the snapshot came (`performance.now()`, ms), and how
+   * long a tick takes at the current speed (ms). */
+  time: FrameTime;
 };
+
+export type FrameTime = { nowMs: number; snapshotMs: number; tickMs: number };
 
 /** The shape a tool is drawing: a zone being dragged, a structure's footprint, an ability's
  * circle or corridor (m). `blocked`: where it can't go. */
@@ -23,8 +28,17 @@ export type MarkShape =
   | { kind: 'zone' | 'footprint'; area: CellArea; blocked: boolean }
   | { kind: 'circle'; center: Vec2; radius: number; blocked: boolean }
   | { kind: 'corridor'; from: Vec2; to: Vec2; width: number; blocked: boolean }
-  /** The order a click would give the selected squad: an arrow, and the bridge it'd wire. */
-  | { kind: 'order'; from: Vec2; to: Vec2; order: 'advance' | 'assault' | 'wire' | 'send'; bridge: number | undefined; blocked: boolean };
+  /** The order a click would give the selected squad: an arrow, the bridge it'd wire, and
+   * where its zone would go with it. */
+  | {
+      kind: 'order';
+      from: Vec2;
+      to: Vec2;
+      order: 'advance' | 'assault' | 'wire' | 'send';
+      bridge: number | undefined;
+      zone: CellArea | undefined;
+      blocked: boolean;
+    };
 
 /** What the active tool shows on the battlefield: what's selected (one at most) and the
  * shape it's drawing. */

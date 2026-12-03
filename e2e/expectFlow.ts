@@ -88,18 +88,25 @@ export async function expectLoseAndRetry(page: Page): Promise<void> {
   await expect(page.getByTestId('top-bar')).toHaveAttribute('data-zones', '1');
 }
 
-/** A win (`river-hold-quiet`): the wave waits in South woods; the rifle squad, sent to open
- * ground in the assault, advances there; the line holds to 1:00, with a tier. */
+/** A win (`river-hold-quiet`): the wave waits in South woods; its zone is still drawn in
+ * the assault; zoomed out, the rifle squad is a map symbol, and clicking it selects the
+ * squad; sent to open ground, it advances there and takes its zone along; the line holds
+ * to 1:00, with a tier. */
 export async function expectWin(page: Page): Promise<void> {
   await toPrep(page, /Hold North crossing for 1:00/);
   await holdWithOneSquad(page);
-  // Advance: select the squad at its zone, click open ground west of it.
+  const canvas = page.locator('#battlefield canvas');
+  await expect(canvas).toHaveAttribute('data-zones', '1');
+  // The whole map is in view (about 2.7 px/m): squads show as map symbols.
+  await expect.poll(async () => Number(await canvas.getAttribute('data-symbols'))).toBeGreaterThan(0);
+  // Advance: select the squad by its symbol at its zone, click open ground west of it.
   await page.getByRole('button', { name: '1×' }).click();
   await clickAt(page, { x: 102, y: 162 });
   const panel = page.getByTestId('squad-panel');
   await expect(panel).toContainText('Rifle squad 1');
   await clickAt(page, { x: 60, y: 162 });
   await expect(panel.getByTestId('squad-status')).toHaveText('Moving');
+  await expect(canvas).toHaveAttribute('data-zones', '1');
   await page.getByRole('button', { name: '4×' }).click();
   await expect(page.getByTestId('debrief')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('debrief-title')).toHaveText('Held until 1:00');

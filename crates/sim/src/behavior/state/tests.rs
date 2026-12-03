@@ -248,12 +248,10 @@ fn garrisoning_ends_when_everyone_sits_or_no_seat_is_left() {
 
 #[test]
 fn holding_a_zone_reads_like_moving_to_it() {
-    let zone = SquadOrder::HoldZone {
-        zone: crate::zones::ZoneRef {
-            index: 1,
-            version: 1,
-        },
-    };
+    let zone = SquadOrder::hold_zone(crate::zones::ZoneRef {
+        index: 1,
+        version: 1,
+    });
     assert_eq!(SquadState::starting(zone), SquadState::Advancing);
     assert_eq!(next(SquadState::Holding, calm(zone)), SquadState::Advancing);
     let there = SquadContext {
@@ -285,4 +283,29 @@ fn new_squads_start_in_their_order_state() {
         SquadState::Assaulting
     );
     assert_eq!(SquadState::starting(SquadOrder::Hold), SquadState::Holding);
+}
+
+#[test]
+fn holding_a_zone_by_assault_assaults_until_it_has_arrived() {
+    let zone = SquadOrder::HoldZone {
+        zone: crate::zones::ZoneRef {
+            index: 1,
+            version: 1,
+        },
+        approach: crate::forces::ZoneApproach::Assault,
+    };
+    assert_eq!(SquadState::starting(zone), SquadState::Assaulting);
+    let engaged = SquadContext {
+        engaged: true,
+        ..calm(zone)
+    };
+    assert_eq!(
+        next(SquadState::Assaulting, engaged),
+        SquadState::Assaulting
+    );
+    let there = SquadContext {
+        arrived: true,
+        ..calm(zone)
+    };
+    assert_eq!(next(SquadState::Assaulting, there), SquadState::Holding);
 }

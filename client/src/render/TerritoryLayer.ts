@@ -1,11 +1,10 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Grid } from '../bridge/mapGrid';
 import type { MapDef, TickEvents } from '../bridge/protocol';
-import { type SectorView, Side } from '../bridge/snapshot';
+import { type SectorView, Side, type Viewer } from '../bridge/snapshot';
 import { labelCells } from './labels';
 import type { Frame, Layer } from './Layer';
 import {
-  CAPTURE_ALPHA,
   FLAG_POLE,
   FRONT_LINE,
   LABEL_HALO,
@@ -13,9 +12,8 @@ import {
   SECTOR_LABEL,
   SECTOR_LINE,
   SIDE_TINT,
-  WASH_ALPHA,
 } from './palette';
-import { type Border, borders, contestedPulse, flashStrength, frontLine, markers, sectorKey, sectorRuns } from './territory';
+import { type Border, borders, captureAlpha, flashStrength, frontLine, markers, sectorKey, sectorRuns, washAlpha } from './territory';
 
 const LABEL_PX = 12;
 /** The front line's width, and the other borders', in screen px. */
@@ -30,8 +28,9 @@ const MARKER_PX = 14;
 type SectorDrawing = { wash: Graphics; capture: Graphics; flash: Graphics; key: number | undefined };
 
 /**
- * Territory over the map (design §B.2): each sector washed in its holder's color, the
- * capture progress as the taker's color rising over it, a contested sector pulsing; the
+ * Territory over the map (design §B.2): each enemy-held sector washed in its holder's
+ * color (own ground has no wash), the capture progress as the taker's color rising over
+ * it, a contested sector pulsing; the
  * front line (borders between sectors different sides hold) bold, the other borders thin;
  * a flash when a sector changes hands; the viewer's flags at its rally points (dimmed when
  * cut off) and chevrons at the attacker's forward spawn points. Names at a fixed screen
@@ -116,16 +115,17 @@ export class TerritoryLayer implements Layer {
     const sectors = snapshot?.sectors ?? [];
     if (sectors.length !== this.sectors.length) return;
     const now = performance.now();
-    sectors.forEach((s, i) => this.drawSector(i, s, now));
+    const viewer = snapshot?.viewer ?? 'all';
+    sectors.forEach((s, i) => this.drawSector(i, s, viewer, now));
     this.drawLines(sectors, camera.zoom);
-    this.drawMarkers(sectors, snapshot?.viewer ?? 'all', camera.zoom);
+    this.drawMarkers(sectors, viewer, camera.zoom);
   }
 
   destroy(): void {
     this.container.destroy({ children: true });
   }
 
-  private drawSector(i: number, s: SectorView, now: number): void {
+  private drawSector(i: number, s: SectorView, viewer: Viewer, now: number): void {
     const d = this.sectors[i];
     if (!d) return;
     const key = sectorKey(s);
@@ -133,9 +133,9 @@ export class TerritoryLayer implements Layer {
       d.key = key;
       d.wash.tint = SIDE_TINT[s.holder];
       d.capture.tint = SIDE_TINT[s.holder === Side.Defender ? Side.Attacker : Side.Defender];
-      d.capture.alpha = s.capture * CAPTURE_ALPHA;
     }
-    d.wash.alpha = WASH_ALPHA * (s.contested ? contestedPulse(now) : 1);
+    d.wash.alpha = washAlpha(s, viewer, now);
+    d.capture.alpha = captureAlpha(s, viewer, now);
     const flash = this.flashes.get(i);
     const strength = flash ? flashStrength(now - flash.at, FLASH_MS) : 0;
     if (flash && strength === 0) this.flashes.delete(i);
@@ -162,7 +162,7 @@ export class TerritoryLayer implements Layer {
     g.stroke({ width: FRONT_PX / zoom, color: FRONT_LINE, alpha: 0.9, cap: 'round' });
   }
 
-  private drawMarkers(sectors: readonly SectorView[], viewer: Parameters<typeof markers>[1], zoom: number): void {
+  private drawMarkers(sectors: readonly SectorView[], viewer: Viewer, zoom: number): void {
     const g = this.marks.clear();
     const size = MARKER_PX / zoom;
     sectors.forEach((s, i) => {

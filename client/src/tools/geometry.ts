@@ -34,6 +34,14 @@ export function footprintAt(at: Vec2, width: number, height: number, cellSize: n
   return { x: c.x - Math.floor((width - 1) / 2), y: c.y - Math.floor((height - 1) / 2), width, height };
 }
 
+/** Where a zone of `area`'s size goes when its squad is sent to `to`: centered on `to`'s
+ * cell and moved inside the map (`width × height` cells), as the sim's `relocate` does. */
+export function relocatedArea(area: CellArea, to: Vec2, cellSize: number, width: number, height: number): CellArea {
+  const c = cellOf(to, cellSize);
+  const place = (cell: number, side: number, map: number) => Math.min(Math.max(cell - Math.floor(side / 2), 0), Math.max(map - side, 0));
+  return { x: place(c.x, area.width, width), y: place(c.y, area.height, height), width: area.width, height: area.height };
+}
+
 export function areaContains(area: CellArea, cell: Cell): boolean {
   return cell.x >= area.x && cell.x < area.x + area.width && cell.y >= area.y && cell.y < area.y + area.height;
 }

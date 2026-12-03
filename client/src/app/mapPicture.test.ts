@@ -23,6 +23,7 @@ const squad = (index: number, unit: number, side: Side = Side.Defender): SquadVi
   alive: 10,
   suppression: 0,
   morale: 1,
+  post: { kind: 'none' },
 });
 
 describe('the squad names', () => {

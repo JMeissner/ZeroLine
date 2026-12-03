@@ -42,7 +42,7 @@ pub fn objective(
     }
     match squad.order {
         SquadOrder::Hold => None,
-        SquadOrder::HoldZone { zone } => {
+        SquadOrder::HoldZone { zone, .. } => {
             let (id, z) = zones.lookup(zone)?;
             let (min, max) = crate::zones::bounds(z.area, map.cell_size());
             Some(Destination {
