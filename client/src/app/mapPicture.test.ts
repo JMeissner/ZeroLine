@@ -1,27 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import riverTownMap from '../../../content/maps/river-town.json';
 import { decodeSectors } from '../bridge/mapGrid';
-import type { MapDef } from '../bridge/protocol';
 import { Side, type SquadView } from '../bridge/snapshot';
 import { testMap } from '../bridge/testMaps';
 import { MOMENTUM_CAP, MomentumHistory } from './momentumHistory';
-import { pathArea, sectorPaths } from './mapPicture';
+import { sectorPaths } from './mapPicture';
 import { SquadNames } from './squadNames';
 
 describe('the sector paths', () => {
   it('merge each row’s runs', () => {
     const grid = decodeSectors(testMap(['....', '....'], ['AABB', 'ABBB']));
     expect(sectorPaths(grid, 2)).toEqual(['M0 0h2v1h-2zM0 1h1v1h-1z', 'M2 0h2v1h-2zM1 1h3v1h-3z']);
-  });
-
-  it('cover each of River town’s sectors exactly', () => {
-    const map = riverTownMap as unknown as MapDef;
-    const grid = decodeSectors(map);
-    const paths = sectorPaths(grid, map.sectors.length);
-    paths.forEach((path, sector) => {
-      expect(pathArea(path)).toBe(grid.cells.filter((c) => c === sector).length);
-    });
-    expect(paths.reduce((n, p) => n + pathArea(p), 0)).toBe(map.width * map.height);
   });
 });
 

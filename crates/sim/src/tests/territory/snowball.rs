@@ -289,124 +289,129 @@ fn territory_report() {
     }
 }
 
-#[test]
-fn a_taken_sector_becomes_a_forward_spawn_point() {
-    let mut forward = 0;
-    for seed in 1..=SEEDS {
-        let run = snowball(seed, false, &Knobs::default());
-        let fell = run.took(FRONT, Side::Attacker).expect("Front fell");
-        // The first wave arriving after Front fell and was established comes out of Front's
-        // rally point, and reaches Rear sooner than the wave before it.
-        let i = run
-            .waves
-            .iter()
-            .position(|w| w.arrived > fell + establish())
-            .expect("a wave after the fall");
-        let (before, after) = (run.waves[i - 1], run.waves[i]);
-        let rally = vec2(149.0, 49.0);
-        let reach = |w: WaveSeen| w.in_rear.map(|t| t - w.arrived);
-        if (after.at - rally).length() < 15.0
-            && !from_front(&before)
-            && reach(after).is_some_and(|a| reach(before).is_none_or(|b| a < b))
-        {
-            forward += 1;
-        }
-    }
-    assert!(
-        forward >= 18,
-        "the next wave came out of Front in {forward} of {SEEDS}"
-    );
-}
+/// Battles over many seeds, seconds to a minute each: `npm run test:slow` (`test:fast` skips them).
+mod slow {
+    use super::*;
 
-#[test]
-fn blowing_the_bridge_cuts_the_bridgehead_off() {
-    for seed in 1..=5 {
-        let mut w = Knobs::default().world(seed);
-        let run = play(&mut w, 360, &mut blow_the_bridge);
-        let fell = run.took(FRONT, Side::Attacker).expect("Front fell");
-        assert!(run.forward_ticks == 0, "seed {seed}: Front was forward");
-        assert!(!run.waves.iter().any(from_front));
-        assert!(fell > 0);
-        if w.territory.holder(FRONT) == Side::Attacker {
-            assert!(!w.territory.supplied(&w.map)[FRONT.index()]);
+    #[test]
+    fn a_taken_sector_becomes_a_forward_spawn_point() {
+        let mut forward = 0;
+        for seed in 1..=SEEDS {
+            let run = snowball(seed, false, &Knobs::default());
+            let fell = run.took(FRONT, Side::Attacker).expect("Front fell");
+            // The first wave arriving after Front fell and was established comes out of Front's
+            // rally point, and reaches Rear sooner than the wave before it.
+            let i = run
+                .waves
+                .iter()
+                .position(|w| w.arrived > fell + establish())
+                .expect("a wave after the fall");
+            let (before, after) = (run.waves[i - 1], run.waves[i]);
+            let rally = vec2(149.0, 49.0);
+            let reach = |w: WaveSeen| w.in_rear.map(|t| t - w.arrived);
+            if (after.at - rally).length() < 15.0
+                && !from_front(&before)
+                && reach(after).is_some_and(|a| reach(before).is_none_or(|b| a < b))
+            {
+                forward += 1;
+            }
         }
+        assert!(
+            forward >= 18,
+            "the next wave came out of Front in {forward} of {SEEDS}"
+        );
     }
-}
 
-#[test]
-fn momentum_brings_the_next_wave_forward() {
-    let k = Knobs::default();
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let interval = (k.interval * 20.0) as u32;
-    let m = crate::testing::shipped_territory().momentum;
-    let speedup = 1.0 + m.taken * m.wave_speedup;
-    for seed in 1..=5 {
-        let run = snowball(seed, false, &k);
-        let fell = run.took(FRONT, Side::Attacker).expect("Front fell");
-        let i = run
-            .waves
-            .iter()
-            .position(|w| w.arrived > fell)
-            .expect("a wave after the fall");
-        let gap = run.waves[i].arrived - run.waves[i - 1].arrived;
-        // Earlier than the interval; not earlier than the interval at the momentum one
-        // taken sector gives.
-        #[allow(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            clippy::cast_precision_loss
-        )]
-        let fastest = (interval as Scalar / speedup) as u32;
-        assert!(gap < interval && gap >= fastest, "seed {seed}: {gap} ticks");
+    #[test]
+    fn blowing_the_bridge_cuts_the_bridgehead_off() {
+        for seed in 1..=5 {
+            let mut w = Knobs::default().world(seed);
+            let run = play(&mut w, 360, &mut blow_the_bridge);
+            let fell = run.took(FRONT, Side::Attacker).expect("Front fell");
+            assert!(run.forward_ticks == 0, "seed {seed}: Front was forward");
+            assert!(!run.waves.iter().any(from_front));
+            assert!(fell > 0);
+            if w.territory.holder(FRONT) == Side::Attacker {
+                assert!(!w.territory.supplied(&w.map)[FRONT.index()]);
+            }
+        }
     }
-}
 
-#[test]
-fn a_sector_retaken_early_stops_the_snowball() {
-    let k = Knobs::default();
-    let establish = establish();
-    let (mut early, mut blocked, mut slower) = (0, 0, 0);
-    for seed in 1..=SEEDS {
-        let (a, b) = (snowball(seed, true, &k), snowball(seed, false, &k));
-        let fell = a.took(FRONT, Side::Attacker).expect("Front fell");
-        let retaken = a
-            .taken
-            .iter()
-            .find(|(t, s, by)| *t > fell && *s == FRONT.0 && *by == Side::Defender)
-            .map(|(t, ..)| *t);
-        if retaken.is_some_and(|t| t < fell + establish) {
-            early += 1;
-        }
-        // Retaken early, no wave comes out of Front until the attacker takes it again.
-        let again = a
-            .taken
-            .iter()
-            .filter(|(t, s, by)| {
-                retaken.is_some_and(|r| *t > r) && *s == FRONT.0 && *by == Side::Attacker
-            })
-            .map(|(t, ..)| *t)
-            .next()
-            .unwrap_or(u32::MAX);
-        if !a.waves.iter().any(|w| from_front(w) && w.arrived < again) {
-            blocked += 1;
-        }
-        // Without the retake, Front feeds the waves; the attack comes faster.
-        assert!(b.forward_ticks > 0 && b.waves.iter().any(from_front));
-        let last = |r: &Run| r.waves.last().map(|w| w.arrived);
-        if last(&b) < last(&a) {
-            slower += 1;
+    #[test]
+    fn momentum_brings_the_next_wave_forward() {
+        let k = Knobs::default();
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let interval = (k.interval * 20.0) as u32;
+        let m = crate::testing::shipped_territory().momentum;
+        let speedup = 1.0 + m.taken * m.wave_speedup;
+        for seed in 1..=5 {
+            let run = snowball(seed, false, &k);
+            let fell = run.took(FRONT, Side::Attacker).expect("Front fell");
+            let i = run
+                .waves
+                .iter()
+                .position(|w| w.arrived > fell)
+                .expect("a wave after the fall");
+            let gap = run.waves[i].arrived - run.waves[i - 1].arrived;
+            // Earlier than the interval; not earlier than the interval at the momentum one
+            // taken sector gives.
+            #[allow(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                clippy::cast_precision_loss
+            )]
+            let fastest = (interval as Scalar / speedup) as u32;
+            assert!(gap < interval && gap >= fastest, "seed {seed}: {gap} ticks");
         }
     }
-    assert!(
-        early >= 16,
-        "retaken before established in {early} of {SEEDS}"
-    );
-    assert!(
-        blocked >= 16,
-        "no wave out of Front after the retake in {blocked} of {SEEDS}"
-    );
-    assert!(
-        slower >= 16,
-        "the last wave came later after a retake in {slower} of {SEEDS}"
-    );
+
+    #[test]
+    fn a_sector_retaken_early_stops_the_snowball() {
+        let k = Knobs::default();
+        let establish = establish();
+        let (mut early, mut blocked, mut slower) = (0, 0, 0);
+        for seed in 1..=SEEDS {
+            let (a, b) = (snowball(seed, true, &k), snowball(seed, false, &k));
+            let fell = a.took(FRONT, Side::Attacker).expect("Front fell");
+            let retaken = a
+                .taken
+                .iter()
+                .find(|(t, s, by)| *t > fell && *s == FRONT.0 && *by == Side::Defender)
+                .map(|(t, ..)| *t);
+            if retaken.is_some_and(|t| t < fell + establish) {
+                early += 1;
+            }
+            // Retaken early, no wave comes out of Front until the attacker takes it again.
+            let again = a
+                .taken
+                .iter()
+                .filter(|(t, s, by)| {
+                    retaken.is_some_and(|r| *t > r) && *s == FRONT.0 && *by == Side::Attacker
+                })
+                .map(|(t, ..)| *t)
+                .next()
+                .unwrap_or(u32::MAX);
+            if !a.waves.iter().any(|w| from_front(w) && w.arrived < again) {
+                blocked += 1;
+            }
+            // Without the retake, Front feeds the waves; the attack comes faster.
+            assert!(b.forward_ticks > 0 && b.waves.iter().any(from_front));
+            let last = |r: &Run| r.waves.last().map(|w| w.arrived);
+            if last(&b) < last(&a) {
+                slower += 1;
+            }
+        }
+        assert!(
+            early >= 16,
+            "retaken before established in {early} of {SEEDS}"
+        );
+        assert!(
+            blocked >= 16,
+            "no wave out of Front after the retake in {blocked} of {SEEDS}"
+        );
+        assert!(
+            slower >= 16,
+            "the last wave came later after a retake in {slower} of {SEEDS}"
+        );
+    }
 }

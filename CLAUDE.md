@@ -62,6 +62,9 @@ npm run dev                client dev server
 npm run lint               eslint + dependency-cruiser + cargo clippy
 npm test                   Vitest (client)
 cargo test                 Rust unit, invariant and scenario tests
+npm run test:fast          every change: Rust and client tests minus the two groups below (~10 s warm)
+npm run test:slow          battles over many seeds on test maps (~1.5 min)
+npm run test:river         River town's map, missions and placements (~2 min)
 npm run test:determinism   native vs. WASM state-hash comparison
 npm run test:e2e           Playwright smoke test
 npm run import:maps        maps-src/*.tmj → content/maps/*.json (harness import-map)
@@ -70,6 +73,23 @@ npm run check              all of the above (run before calling work done)
 npm run test:balance       River town's balance targets (minutes; not part of check)
 cargo bench                tick performance (budget: ≤ 12 ms per tick in WASM at 3,000 agents)
 ```
+
+### Test groups
+
+Run `test:fast` after every change, then the groups that match what you touched; `check` runs them all.
+
+| You changed | Also run |
+|---|---|
+| Combat, behavior, morale, movement, territory, the AI or abilities (code or `content/*.json` tuning) | `test:slow`, `test:river` |
+| River town: `maps-src/river-town.tmj`, `content/maps/river-town.json`, `content/missions/river-town*`, `content/debug/river-*` | `test:river`, `check:maps` |
+| `sim-wasm`, `core/math.rs`, the rng, anything in the tick's order or the state hash | `test:determinism` |
+| Client screens, input, the worker or the bridge | `test:e2e` |
+| Lint-only, docs, a UI string | nothing more |
+
+A test joins a group by where it lives:
+- **slow:** put a test that runs a battle for seconds or more in a `mod slow` in its file. `test:fast` skips `::slow::`.
+- **river:** a test that asserts on River town's ground, missions or exact placements goes in `crates/sim/tests/river_*.rs` or has `river_town` in its path (a `mod river_town`, or the name). On the client it's a `*.riverTown.test.ts` file.
+- Client tests run in `node`. A file that renders React or uses DOM events starts with `// @vitest-environment jsdom`.
 
 A replay is seed + content + map + mission + command log. `harness hash` prints its state hash per tick (what `test:determinism` runs natively):
 

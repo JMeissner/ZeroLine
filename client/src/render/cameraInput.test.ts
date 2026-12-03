@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Camera, fit, panBy, zoomAt } from './camera';
 import { attachCameraInput, type CameraInput, type CameraTarget } from './cameraInput';

@@ -109,59 +109,66 @@ fn staging_min() -> u32 {
         .0
 }
 
-#[test]
-fn every_push_is_telegraphed() {
-    for seed in 1..=4 {
-        let mut w = world(seed, &[("rifle_squad", 4), ("assault_squad", 1)], 4, &[]);
-        let mut run = Run::default();
-        for _ in 0..450 * TICKS_PER_SECOND {
-            tick(&mut w, &mut run, &[]);
-            if w.clock.0.is_multiple_of(TICKS_PER_SECOND) {
-                // The snapshot's intel is the last report's, in both views.
-                let intel = w.commander.intel();
-                for side in Side::BOTH {
-                    assert_eq!(crate::output::snapshot(&w, View::of(side)).intel(), intel);
+/// Battles over many seeds, seconds to a minute each: `npm run test:slow` (`test:fast` skips them).
+mod slow {
+    use super::*;
+
+    #[test]
+    fn every_push_is_telegraphed() {
+        for seed in 1..=4 {
+            let mut w = world(seed, &[("rifle_squad", 4), ("assault_squad", 1)], 4, &[]);
+            let mut run = Run::default();
+            for _ in 0..450 * TICKS_PER_SECOND {
+                tick(&mut w, &mut run, &[]);
+                if w.clock.0.is_multiple_of(TICKS_PER_SECOND) {
+                    // The snapshot's intel is the last report's, in both views.
+                    let intel = w.commander.intel();
+                    for side in Side::BOTH {
+                        assert_eq!(crate::output::snapshot(&w, View::of(side)).intel(), intel);
+                    }
+                    match run.reports.last().map(|r| r.1) {
+                        Some(Report::Massing { sector, at, .. }) => assert!(matches!(
+                            intel, crate::ai::Intel::Massing { sector: s, at: a, .. } if s == sector && a == at
+                        )),
+                        Some(
+                            Report::Attacking { sector } | Report::ReserveCommitted { sector },
+                        ) => {
+                            assert!(matches!(
+                                intel, crate::ai::Intel::Attacking { sector: s, .. } if s == sector
+                            ));
+                        }
+                        _ => {}
+                    }
                 }
-                match run.reports.last().map(|r| r.1) {
-                    Some(Report::Massing { sector, at, .. }) => assert!(matches!(
-                        intel, crate::ai::Intel::Massing { sector: s, at: a, .. } if s == sector && a == at
-                    )),
-                    Some(Report::Attacking { sector } | Report::ReserveCommitted { sector }) => {
-                        assert!(matches!(
-                            intel, crate::ai::Intel::Attacking { sector: s, .. } if s == sector
-                        ));
+                // Squads stand in the staging zone when the push goes in.
+                if let Some(&(t, Report::Attacking { .. })) = run.reports.last()
+                    && t + 1 == w.clock.0
+                {
+                    let (_, _, staging) = *run.massing().last().unwrap();
+                    let near = attacker_squads(&w)
+                        .iter()
+                        .filter(|(_, c)| (*c - staging).length() < 30.0)
+                        .count();
+                    assert!(near > 0, "seed {seed}: nobody at {staging:?}");
+                }
+            }
+            let mut last_massing: Option<(u32, SectorId)> = None;
+            let mut attacks = 0;
+            for &(t, r) in &run.reports {
+                match r {
+                    Report::Massing { sector, .. } => last_massing = Some((t, sector)),
+                    Report::Attacking { sector } => {
+                        let (m, s) = last_massing.expect("a Massing first");
+                        assert_eq!(s, sector, "seed {seed}");
+                        assert!(t - m >= staging_min(), "seed {seed}: {m} → {t}");
+                        attacks += 1;
                     }
                     _ => {}
                 }
             }
-            // Squads stand in the staging zone when the push goes in.
-            if let Some(&(t, Report::Attacking { .. })) = run.reports.last()
-                && t + 1 == w.clock.0
-            {
-                let (_, _, staging) = *run.massing().last().unwrap();
-                let near = attacker_squads(&w)
-                    .iter()
-                    .filter(|(_, c)| (*c - staging).length() < 30.0)
-                    .count();
-                assert!(near > 0, "seed {seed}: nobody at {staging:?}");
-            }
+            assert!(attacks >= 2, "seed {seed}: {:?}", run.reports);
+            assert!(run.rejected.is_empty(), "seed {seed}: {:?}", run.rejected);
         }
-        let mut last_massing: Option<(u32, SectorId)> = None;
-        let mut attacks = 0;
-        for &(t, r) in &run.reports {
-            match r {
-                Report::Massing { sector, .. } => last_massing = Some((t, sector)),
-                Report::Attacking { sector } => {
-                    let (m, s) = last_massing.expect("a Massing first");
-                    assert_eq!(s, sector, "seed {seed}");
-                    assert!(t - m >= staging_min(), "seed {seed}: {m} → {t}");
-                    attacks += 1;
-                }
-                _ => {}
-            }
-        }
-        assert!(attacks >= 2, "seed {seed}: {:?}", run.reports);
-        assert!(run.rejected.is_empty(), "seed {seed}: {:?}", run.rejected);
     }
 }
 

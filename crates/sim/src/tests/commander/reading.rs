@@ -256,21 +256,26 @@ fn reading_report() {
     println!("held: spread {held_a}, reads {held_b}");
 }
 
-#[test]
-fn a_defense_that_reads_the_doctrine_holds_more_often() {
-    let k = Knobs::default();
-    let (mut spread, mut reads) = (0, 0);
-    for seed in 1..=SEEDS {
-        let (a, b) = (
-            battle(seed, Defense::Spread, &k),
-            battle(seed, Defense::Reads, &k),
+/// Battles over many seeds, seconds to a minute each: `npm run test:slow` (`test:fast` skips them).
+mod slow {
+    use super::*;
+
+    #[test]
+    fn a_defense_that_reads_the_doctrine_holds_more_often() {
+        let k = Knobs::default();
+        let (mut spread, mut reads) = (0, 0);
+        for seed in 1..=SEEDS {
+            let (a, b) = (
+                battle(seed, Defense::Spread, &k),
+                battle(seed, Defense::Reads, &k),
+            );
+            assert!(a.run.rejected.is_empty() && b.run.rejected.is_empty());
+            spread += usize::from(a.fell.is_none());
+            reads += usize::from(b.fell.is_none());
+        }
+        assert!(
+            reads >= spread + 5,
+            "held: spread {spread}, reads {reads} of {SEEDS}"
         );
-        assert!(a.run.rejected.is_empty() && b.run.rejected.is_empty());
-        spread += usize::from(a.fell.is_none());
-        reads += usize::from(b.fell.is_none());
     }
-    assert!(
-        reads >= spread + 5,
-        "held: spread {spread}, reads {reads} of {SEEDS}"
-    );
 }

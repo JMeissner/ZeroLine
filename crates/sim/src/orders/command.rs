@@ -165,7 +165,7 @@ mod tests {
     }
 
     #[test]
-    fn the_demo_command_log_parses() {
+    fn the_river_town_demo_command_log_parses() {
         let log: Vec<ScheduledCommand> = serde_json::from_str(include_str!(
             "../../../../content/debug/river-crossing.commands.json"
         ))

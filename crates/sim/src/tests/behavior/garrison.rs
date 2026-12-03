@@ -148,39 +148,44 @@ fn a_squad_walks_in_sits_at_the_walls_and_fires_out_of_them() {
     assert!(fired, "the garrison never fired");
 }
 
-#[test]
-fn a_garrison_beats_twice_its_number_in_the_open() {
-    let mut wins = 0;
-    for seed in 1..=SEEDS {
-        let mut w = TestWorld::shipped()
-            .seed(seed)
-            .map(town())
-            .squad(
-                "rifle_squad",
-                Side::Defender,
-                GARRISON,
-                &line(146.0, 56.0, 10),
-            )
-            .squad(
-                "rifle_squad",
-                Side::Attacker,
-                SquadOrder::Hold,
-                &line(246.0, 44.0, 10),
-            )
-            .squad(
-                "rifle_squad",
-                Side::Attacker,
-                SquadOrder::Hold,
-                &line(246.0, 68.0, 10),
-            )
-            .build();
-        let defenders = squads_of(&w, Side::Defender)[0];
-        sit_down(&mut w, defenders);
-        if fight(&mut w, 240) == Some(Side::Defender) {
-            wins += 1;
+/// Battles over many seeds, seconds to a minute each: `npm run test:slow` (`test:fast` skips them).
+mod slow {
+    use super::*;
+
+    #[test]
+    fn a_garrison_beats_twice_its_number_in_the_open() {
+        let mut wins = 0;
+        for seed in 1..=SEEDS {
+            let mut w = TestWorld::shipped()
+                .seed(seed)
+                .map(town())
+                .squad(
+                    "rifle_squad",
+                    Side::Defender,
+                    GARRISON,
+                    &line(146.0, 56.0, 10),
+                )
+                .squad(
+                    "rifle_squad",
+                    Side::Attacker,
+                    SquadOrder::Hold,
+                    &line(246.0, 44.0, 10),
+                )
+                .squad(
+                    "rifle_squad",
+                    Side::Attacker,
+                    SquadOrder::Hold,
+                    &line(246.0, 68.0, 10),
+                )
+                .build();
+            let defenders = squads_of(&w, Side::Defender)[0];
+            sit_down(&mut w, defenders);
+            if fight(&mut w, 240) == Some(Side::Defender) {
+                wins += 1;
+            }
         }
+        assert!(share(wins) >= 0.7, "the garrison won {wins} of {SEEDS}");
     }
-    assert!(share(wins) >= 0.7, "the garrison won {wins} of {SEEDS}");
 }
 
 #[test]

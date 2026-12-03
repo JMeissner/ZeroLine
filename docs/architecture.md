@@ -688,6 +688,8 @@ The same principles as the simulation apply:
 
 `npm run check` runs lint, all Rust and TypeScript tests, and the determinism test in one go (not the balance suite).
 
+**Test groups:** `npm run test:fast` (every change, ~10 s) runs the Rust and client tests except two groups. `test:slow` runs the scenario tests that play battles over many seeds on test maps (each in a `mod slow`). `test:river` runs the tests tied to River town's map, missions and placements: `crates/sim/tests/river_*.rs`, any unit test with `river_town` in its path, and the client's `*.riverTown.test.ts`. A change to River town's map breaks only the second group. [CLAUDE.md](../CLAUDE.md#test-groups) says which group to run for which change.
+
 **Tuning (M11.2):** `harness battle --ledger` says *why* a battle went its way: per unit type and side, squads, soldiers, lost, broke, kills (of armor), kills per 100 command points, shots and hits; per ability, casts, kills and soldiers pinned; per structure, built and mine kills. Kills are credited by `Killed { by: Cause }` (a weapon, or a blast from an ability, a mine or a demolition). `--set <path>=<value>` overrides any content or mission value before it's deserialized and validated, and `harness sweep --vary <path>=<v1>,<v2>,…` runs the battle once per value, one row each. `--defense <file>` places a `Defense` as the client's *Load example defense* does.
 
 **Performance budget:** a tick in WASM takes ≤ 12 ms at 3,000 agents (that allows 4x speed: 80 ticks/s). The native target is ≤ 5 ms.

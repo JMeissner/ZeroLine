@@ -8,7 +8,9 @@ export default defineConfig({
   worker: { format: 'es' },
   build: { target: 'es2022' },
   test: {
-    environment: 'jsdom',
+    // Most tests need no DOM, and jsdom's setup is most of a run's time: a file that renders
+    // React or listens to DOM events starts with `// @vitest-environment jsdom`.
+    environment: 'node',
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
   },

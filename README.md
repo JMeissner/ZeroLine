@@ -114,6 +114,7 @@ Needs Node ≥ 22.12 and Rust (the version in `rust-toolchain.toml`, with `wasm-
 npm install
 npm run dev              # builds sim.wasm, starts the client at http://localhost:5173
 npm run dev:desktop      # Electron against the dev server
+npm run test:fast        # the tests to run after every change (~10 s)
 npm run check            # everything: build, maps, lint, Rust and client tests, determinism, e2e
 ```
 
