@@ -20,7 +20,7 @@ mod validate;
 
 pub use build::build;
 pub use def::{
-    CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef, RoadDef, SectorDef,
+    CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef, SectorDef,
     StagingPointDef,
 };
 pub use demolish::demolish;

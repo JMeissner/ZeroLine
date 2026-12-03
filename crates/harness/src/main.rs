@@ -2,7 +2,7 @@
 mod balance;
 mod battle;
 mod hash;
-mod import_map;
+mod maps;
 mod overrides;
 mod respond;
 mod sweep;
@@ -54,17 +54,9 @@ enum Command {
         #[arg(long)]
         watch: Option<String>,
     },
-    /// Convert Tiled maps (.tmj) into content/maps/<name>.json.
-    ImportMap {
-        /// A .tmj file, or a directory: every .tmj directly inside it.
-        path: PathBuf,
-        /// Where to write the map (a single file only). Default: content/maps/<file stem>.json.
-        #[arg(long)]
-        out: Option<PathBuf>,
-        /// Don't write; fail if the file on disk differs from a fresh import.
-        #[arg(long)]
-        check: bool,
-    },
+    /// Build and check vector map sources (maps-src/*.map.json).
+    #[command(subcommand)]
+    Map(maps::MapCommand),
 }
 
 fn main() -> ExitCode {
@@ -95,8 +87,8 @@ fn main() -> ExitCode {
             vary,
             watch,
         } => report(sweep::run(&battle, &vary.0, watch.as_deref())),
-        Command::ImportMap { path, out, check } => {
-            if import_map::run(&path, out.as_deref(), check) {
+        Command::Map(command) => {
+            if maps::run(&command) {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE

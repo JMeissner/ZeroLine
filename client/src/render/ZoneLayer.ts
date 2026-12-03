@@ -2,7 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import type { CellArea, MapDef } from '../bridge/protocol';
 import { Side, sameRef } from '../bridge/snapshot';
 import type { Frame, Layer } from './Layer';
-import { PREVIEW_BLOCKED, PREVIEW_OK, ZONE_FILL_ALPHA, ZONE_LABEL, ZONE_SELECTED_ALPHA, ZONE_TINT } from './palette';
+import { LABEL_HALO, PREVIEW_BLOCKED, PREVIEW_OK, ZONE_FILL_ALPHA, ZONE_LABEL, ZONE_SELECTED_ALPHA, ZONE_TINT } from './palette';
 
 const LINE_PX = 1;
 const SELECTED_PX = 2;
@@ -71,7 +71,7 @@ export class ZoneLayer implements Layer {
           fontFamily: 'system-ui, sans-serif',
           fontSize: LABEL_PX,
           fill: ZONE_LABEL,
-          stroke: { color: 0x000000, width: 3, alpha: 0.6 },
+          stroke: { color: LABEL_HALO, width: 3, alpha: 0.85, join: 'round' },
         },
       });
       this.labels.push(label);

@@ -1,0 +1,24 @@
+crates/map-source/tests/maps/broken.map.json: 20 errors, 3 warnings
+  error: areas › (a1): unknown kind "lava"; use field, ford, forest, grass, open, residential, sand or water
+  warning: areas › "Sliver" (a2): narrower than 6 m in 10 cells, first at (1, 13) m
+  error: areas › (a3): has 2 points; a shape needs at least 3
+  warning: lines › (l1): is 4 m wide; a river is at least 6 m
+  error: roads › "Lane" (r1) and "Lane" (r2): have the same name
+  error: roads › "Lane" (r1): unknown class "alley"; use minor, path, primary, secondary or track
+  error: roads › "Lane" (r2): has 1 point; a line needs at least 2
+  error: buildings › "Store" (b1): id "b1" is already used in buildings
+  error: buildings › "Shed" (b2) and "Shed" (b3): have the same name
+  error: buildings › "Hut" (b1): is turned by 30°; buildings and bridges can't be turned yet
+  error: buildings › "Shed" (b2): rect [9, 4, 4, 4] isn't on the 2 m grid; snap every value to a multiple of it
+  error: buildings › "Shed" (b3): is 2 × 2 m; its shorter side must be at least 4 m
+  error: buildings › "Store" (b1): 4 of its cells are water or ford
+  error: bridges › "Ferry" (x1): has no water under it
+  error: sectors › (s3): has no name
+  error: sectors › (s3): has 2 points; a shape needs at least 3
+  error: sectors › "West" (s1) and "East" (s2): overlap in 20 cells, first at (21, 1) m
+  error: sectors: 20 cells are in no sector, first at (37, 1) m
+  error: points › "Gate" (p1) and "Gate" (p2): have the same name
+  error: points › "Gate" (p1): at tile (15, 5), which is building "Store"
+  error: approaches › (ap1): entry "Nowhere" isn't an entry point
+  error: labels › (t1): has no text
+  warning: labels › (t1): is at (100, 100) m, off the map

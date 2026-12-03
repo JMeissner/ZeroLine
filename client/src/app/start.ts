@@ -5,12 +5,14 @@ import { createRoot } from 'react-dom/client';
 import abilities from '../../../content/abilities.json';
 import behavior from '../../../content/behavior.json';
 import combat from '../../../content/combat.json';
+import mapStyle from '../../../content/map-style.json';
 import riverBattle from '../../../content/debug/river-battle.json';
 import riverBreach from '../../../content/debug/river-breach.json';
 import riverCrossing from '../../../content/debug/river-crossing.json';
 import riverHold from '../../../content/debug/river-hold.json';
 import riverHoldQuiet from '../../../content/debug/river-hold-quiet.json';
 import riverWire from '../../../content/debug/river-wire.json';
+import testPlay from '../../../content/debug/test-play.json';
 import menuJson from '../../../content/menu.json';
 import riverTown from '../../../content/missions/river-town.json';
 import riverTownBridges from '../../../content/missions/river-town-bridges.json';
@@ -22,8 +24,11 @@ import doctrines from '../../../content/doctrines.json';
 import units from '../../../content/units.json';
 import weapons from '../../../content/weapons.json';
 import { decodeSectors } from '../bridge/mapGrid';
+import type { Drawing } from '../bridge/mapSource';
 import { type ContentDef, type Defense, type MapDef, type MissionSetup, PLAYER, SPEEDS, type Speed } from '../bridge/protocol';
 import { WorkerSimClient } from '../bridge/WorkerSimClient';
+import { loadMapFont } from '../render/ground/font';
+import type { MapLook } from '../render/ground/look';
 import { Renderer } from '../render/Renderer';
 import { type Settings, useViewModel } from '../state/store';
 import { App, type UiActions } from '../ui/App';
@@ -36,6 +41,7 @@ import { mapPicture } from './mapPicture';
 import { parseMenu } from './menu';
 import { localPersist } from './persist';
 import { prepIntel } from './prepIntelText';
+import { TEST_PLAY, type TestPlayTemplate, testPlayMission } from './testPlay';
 import { loadBest, recordMedal } from './progress';
 import { pinnedSeed, seeds } from './seed';
 import { loadSettings, saveSettings } from './settings';
@@ -67,6 +73,13 @@ const EXAMPLES: Record<string, Defense> = Object.fromEntries(
     defense as Defense,
   ]),
 );
+/** The maps by name: `content/maps/<name>.json` (the sim's), `<name>.drawing.json` (the
+ * battlefield's look) and `<name>.svg` (the minimap's and the cards'), each in its own chunk
+ * or file, loaded when the map is played. */
+const MAP_FILES = import.meta.glob<{ default: unknown }>('../../../content/maps/*.json');
+const MAP_SVGS = import.meta.glob<string>('../../../content/maps/*.svg', { query: '?url', import: 'default' });
+/** The map played unless `?map=<name>` names another. */
+const FIRST_MAP = 'river-town';
 const MENU = parseMenu(menuJson, Object.keys(MISSIONS));
 const LISTED = MENU.missions.map((m) => m.id);
 /** The battle behind the title, before a mission is chosen. */
@@ -169,15 +182,21 @@ export async function start(): Promise<void> {
   };
   createRoot(ui).render(createElement(App, { actions }));
 
-  const [map, renderer] = await Promise.all([
-    loadMap(),
+  const mapName = params.get('map') ?? FIRST_MAP;
+  const [{ map, look, svg }, renderer] = await Promise.all([
+    loadMap(mapName),
     Renderer.mount(battlefield, { onZoom: view.setZoom, onCamera: view.setCamera, quality: settings.quality }),
+    loadMapFont(),
   ]);
   parts.map = map;
   parts.renderer = renderer;
-  view.setPicture(mapPicture(map));
+  renderer.setLook(look);
+  view.setPicture(mapPicture(map, svg));
+  // The map editor's Test play: another map has no missions of its own, so it gets one
+  // made for it, and the list (River town's missions) stays empty.
+  if (mapName !== FIRST_MAP) MISSIONS[TEST_PLAY] = testPlayMission(map, testPlay as TestPlayTemplate);
   view.setMissions(
-    LISTED.flatMap((id, i) => {
+    (mapName === FIRST_MAP ? LISTED : []).flatMap((id, i) => {
       const setup = MISSIONS[id];
       const menu = MENU.missions[i];
       if (!setup || !menu) return [];
@@ -327,7 +346,7 @@ export async function start(): Promise<void> {
     perform(action);
   });
 
-  const named = missionFromUrl(params);
+  const named = missionFromUrl(params) ?? (TEST_PLAY in MISSIONS ? TEST_PLAY : undefined);
   const first = MISSIONS[named ?? FIRST] ?? (riverTown as unknown as MissionSetup);
   prepare(first);
   sim.start(CONTENT, map, first, seed());
@@ -365,10 +384,18 @@ function missionFromUrl(params: URLSearchParams): string | undefined {
   return name !== undefined && name in MISSIONS ? name : undefined;
 }
 
-/** River town, in its own chunk (it's about 130 KB). A cast, like the content above. */
-async function loadMap(): Promise<MapDef> {
-  const { default: map } = await import('../../../content/maps/river-town.json');
-  return map as MapDef;
+/** The map called `name`, its look and its picture's URL. Casts, like the content above:
+ * the sim checks the map, and `harness map build` wrote the drawing. */
+async function loadMap(name: string): Promise<{ map: MapDef; look: MapLook; svg: string }> {
+  const file = (path: string) => {
+    const load = MAP_FILES[`../../../content/maps/${path}`];
+    if (!load) throw new Error(`no map "${name}" in content/maps (npm run build:maps)`);
+    return load().then((m) => m.default);
+  };
+  const svg = MAP_SVGS[`../../../content/maps/${name}.svg`];
+  if (!svg) throw new Error(`no map "${name}" in content/maps (npm run build:maps)`);
+  const [map, drawing, url] = await Promise.all([file(`${name}.json`), file(`${name}.drawing.json`), svg()]);
+  return { map: map as MapDef, look: { drawing: drawing as Drawing, buildings: mapStyle.buildings, bridges: mapStyle.bridges }, svg: url };
 }
 
 function requireElement(id: string): HTMLElement {

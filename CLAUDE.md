@@ -8,18 +8,21 @@ A top-down defense strategy game: prepare a defense, watch thousands of dots fig
 
 ## Stack
 
-Rust simulation core → WebAssembly (in a Web Worker) · TypeScript + Vite · PixiJS v8 (battlefield) · React + Zustand (UI) · Electron (desktop) · JSON content · Tiled for maps.
+Rust simulation core → WebAssembly (in a Web Worker) · TypeScript + Vite · PixiJS v8 (battlefield) · React + Zustand (UI) · Electron (desktop) · JSON content · vector maps (`maps-src/*.map.json`).
 
 ## Layout
 
 ```
 crates/sim/        pure deterministic simulation (no I/O, no time, no rendering)
+crates/map-source/ vector map sources (maps-src/*.map.json) → MapDef: curves, rasterization, checks
 crates/sim-wasm/   thin wasm-bindgen wrapper + generated TS types (tsify)
-crates/harness/    native CLI: headless battles, replays, sweeps, benches, import-map
+crates/map-wasm/   the map compiler for the editor (wasm-bindgen), kept out of the game's sim.wasm
+crates/harness/    native CLI: headless battles, replays, sweeps, benches, maps
 client/src/        app, bridge, worker, render, tools, state, ui, events, content
+client/src/editor/ the map editor (client/editor.html): doc, tools, canvas, ui; the game never imports it
 desktop/           Electron shell
 content/           JSON definitions (units, structures, abilities, modifiers, maps, missions)
-maps-src/          Tiled sources (.tmj); convert with `harness import-map`
+maps-src/          map sources (.map.json); build with `harness map build`
 ```
 
 Dependencies point one way: `content → sim → sim-wasm → client/bridge → render | ui | tools`, wired by `client/src/app`. `render`, `ui` and `tools` never import each other.
@@ -59,6 +62,7 @@ Dependencies point one way: `content → sim → sim-wasm → client/bridge → 
 ```
 npm run build:wasm         build sim.wasm + TS types
 npm run dev                client dev server
+npm run editor             the map editor (client/editor.html; reads and writes maps-src/)
 npm run lint               eslint + dependency-cruiser + cargo clippy
 npm test                   Vitest (client)
 cargo test                 Rust unit, invariant and scenario tests
@@ -67,7 +71,7 @@ npm run test:slow          battles over many seeds on test maps (~1.5 min)
 npm run test:river         River town's map, missions and placements (~2 min)
 npm run test:determinism   native vs. WASM state-hash comparison
 npm run test:e2e           Playwright smoke test
-npm run import:maps        maps-src/*.tmj → content/maps/*.json (harness import-map)
+npm run build:maps         maps-src/*.map.json → content/maps/*.json, .drawing.json, .svg (harness map build)
 npm run check:maps         fail if content/maps is out of date with maps-src
 npm run check              all of the above (run before calling work done)
 npm run test:balance       River town's balance targets (minutes; not part of check)
@@ -81,7 +85,7 @@ Run `test:fast` after every change, then the groups that match what you touched;
 | You changed | Also run |
 |---|---|
 | Combat, behavior, morale, movement, territory, the AI or abilities (code or `content/*.json` tuning) | `test:slow`, `test:river` |
-| River town: `maps-src/river-town.tmj`, `content/maps/river-town.json`, `content/missions/river-town*`, `content/debug/river-*` | `test:river`, `check:maps` |
+| River town: `maps-src/river-town.map.json`, `content/maps/river-town.*`, `content/missions/river-town*`, `content/debug/river-*` | `test:river`, `check:maps` |
 | `sim-wasm`, `core/math.rs`, the rng, anything in the tick's order or the state hash | `test:determinism` |
 | Client screens, input, the worker or the bridge | `test:e2e` |
 | Lint-only, docs, a UI string | nothing more |

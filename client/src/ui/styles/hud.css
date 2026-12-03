@@ -319,7 +319,7 @@
 
 .map-view {
   display: block;
-  background: #e4eed5;
+  background: #e8e5d8;
 }
 
 .minimap .map-view {
@@ -330,18 +330,6 @@
 .map-view.interactive {
   cursor: crosshair;
   touch-action: none;
-}
-
-.map-terrain {
-  image-rendering: pixelated;
-}
-
-/* A road's line (placeholder: M11.3 restyles it); its width comes with it, in cells. */
-.map-road {
-  fill: none;
-  stroke: #8a8170;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .wash-enemy {

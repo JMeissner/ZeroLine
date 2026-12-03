@@ -118,6 +118,11 @@ One balance pass over map and numbers together (it merges the former sector-tuni
 
 **Plan:** [plans/m11-2-balance.md](plans/m11-2-balance.md)
 
+#### M11.3a: Vector maps and map editor
+Replace Tiled with a custom editor and draw maps as vectors. Maps are authored as smooth roads, terrain polygons, hills and rectangles for houses and bridges (`maps-src/*.map.json`), compiled by `crates/map-source` into the simulation's grids and a display list, and drawn in the MapTiler Basic look with contour lines on hills. The editor (`npm run editor`) has a game-accurate preview, and Claude can author maps through the same file format and `harness map` (`new`, `check`, `preview`, `describe`). River town moves over with its bridges, ford and points unchanged. It comes before the art pass because the art pass restyles the map this stage redraws.
+**Done when:** River town is built from the new format and passes its river, slow and balance tests; nothing on the battlefield, minimap or mission cards is pixelated; a new map can be made in the editor and played; Claude can make one from the CLI; Tiled and its importer are gone.
+**Plan:** [plans/m11-3a-map-editor.md](plans/m11-3a-map-editor.md)
+
 #### M11.3: Art pass
 Replace placeholder visuals: the River town map (terrain, water, bridges, buildings, forest), unit and structure sprites for both sides, the visual states from M5 (suppressed, pinned, routing) and the territory wash. Ability and effect visuals: telegraphs, impacts, smoke, tracers, explosions, bridge blow. Colors and shapes stay readable at 3,000 dots.
 **Done when:** the whole mission is played with final art and no placeholders remain. Suppressed and routing dots, telegraphs and fog are still readable at full density, and the frame rate holds.

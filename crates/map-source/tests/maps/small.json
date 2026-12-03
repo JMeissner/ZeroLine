@@ -1,0 +1,165 @@
+{
+  "name": "Small",
+  "cellSize": 2.0,
+  "width": 40,
+  "height": 24,
+  "legend": [
+    {
+      "symbol": ".",
+      "terrain": "open"
+    },
+    {
+      "symbol": "=",
+      "terrain": "road"
+    },
+    {
+      "symbol": "T",
+      "terrain": "forest"
+    },
+    {
+      "symbol": "~",
+      "terrain": "water"
+    },
+    {
+      "symbol": "f",
+      "terrain": "ford"
+    },
+    {
+      "symbol": "^",
+      "terrain": "hill"
+    }
+  ],
+  "terrain": [
+    "..................~~~~..................",
+    "..................~~~~~.....TTTTTTTT....",
+    "...................~~~~....TTTTTTTTTT...",
+    "...................~~~~....TTTTTTTTTT...",
+    "...................~~~~.....TTTTTTTTTT..",
+    "...................~~~~.....TTTTTTTTTT..",
+    "...................~~~~......TTTTTTTT...",
+    "...................~~~~.......TTTTTT....",
+    "...................~~~~.................",
+    "================...~~~~.................",
+    "==================~~~~==................",
+    "==================~~~~==================",
+    "^^^^^^^^^^^^^...==~~~~==================",
+    "^^^^^^^^^^^^^^....~~~~..================",
+    "^^^^^^^^^^^^^^^..~~~~....TTTTTTTTTTTT...",
+    "^^^^^^^^^^^^^^^..~~~~....TTTTTTTTTTTT...",
+    "^^^^^^^^^^^^^^^^.~~~~...................",
+    "^^^^^^^^^^^^^^^^.~~~~...................",
+    "^^^^^^^^^^^^^^^^.~~~~...................",
+    "^^^^^^^^^^^^^^^^.~~~~...................",
+    "^^^^^^^^^^^^^^^^.~~~~...................",
+    "^^^^^^^^^^^^^^^^..~~~~..................",
+    "^^^^^^^^^^^^^^^^..~~~~..................",
+    ".^^^^^^^^^^^^^^...~~~~.................."
+  ],
+  "sectors": [
+    {
+      "key": "A",
+      "name": "West"
+    },
+    {
+      "key": "B",
+      "name": "East"
+    }
+  ],
+  "sectorGrid": [
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB",
+    "AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBB"
+  ],
+  "destructibles": [
+    {
+      "kind": "bridge",
+      "name": "Bridge",
+      "area": {
+        "x": 16,
+        "y": 10,
+        "width": 9,
+        "height": 3
+      },
+      "hp": 300.0
+    },
+    {
+      "kind": "building",
+      "name": "House",
+      "area": {
+        "x": 5,
+        "y": 5,
+        "width": 3,
+        "height": 3
+      },
+      "hp": 130.0,
+      "capacity": 3
+    },
+    {
+      "kind": "building",
+      "name": "Barn",
+      "area": {
+        "x": 31,
+        "y": 17,
+        "width": 4,
+        "height": 3
+      },
+      "hp": 300.0,
+      "capacity": 6
+    }
+  ],
+  "entries": [
+    {
+      "name": "East road",
+      "at": {
+        "x": 78.0,
+        "y": 24.0
+      }
+    }
+  ],
+  "rallyPoints": [
+    {
+      "name": "West square",
+      "at": {
+        "x": 8.0,
+        "y": 24.0
+      }
+    },
+    {
+      "name": "East square",
+      "at": {
+        "x": 66.0,
+        "y": 22.0
+      }
+    }
+  ],
+  "stagingPoints": [
+    {
+      "name": "Wood edge",
+      "at": {
+        "x": 60.0,
+        "y": 19.0
+      }
+    }
+  ]
+}

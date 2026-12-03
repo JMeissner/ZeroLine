@@ -1,0 +1,58 @@
+{
+  "background": "#e8e5d8",
+  "areas": {
+    "open": { "terrain": "open", "fill": "#e8e5d8" },
+    "forest": { "terrain": "forest", "fill": "#c0d897" },
+    "water": { "terrain": "water", "fill": "#94c1e1" },
+    "ford": { "terrain": "ford", "fill": "#94c1e1", "alpha": 0.7, "edge": { "color": "#94c1e1", "width": 0.6, "dash": [2, 1] } },
+    "field": { "terrain": "open", "fill": "#eae0d0" },
+    "grass": { "terrain": "open", "fill": "#c0d897", "alpha": 0.45 },
+    "residential": { "terrain": "open", "fill": "#e0ded7", "alpha": 0.7 },
+    "sand": { "terrain": "open", "fill": "#e8d626", "alpha": 0.3 }
+  },
+  "hills": { "terrain": "hill", "over": ["open"] },
+  "lines": {
+    "river": { "terrain": "water", "over": ["open", "road", "forest", "water", "ford", "hill"], "minWidth": 6, "color": "#94c1e1" },
+    "stream": { "terrain": "ford", "over": ["open", "road", "forest", "hill"], "minWidth": 4, "color": "#94c1e1", "alpha": 0.7 },
+    "hedgerow": { "terrain": "forest", "over": ["open", "hill"], "minWidth": 2, "color": "#9cb474" }
+  },
+  "roads": {
+    "laneWidth": 2.5,
+    "shoulder": 0.5,
+    "over": ["open", "forest", "hill"],
+    "classes": {
+      "primary": { "lanes": 2, "terrain": "road", "minWidth": 3, "color": "#ffffff" },
+      "secondary": { "lanes": 2, "terrain": "road", "minWidth": 3, "color": "#ffffff" },
+      "minor": { "lanes": 1, "terrain": "road", "minWidth": 3, "color": "#f7f7f7" },
+      "track": { "lanes": 1, "width": 3, "terrain": "road", "minWidth": 3, "color": "#f7f7f7" },
+      "path": { "lanes": 1, "width": 1.5, "terrain": null, "minWidth": 1, "color": "#f7f7f7", "dash": [1.5, 1.5] }
+    },
+    "drawOrder": ["path", "track", "minor", "secondary", "primary"]
+  },
+  "contours": {
+    "interval": 2.5,
+    "indexEvery": 2,
+    "resolution": 1,
+    "minLength": 8,
+    "color": "#c4b28a",
+    "width": 0.35,
+    "indexWidth": 0.7
+  },
+  "buildings": { "fill": "#ded3be", "edge": { "color": "#d4b192", "alpha": 0.5, "width": 0.4 } },
+  "bridges": { "fill": "#ffffff", "edge": { "color": "#dedede", "width": 0.8 } },
+  "labels": {
+    "place": { "size": 8, "color": "#404040", "halo": { "color": "#ffffff", "width": 1.2 } },
+    "water": { "size": 5, "color": "#3d6d8f", "halo": { "color": "#ffffff", "width": 0.8 }, "spacing": 200 },
+    "road": { "size": 3.2, "color": "#000000", "halo": { "color": "#ffffff", "width": 0.6 }, "uppercase": true, "spacing": 250 },
+    "contour": { "size": 3, "color": "#9b8a5f", "halo": { "color": "#e8e5d8", "width": 0.8 }, "spacing": 150 }
+  },
+  "minWidth": { "area": 6, "hill": 20, "sector": 6 },
+  "destructibles": {
+    "hpPerSquareMeter": 3.5,
+    "squareMetersPerSoldier": 12,
+    "minCapacity": 2,
+    "maxCapacity": 12,
+    "bridgeHp": 400,
+    "minSide": 4
+  }
+}

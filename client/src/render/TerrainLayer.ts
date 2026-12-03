@@ -1,75 +1,34 @@
-import { BufferImageSource, Container, Graphics, Sprite, Texture } from 'pixi.js';
-import type { Grid } from '../bridge/mapGrid';
-import type { DestructibleDef, MapDef, Terrain } from '../bridge/protocol';
-import { edges } from './edges';
+import { Container, Graphics } from 'pixi.js';
+import type { DestructibleDef, MapDef } from '../bridge/protocol';
+import type { MapLook, StructurePaint } from './ground/look';
+import { paintFigures, paintGround } from './ground/paint';
 import type { Frame, Layer } from './Layer';
-import {
-  BRIDGE,
-  BRIDGE_EDGE,
-  BUILDING,
-  BUILDING_EDGE,
-  HILL_CONTOUR,
-  ROAD,
-  RUBBLE,
-  RUBBLE_CHUNKS,
-  RUBBLE_EDGE,
-} from './palette';
-import { roadCover } from './roads';
+import { RUBBLE, RUBBLE_ALPHA, RUBBLE_CHUNKS, RUBBLE_EDGE } from './palette';
 import { rubbleChunks, type Shade } from './rubble';
-import { terrainPixels } from './terrainPixels';
 
-/** Outline widths, in meters. */
-const BUILDING_EDGE_M = 0.5;
-const BRIDGE_EDGE_M = 0.3;
+/** A rubble outline's width, in meters. */
 const RUBBLE_EDGE_M = 0.4;
-const RUBBLE_ALPHA = 0.75;
 
 /**
- * The terrain as one texture (one pixel per cell, nearest-neighbour, so it's one draw
- * call and crisp at any zoom), the roads stroked over it as smooth lines (the cells under
- * them drawn as open ground), hill contours, and the bridges and buildings on top. A
- * destructible is redrawn when the snapshot says it was destroyed: a blown bridge isn't
- * drawn (the water under it shows), a destroyed building is drawn as rubble: dust, debris
- * and the stubs of its walls.
+ * The map as drawn (plan M11.3a, Decision 5): its ground (areas, lines, contours, roads) from
+ * the display list, the bridges and buildings over it in the map's paint, and its labels on
+ * top. A destructible is redrawn when the snapshot says it was destroyed: a blown bridge
+ * isn't drawn (the water under it shows), a destroyed building is drawn as rubble: dust,
+ * debris and the stubs of its walls.
  */
 export class TerrainLayer implements Layer {
   readonly container = new Container();
-  private readonly texture: Texture;
   private readonly structures: Graphics[];
   private readonly destroyed: boolean[];
 
   constructor(
     private readonly map: MapDef,
-    terrain: Grid<Terrain>,
+    private readonly look: MapLook,
   ) {
-    const { cellSize } = map;
-    const source = new BufferImageSource({
-      resource: terrainPixels(terrain, undefined, roadCover(map)),
-      width: terrain.width,
-      height: terrain.height,
-      format: 'rgba8unorm',
-      scaleMode: 'nearest',
-    });
-    this.texture = new Texture({ source });
-    const ground = new Sprite(this.texture);
-    ground.scale.set(cellSize);
-
-    const roads = new Graphics();
-    for (const road of map.roads ?? []) {
-      road.points.forEach((p, i) => (i === 0 ? roads.moveTo(p.x, p.y) : roads.lineTo(p.x, p.y)));
-      roads.stroke({ width: road.width, color: ROAD, cap: 'round', join: 'round' });
-    }
-
-    const contours = new Graphics();
-    const hills = { ...terrain, cells: terrain.cells.map((t) => t === 'hill') };
-    for (const s of edges(hills)) {
-      contours.moveTo(s.x0 * cellSize, s.y0 * cellSize).lineTo(s.x1 * cellSize, s.y1 * cellSize);
-    }
-    contours.stroke({ width: 1, color: HILL_CONTOUR, pixelLine: true });
-
+    // Not the drawing's own structures: they can't fall.
     this.structures = map.destructibles.map((d) => this.drawIntact(new Graphics(), d));
     this.destroyed = map.destructibles.map(() => false);
-    this.container.addChild(ground, roads, contours, ...this.structures);
+    this.container.addChild(paintGround(look.drawing), ...this.structures, paintFigures(look.drawing.labels));
   }
 
   update({ snapshot }: Frame): void {
@@ -91,11 +50,13 @@ export class TerrainLayer implements Layer {
     return g.rect(x * cellSize, y * cellSize, width * cellSize, height * cellSize);
   }
 
+  /** As the map's SVG draws it: the fill, its edge centered on the outline. */
   private drawIntact(g: Graphics, d: DestructibleDef): Graphics {
-    if (d.kind === 'bridge') {
-      return this.rect(g, d).fill(BRIDGE).stroke({ width: BRIDGE_EDGE_M, color: BRIDGE_EDGE, alignment: 1 });
-    }
-    return this.rect(g, d).fill(BUILDING).stroke({ width: BUILDING_EDGE_M, color: BUILDING_EDGE, alignment: 1 });
+    const paint: StructurePaint = d.kind === 'bridge' ? this.look.bridges : this.look.buildings;
+    const { edge } = paint;
+    return this.rect(g, d)
+      .fill({ color: paint.fill, alpha: paint.alpha ?? 1 })
+      .stroke({ width: edge.width, color: edge.color, alpha: edge.alpha ?? 1, join: 'round' });
   }
 
   /** A dusty patch strewn with debris, and a broken outline: each side drawn as its two
@@ -132,6 +93,5 @@ export class TerrainLayer implements Layer {
 
   destroy(): void {
     this.container.destroy({ children: true });
-    this.texture.destroy(true);
   }
 }

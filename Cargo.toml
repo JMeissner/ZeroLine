@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sim", "crates/sim-wasm", "crates/harness"]
+members = ["crates/sim", "crates/map-source", "crates/sim-wasm", "crates/map-wasm", "crates/harness"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 sim = { path = "crates/sim" }
+map-source = { path = "crates/map-source" }
 wasm-bindgen = "=0.2.130"
 serde = { version = "1.0.229", features = ["derive"] }
 tsify = { version = "0.5.8", default-features = false, features = ["js"] }
@@ -19,6 +20,7 @@ slotmap = "1.1.1"
 serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
 proptest = "1.12.0"
 criterion = "0.8.2"
+schemars = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

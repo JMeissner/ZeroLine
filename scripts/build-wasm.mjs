@@ -1,4 +1,5 @@
-// Builds sim.wasm and its generated TypeScript types into client/src/generated/sim-wasm.
+// Builds sim.wasm (the game) and map.wasm (the map editor) and their generated TypeScript
+// types into client/src/generated/sim-wasm and client/src/generated/map-wasm.
 // cargo (wasm32) → wasm-bindgen (--target web) → wasm-opt (from the `binaryen` npm package).
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -7,9 +8,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = join(root, 'client', 'src', 'generated', 'sim-wasm');
-const wasmIn = join(root, 'target', 'wasm32-unknown-unknown', 'release', 'sim_wasm.wasm');
-const wasmOut = join(outDir, 'sim_wasm_bg.wasm');
+/** Each crate builds into client/src/generated/<crate>. */
+const CRATES = ['sim-wasm', 'map-wasm'];
 
 function run(cmd, args) {
   const result = spawnSync(cmd, args, { cwd: root, stdio: 'inherit' });
@@ -41,11 +41,15 @@ function checkWasmBindgenVersion() {
   }
 }
 
-run('cargo', ['build', '-p', 'sim-wasm', '--release', '--target', 'wasm32-unknown-unknown']);
+run('cargo', ['build', ...CRATES.flatMap((c) => ['-p', c]), '--release', '--target', 'wasm32-unknown-unknown']);
 checkWasmBindgenVersion();
-run('wasm-bindgen', ['--target', 'web', '--out-dir', outDir, wasmIn]);
-
 const wasmOpt = join(dirname(createRequire(import.meta.url).resolve('binaryen/package.json')), 'bin', 'wasm-opt');
-run(process.execPath, [wasmOpt, '-O3', '--enable-bulk-memory', '--enable-nontrapping-float-to-int', '--enable-sign-ext', '--enable-mutable-globals', '--enable-reference-types', '--enable-multivalue', wasmOut, '-o', wasmOut]);
-
-console.log(`build:wasm: wrote ${outDir}`);
+for (const crate of CRATES) {
+  const stem = crate.replace('-', '_');
+  const outDir = join(root, 'client', 'src', 'generated', crate);
+  const wasmIn = join(root, 'target', 'wasm32-unknown-unknown', 'release', `${stem}.wasm`);
+  const wasmOut = join(outDir, `${stem}_bg.wasm`);
+  run('wasm-bindgen', ['--target', 'web', '--out-dir', outDir, wasmIn]);
+  run(process.execPath, [wasmOpt, '-O3', '--enable-bulk-memory', '--enable-nontrapping-float-to-int', '--enable-sign-ext', '--enable-mutable-globals', '--enable-reference-types', '--enable-multivalue', wasmOut, '-o', wasmOut]);
+  console.log(`build:wasm: wrote ${outDir}`);
+}

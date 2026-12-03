@@ -1,5 +1,5 @@
 //! Every semantic check of a `MapDef`, in one place. `Sim::new` runs it, and so does
-//! `harness import-map`, so a hand-edited map file is checked as strictly as an imported one.
+//! `harness map build`, so a hand-edited map file is checked as strictly as a built one.
 //!
 //! Problems are collected, not returned at the first one. Later checks are skipped when
 //! the things they need (the size, the grids) are broken.
@@ -42,7 +42,6 @@ pub enum MapSubject {
     Entry(String),
     RallyPoint(String),
     StagingPoint(String),
-    Road(String),
 }
 
 impl MapProblem {
@@ -64,7 +63,6 @@ impl fmt::Display for MapProblem {
             MapSubject::Entry(name) => write!(f, "entry \"{name}\": ")?,
             MapSubject::RallyPoint(name) => write!(f, "rally point \"{name}\": ")?,
             MapSubject::StagingPoint(name) => write!(f, "staging point \"{name}\": ")?,
-            MapSubject::Road(name) => write!(f, "road \"{name}\": ")?,
         }
         f.write_str(&self.problem)
     }
@@ -83,7 +81,6 @@ pub(super) fn load(def: &MapDef) -> Result<Map, Vec<MapProblem>> {
         return Err(problems);
     }
 
-    roads(def, &mut problems);
     let legend = legend(def, &mut problems);
     let sector_keys = sector_keys(def, &mut problems);
     let terrain = legend.and_then(|legend| {
@@ -139,41 +136,6 @@ pub(super) fn load(def: &MapDef) -> Result<Map, Vec<MapProblem>> {
         })
     } else {
         Err(problems)
-    }
-}
-
-/// Each road has two points or more, all inside the map, and a positive width.
-#[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
-fn roads(def: &MapDef, problems: &mut Vec<MapProblem>) {
-    let (w, h) = (
-        def.width as Scalar * def.cell_size,
-        def.height as Scalar * def.cell_size,
-    );
-    for road in &def.roads {
-        let mut problem = |problem: String| {
-            problems.push(MapProblem {
-                subject: MapSubject::Road(road.name.clone()),
-                problem,
-            });
-        };
-        if road.points.len() < 2 {
-            problem(format!(
-                "has {} points; a road needs two or more",
-                road.points.len()
-            ));
-        }
-        if !(road.width.is_finite() && road.width > 0.0) {
-            problem(format!("width must be more than 0 m, got {}", road.width));
-        }
-        for p in &road.points {
-            let inside = p.x.is_finite()
-                && p.y.is_finite()
-                && (0.0..=w).contains(&p.x)
-                && (0.0..=h).contains(&p.y);
-            if !inside {
-                problem(format!("point ({}, {}) is outside the map", p.x, p.y));
-            }
-        }
     }
 }
 

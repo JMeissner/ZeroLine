@@ -59,16 +59,15 @@ export type TitleView = {
   platform: 'web' | 'desktop';
 };
 
-/** The map as a picture, for the minimap and the cards (`app/mapPicture.ts`): the terrain
- * one pixel per cell as a data URL, and each sector's cells as an SVG path, in cells. */
+/** The map as a picture, for the minimap and the cards (`app/mapPicture.ts`): the map's own
+ * SVG, and each sector's cells as an SVG path, in cells. */
 export type MapPicture = {
   width: number;
   height: number;
   /** Meters per cell. */
   cellSize: number;
-  terrain: string;
-  /** Each road's line as an SVG path in cells, and its width in cells. */
-  roads: { width: number; path: string }[];
+  /** The URL of the map as drawn (`content/maps/<name>.svg`). */
+  ground: string;
   sectors: string[];
   /** Each border between two sectors (`a < b`), as an SVG path in cells. */
   borders: { a: number; b: number; path: string }[];

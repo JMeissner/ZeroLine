@@ -14,7 +14,7 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    files: ['desktop/**/*.ts', 'scripts/**/*.mjs', 'e2e/**/*.ts', '*.config.{js,ts}', 'client/*.config.ts'],
+    files: ['desktop/**/*.ts', 'scripts/**/*.mjs', 'e2e/**/*.ts', '*.config.{js,ts}', 'client/*.config.ts', 'client/vite/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
   {

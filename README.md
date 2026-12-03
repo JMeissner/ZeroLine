@@ -25,7 +25,7 @@ A vertical slice on one map, *River town*, built milestone by milestone ([docs/i
 | [docs/implementation-plan.md](docs/implementation-plan.md) | Milestones of the slice and what "done" means for each |
 | [docs/plans/m*.md](docs/plans/) | One detailed plan per milestone, with the decisions made while building it |
 | [content/README.md](content/README.md) | Every content file and field, its range, and the game rules it drives |
-| [maps-src/README.md](maps-src/README.md) | How to draw a map in Tiled and what the importer checks |
+| [maps-src/README.md](maps-src/README.md) | The map source format, how to build and preview a map, and what gets checked |
 
 ## How it fits together
 
@@ -60,7 +60,8 @@ crates/
     tests/                integration tests on the shipped River town content
     benches/tick.rs       criterion benchmarks (cargo bench -p sim)
   sim-wasm/             wasm-bindgen wrapper; generates the TS types the client imports
-  harness/              native CLI: battle, hash, import-map (src/main.rs lists the subcommands)
+  map-source/           vector map sources → MapDef, display list, SVG
+  harness/              native CLI: battle, hash, map (src/main.rs lists the subcommands)
 
 client/                 Vite app (TypeScript, React, PixiJS)
   src/main.tsx            entry point
@@ -76,10 +77,10 @@ client/                 Vite app (TypeScript, React, PixiJS)
 
 desktop/                Electron shell (src/main.ts)
 content/                game data as JSON, validated at load (see content/README.md)
-  maps/                   imported maps, generated from maps-src/; don't edit by hand
+  maps/                   maps built from maps-src/ (grids, look, picture); don't edit by hand
   missions/               playable missions and their scripted defenses (command logs)
   debug/                  debug and test battles
-maps-src/               Tiled sources (.tmj) and the terrain tileset
+maps-src/               map sources (.map.json)
 scripts/                build-wasm.mjs, determinism.mjs (native vs. WASM hash check)
 e2e/                    Playwright smoke tests for the web and Electron builds
 ```
@@ -129,5 +130,10 @@ The full command list, and how to run headless battles with `harness`, is in [CL
 | Add a player action | A `Command` in `crates/sim/src/orders/command.rs`, its handling in `orders`, then a tool in `client/src/tools/` |
 | Show something new on the battlefield | A layer in `client/src/render/`, fed from the snapshot |
 | Show something new in the UI | The view-model in `client/src/state/store.ts`, a component in `client/src/ui/` |
-| Change the map | `maps-src/river-town.tmj` in Tiled, then `npm run import:maps` |
+| Change the map | `maps-src/river-town.map.json` (see `maps-src/README.md`), then `npm run build:maps` |
 | Fix a bug found in play | Record its command log and make it a replay test |
+
+## Credits
+
+- The map style (`content/map-style.json`) follows the colours and layer order of [MapTiler Basic GL style](https://github.com/openmaptiles/maptiler-basic-gl-style): code BSD-3-Clause, design CC BY 4.0, © MapTiler, © OpenMapTiles contributors.
+- Map labels are set in [Noto Sans](https://notofonts.github.io/) (`content/fonts/`, SIL Open Font License 1.1, see `content/fonts/OFL.txt`).

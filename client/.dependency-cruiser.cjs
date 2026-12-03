@@ -43,6 +43,37 @@ module.exports = {
       to: { path: '^client/src/(render|ui|tools|state|app)/' },
     },
     {
+      name: 'nothing-imports-editor',
+      comment: 'The map editor (editor.html) is an author tool: the game never imports it.',
+      severity: 'error',
+      from: { path: '^client/src/', pathNot: '^client/src/editor/' },
+      to: { path: '^client/src/editor/' },
+    },
+    {
+      name: 'editor-uses-shared-parts-only',
+      comment: 'The editor may use bridge/, the camera, render/ground and ui/kit (and the styles); nothing else of the game.',
+      severity: 'error',
+      from: { path: '^client/src/editor/' },
+      to: {
+        path: '^client/src/(app|state|tools|worker|render|ui)/',
+        pathNot: ['^client/src/render/(camera|cameraInput)\\.ts$', '^client/src/render/ground/', '^client/src/ui/(kit|styles)/'],
+      },
+    },
+    ...['ui', 'tools', 'canvas'].map((from) => ({
+      name: `no-editor-${from}-to-other-editor-layers`,
+      comment: `editor/${from}/ must not import the other editor layers; editor/start.ts wires them.`,
+      severity: 'error',
+      from: { path: `^client/src/editor/${from}/` },
+      to: { path: `^client/src/editor/(${['ui', 'tools', 'canvas'].filter((l) => l !== from).join('|')})/` },
+    })),
+    {
+      name: 'editor-doc-stays-passive',
+      comment: 'editor/doc holds the document, its pure edits and the store: it must not reach into the editor layers.',
+      severity: 'error',
+      from: { path: '^client/src/editor/doc/' },
+      to: { path: '^client/src/editor/(ui|tools|canvas)/|^client/src/editor/[^/]+$' },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       from: {},

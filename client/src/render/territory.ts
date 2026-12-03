@@ -3,7 +3,9 @@
 // and which markers stand at the rally points. No Pixi here.
 import type { Grid } from '../bridge/mapGrid';
 import { type SectorView, Side, type Viewer } from '../bridge/snapshot';
-import type { Segment } from './edges';
+
+/** A line from (x0, y0) to (x1, y1), in cells. */
+export type Segment = { x0: number; y0: number; x1: number; y1: number };
 
 /** A run of cells along a row: `length` cells from (x, y). */
 export type Run = { x: number; y: number; length: number };

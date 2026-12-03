@@ -1,0 +1,336 @@
+/* The map editor: a bar on top, tools on the left, the side panels on the right, the
+   canvas between them. */
+:root {
+  --ed-bar: 44px;
+  --ed-tools: 136px;
+  --ed-side: 330px;
+  --ed-status: 26px;
+}
+
+#editor-canvas {
+  position: fixed;
+  top: var(--ed-bar);
+  left: var(--ed-tools);
+  right: var(--ed-side);
+  bottom: var(--ed-status);
+}
+
+#editor-ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ed-app > * {
+  pointer-events: auto;
+}
+
+.ed-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: var(--ed-bar);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  background: var(--panel-solid);
+  border-bottom: 1px solid var(--line-2);
+}
+
+.ed-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  margin-right: 8px;
+}
+
+.ed-sep {
+  flex: 1;
+}
+
+.ed-bar .btn {
+  padding: 4px 10px;
+}
+
+.ed-segmented {
+  display: inline-flex;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.ed-segmented button {
+  border: 0;
+  background: var(--panel-solid);
+  padding: 5px 9px;
+  cursor: pointer;
+}
+
+.ed-segmented button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.ed-banner {
+  position: fixed;
+  top: calc(var(--ed-bar) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  border: 1px solid var(--armed-edge);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lift);
+  z-index: 2;
+}
+
+.ed-toolbar {
+  position: fixed;
+  top: var(--ed-bar);
+  left: 0;
+  bottom: var(--ed-status);
+  width: var(--ed-tools);
+  padding: 8px 6px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  background: var(--panel-solid);
+  border-right: 1px solid var(--line-2);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ed-tool-button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ed-tool-button:hover {
+  background: var(--sunk);
+}
+
+.ed-tool-button[aria-pressed='true'] {
+  background: var(--def-bg);
+  border-color: var(--def);
+}
+
+.ed-tool-button kbd {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.ed-tool select {
+  width: 100%;
+  margin: 3px 0 4px;
+}
+
+.ed-side {
+  position: fixed;
+  top: var(--ed-bar);
+  right: 0;
+  bottom: var(--ed-status);
+  width: var(--ed-side);
+  overflow-y: auto;
+  background: var(--sunk);
+  border-left: 1px solid var(--line-2);
+}
+
+.ed-panel {
+  background: var(--panel-solid);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 10px 10px;
+}
+
+.ed-panel h2 {
+  font-size: 13px;
+  margin: 0 0 6px;
+  text-transform: capitalize;
+}
+
+.ed-count,
+.ed-id {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.ed-field {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.ed-field input,
+.ed-field select {
+  min-width: 0;
+  font: inherit;
+  padding: 2px 4px;
+}
+
+.ed-check {
+  display: block;
+  margin: 6px 0;
+}
+
+.ed-hint {
+  color: var(--ink-2);
+  font-size: 12px;
+  margin: 6px 0 0;
+}
+
+.ed-inspector .btn {
+  margin: 4px 6px 0 0;
+}
+
+.ed-layer-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ed-disclose {
+  flex: 1;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 3px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ed-disclose[aria-expanded='true']::before {
+  content: '▾ ';
+}
+
+.ed-disclose[aria-expanded='false']::before {
+  content: '▸ ';
+}
+
+.ed-icon {
+  border: 1px solid var(--line);
+  background: none;
+  border-radius: 4px;
+  font-size: 11px;
+  padding: 1px 5px;
+  cursor: pointer;
+  color: var(--ink-2);
+}
+
+.ed-icon[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--line-2);
+}
+
+.ed-layers ul,
+.ed-problems ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ed-layers li {
+  display: flex;
+  align-items: center;
+}
+
+.ed-layers li[aria-selected='true'] {
+  background: var(--def-bg);
+}
+
+.ed-feature {
+  flex: 1;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 2px 4px 2px 14px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ed-order button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.ed-problem button {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 3px 0;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.ed-problem.ed-error button,
+.ed-error {
+  color: var(--att-ink);
+}
+
+.ed-problem.ed-warning button {
+  color: var(--warn);
+}
+
+.ed-ok {
+  color: #2d7a3a;
+}
+
+.ed-stale {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.ed-status {
+  position: fixed;
+  inset: auto 0 0 0;
+  height: var(--ed-status);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  background: var(--panel-solid);
+  border-top: 1px solid var(--line-2);
+  font-size: 12px;
+}
+
+.ed-veil {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 30%);
+  display: grid;
+  place-items: center;
+  z-index: 5;
+}
+
+.ed-dialog {
+  width: 340px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lift);
+}
+
+.ed-dialog .ed-error {
+  margin: 0 0 4px 102px;
+  font-size: 12px;
+}
+
+.ed-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 10px;
+}

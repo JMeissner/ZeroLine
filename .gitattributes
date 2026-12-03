@@ -1,7 +1,7 @@
-# Map files are compared byte for byte (`npm run check:maps`, the importer's golden tests),
+# Map files are compared byte for byte (`npm run check:maps`, the compiler's golden tests),
 # so they keep LF line endings on every platform.
 content/maps/*.json text eol=lf
-maps-src/*.tmj text eol=lf
-maps-src/*.tsj text eol=lf
-crates/harness/tests/maps/* text eol=lf
+content/maps/*.svg text eol=lf
+maps-src/*.map.json text eol=lf
+crates/map-source/tests/maps/* text eol=lf
 *.png binary

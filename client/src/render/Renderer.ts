@@ -1,5 +1,5 @@
 import { Application, Container, type Ticker } from 'pixi.js';
-import { decodeSectors, decodeTerrain } from '../bridge/mapGrid';
+import { decodeSectors } from '../bridge/mapGrid';
 import type { Catalog, MapDef, MissionResult, TickEvents } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
 import { AgentLayer } from './AgentLayer';
@@ -23,6 +23,7 @@ import {
 import { attachCameraInput, type CameraInput } from './cameraInput';
 import { EffectLayer } from './EffectLayer';
 import { FogLayer } from './FogLayer';
+import type { MapLook } from './ground/look';
 import { IntelLayer } from './IntelLayer';
 import { ObjectiveLayer } from './ObjectiveLayer';
 import { DebriefLayer } from './DebriefLayer';
@@ -36,6 +37,7 @@ import { TerrainLayer } from './TerrainLayer';
 import { TerritoryLayer } from './TerritoryLayer';
 import { ZoneLayer } from './ZoneLayer';
 
+/** Around the map, when it's narrower than the canvas. */
 const BACKGROUND = 0x1b2016;
 /** The camera's view is reported when an edge moved more than this, m. */
 const CAMERA_REPORT_M = 1;
@@ -96,6 +98,7 @@ export class Renderer {
   private marks: Marks = NO_MARKS;
   private blasts = 0;
   private approaches: readonly Approach[] = [];
+  private look: MapLook | undefined;
   /** The part of the canvas the map is fitted into (the debrief's frame), and the camera
    * from before. */
   private frameRect: { rect: Rect; before: Camera | undefined } | undefined;
@@ -151,6 +154,11 @@ export class Renderer {
     this.shown?.approaches.set(approaches);
   }
 
+  /** How the map looks, from the next `showMap` on. */
+  setLook(look: MapLook): void {
+    this.look = look;
+  }
+
   /** Centers the view on `point` (m): a click on the minimap. */
   lookAt(point: Point): void {
     this.moveCamera((c, b) => lookAt(c, point, this.viewport, b));
@@ -173,9 +181,11 @@ export class Renderer {
     this.moveCamera((c, b) => clamp(before ?? c, this.viewport, b));
   }
 
-  /** Draws `map` (which the sim has accepted) and fits the view to it. The catalog sizes
-   * the agents. */
+  /** Draws `map` (which the sim has accepted) in its look (`setLook`, which must come
+   * first) and fits the view to it. The catalog sizes the agents. */
   showMap(map: MapDef, catalog: Catalog): void {
+    const look = this.look;
+    if (!look) throw new Error('Renderer.showMap: setLook first');
     this.agents.setCatalog(catalog);
     const same = this.shown?.map === map ? this.shown : undefined;
     for (const layer of this.shown?.layers ?? []) {
@@ -184,7 +194,7 @@ export class Renderer {
     this.latest = undefined;
     const effects = new EffectLayer(catalog);
     const sectors = decodeSectors(map);
-    const terrain = same?.terrain ?? new TerrainLayer(map, decodeTerrain(map));
+    const terrain = same?.terrain ?? new TerrainLayer(map, look);
     const territory = new TerritoryLayer(map, sectors);
     const intel = new IntelLayer(map, sectors);
     const strikes = new StrikeLayer(catalog);

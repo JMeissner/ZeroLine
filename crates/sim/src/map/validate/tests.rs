@@ -369,30 +369,3 @@ fn checks_after_broken_grids_are_skipped() {
         ["map: terrain row 0 has 3 cells, expected 6"]
     );
 }
-
-#[test]
-fn roads() {
-    use crate::map::def::RoadDef;
-    let road = |name: &str, width, points: &[(f32, f32)]| RoadDef {
-        name: name.into(),
-        width,
-        points: points.iter().map(|&(x, y)| at(x, y)).collect(),
-    };
-    // 6 × 4 cells of 2 m: 12 × 8 m.
-    let mut def = river().bridge("Bridge", rect(1, 1, 4, 2)).build();
-    def.roads = vec![road("Lane", 4.0, &[(0.0, 1.0), (6.0, 4.0), (12.0, 8.0)])];
-    assert_eq!(problems(&def), Vec::<String>::new());
-    def.roads = vec![
-        road("Short", 4.0, &[(1.0, 1.0)]),
-        road("Thin", 0.0, &[(1.0, 1.0), (2.0, 2.0)]),
-        road("Out", 4.0, &[(1.0, 1.0), (13.0, 2.0)]),
-    ];
-    assert_eq!(
-        problems(&def),
-        [
-            "road \"Short\": has 1 points; a road needs two or more",
-            "road \"Thin\": width must be more than 0 m, got 0",
-            "road \"Out\": point (13, 2) is outside the map",
-        ]
-    );
-}

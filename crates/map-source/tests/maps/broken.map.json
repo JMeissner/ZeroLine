@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "name": "Broken",
+  "cellSize": 2,
+  "size": { "width": 40, "height": 20 },
+  "areas": [
+    { "id": "a1", "kind": "lava", "points": [[0, 0], [10, 0], [10, 10]] },
+    { "id": "a2", "name": "Sliver", "kind": "forest", "points": [[0, 12], [20, 12], [20, 15], [0, 15]] },
+    { "id": "a3", "kind": "water", "points": [[0, 0], [4, 0]] }
+  ],
+  "lines": [
+    { "id": "l1", "kind": "river", "width": 4, "points": [[30, -2], [30, 22]] }
+  ],
+  "roads": [
+    { "id": "r1", "name": "Lane", "class": "alley", "points": [[0, 5], [20, 5]] },
+    { "id": "r2", "name": "Lane", "class": "minor", "points": [[2, 18]] }
+  ],
+  "buildings": [
+    { "id": "b1", "name": "Hut", "rect": [4, 4, 4, 4], "angle": 30 },
+    { "id": "b2", "name": "Shed", "rect": [9, 4, 4, 4] },
+    { "id": "b3", "name": "Shed", "rect": [20, 4, 2, 2] },
+    { "id": "b1", "name": "Store", "rect": [28, 8, 4, 4] }
+  ],
+  "bridges": [
+    { "id": "x1", "name": "Ferry", "rect": [16, 0, 8, 4] }
+  ],
+  "sectors": [
+    { "id": "s1", "name": "West", "points": [[0, 0], [24, 0], [24, 20], [0, 20]] },
+    { "id": "s2", "name": "East", "points": [[20, 0], [36, 0], [36, 20], [20, 20]] },
+    { "id": "s3", "name": "", "points": [[0, 0], [1, 0]] }
+  ],
+  "points": [
+    { "id": "p1", "kind": "entry", "name": "Gate", "at": [30, 10] },
+    { "id": "p2", "kind": "rally", "name": "Gate", "at": [2, 2] }
+  ],
+  "approaches": [
+    { "id": "ap1", "entry": "Nowhere", "points": [[30, 10], [10, 10]] }
+  ],
+  "labels": [
+    { "id": "t1", "kind": "place", "text": " ", "at": [100, 100] }
+  ]
+}

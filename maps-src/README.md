@@ -1,58 +1,113 @@
 # Maps
 
-Maps are drawn in [Tiled](https://www.mapeditor.org/) (1.10 or later; made with 1.12.2) and converted into `content/maps/<name>.json` by the importer:
+A map is a vector source, `<name>.map.json` in this folder, built into what the game reads:
 
 ```
-npm run import:maps     # every .tmj in this folder → content/maps/<file name>.json
+npm run build:maps      # every .map.json here → content/maps/<name>.json, .drawing.json, .svg
 npm run check:maps      # fails if content/maps is out of date (part of npm run check)
 ```
 
-The game only reads `content/maps/*.json`. Commit the `.tmj` and the imported `.json` together.
+- `content/maps/<name>.json`: the simulation's grids (`MapDef`)
+- `content/maps/<name>.drawing.json`: how the map looks, for the game to draw
+- `content/maps/<name>.svg`: the same picture, for the minimap and mission cards
 
-## Map settings
+Commit the source and the three built files together. Never edit the built files by hand.
 
-- **Map → Map Properties:** orientation *Orthogonal*, not *Infinite*, tile size **8 × 8 px**, **Tile Layer Format: CSV**.
-- **Custom properties on the map:** `name` (string, shown in the game) and `cellSize` (float, meters per tile; River town uses 2).
-- **Tileset:** `terrain.tsj`, the external JSON tileset in this folder. Don't embed it, and don't use a `.tsx`.
-- **Save as `.tmj`** (JSON), not `.tmx`.
-- **View → Snapping → Snap to Grid** while drawing destructibles.
+To look at a map while working on it:
 
-## Layers
+```
+cargo run -p harness --release -- map check maps-src/river-town.map.json
+cargo run -p harness --release -- map preview maps-src/river-town.map.json --out river-town.png
+```
 
-These four, with these names, and optionally `roads`. Any other layer is an error.
+`preview` draws the map as the game shows it (`--view game`, the default), as the simulation sees it, one colour per cell (`--view grid`), or with its sectors and points (`--view sectors`). `--ids` adds every feature's id and a labelled 50 m grid, `--crop x,y,w,h` (meters) a part of the map, `--scale n` pixels per meter.
 
-| Layer | Kind | What goes in it |
-|---|---|---|
-| `terrain` | tile layer | One terrain tile per cell, placed as is (not flipped or rotated). No empty cells. |
-| `sectors` | object layer | Polygons or rectangles, each with a unique name and no class. Together they cover every cell exactly once (a cell belongs to the shape its center lies in). At most 62. |
-| `destructibles` | object layer | Unrotated rectangles snapped to the grid. Class `bridge` with property `hp` (float), or class `building` with `hp` (float: what shells and bombs must take off it to bring it down, `structureDamage` in `abilities.json`) and `capacity` (int). Unique names. |
-| `spawns` | object layer | Points of class `entry`: where attackers enter. Points of class `rally`: each sector's rally point, exactly one per sector (it belongs to the sector it lies in). Points of class `staging`: where the attacker gathers before a push out of the sector, at most one per sector (a sector without one gathers at its rally point). Unique names across all three. |
-| `roads` (optional) | object layer | Polylines of class `road`, each with a unique name and a `width` property (float, meters). Draw them at any angle; a bend is more points (Tiled's polylines are straight segments). Unrotated, with every point inside the map. |
+To start a map, or read one without looking at it:
 
-**Roads:** the importer paints every cell whose center lies within `width / 2` of a road's line as road, over open ground, forest and hill. Water and fords stay as they are: a road meets a river at a bridge, a destructible on top. The game draws each road as a smooth line over the terrain, so paint the ground under it as what it is beside the road (usually open): road tiles still work, for small maps without a `roads` layer, but they show as a staircase.
+```
+cargo run -p harness --release -- map new my-map --size 640x400
+cargo run -p harness --release -- map describe maps-src/my-map.map.json
+```
 
-The terrain tiles (`terrain.png`, one 8 × 8 px tile each): open, road, forest, water, ford, hill. Each tile's `terrain` property names its kind.
+`new` writes `maps-src/my-map.map.json` (never over an existing file): one sector over the whole map, an entry on its east edge and a rally point in its middle, so it builds from the start. `--title` sets the name the game shows (default: `My map`), `--elevation` the height of open ground.
 
-Buildings and bridges are only rectangles in `destructibles`. Paint the terrain under them as what's left when they're destroyed: water under a bridge, ground under a building.
+`describe` prints every feature with its bounds and size, each sector's share of each terrain and its buildings, the sectors each one borders, which roads meet and where (and whether they form one network), the bridges and fords over each river, and the walk in meters from each entry to each sector's nearest cell and its rally point. The grid parts need a map without errors.
+
+`map.schema.json` is the format as a JSON Schema, generated from the compiler's types: `build:maps` writes it, `check:maps` fails when it's out of date, `harness map schema` writes it alone. The skill `.claude/skills/map-design` is the same workflow for Claude.
+
+## The editor
+
+```
+npm run editor          # builds the wasm, then opens client/editor.html on the dev server
+```
+
+It opens a file from this folder (`?map=<name>`, River town by default) or makes a new one. **Save** (Ctrl+S) writes the file laid out as `harness map` writes it, then builds it for the game in the background (the status line says whether that worked). **Test play** saves, waits for that build and opens the game on the map (`/?map=<name>`) with a mission made for it from `content/debug/test-play.json`: the attacker holds the sectors its entries are in, the defender deploys in the rest, and every wave comes in at every entry. When the file changes on disk (by hand, by Claude), the editor takes the new text as one undo step, or asks first if it has unsaved edits.
+
+- **Views:** *Edit* (the look with every feature's outline and the selection's handles), *Sim grid* (each cell in its terrain's colour, tinted by sector), *Game preview* (the look alone, cut at the map's edge). Over any view: sector borders and names (the Sectors layer), *Problems* (outlined in red and amber), *Ids*, a *50 m grid*.
+- **The check runs on every edit** in a worker, with the same compiler as `harness map check`; the Problems list prints its lines, and a click on one shows the feature.
+- **Tools** (the letter picks it; W, A, S, D, the wheel and right-drag move the view, Home fits it):
+  - *Select* (V): click picks, Shift-click adds, drag moves; on the picked feature drag a point, click a segment's middle to add a point, Alt-click a point to make it sharp, drag a road's edge to change its lanes, drag a rectangle's corner. Delete removes the picked point or the selection, Ctrl+D duplicates, Esc clears.
+  - *Road* (R), *Area* (F), *Hill* (H), *Line* (L), *Approach* (E): click points (Alt-click for a sharp one), double-click or Enter to finish, Backspace takes one back, Esc cancels. Areas and hills also close on their first point or draw freehand with a drag. A road started on another's end continues it; a click on a road's body puts a shared point there. An approach starts at an entry.
+  - *Building* (B), *Bridge* (G): drag a rectangle on the cell grid. A click places a 10 × 8 m house, or the bridge where the road under the click crosses water.
+  - *Point* (P: entry, rally or staging), *Label* (T): click to place, drag to move.
+  - *Split sector* (K): click a cut from one edge of a sector across to another; each piece keeps or gets a rally point. Pick two sectors to *Merge* them in the inspector.
+  - *Measure* (M): drag for the distance, with rings at the weapons' ranges.
+- **Layers:** each list can be hidden (then it can't be picked) or locked; areas and hills can be raised and lowered (a later one paints over an earlier one). The **inspector** edits the picked feature's fields, or the map's name and elevation.
+
+## The format
+
+Meters throughout, y down, north first. Every feature has an `id`, unique in the file, that problems refer to. Features the game shows or missions name (sectors, bridges, buildings, points) have a unique `name`.
+
+```jsonc
+{
+  "format": 1, "name": "River town", "cellSize": 2,
+  "size": { "width": 640, "height": 400 },          // whole cells, at most 1,024 a side
+  "elevation": 100,                                 // the height of open ground, for contour labels
+  "areas":     [ { "id": "a1", "kind": "forest", "smooth": true, "points": [[412, 250], …], "corners": [3] } ],
+  "hills":     [ { "id": "h1", "height": 15, "smooth": true, "points": [ … ] } ],
+  "lines":     [ { "id": "l1", "kind": "hedgerow", "width": 2, "points": [[129, 13], [129, 97]] } ],
+  "roads":     [ { "id": "r1", "name": "Main road", "class": "secondary", "smooth": true, "points": [ … ] } ],
+  "buildings": [ { "id": "b1", "name": "Inn", "rect": [344, 178, 10, 10] } ],
+  "bridges":   [ { "id": "x1", "name": "Town bridge", "rect": [396, 196, 30, 10] } ],
+  "sectors":   [ { "id": "s1", "name": "Old town", "points": [ … ] } ],
+  "points":    [ { "id": "p1", "kind": "entry", "name": "Main road", "at": [638, 200] } ],
+  "approaches":[ { "id": "ap1", "entry": "Main road", "points": [ … ] } ],
+  "labels":    [ { "id": "t1", "kind": "place", "text": "RIVER TOWN", "at": [300, 120] } ]
+}
+```
+
+- **Curves:** with `smooth`, a line or outline is a curve *through* its points; `corners` lists the points that stay sharp. Without it, straight segments.
+- **Kinds come from `content/map-style.json`:** each area, line and road kind names the terrain it makes and how it looks. Areas: `forest`, `water`, `ford`, `open` (a clearing cut into what's below), and look-only kinds that make open ground: `field`, `grass`, `residential`, `sand`. Lines: `river` (water), `stream` (ford), `hedgerow` (forest). Road classes: `primary`, `secondary`, `minor`, `track` make road; a `path` is only drawn. A road's width comes from its class and `lanes`, or from `width`.
+- **Paint order:** areas in list order (a later one wins), then hills (over open ground only), lines, roads (over open ground, forest and hill; never over water or a ford: a road meets a river at a bridge).
+- **Cells:** a cell belongs to an outline when its center lies inside, and to a line or road when its center lies within half its width. A center exactly on a shared edge belongs to one of the two shapes, never both.
+- **Buildings and bridges** are rectangles on the cell grid, not turned (`angle` 0). A building's `hp` and `capacity` come from its footprint unless given (`destructibles` in the style); a bridge's `hp` from `bridgeHp`. The terrain under them is what's left when they're destroyed: water under a bridge, ground under a building.
+- **Points:** `entry` (where attackers come in), `rally` (each sector's rally point; shaken squads of the side holding it run there, and once the attacker has taken it, its waves arrive there) and `staging` (where the attacker gathers before a push out of the sector).
+- **Hills** become `hill` cells and, in the look, contour lines up to their `height`.
 
 ## What gets checked
 
-The importer reports every problem in one run, by layer, object name, object ID and tile (the coordinates Tiled's status bar shows), and writes nothing if there is any. Besides the settings above, the map itself must make sense:
+`harness map check` and `build` report every problem in one run, by list and feature (`error: bridges › "Ferry" (x1): has no water under it`). Errors stop a build; warnings don't.
 
-- each sector is one connected piece;
+- the format, the size, unique ids, unique names, known kinds and classes;
+- shapes have enough points; corners are among them;
+- areas and sectors at least 6 m wide, hills 20 m (warnings: cells no disc of that width covers, ignoring pointed ends);
+- rivers at least 6 m wide, streams 4 m, roads 3 m, hedgerows 2 m (warnings);
+- buildings and bridges on the 2 m grid, unturned, at least 4 m on their shorter side;
+- sectors cover every cell exactly once; each sector is one connected piece; at most 62;
 - a bridge has water under it, is longer than it is wide, and reaches walkable land at both short ends;
 - no building stands on water or a ford; destructibles don't overlap;
 - entries are inside the map, on walkable ground;
-- every sector has exactly one rally point, inside the map, on ground that stays walkable for every unit (not water, a ford, a bridge or a building). Shaken squads of the side holding the sector run there, and once the attacker has taken it, its waves arrive there;
-- a sector has at most one staging point, with the same checks as a rally point;
+- every sector has exactly one rally point, inside the map, on ground that stays walkable for every unit (not water, a ford, a bridge or a building); at most one staging point, with the same checks;
 - every sector can be reached on foot from an entry, with all bridges intact.
 
-These checks are `sim::map::validate`, the same function the game runs on every map it loads.
+The last six are `sim::map::validate`, the same function the game runs on every map it loads.
 
 ## River town
 
-`river-town.tmj`: 320 × 200 tiles (640 × 400 m). Attackers come from the east; the defender holds the west bank. Three bridges (North, Town, Mill), a ford south of Mill bridge, eight sectors, each with its rally point: the west bank's on open ground well back from the river, the east bank's near the entries (so a squad shaken east of the river runs back the way it came). Three staging points, one per east sector, where the enemy commander gathers a push: *Field edge* in the open opposite North crossing (in sight and MG range of the North bridge line), *Garage yard* among the houses opposite the Town bridge (in sight of its line), *Woods clearing* inside the forest opposite Mill bridge (hidden: that axis is the one where the radio report matters most).
+`river-town.map.json`: 640 × 400 m. Attackers come from the east; the defender holds the west bank. Three bridges (North, Town, Mill), a ford south of Mill bridge, eight sectors, each with its rally point: the west bank's on open ground well back from the river, the east bank's near the entries (so a squad shaken east of the river runs back the way it came). Three staging points, one per east sector, where the enemy commander gathers a push: *Field edge* in the open opposite North crossing (in sight and MG range of the North bridge line), *Garage yard* among the houses opposite the Town bridge (in sight of its line), *Woods clearing* inside the forest opposite Mill bridge (hidden: that axis is the one where the radio report matters most).
 
-The roads (M11.2) are lines in the `roads` layer, each ending straight at its bridge: the *Main road* (6 m) bends through Old town to the Town bridge and on to the east edge; *Farm lane* (4 m) curves from the Main road up to the North bridge; the *Mill road* (4 m) runs diagonally to the Mill bridge; *Church lane* (4 m) leaves Farm lane in North crossing, crosses West road and the Main road at the village and winds up Church hill: a lateral road for the defender's reserves, and a road into the rear for an attacker who took North crossing. On the east bank the *North road* and the *Forest track* (6 m) bend toward their bridges.
+The roads end straight at their bridges: the *Main road* (6 m) bends through Old town to the Town bridge and on to the east edge; *Farm lane* (4 m) curves from the Main road up to the North bridge; the *Mill road* (4 m) runs diagonally to the Mill bridge; *Church lane* (4 m) leaves Farm lane in North crossing, crosses West road and the Main road at the village and winds up Church hill: a lateral road for the defender's reserves, and a road into the rear for an attacker who took North crossing. On the east bank the *North road* and the *Forest track* (6 m) bend toward their bridges.
 
-West road, one of the two sectors the player must keep, has a village where Church lane crosses the Main road (Smithy, Post office, Cottage, Schoolhouse, all garrisonable), an orchard north-west of it and a hedgerow (a line of trees one cell wide) along the field's east side, open where the lane runs through: they break the long sight lines across the field. A small house stands behind the line at each bridge's west end (Toll house, Boathouse, Sluice house), clear of the sandbag lines the example defense builds there.
+West road, one of the two sectors the player must keep, has a village where Church lane crosses the Main road (Smithy, Post office, Cottage, Schoolhouse, all garrisonable), an orchard north-west of it and a hedgerow (a line of trees 2 m wide) along the field's east side, open where the lane runs through: they break the long sight lines across the field. A small house stands behind the line at each bridge's west end (Toll house, Boathouse, Sluice house), clear of the sandbag lines the example defense builds there.
+
+River town was drawn in Tiled until M11.3a, which traced its grid into these outlines and smoothed them. The bridges, the cells at their ends, the ford and its banks, the sectors, the destructibles and the points came out exactly as they were; elsewhere an edge moved by a cell at most.

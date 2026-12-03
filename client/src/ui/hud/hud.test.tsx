@@ -62,7 +62,7 @@ describe('the hint bar', () => {
   });
 });
 
-const PICTURE: MapPicture = { width: 320, height: 200, cellSize: 2, terrain: 'data:,', roads: [], sectors: ['M0 0h1v1h-1z', 'M1 0h1v1h-1z'], borders: [] };
+const PICTURE: MapPicture = { width: 320, height: 200, cellSize: 2, ground: 'data:,', sectors: ['M0 0h1v1h-1z', 'M1 0h1v1h-1z'], borders: [] };
 
 describe('the minimap', () => {
   beforeEach(() => {

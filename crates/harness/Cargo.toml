@@ -1,6 +1,6 @@
 [package]
 name = "harness"
-description = "Native CLI: headless battles, replays, sweeps, benches, map import."
+description = "Native CLI: headless battles, replays, sweeps, benches, maps."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,6 +8,9 @@ publish.workspace = true
 
 [dependencies]
 sim.workspace = true
+map-source = { workspace = true, features = ["schema"] }
+schemars.workspace = true
+resvg = { version = "0.50", default-features = false, features = ["text"] }
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true

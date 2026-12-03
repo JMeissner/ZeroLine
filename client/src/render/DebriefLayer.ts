@@ -4,7 +4,7 @@ import type { MapDef, MissionResult } from '../bridge/protocol';
 import { type DebriefMark, debriefMarks } from './debrief';
 import { arrowPolygon } from './intel';
 import type { Frame, Layer } from './Layer';
-import { DEBRIEF_LOSS, DEBRIEF_MARK, INTEL } from './palette';
+import { DEBRIEF_LOSS, DEBRIEF_MARK, INTEL, LABEL_HALO } from './palette';
 
 /** Sizes in screen px, constant at every zoom. */
 const RING_PX = 9;
@@ -45,7 +45,7 @@ export class DebriefLayer implements Layer {
           fontFamily: 'system-ui, sans-serif',
           fontSize: LABEL_PX,
           fill: mark.kind === 'lost' ? DEBRIEF_LOSS : DEBRIEF_MARK,
-          stroke: { color: 0x000000, width: 3, alpha: 0.7 },
+          stroke: { color: LABEL_HALO, width: 3, alpha: 0.85, join: 'round' },
         },
       });
       const at = mark.kind === 'push' ? mark.from : mark.at;

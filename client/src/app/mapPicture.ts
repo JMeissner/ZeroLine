@@ -1,12 +1,10 @@
 // The map as a picture for the minimap and the mission cards (plan M11.1, Decision 8): the
-// terrain one pixel per cell, read back as a data URL, and each sector's cells as one SVG
+// map's own SVG (`content/maps/<name>.svg`, plan M11.3a), and each sector's cells as one SVG
 // path of merged row runs. Built once per map. `ui` can't import `render`, so it's built
 // here and handed over through the store.
-import { decodeSectors, decodeTerrain, type Grid } from '../bridge/mapGrid';
+import { decodeSectors, type Grid } from '../bridge/mapGrid';
 import type { MapDef } from '../bridge/protocol';
-import { roadCover, roadPath } from '../render/roads';
 import { borders } from '../render/territory';
-import { terrainPixels } from '../render/terrainPixels';
 import type { MapPicture } from '../state/store';
 
 /** Per sector (by index, `count` of them), its cells as an SVG path in cell units: each
@@ -34,28 +32,14 @@ export function pathArea(path: string): number {
   return area;
 }
 
-/** The terrain as a PNG data URL, one pixel per cell. */
-function terrainUrl(map: MapDef): string {
-  const terrain = decodeTerrain(map);
-  const canvas = document.createElement('canvas');
-  canvas.width = terrain.width;
-  canvas.height = terrain.height;
-  const context = canvas.getContext('2d');
-  if (!context) return '';
-  const image = context.createImageData(terrain.width, terrain.height);
-  image.data.set(terrainPixels(terrain, undefined, roadCover(map)));
-  context.putImageData(image, 0, 0);
-  return canvas.toDataURL('image/png');
-}
-
-export function mapPicture(map: MapDef): MapPicture {
+/** `ground` is the URL of the map's SVG. */
+export function mapPicture(map: MapDef, ground: string): MapPicture {
   const grid = decodeSectors(map);
   return {
     width: map.width,
     height: map.height,
     cellSize: map.cellSize,
-    terrain: terrainUrl(map),
-    roads: (map.roads ?? []).map((r) => ({ width: r.width / map.cellSize, path: roadPath(r, map.cellSize) })),
+    ground,
     sectors: sectorPaths(grid, map.sectors.length),
     borders: borders(grid).map((b) => ({
       a: b.a,

@@ -1,0 +1,25 @@
+[package]
+name = "map-source"
+description = "Vector map sources (maps-src/*.map.json) → the simulation's MapDef: curves, rasterization, checks."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Generated TypeScript types for the source, the display list and problems. Enabled only by sim-wasm.
+ts = ["dep:tsify", "dep:wasm-bindgen", "sim/ts"]
+# A JSON Schema for the source format (`harness map schema` → maps-src/map.schema.json).
+schema = ["dep:schemars"]
+
+[dependencies]
+sim.workspace = true
+tsify = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+libm.workspace = true
+
+[lints]
+workspace = true

@@ -8,6 +8,7 @@ import {
   CAPTURE_ALPHA,
   FLAG_POLE,
   FRONT_LINE,
+  LABEL_HALO,
   SECTOR_FLASH_ALPHA,
   SECTOR_LABEL,
   SECTOR_LINE,
@@ -89,7 +90,7 @@ export class TerritoryLayer implements Layer {
           fontFamily: 'system-ui, sans-serif',
           fontSize: LABEL_PX,
           fill: SECTOR_LABEL,
-          stroke: { color: 0x000000, width: 3, alpha: 0.6 },
+          stroke: { color: LABEL_HALO, width: 3, alpha: 0.85, join: 'round' },
         },
       });
       label.position.set((cell.x + 0.5) * cellSize, (cell.y + 0.5) * cellSize);
