@@ -5,7 +5,7 @@ import type { FeatureKey, Point } from '../doc/doc';
 import { addFeature, moveFeatures, nextId, snapVertex, uniqueName } from '../doc/edits';
 import type { ToolChoice } from '../doc/store';
 import { pick } from './features';
-import { type EditorContext, type EditorTool, type Effect, edit, type Sketch } from './Tool';
+import { type EditorContext, type EditorTool, type Effect, edit, type Sketch, TO_SELECT } from './Tool';
 
 type PlaceChoice = Extract<ToolChoice, { kind: 'point' | 'label' }>;
 
@@ -56,8 +56,8 @@ export class PlaceTool implements EditorTool {
     return [];
   }
 
-  key(): Effect[] {
-    return [];
+  key(key: string): Effect[] {
+    return key === 'Escape' && !this.drag ? [TO_SELECT] : [];
   }
 
   sketches(): Sketch[] {

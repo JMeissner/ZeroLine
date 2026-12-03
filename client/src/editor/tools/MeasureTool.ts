@@ -4,7 +4,7 @@ import type { Point } from '../doc/doc';
 import type { ToolChoice } from '../doc/store';
 import { snapped } from './features';
 import { distance } from './geometry';
-import type { EditorContext, EditorTool, Effect, Sketch } from './Tool';
+import { type EditorContext, type EditorTool, type Effect, type Sketch, TO_SELECT } from './Tool';
 
 export class MeasureTool implements EditorTool {
   readonly choice: ToolChoice = { kind: 'measure' };
@@ -32,7 +32,9 @@ export class MeasureTool implements EditorTool {
   }
 
   key(key: string): Effect[] {
-    if (key === 'Escape') this.from = this.to = undefined;
+    if (key !== 'Escape') return [];
+    if (!this.from) return [TO_SELECT];
+    this.from = this.to = undefined;
     return [];
   }
 

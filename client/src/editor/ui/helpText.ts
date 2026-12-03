@@ -26,7 +26,7 @@ export const MODIFIERS: readonly [string, string][] = [
   ['Ctrl+D', 'duplicate the selection'],
   ['Ctrl+C / Ctrl+V', 'copy, and paste at the pointer (also into another map)'],
   ['Delete', 'remove the picked point or the selection'],
-  ['Esc', 'drop what the tool is doing, or the selection'],
+  ['Esc', 'drop what the tool is doing; again, back to Select (in Select: drop the selection)'],
 ];
 
 export const CAMERA: readonly [string, string][] = [

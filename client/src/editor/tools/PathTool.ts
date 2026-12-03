@@ -1,6 +1,6 @@
 // Draws a feature along points: a road, a line (river, stream, hedgerow), an area, a hill or
 // an approach arrow. Click to add a point (Alt-click: a sharp corner), double-click or Enter
-// to finish, Backspace to take the last point back, Esc to cancel. An outline also closes by
+// to finish, Backspace to take the last point back, Esc to cancel (again: Select). An outline also closes by
 // clicking its first point, and can be dragged freehand (it's simplified to a few smooth
 // points). A road started on another road's end continues that road; a click on a road's
 // body puts a shared point there (a junction). An approach starts at an entry.
@@ -10,7 +10,7 @@ import { addFeature, featureAt, findFeature, insertVertex, nextId, replaceFeatur
 import type { ToolChoice } from '../doc/store';
 import { nearestPoint, outline, pick, roadWidth, snapped } from './features';
 import { closestOnLine, distance, simplify } from './geometry';
-import { DRAG_PX, type EditorContext, type EditorTool, type Effect, edit, type Modifiers, reach, type Sketch } from './Tool';
+import { DRAG_PX, type EditorContext, type EditorTool, type Effect, edit, type Modifiers, reach, type Sketch, TO_SELECT } from './Tool';
 
 /** How far a freehand outline may stray from the stroke when it's simplified (m). */
 const FREEHAND_TOLERANCE = 2;
@@ -98,6 +98,7 @@ export class PathTool implements EditorTool {
   key(key: string): Effect[] {
     const s = this.state;
     if (key === 'Escape') {
+      if (s.kind === 'idle') return [TO_SELECT];
       this.state = { kind: 'idle' };
       return [{ kind: 'status', text: 'Cancelled' }];
     }

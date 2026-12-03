@@ -6,7 +6,7 @@ import type { Point } from '../doc/doc';
 import type { ToolChoice } from '../doc/store';
 import { contains, corners, moved, scaledAbout, type Template } from '../doc/templates';
 import { distance } from './geometry';
-import { type EditorContext, type EditorTool, type Effect, reach, type Sketch } from './Tool';
+import { type EditorContext, type EditorTool, type Effect, reach, type Sketch, TO_SELECT } from './Tool';
 
 type TemplateChoice = Extract<ToolChoice, { kind: 'template' }>;
 
@@ -85,7 +85,7 @@ export class TemplateTool implements EditorTool {
   key(key: string): Effect[] {
     if (key !== 'Escape') return [];
     this.first = undefined;
-    return this.choice.step === 'twoPoints' ? [{ kind: 'tool', tool: { kind: 'template', step: 'arrange' } }] : [];
+    return this.choice.step === 'twoPoints' ? [{ kind: 'tool', tool: { kind: 'template', step: 'arrange' } }] : [TO_SELECT];
   }
 
   sketches(context: EditorContext): Sketch[] {

@@ -127,6 +127,29 @@ mod tests {
     }
 
     #[test]
+    fn a_hill_past_the_maps_edge_runs_off_it() {
+        // The round hill's center on the left edge: half of it lies off the map.
+        let mut hill = round_hill(10.0);
+        for p in &mut hill.hills[0].points {
+            p[0] -= 100.0;
+        }
+        let lines = contours(&hill, &shipped().contours, [200.0, 200.0]);
+        assert_eq!(lines.len(), 3, "{lines:?}");
+        for c in &lines {
+            assert!(!c.closed, "the {} m line closes on the map", c.level);
+            let reach = c.points.iter().map(|p| p[1]).fold(0.0, f64::max)
+                - c.points.iter().map(|p| p[1]).fold(f64::MAX, f64::min);
+            // A half ring as tall as the full ring would be wide, not squeezed against the edge.
+            let right = c.points.iter().map(|p| p[0]).fold(0.0, f64::max);
+            assert!(
+                (reach / 2.0 - right).abs() < 3.0,
+                "{} m: {reach} tall, {right} out",
+                c.level
+            );
+        }
+    }
+
+    #[test]
     fn no_hills_no_lines_and_the_same_lines_every_time() {
         let mut flat = round_hill(10.0);
         flat.hills.clear();

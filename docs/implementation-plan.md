@@ -141,6 +141,21 @@ Make the editor a complete author tool:
 **Done when:** a new map can be traced from an image and given a mission in the editor or from the CLI, then played from the game's menu; River town can't be opened or saved there; and `npm run check` passes.
 **Plan:** [plans/m11-3b-editor-missions.md](plans/m11-3b-editor-missions.md)
 
+#### M11.3c: Unit markers, vehicle sprites and the massing marker
+Make the battlefield readable before the art pass:
+- **Infantry markers:** foot troops stay dots. The client picks a look by unit id. The rifle squad is the plain default. The MG team, the AT team, the assault squad and the engineers each get a small silhouette above the dot: a machine gun on a bipod, a launcher tube, a submachine gun or a spade. Any unit the client doesn't know is a plain dot.
+- **Vehicle sprites:** vehicles turn at their movement class's own rate. Heading and bearing go into the snapshot. The bearing is derived when the snapshot is packed: toward the aimed target, else the heading. Each vehicle type is drawn as a hull sprite with a turret that snaps to its target, ready for an APC texture.
+- **The massing marker:** the massing and attack arrows are redrawn in screen pixels, with a military assembly-area outline instead of the broad, pulsing arrow.
+
+**Done when:**
+- Every infantry type but the plain rifle squad is told apart by its marker.
+- The light armor faces where it drives, and its turret points at its target.
+- The massing marker keeps its size at every zoom.
+- Both River town missions still meet their targets.
+- `npm run check` passes.
+
+**Plan:** [plans/m11-3c-unit-looks.md](plans/m11-3c-unit-looks.md)
+
 #### M11.3: Art pass
 Replace placeholder visuals: the River town map (terrain, water, bridges, buildings, forest), unit and structure sprites for both sides, the visual states from M5 (suppressed, pinned, routing) and the territory wash. Ability and effect visuals: telegraphs, impacts, smoke, tracers, explosions, bridge blow. Colors and shapes stay readable at 3,000 dots.
 **Done when:** the whole mission is played with final art and no placeholders remain. Suppressed and routing dots, telegraphs and fog are still readable at full density, and the frame rate holds.

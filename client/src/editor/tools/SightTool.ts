@@ -3,7 +3,7 @@
 // build. Drag to move the eye. Changes nothing.
 import type { Point } from '../doc/doc';
 import type { ToolChoice } from '../doc/store';
-import type { EditorContext, EditorTool, Effect, Sketch } from './Tool';
+import { type EditorContext, type EditorTool, type Effect, type Sketch, TO_SELECT } from './Tool';
 
 type SightChoice = Extract<ToolChoice, { kind: 'sight' }>;
 
@@ -32,7 +32,9 @@ export class SightTool implements EditorTool {
   }
 
   key(key: string): Effect[] {
-    if (key === 'Escape') this.eye = undefined;
+    if (key !== 'Escape') return [];
+    if (!this.eye) return [TO_SELECT];
+    this.eye = undefined;
     return [];
   }
 

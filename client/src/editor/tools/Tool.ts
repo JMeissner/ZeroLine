@@ -83,6 +83,9 @@ export function reach(context: EditorContext): number {
 /** A drag starts once the pointer has moved this far, in screen px. */
 export const DRAG_PX = 4;
 
+/** Esc with nothing underway: back to Select. */
+export const TO_SELECT: Effect = { kind: 'tool', tool: { kind: 'select' } };
+
 export function edit(doc: Doc, label: string, group?: string): Effect {
   return group === undefined ? { kind: 'edit', doc, label } : { kind: 'edit', doc, label, group };
 }

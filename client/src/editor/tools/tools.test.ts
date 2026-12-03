@@ -82,6 +82,8 @@ describe('PathTool', () => {
     expect(done.ctx.doc.lines).toEqual([{ id: 'l1', kind: 'hedgerow', width: 2, points: [[10, 10], [40, 10]], smooth: true }]);
     const cancelled = play(tool, context(MAP), [click(10, 10), click(40, 10), press('Escape'), press('Enter')]);
     expect(cancelled.ctx.doc.lines).toEqual([]);
+    const idle = play(tool, context(MAP), [press('Escape')]);
+    expect(idle.effects).toEqual([{ kind: 'tool', tool: { kind: 'select' } }]);
   });
 
   it('closes an outline on its first point and refuses one with too few points', () => {

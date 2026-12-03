@@ -1,8 +1,7 @@
 //! The heightfield the contour lines are traced from: open ground at the map's `elevation`,
 //! and each hill rising from its edge to its `height` at the point deepest inside it, on a
-//! smoothstep, so it has a rounded top and a gentle foot. Nested hills add up.
-
-use sim::core::grid::Cell;
+//! smoothstep, so it has a rounded top and a gentle foot. Nested hills add up. A hill is
+//! shaped over its whole outline, also where that lies past the map's edge.
 
 use crate::curve::flatten;
 use crate::raster::cells_inside;
@@ -35,7 +34,15 @@ impl Heights {
     }
 }
 
-/// The heights of `source`, a map `size` meters across.
+/// How wide the blur is, as a share of the hill's depth (the distance from its edge to the
+/// point deepest inside): enough to round the ridge where the slopes meet and the steps of
+/// the grid, little enough that the lines follow the outline.
+const BLUR: f64 = 0.12;
+/// Box blur passes: three come close to a Gaussian.
+const PASSES: usize = 3;
+
+/// The heights of `source`, a map `size` meters across. A hill that runs past the map's edge
+/// is shaped as drawn and cut there, so its lines run off the map.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -50,18 +57,14 @@ pub fn heights(source: &MapSource, style: &ContourStyle, size: [f64; 2]) -> Heig
         if hill.height.is_nan() || hill.height <= 0.0 || hill.points.len() < 3 {
             continue; // reported by the compiler
         }
-        let ring = flatten(hill.path(), true);
-        let cells = cells_inside(&ring, step, width as u32, height as u32);
-        let Some(shape) = HillBox::of(&cells) else {
+        let Some(lift) = Lift::of(&flatten(hill.path(), true), step) else {
             continue;
         };
-        let lift = shape.lift(step);
-        for y in 0..shape.h {
-            for x in 0..shape.w {
-                let (gx, gy) = (shape.x0 + x as i64, shape.y0 + y as i64);
+        for y in 0..lift.h {
+            for x in 0..lift.w {
+                let (gx, gy) = (lift.x0 + x as i64, lift.y0 + y as i64);
                 if gx >= 0 && gy >= 0 && (gx as usize) < width && (gy as usize) < height {
-                    values[gy as usize * width + gx as usize] +=
-                        hill.height * lift[y * shape.w + x];
+                    values[gy as usize * width + gx as usize] += hill.height * lift.at(x, y);
                 }
             }
         }
@@ -74,119 +77,126 @@ pub fn heights(source: &MapSource, style: &ContourStyle, size: [f64; 2]) -> Heig
     }
 }
 
-/// A hill's samples in a box with room around them for the blur, so the box's rim is
-/// outside.
-struct HillBox {
+/// How far up one hill each sample is, 0 to 1, in a box of samples around it (in samples
+/// of the map's grid, which may lie off the map).
+struct Lift {
     x0: i64,
     y0: i64,
     w: usize,
     h: usize,
-    mask: Vec<bool>,
-    /// Samples the blur reaches on each side.
-    blur: usize,
+    values: Vec<f64>,
 }
 
-impl HillBox {
-    #[allow(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        clippy::cast_possible_wrap
-    )]
-    fn of(cells: &[Cell]) -> Option<HillBox> {
-        let (lo_x, hi_x) = (
-            cells.iter().map(|c| c.x).min()?,
-            cells.iter().map(|c| c.x).max()?,
-        );
-        let (lo_y, hi_y) = (
-            cells.iter().map(|c| c.y).min()?,
-            cells.iter().map(|c| c.y).max()?,
-        );
-        // About a quarter of the depth of the hill, which is about half its narrower side.
-        let narrow = (hi_x - lo_x).min(hi_y - lo_y) as usize + 1;
-        let blur = (narrow / 8).max(1);
-        let pad = (3 * blur + 1) as i64;
-        let (x0, y0) = (i64::from(lo_x) - pad, i64::from(lo_y) - pad);
-        let w = (hi_x - lo_x) as usize + 1 + 2 * pad as usize;
-        let h = (hi_y - lo_y) as usize + 1 + 2 * pad as usize;
-        let mut mask = vec![false; w * h];
-        for c in cells {
-            mask[(i64::from(c.y) - y0) as usize * w + (i64::from(c.x) - x0) as usize] = true;
-        }
-        Some(HillBox {
-            x0,
-            y0,
-            w,
-            h,
-            mask,
-            blur,
-        })
+impl Lift {
+    fn at(&self, x: usize, y: usize) -> f64 {
+        self.values[y * self.w + x]
     }
 
-    /// How far up the hill each sample is, 0 to 1: a smoothstep of its depth inside the hill
-    /// over the deepest's, blurred three times so the lines come out round, and scaled back
-    /// up to 1 at the top.
-    fn lift(&self, step: f64) -> Vec<f64> {
-        let distance = self.distances(step);
-        let deepest = distance.iter().copied().fold(0.0, f64::max);
-        let mut lift: Vec<f64> = distance
+    /// A smoothstep of each sample's depth inside `ring` over the deepest's, so the hill has
+    /// a rounded top and a gentle foot, blurred so the lines come out round, and scaled back
+    /// up to 1 at the top. `None` when no sample lies inside.
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        clippy::cast_sign_loss,
+        clippy::cast_precision_loss
+    )]
+    fn of(ring: &[Point], step: f64) -> Option<Lift> {
+        let (lo, hi) = ring.iter().fold(
+            ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]),
+            |(lo, hi), p| {
+                (
+                    [lo[0].min(p[0]), lo[1].min(p[1])],
+                    [hi[0].max(p[0]), hi[1].max(p[1])],
+                )
+            },
+        );
+        if !(lo[0].is_finite() && lo[1].is_finite() && hi[0].is_finite() && hi[1].is_finite()) {
+            return None;
+        }
+        // The outline's samples with a rim outside, for the distances.
+        let (x0, y0) = (
+            (lo[0] / step).floor() as i64 - 1,
+            (lo[1] / step).floor() as i64 - 1,
+        );
+        let w = ((hi[0] / step).ceil() as i64 + 1 - x0) as usize;
+        let h = ((hi[1] / step).ceil() as i64 + 1 - y0) as usize;
+        let origin = [x0 as f64 * step, y0 as f64 * step];
+        let local: Vec<Point> = ring
             .iter()
-            .map(|&d| {
-                let t = if deepest > 0.0 {
-                    (d / deepest).min(1.0)
-                } else {
-                    0.0
-                };
-                t * t * (3.0 - 2.0 * t)
-            })
+            .map(|p| [p[0] - origin[0], p[1] - origin[1]])
             .collect();
-        for _ in 0..3 {
-            for row in lift.chunks_mut(self.w) {
-                let blurred = box_blur(row, self.blur);
+        let cells = cells_inside(&local, step, w as u32, h as u32);
+        if cells.is_empty() {
+            return None;
+        }
+        let mut mask = vec![false; w * h];
+        for c in &cells {
+            mask[c.y as usize * w + c.x as usize] = true;
+        }
+        let distance = distances(&mask, w, h, step);
+        let deepest = distance.iter().copied().fold(0.0, f64::max);
+        // Room around for the blur to spread into.
+        let r = ((deepest / step * BLUR).round() as usize).max(1);
+        let pad = PASSES * r;
+        let (pw, ph) = (w + 2 * pad, h + 2 * pad);
+        let mut values = vec![0.0; pw * ph];
+        for y in 0..h {
+            for x in 0..w {
+                let t = (distance[y * w + x] / deepest).min(1.0);
+                values[(y + pad) * pw + x + pad] = t * t * (3.0 - 2.0 * t);
+            }
+        }
+        for _ in 0..PASSES {
+            for row in values.chunks_mut(pw) {
+                let blurred = box_blur(row, r);
                 row.copy_from_slice(&blurred);
             }
-            let mut column = vec![0.0; self.h];
-            for x in 0..self.w {
+            let mut column = vec![0.0; ph];
+            for x in 0..pw {
                 for (y, v) in column.iter_mut().enumerate() {
-                    *v = lift[y * self.w + x];
+                    *v = values[y * pw + x];
                 }
-                for (y, v) in box_blur(&column, self.blur).into_iter().enumerate() {
-                    lift[y * self.w + x] = v;
+                for (y, v) in box_blur(&column, r).into_iter().enumerate() {
+                    values[y * pw + x] = v;
                 }
             }
         }
         // The blur lowers the top; the hill still reaches its height.
-        let top = lift.iter().copied().fold(0.0, f64::max);
+        let top = values.iter().copied().fold(0.0, f64::max);
         if top > 0.0 {
-            for v in &mut lift {
+            for v in &mut values {
                 *v /= top;
             }
         }
-        lift
+        Some(Lift {
+            x0: x0 - pad as i64,
+            y0: y0 - pad as i64,
+            w: pw,
+            h: ph,
+            values,
+        })
     }
+}
 
-    /// Each sample's distance in meters to the nearest sample outside.
-    fn distances(&self, step: f64) -> Vec<f64> {
-        const FAR: f64 = 1e12;
-        let mut d2: Vec<f64> = self
-            .mask
-            .iter()
-            .map(|&m| if m { FAR } else { 0.0 })
-            .collect();
-        for row in d2.chunks_mut(self.w) {
-            let line = squared_distances(row);
-            row.copy_from_slice(&line);
-        }
-        let mut column = vec![0.0; self.h];
-        for x in 0..self.w {
-            for (y, v) in column.iter_mut().enumerate() {
-                *v = d2[y * self.w + x];
-            }
-            for (y, v) in squared_distances(&column).into_iter().enumerate() {
-                d2[y * self.w + x] = v;
-            }
-        }
-        d2.into_iter().map(|v| v.sqrt() * step).collect()
+/// Each sample's distance in meters to the nearest sample outside the mask.
+fn distances(mask: &[bool], w: usize, h: usize, step: f64) -> Vec<f64> {
+    const FAR: f64 = 1e12;
+    let mut d2: Vec<f64> = mask.iter().map(|&m| if m { FAR } else { 0.0 }).collect();
+    for row in d2.chunks_mut(w) {
+        let line = squared_distances(row);
+        row.copy_from_slice(&line);
     }
+    let mut column = vec![0.0; h];
+    for x in 0..w {
+        for (y, v) in column.iter_mut().enumerate() {
+            *v = d2[y * w + x];
+        }
+        for (y, v) in squared_distances(&column).into_iter().enumerate() {
+            d2[y * w + x] = v;
+        }
+    }
+    d2.into_iter().map(|v| v.sqrt() * step).collect()
 }
 
 /// The mean over `2 × r + 1` samples around each, with nothing beyond the ends.

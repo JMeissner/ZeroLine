@@ -6,7 +6,7 @@ import type { Point } from '../doc/doc';
 import { addFeature, nextId, uniqueName } from '../doc/edits';
 import type { ToolChoice } from '../doc/store';
 import { distance } from './geometry';
-import { DRAG_PX, type EditorContext, type EditorTool, type Effect, edit, type Sketch } from './Tool';
+import { DRAG_PX, type EditorContext, type EditorTool, type Effect, edit, type Sketch, TO_SELECT } from './Tool';
 
 export type Rect = [number, number, number, number];
 
@@ -51,7 +51,9 @@ export class RectTool implements EditorTool {
   }
 
   key(key: string): Effect[] {
-    if (key === 'Escape') this.from = undefined;
+    if (key !== 'Escape') return [];
+    if (!this.from) return [TO_SELECT];
+    this.from = this.to = undefined;
     return [];
   }
 

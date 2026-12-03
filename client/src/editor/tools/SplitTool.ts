@@ -4,7 +4,7 @@ import type { Point } from '../doc/doc';
 import type { ToolChoice } from '../doc/store';
 import { snapped } from './features';
 import { splitSector } from './sectors';
-import { type EditorContext, type EditorTool, type Effect, edit, type Modifiers, type Sketch } from './Tool';
+import { type EditorContext, type EditorTool, type Effect, edit, type Modifiers, type Sketch, TO_SELECT } from './Tool';
 
 export class SplitTool implements EditorTool {
   readonly choice: ToolChoice = { kind: 'split' };
@@ -28,7 +28,10 @@ export class SplitTool implements EditorTool {
   }
 
   key(key: string, context: EditorContext): Effect[] {
-    if (key === 'Escape') this.points = [];
+    if (key === 'Escape') {
+      if (this.points.length === 0) return [TO_SELECT];
+      this.points = [];
+    }
     if (key === 'Backspace') this.points.pop();
     if (key === 'Enter') return this.finish(context);
     return [];
