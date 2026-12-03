@@ -11,6 +11,8 @@ import {
   planeFraction,
   planePose,
   SHELL_MS,
+  LIGHT,
+  shellFall,
   shellFraction,
   shellOrigin,
   stepDrone,
@@ -29,6 +31,22 @@ describe('shells', () => {
     const origin = shellOrigin(impact, { x: 100, y: 0 }, 30);
     expect(origin).toEqual({ x: 100, y: 70 });
     expect(lerp(origin, impact, shellFraction(SHELL_MS / 2) ?? 0)).toEqual({ x: 100, y: 85 });
+  });
+
+  it('come down from high above their shadow onto the point', () => {
+    const impact = { x: 100, y: 100 };
+    const high = shellFall({ x: 90, y: 100 }, impact, 50, 0);
+    expect(high.shadow).toEqual({ x: 90, y: 100 });
+    expect(high.lift).toBe(50);
+    // Drawn toward the light from its shadow: up and to the left.
+    expect(high.body.x).toBeCloseTo(90 - LIGHT.x * 50);
+    expect(high.body.y).toBeCloseTo(100 - LIGHT.y * 50);
+    expect(high.body.y).toBeLessThan(70);
+    const half = shellFall({ x: 90, y: 100 }, impact, 50, 0.5);
+    expect(half.shadow).toEqual({ x: 95, y: 100 });
+    expect(half.lift).toBe(25);
+    const landed = shellFall({ x: 90, y: 100 }, impact, 50, 1);
+    expect(landed).toEqual({ shadow: impact, body: impact, lift: 0 });
   });
 
   it('come straight down when cast from home', () => {

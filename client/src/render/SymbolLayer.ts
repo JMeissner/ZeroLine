@@ -1,4 +1,4 @@
-import { Container, Graphics, GraphicsPath, Rectangle, type Renderer, Sprite, Text, type Texture } from 'pixi.js';
+import { Container, Graphics, GraphicsPath, Matrix, Rectangle, type Renderer, Sprite, Text, type Texture } from 'pixi.js';
 import type { Catalog } from '../bridge/protocol';
 import { sameRef, type Side } from '../bridge/snapshot';
 import { ENEMY_MARK, FRAME, markOf, movementOf, SYMBOL_BOX } from '../content/unitSymbols';
@@ -101,14 +101,20 @@ export class SymbolLayer implements Layer {
     const mark = new GraphicsPath(markOf(def?.id, movementOf(def, this.catalog.movementClasses)));
     const fill = (selected ? SYMBOL_SELECTED_FILL : SYMBOL_FILL)[side];
     const edge = (selected ? SYMBOL_SELECTED_EDGE : SYMBOL_EDGE)[side];
+    // As the SVG in `UnitSymbol` draws it. Pixi's `translateTransform`/`scaleTransform`
+    // compose the other way round from SVG's (each applies after the ones before), and a
+    // context transform doesn't scale stroke widths: so the matrices are written out, and
+    // the widths scaled by hand.
     const g = new Graphics();
-    g.translateTransform(0, (SYMBOL_H - SYMBOL_BOX.height * DRAW_SCALE) / 2).scaleTransform(DRAW_SCALE, DRAW_SCALE);
-    g.path(new GraphicsPath(own ? FRAME.own : FRAME.enemy)).fill(fill).stroke({ width: 1.5, color: edge, join: 'miter' });
+    const dy = (SYMBOL_H - SYMBOL_BOX.height * DRAW_SCALE) / 2;
+    g.setTransform(new Matrix(DRAW_SCALE, 0, 0, DRAW_SCALE, 0, dy));
+    g.path(new GraphicsPath(own ? FRAME.own : FRAME.enemy)).fill(fill).stroke({ width: 1.5 * DRAW_SCALE, color: edge, join: 'miter' });
     if (own) {
-      g.path(mark).stroke({ width: 1.3, color: edge });
+      g.path(mark).stroke({ width: 1.3 * DRAW_SCALE, color: edge });
     } else {
-      g.translateTransform(ENEMY_MARK.x, ENEMY_MARK.y).scaleTransform(ENEMY_MARK.scale, ENEMY_MARK.scale);
-      g.path(mark).stroke({ width: 2.6, color: edge });
+      const s = DRAW_SCALE * ENEMY_MARK.scale;
+      g.setTransform(new Matrix(s, 0, 0, s, ENEMY_MARK.x * DRAW_SCALE, dy + ENEMY_MARK.y * DRAW_SCALE));
+      g.path(mark).stroke({ width: 2.6 * s, color: edge });
     }
     const texture = this.renderer.generateTexture({ target: g, frame: new Rectangle(0, 0, SYMBOL_W, SYMBOL_H), resolution: RESOLUTION, antialias: true });
     g.destroy();

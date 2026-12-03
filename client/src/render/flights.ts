@@ -4,11 +4,17 @@
 // points in m), so it's tested without Pixi; `ShellLayer` and `FlightLayer` draw it.
 import type { Vec2 } from '../bridge/protocol';
 import type { Side } from '../bridge/snapshot';
+import { AIRCRAFT_SHADOW_PX as SHADOW_OFFSET_PX } from './palette';
 
 /** A shell shows over its last this many ms before it lands. */
 export const SHELL_MS = 600;
-/** An artillery shell's track on the ground, screen px: a steep fall from the caster's side. */
-export const SHELL_RUN_PX = 48;
+/** An artillery shell's shadow runs this far on the ground onto its point, from the
+ * caster's side, screen px. */
+export const SHELL_RUN_PX = 20;
+/** How high an artillery shell starts above its shadow, screen px: it comes down steeply. */
+export const SHELL_FALL_PX = 150;
+/** A shell high up is drawn up to this much larger (nearer the eye) than on the ground. */
+export const SHELL_HIGH_SCALE = 0.6;
 /** A plane keeps flying this long after its last bomb, ms. */
 export const PLANE_AFTER_MS = 4000;
 /** A strike with one bomb flies its line this fast, ms for the whole line. */
@@ -46,8 +52,31 @@ export function shellFraction(msToImpact: number): number | undefined {
   return 1 - msToImpact / SHELL_MS;
 }
 
-/** Where an artillery shell's track starts: `run` m from its impact toward the caster's
- * home (straight down onto it if they're the same point). */
+/** The way shadows fall on the ground, a unit vector (down-right, as the planes' are). */
+export const LIGHT = (() => {
+  const { x, y } = SHADOW_OFFSET_PX;
+  const d = Math.hypot(x, y);
+  return { x: x / d, y: y / d };
+})();
+
+/**
+ * A shell or bomb `fraction` of the way down. Seen from above, height only shows as an
+ * offset: the shell is drawn `lift` m toward the light from its shadow (up-left, the way
+ * the planes are drawn from theirs), and the lift shrinks to 0 at the impact. `shadow`
+ * runs along the ground from `groundFrom` onto `impact`.
+ */
+export type Fall = { shadow: Vec2; body: Vec2; lift: number };
+
+/** Where a shell or bomb is at `fraction` (0 to 1) of its fall from `height` m above
+ * `groundFrom` onto `impact`. */
+export function shellFall(groundFrom: Vec2, impact: Vec2, height: number, fraction: number): Fall {
+  const shadow = lerp(groundFrom, impact, fraction);
+  const lift = height * (1 - fraction);
+  return { shadow, body: { x: shadow.x - LIGHT.x * lift, y: shadow.y - LIGHT.y * lift }, lift };
+}
+
+/** Where an artillery shell's shadow starts: `run` m from its impact toward the caster's
+ * home (right under it if they're the same point). */
 export function shellOrigin(impact: Vec2, home: Vec2, run: number): Vec2 {
   const d = Math.hypot(home.x - impact.x, home.y - impact.y);
   if (d < 1e-6) return impact;

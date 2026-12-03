@@ -11,8 +11,12 @@ import {
   planeFraction,
   planePose,
   type Pose,
+  LIGHT,
+  SHELL_FALL_PX,
+  SHELL_HIGH_SCALE,
   SHELL_MS,
   SHELL_RUN_PX,
+  shellFall,
   shellFraction,
   shellOrigin,
   stepDrone,
@@ -38,6 +42,8 @@ export type Homes = MissionSetup['home'];
 const RESOLUTION = 3;
 /** The simulation's fixed rate: the catalog's times are in seconds. */
 const TICKS_PER_SECOND = 20;
+/** How high a plane flies above its shadow, screen px: its bombs fall from there. */
+const PLANE_HEIGHT_PX = Math.hypot(AIRCRAFT_SHADOW_PX.x, AIRCRAFT_SHADOW_PX.y);
 /** A reveal belongs to a drone whose point is this close, m. */
 const SAME_POINT_M = 0.5;
 
@@ -140,8 +146,9 @@ export class FlightLayer implements Layer {
     }
   }
 
-  /** Each shell or bomb in its last `SHELL_MS`: a shadow growing on its point and the shell
-   * sliding onto it with its streak behind. How many were drawn. */
+  /** Each shell or bomb in its last `SHELL_MS`: its shadow running onto its point and
+   * darkening, and the shell coming down onto it from high up with its streak behind
+   * (`shellFall`). How many were drawn. */
   private drawShells(snapshot: Snapshot, time: FrameTime, px: number): number {
     const g = this.shellLines.clear();
     let n = 0;
@@ -152,16 +159,28 @@ export class FlightLayer implements Layer {
       const landMs = time.snapshotMs + impact.inTicks * time.tickMs;
       const fraction = shellFraction(landMs - time.nowMs);
       if (fraction === undefined) continue;
-      const origin = look === 'bombs' ? this.bombOrigin(strike, landMs) : shellOrigin(impact.at, this.home(strike.side) ?? impact.at, SHELL_RUN_PX * px);
-      const at = lerp(origin, impact.at, fraction);
-      g.circle(impact.at.x, impact.at.y, SHELL_PX.shadow * fraction * px).fill({ color: AIRCRAFT_SHADOW, alpha: AIRCRAFT_SHADOW_ALPHA });
-      const d = Math.hypot(impact.at.x - origin.x, impact.at.y - origin.y);
-      const dir = d > 1e-6 ? { x: (impact.at.x - origin.x) / d, y: (impact.at.y - origin.y) / d } : { x: 0, y: 1 };
-      const tail = Math.min(SHELL_PX.streak * px, d * fraction);
+      // A bomb leaves the plane (its shadow under the plane's); a shell comes in steeply
+      // from the caster's side.
+      const [groundFrom, height] =
+        look === 'bombs'
+          ? [this.bombRelease(strike, landMs, px), PLANE_HEIGHT_PX * px]
+          : [shellOrigin(impact.at, this.home(strike.side) ?? impact.at, SHELL_RUN_PX * px), SHELL_FALL_PX * px];
+      const fall = shellFall(groundFrom, impact.at, height, fraction);
+      g.circle(fall.shadow.x, fall.shadow.y, SHELL_PX.shadow * (0.4 + 0.6 * fraction) * px).fill({
+        color: AIRCRAFT_SHADOW,
+        alpha: AIRCRAFT_SHADOW_ALPHA * (0.3 + 0.7 * fraction),
+      });
+      // It moves in a straight line from where it showed onto the impact.
+      const start = shellFall(groundFrom, impact.at, height, 0).body;
+      const d = Math.hypot(impact.at.x - start.x, impact.at.y - start.y);
+      const dir = d > 1e-6 ? { x: (impact.at.x - start.x) / d, y: (impact.at.y - start.y) / d } : { x: LIGHT.x, y: LIGHT.y };
+      const size = px * (1 + (SHELL_HIGH_SCALE * fall.lift) / Math.max(height, 1e-6));
+      const at = fall.body;
+      const tail = Math.min(SHELL_PX.streak * size, d * fraction);
       g.moveTo(at.x - dir.x * tail, at.y - dir.y * tail)
         .lineTo(at.x, at.y)
-        .stroke({ width: SHELL_PX.width * 0.75 * px, color: SHELL_STREAK, alpha: 0.7 });
-      const [l, w] = [(SHELL_PX.length / 2) * px, (SHELL_PX.width / 2) * px];
+        .stroke({ width: SHELL_PX.width * 0.75 * size, color: SHELL_STREAK, alpha: 0.7 });
+      const [l, w] = [(SHELL_PX.length / 2) * size, (SHELL_PX.width / 2) * size];
       g.poly([
         at.x + dir.x * l - dir.y * w,
         at.y + dir.y * l + dir.x * w,
@@ -177,11 +196,12 @@ export class FlightLayer implements Layer {
     return n;
   }
 
-  /** Where a bomb landing at `landMs` left its plane: the plane's place `SHELL_MS` before. */
-  private bombOrigin(strike: StrikeView, landMs: number): Vec2 {
+  /** Where a bomb landing at `landMs` left its plane, on the ground: under the plane
+   * `SHELL_MS` before, where its shadow is drawn. */
+  private bombRelease(strike: StrikeView, landMs: number, px: number): Vec2 {
     const plane = this.planes.get(strikeKey(strike));
-    if (!plane) return strike.from;
-    return lerp(plane.from, plane.to, planeFraction(plane, landMs - SHELL_MS));
+    const at = plane ? lerp(plane.from, plane.to, planeFraction(plane, landMs - SHELL_MS)) : strike.from;
+    return { x: at.x + AIRCRAFT_SHADOW_PX.x * px, y: at.y + AIRCRAFT_SHADOW_PX.y * px };
   }
 
   /** A plane or drone and its shadow, as sprites `n` and `n + 1`; the next free one. */
