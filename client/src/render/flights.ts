@@ -1,17 +1,19 @@
 // What comes down and what flies over (plan M11.3d, Decision 9): shells onto their blasts,
-// a plane along an air strike's line over its bombs, and a recon drone that flies in,
-// circles while its reveal lasts and flies home. Client-only and pure (times in render ms,
+// a plane along an air strike's line over its bombs, and a recon drone that flies in over
+// its side's edge, circles while its reveal lasts and flies back out. The player's (the
+// defender's) shells and drones come from the left edge, the enemy's from the right. Client-only and pure (times in render ms,
 // points in m), so it's tested without Pixi; `ShellLayer` and `FlightLayer` draw it.
 import type { Vec2 } from '../bridge/protocol';
-import type { Side } from '../bridge/snapshot';
+import { Side } from '../bridge/snapshot';
 import { AIRCRAFT_SHADOW_PX as SHADOW_OFFSET_PX } from './palette';
 
-/** A shell shows over its last this many ms before it lands. */
+/** A bomb shows over its last this many ms before it lands. */
 export const SHELL_MS = 600;
-/** An artillery shell's shadow runs this far on the ground onto its point, from the
- * caster's side, screen px. */
-export const SHELL_RUN_PX = 20;
-/** How high an artillery shell starts above its shadow, screen px: it comes down steeply. */
+/** An artillery shell flies in over its side's edge at this speed, m/s, but for at most
+ * this many ms (the snapshot lists impacts 1.5 s ahead); both in sim time, at 1x. */
+export const SHELL_SPEED = 500;
+export const SHELL_MAX_MS = 1400;
+/** How high an artillery shell flies in above its shadow, screen px. */
 export const SHELL_FALL_PX = 150;
 /** A shell high up is drawn up to this much larger (nearer the eye) than on the ground. */
 export const SHELL_HIGH_SCALE = 0.6;
@@ -24,9 +26,8 @@ export const FLIGHT_MARGIN_M = 40;
 /** A drone circles at this fraction of its reveal's radius, a lap in this many ms. */
 export const DRONE_ORBIT = 0.4;
 export const DRONE_LAP_MS = 9000;
-/** A drone flies home this long before it's gone, ms, at this speed, m/s. */
-export const DRONE_OUT_MS = 4000;
-export const DRONE_SPEED = 35;
+/** A drone flies back out over its side's edge at this speed, m/s. */
+export const DRONE_SPEED = 80;
 
 export type Bounds = { width: number; height: number };
 
@@ -46,10 +47,10 @@ function inside(p: Vec2, bounds: Bounds, margin = 0): boolean {
 }
 
 /** How far a shell is along its track `msToImpact` before it lands: 0 as it appears, 1 as
- * it lands; none outside its last `SHELL_MS`. */
-export function shellFraction(msToImpact: number): number | undefined {
-  if (msToImpact < 0 || msToImpact > SHELL_MS) return undefined;
-  return 1 - msToImpact / SHELL_MS;
+ * it lands; none outside its last `flightMs`. */
+export function shellFraction(msToImpact: number, flightMs = SHELL_MS): number | undefined {
+  if (msToImpact < 0 || msToImpact > flightMs) return undefined;
+  return 1 - msToImpact / flightMs;
 }
 
 /** The way shadows fall on the ground, a unit vector (down-right, as the planes' are). */
@@ -75,26 +76,23 @@ export function shellFall(groundFrom: Vec2, impact: Vec2, height: number, fracti
   return { shadow, body: { x: shadow.x - LIGHT.x * lift, y: shadow.y - LIGHT.y * lift }, lift };
 }
 
-/** Where an artillery shell's shadow starts: `run` m from its impact toward the caster's
- * home (right under it if they're the same point). */
-export function shellOrigin(impact: Vec2, home: Vec2, run: number): Vec2 {
-  const d = Math.hypot(home.x - impact.x, home.y - impact.y);
-  if (d < 1e-6) return impact;
-  return { x: impact.x + ((home.x - impact.x) / d) * run, y: impact.y + ((home.y - impact.y) / d) * run };
+/** The x `FLIGHT_MARGIN_M` past a side's edge, where its drones come from and go to. */
+export function offMapX(side: Side, bounds: Bounds): number {
+  return side === Side.Defender ? -FLIGHT_MARGIN_M : bounds.width + FLIGHT_MARGIN_M;
 }
 
-/** `toward` if it's on the map; otherwise where the way there from `from` (on the map)
- * crosses the edge. */
-export function clampToMap(from: Vec2, toward: Vec2, bounds: Bounds): Vec2 {
-  if (inside(toward, bounds)) return toward;
-  let t = 1;
-  const dx = toward.x - from.x;
-  const dy = toward.y - from.y;
-  if (toward.x < 0) t = Math.min(t, -from.x / dx);
-  if (toward.x > bounds.width) t = Math.min(t, (bounds.width - from.x) / dx);
-  if (toward.y < 0) t = Math.min(t, -from.y / dy);
-  if (toward.y > bounds.height) t = Math.min(t, (bounds.height - from.y) / dy);
-  return lerp(from, toward, Math.max(0, t));
+/** Where an artillery shell's shadow starts: past its side's edge, level with its point,
+ * far enough out that the shell itself (`height` above it, drawn toward the light,
+ * `shellFall`) starts past the edge too. */
+export function shellStart(impact: Vec2, side: Side, bounds: Bounds, height: number): Vec2 {
+  const lean = LIGHT.x * height;
+  const x = side === Side.Defender ? -FLIGHT_MARGIN_M + Math.min(0, lean) : bounds.width + FLIGHT_MARGIN_M + Math.max(0, lean);
+  return { x, y: impact.y };
+}
+
+/** How long an artillery shell is in the air from `start` onto `impact`, ms. */
+export function shellFlightMs(start: Vec2, impact: Vec2): number {
+  return Math.min(SHELL_MAX_MS, (Math.hypot(impact.x - start.x, impact.y - start.y) / SHELL_SPEED) * 1000);
 }
 
 /**
@@ -127,14 +125,13 @@ export type DronePhase =
   | { phase: 'orbit'; reveal: 'awaited' | 'seen' }
   | { phase: 'outbound'; since: number };
 
-/** A recon drone: from `entry` (its caster's home, on the map) to circle `center`,
- * arriving at `arriveMs`, at most until `endsMs`, then home. */
+/** A recon drone: from `edgeX` (past its side's edge, `offMapX`) level with `center` to
+ * circle it, arriving at `arriveMs`, at most until `endsMs`, then back out to `edgeX`. */
 export type Drone = {
   side: Side;
   center: Vec2;
   radius: number;
-  entry: Vec2;
-  home: Vec2;
+  edgeX: number;
   startMs: number;
   arriveMs: number;
   endsMs: number;
@@ -153,13 +150,17 @@ export function stepDrone(drone: Drone, nowMs: number, reveal: RevealSeen): Dron
     const over = state.reveal === 'seen' && reveal === 'none';
     if (over || nowMs >= drone.endsMs) state = { phase: 'outbound', since: nowMs };
   }
-  if (state.phase === 'outbound' && nowMs - state.since >= DRONE_OUT_MS) return undefined;
+  if (state.phase === 'outbound' && nowMs - state.since >= outbound(drone, state.since).ms) return undefined;
   return state === drone.state ? drone : { ...drone, state };
+}
+
+function entry(drone: Drone): Vec2 {
+  return { x: drone.edgeX, y: drone.center.y };
 }
 
 /** The angle around the center the drone joins its orbit at: on the side it comes from. */
 function joinAngle(drone: Drone): number {
-  return headingOf(drone.center, drone.entry);
+  return headingOf(drone.center, entry(drone));
 }
 
 function orbitPose(drone: Drone, nowMs: number): Pose {
@@ -176,16 +177,22 @@ export function dronePose(drone: Drone, nowMs: number): Pose {
       const join = orbitPose(drone, drone.arriveMs).at;
       const span = drone.arriveMs - drone.startMs;
       const t = span > 0 ? Math.min(1, Math.max(0, (nowMs - drone.startMs) / span)) : 1;
-      return { at: lerp(drone.entry, join, t), heading: headingOf(drone.entry, join) };
+      return { at: lerp(entry(drone), join, t), heading: headingOf(entry(drone), join) };
     }
     case 'orbit':
       return orbitPose(drone, nowMs);
     case 'outbound': {
-      const from = orbitPose(drone, state.since).at;
-      const d = Math.hypot(drone.home.x - from.x, drone.home.y - from.y);
-      const dir = d > 1e-6 ? { x: (drone.home.x - from.x) / d, y: (drone.home.y - from.y) / d } : { x: 1, y: 0 };
-      const run = (DRONE_SPEED * (nowMs - state.since)) / 1000;
-      return { at: { x: from.x + dir.x * run, y: from.y + dir.y * run }, heading: Math.atan2(dir.y, dir.x) };
+      const { from, to, ms } = outbound(drone, state.since);
+      const t = ms > 0 ? Math.min(1, Math.max(0, (nowMs - state.since) / ms)) : 1;
+      return { at: lerp(from, to, t), heading: headingOf(from, to) };
     }
   }
+}
+
+/** The drone's way out from leaving its orbit at `sinceMs`: straight to `edgeX`, and how
+ * long it takes at `DRONE_SPEED`. */
+function outbound(drone: Drone, sinceMs: number): { from: Vec2; to: Vec2; ms: number } {
+  const from = orbitPose(drone, sinceMs).at;
+  const to = { x: drone.edgeX, y: from.y };
+  return { from, to, ms: (Math.abs(to.x - from.x) / DRONE_SPEED) * 1000 };
 }

@@ -1,12 +1,12 @@
 import { Container, Graphics, Rectangle, type Renderer, Sprite, type Texture } from 'pixi.js';
-import type { Catalog, MissionSetup, Vec2 } from '../bridge/protocol';
-import { Side, type Snapshot, type StrikeView } from '../bridge/snapshot';
+import type { Catalog, Vec2 } from '../bridge/protocol';
+import type { Snapshot, StrikeView } from '../bridge/snapshot';
 import {
   type Bounds,
-  clampToMap,
   type Drone,
   dronePose,
   lerp,
+  offMapX,
   type Plane,
   planeFraction,
   planePose,
@@ -15,10 +15,10 @@ import {
   SHELL_FALL_PX,
   SHELL_HIGH_SCALE,
   SHELL_MS,
-  SHELL_RUN_PX,
   shellFall,
+  shellFlightMs,
   shellFraction,
-  shellOrigin,
+  shellStart,
   stepDrone,
 } from './flights';
 import type { Frame, FrameTime, Layer } from './Layer';
@@ -35,9 +35,6 @@ import {
   SIDE_TINT,
 } from './palette';
 
-/** Each side's rear: where its shells, planes and drones come from. */
-export type Homes = MissionSetup['home'];
-
 /** Textures are drawn this many times sharper than their screen size. */
 const RESOLUTION = 3;
 /** The simulation's fixed rate: the catalog's times are in seconds. */
@@ -50,8 +47,8 @@ const SAME_POINT_M = 0.5;
 /**
  * What comes down and flies over (plan M11.3d, Decision 9; the timing in `flights.ts`):
  * shells and bombs onto their impacts in the snapshot's `incoming`, drawn under the blasts
- * (`shells`, a layer of its own beside the strikes); each air strike's plane and each recon
- * drone over everything else, fog included, with a shadow. Planes and drones are tracked
+ * (`shells`, a layer of its own beside the strikes), coming in from their side's edge; each
+ * air strike's plane and each recon drone over everything else, fog included, with a shadow. Planes and drones are tracked
  * across frames (they outlive their strike). The same size on screen at every zoom.
  * `drawn` counts what's in the air (the canvas's `data-flights`).
  */
@@ -66,23 +63,14 @@ export class FlightLayer implements Layer {
   private readonly textures = new Map<string, Texture>();
   private readonly planes = new Map<string, Plane>();
   private readonly drones = new Map<string, Drone>();
-  private bounds: Bounds;
-
   constructor(
     private readonly renderer: Renderer,
     private readonly catalog: Catalog,
-    bounds: Bounds,
-    private homes: Homes | undefined,
+    private readonly bounds: Bounds,
   ) {
-    this.bounds = bounds;
     const shells = new Container();
     shells.addChild(this.shellLines);
     this.shells = { container: shells, update: () => {}, destroy: () => {} };
-  }
-
-  /** Where each side's shells, planes and drones come from (the mission's homes). */
-  setHomes(homes: Homes): void {
-    this.homes = homes;
   }
 
   update({ snapshot, camera, time }: Frame): void {
@@ -120,14 +108,12 @@ export class FlightLayer implements Layer {
       } else if (ability?.look === 'drone' && ability.target.kind === 'area') {
         const key = `${s.side}:${s.from.x},${s.from.y}`;
         if (this.drones.has(key)) continue;
-        const home = this.home(s.side) ?? s.from;
         const arriveMs = snapshotMs + s.firstInTicks * tickMs;
         this.drones.set(key, {
           side: s.side,
           center: s.from,
           radius: ability.target.radius,
-          entry: clampToMap(s.from, home, this.bounds),
-          home,
+          edgeX: offMapX(s.side, this.bounds),
           startMs: nowMs,
           arriveMs,
           endsMs: arriveMs + ability.revealSeconds * TICKS_PER_SECOND * tickMs,
@@ -157,14 +143,14 @@ export class FlightLayer implements Layer {
       const look = strike && this.catalog.abilities[strike.def]?.look;
       if (!strike || (look !== 'shells' && look !== 'bombs')) continue;
       const landMs = time.snapshotMs + impact.inTicks * time.tickMs;
-      const fraction = shellFraction(landMs - time.nowMs);
+      // A bomb leaves the plane (its shadow under the plane's); a shell flies in over its
+      // side's edge (the map's mask hides it until then).
+      const height = (look === 'bombs' ? PLANE_HEIGHT_PX : SHELL_FALL_PX) * px;
+      const groundFrom = look === 'bombs' ? this.bombRelease(strike, landMs, px) : shellStart(impact.at, strike.side, this.bounds, height);
+      // In sim time: at fast-forward it crosses faster, as the impacts are listed sooner.
+      const flightMs = look === 'bombs' ? SHELL_MS : (shellFlightMs(groundFrom, impact.at) * time.tickMs * TICKS_PER_SECOND) / 1000;
+      const fraction = shellFraction(landMs - time.nowMs, flightMs);
       if (fraction === undefined) continue;
-      // A bomb leaves the plane (its shadow under the plane's); a shell comes in steeply
-      // from the caster's side.
-      const [groundFrom, height] =
-        look === 'bombs'
-          ? [this.bombRelease(strike, landMs, px), PLANE_HEIGHT_PX * px]
-          : [shellOrigin(impact.at, this.home(strike.side) ?? impact.at, SHELL_RUN_PX * px), SHELL_FALL_PX * px];
       const fall = shellFall(groundFrom, impact.at, height, fraction);
       g.circle(fall.shadow.x, fall.shadow.y, SHELL_PX.shadow * (0.4 + 0.6 * fraction) * px).fill({
         color: AIRCRAFT_SHADOW,
@@ -230,10 +216,6 @@ export class FlightLayer implements Layer {
       this.container.addChild(sprite);
     }
     return sprite;
-  }
-
-  private home(side: Side): Vec2 | undefined {
-    return side === Side.Defender ? this.homes?.defender : this.homes?.attacker;
   }
 
   /** A plane's or a drone's silhouette, nose to +x, with its side's marks, drawn once. */

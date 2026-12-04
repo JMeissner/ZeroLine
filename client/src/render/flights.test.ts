@@ -1,20 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { Side } from '../bridge/snapshot';
 import {
-  clampToMap,
-  DRONE_OUT_MS,
+  DRONE_SPEED,
   type Drone,
   dronePose,
+  FLIGHT_MARGIN_M,
   lerp,
+  offMapX,
   PLANE_AFTER_MS,
   type Plane,
   planeFraction,
   planePose,
+  SHELL_MAX_MS,
   SHELL_MS,
+  SHELL_SPEED,
   LIGHT,
   shellFall,
+  shellFlightMs,
   shellFraction,
-  shellOrigin,
+  shellStart,
   stepDrone,
 } from './flights';
 
@@ -27,10 +31,7 @@ describe('shells', () => {
     expect(shellFraction(SHELL_MS / 4)).toBeCloseTo(0.75);
     expect(shellFraction(0)).toBe(1);
     expect(shellFraction(-1)).toBeUndefined();
-    const impact = { x: 100, y: 100 };
-    const origin = shellOrigin(impact, { x: 100, y: 0 }, 30);
-    expect(origin).toEqual({ x: 100, y: 70 });
-    expect(lerp(origin, impact, shellFraction(SHELL_MS / 2) ?? 0)).toEqual({ x: 100, y: 85 });
+    expect(shellFraction(1000, 2000)).toBeCloseTo(0.5);
   });
 
   it('come down from high above their shadow onto the point', () => {
@@ -49,8 +50,17 @@ describe('shells', () => {
     expect(landed).toEqual({ shadow: impact, body: impact, lift: 0 });
   });
 
-  it('come straight down when cast from home', () => {
-    expect(shellOrigin({ x: 5, y: 5 }, { x: 5, y: 5 }, 30)).toEqual({ x: 5, y: 5 });
+  it("fly in from past the player's left edge and the enemy's right edge", () => {
+    const impact = { x: 100, y: 100 };
+    const ours = shellStart(impact, Side.Defender, BOUNDS, 50);
+    expect(ours).toEqual({ x: -FLIGHT_MARGIN_M, y: 100 });
+    expect(shellFall(ours, impact, 50, 0).body.x).toBeLessThan(-FLIGHT_MARGIN_M);
+    const theirs = shellStart(impact, Side.Attacker, BOUNDS, 50);
+    expect(theirs.y).toBe(100);
+    // The shell, drawn up-left of its shadow, starts past the right edge too.
+    expect(shellFall(theirs, impact, 50, 0).body.x).toBeCloseTo(BOUNDS.width + FLIGHT_MARGIN_M);
+    expect(shellFlightMs(ours, impact)).toBeCloseTo(((100 + FLIGHT_MARGIN_M) / SHELL_SPEED) * 1000);
+    expect(shellFlightMs({ x: -5000, y: 100 }, impact)).toBe(SHELL_MAX_MS);
   });
 });
 
@@ -85,8 +95,7 @@ describe('the drone', () => {
     side: Side.Defender,
     center: { x: 200, y: 150 },
     radius: 60,
-    entry: { x: 0, y: 150 },
-    home: { x: 0, y: 150 },
+    edgeX: offMapX(Side.Defender, BOUNDS),
     startMs: 0,
     arriveMs: 4000,
     endsMs: 24_000,
@@ -95,6 +104,7 @@ describe('the drone', () => {
 
   it('flies in, circles while its reveal shows, flies home and is gone', () => {
     let d: Drone | undefined = drone;
+    expect(dronePose(d, 0).at).toEqual({ x: -FLIGHT_MARGIN_M, y: 150 });
     const mid = dronePose(d, 2000).at;
     expect(mid.x).toBeGreaterThan(0);
     expect(mid.x).toBeLessThan(200);
@@ -110,7 +120,21 @@ describe('the drone', () => {
     d = d && stepDrone(d, 24_000, 'shown');
     expect(d?.state).toEqual({ phase: 'outbound', since: 24_000 });
     expect(d && dronePose(d, 25_000).at.x).toBeLessThan(d ? dronePose(d, 24_000).at.x : 0);
-    expect(d && stepDrone(d, 24_000 + DRONE_OUT_MS, 'none')).toBeUndefined();
+    // Back out past the left edge, level with where it left its orbit, then gone.
+    const left = d ? dronePose(d, 24_000).at : { x: 0, y: 0 };
+    const outMs = ((left.x + FLIGHT_MARGIN_M) / DRONE_SPEED) * 1000;
+    expect(d && stepDrone(d, 24_000 + outMs - 10, 'none')).toBeDefined();
+    const gone = d && dronePose(d, 24_000 + outMs).at;
+    expect(gone?.x).toBeCloseTo(-FLIGHT_MARGIN_M);
+    expect(gone?.y).toBeCloseTo(left.y);
+    expect(d && stepDrone(d, 24_000 + outMs + 1, 'none')).toBeUndefined();
+  });
+
+  it("comes from and goes to the enemy's right edge for the enemy", () => {
+    const enemy: Drone = { ...drone, side: Side.Attacker, edgeX: offMapX(Side.Attacker, BOUNDS) };
+    expect(dronePose(enemy, 0).at).toEqual({ x: BOUNDS.width + FLIGHT_MARGIN_M, y: 150 });
+    const d = stepDrone(enemy, 4000, 'none');
+    expect(d && dronePose(d, 4000).at.x).toBeCloseTo(224);
   });
 
   it('flies home when the reveal ends early', () => {
@@ -125,13 +149,5 @@ describe('the drone', () => {
     expect(d?.state.phase).toBe('orbit');
     d = d && stepDrone(d, 24_000, 'none');
     expect(d?.state.phase).toBe('outbound');
-  });
-
-  it('starts at its home, or where the way there leaves the map', () => {
-    expect(clampToMap({ x: 200, y: 150 }, { x: 50, y: 20 }, BOUNDS)).toEqual({ x: 50, y: 20 });
-    expect(clampToMap({ x: 200, y: 150 }, { x: -200, y: 150 }, BOUNDS)).toEqual({ x: 0, y: 150 });
-    const corner = clampToMap({ x: 200, y: 150 }, { x: 600, y: 450 }, BOUNDS);
-    expect(corner.x).toBeCloseTo(400);
-    expect(corner.y).toBeCloseTo(300);
   });
 });

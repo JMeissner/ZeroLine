@@ -1,4 +1,4 @@
-import { Application, Container, type Ticker } from 'pixi.js';
+import { Application, Container, Graphics, type Ticker } from 'pixi.js';
 import { decodeSectors } from '../bridge/mapGrid';
 import type { Catalog, MapDef, MissionResult, TickEvents } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
@@ -23,7 +23,7 @@ import {
 } from './camera';
 import { attachCameraInput, type CameraInput } from './cameraInput';
 import { EffectLayer } from './EffectLayer';
-import { FlightLayer, type Homes } from './FlightLayer';
+import { FlightLayer } from './FlightLayer';
 import { FogLayer } from './FogLayer';
 import type { MapLook } from './ground/look';
 import { IntelLayer } from './IntelLayer';
@@ -90,7 +90,8 @@ type Shown = {
  * (terrain, structures, territory, deployment area, zones, fog, the enemy's plan, wrecks,
  * agents: dots, their markers, vehicles; map symbols zoomed out; strikes and shells,
  * effects, planes and drones, overlay, the debrief's marks)
- * under the camera. Nothing is drawn before
+ * under the camera, clipped to the map's bounds (its smoothed curves run a little past
+ * them; planes and drones slide in over the edge). Nothing is drawn before
  * `showMap`, so a map the sim rejected is never drawn; showing the same map again (a
  * restart) keeps the terrain and the camera and starts every other layer fresh. The view
  * fills the canvas, or a frame in it (`fitInto`, the debrief). The canvas carries
@@ -102,6 +103,8 @@ type Shown = {
  */
 export class Renderer {
   private readonly world = new Container();
+  /** The map's bounds, in the world: its mask. */
+  private readonly clip = new Graphics();
   /** What the agent layers share each frame; they outlive a restart. */
   private readonly picture = new AgentPicture();
   private readonly agents: AgentLayer;
@@ -116,7 +119,6 @@ export class Renderer {
   private marks: Marks = NO_MARKS;
   private blasts = 0;
   private approaches: readonly Approach[] = [];
-  private homes: Homes | undefined;
   private look: MapLook | undefined;
   /** The part of the canvas the map is fitted into (the debrief's frame), and the camera
    * from before. */
@@ -131,6 +133,7 @@ export class Renderer {
     this.markers = MarkerLayer.create(app.renderer, this.picture);
     this.vehicles = new VehicleLayer(app.renderer, this.picture);
     this.world.visible = false;
+    this.world.mask = this.clip;
     app.stage.addChild(this.world);
     this.viewport = { width: app.screen.width, height: app.screen.height };
     this.input = attachCameraInput(app.canvas, window, {
@@ -173,13 +176,6 @@ export class Renderer {
   setApproaches(approaches: readonly Approach[]): void {
     this.approaches = approaches;
     this.shown?.approaches.set(approaches);
-  }
-
-  /** Each side's rear, where its shells, planes and drones come from (from the next
-   * `showMap` on, and now if a map is shown). */
-  setHomes(homes: Homes): void {
-    this.homes = homes;
-    this.shown?.flights.setHomes(homes);
   }
 
   /** How the map looks, from the next `showMap` on. */
@@ -233,7 +229,7 @@ export class Renderer {
     const zones = new ZoneLayer(map);
     const symbols = new SymbolLayer(this.app.renderer, catalog);
     const bounds = { width: map.width * map.cellSize, height: map.height * map.cellSize };
-    const flights = new FlightLayer(this.app.renderer, catalog, bounds, this.homes);
+    const flights = new FlightLayer(this.app.renderer, catalog, bounds);
     const layers = [
       terrain,
       new StructureLayer(map, catalog),
@@ -260,6 +256,8 @@ export class Renderer {
     ];
     this.world.removeChildren();
     this.world.addChild(...layers.map((l) => l.container));
+    this.clip.clear().rect(0, 0, bounds.width, bounds.height).fill(0xffffff);
+    this.world.addChild(this.clip);
     const camera = same?.camera ?? fit(this.viewport, bounds);
     this.shown = { map, bounds, camera, terrain, layers, debrief, effects, territory, intel, wrecks, strikes, flights, zones, symbols, approaches };
     this.world.visible = true;
