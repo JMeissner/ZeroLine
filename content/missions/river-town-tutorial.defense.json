@@ -1,0 +1,16 @@
+{
+  "zones": [
+    { "area": { "x": 188, "y": 92, "width": 2, "height": 14 } },
+    { "area": { "x": 170, "y": 98, "width": 6, "height": 2 } }
+  ],
+  "squads": [
+    { "unit": "rifle_squad", "to": { "kind": "zone", "zone": 0 } },
+    { "unit": "mg_team", "to": { "kind": "zone", "zone": 0 } },
+    { "unit": "at_team", "to": { "kind": "zone", "zone": 1 } },
+    { "unit": "rifle_squad", "to": { "kind": "building", "building": "Town hall" } },
+    { "unit": "engineers", "to": { "kind": "wire", "bridge": "North bridge" } }
+  ],
+  "structures": [
+    { "structure": "sandbags", "at": { "x": 189, "y": 96 }, "turned": true }
+  ]
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../state/store';
 import { localPersist, memoryPersist } from './persist';
-import { BEST_KEY, loadBest, recordMedal } from './progress';
+import { BEST_KEY, loadBest, loadTutorialProgress, recordMedal, recordTutorialDone, TUTORIAL_KEY } from './progress';
 import { loadSettings, SETTINGS_KEY, saveSettings } from './settings';
 
 describe('settings', () => {
@@ -57,5 +57,15 @@ describe('best medals', () => {
     expect(loadBest(persist)).toEqual({ 'river-town': 'gold' });
     const same = recordMedal(persist, best, 'river-town', 'gold');
     expect(same).toBe(best);
+  });
+});
+
+describe('the tutorial’s progress', () => {
+  it('is new until its last card was reached, and stays done', () => {
+    const persist = memoryPersist();
+    expect(loadTutorialProgress(persist)).toBe('new');
+    expect(recordTutorialDone(persist)).toBe('done');
+    expect(loadTutorialProgress(persist)).toBe('done');
+    expect(loadTutorialProgress(memoryPersist({ [TUTORIAL_KEY]: 'maybe' }))).toBe('new');
   });
 });

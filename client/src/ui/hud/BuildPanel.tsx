@@ -1,5 +1,6 @@
 import { slotKey } from '../../state/keys';
 import { type PaletteItem, type ToolChoice, useViewModel } from '../../state/store';
+import { paletteAnchor } from '../../state/tutorial';
 import { count } from '../format';
 import { Button } from '../kit/Button';
 import { Kbd } from '../kit/Kbd';
@@ -27,7 +28,7 @@ function Item({
   kind: 'unit' | 'structure';
 }) {
   return (
-    <button type="button" className="palette-item" aria-pressed={active} disabled={item.cost > budget} onClick={onPick}>
+    <button type="button" className="palette-item" aria-pressed={active} disabled={item.cost > budget} onClick={onPick} data-tutorial={paletteAnchor(item.id)}>
       {kind === 'unit' ? <UnitSymbol unit={item.id} side="defender" /> : <Swatch id={item.id} />}
       <span className="palette-name">
         <b>{item.name}</b>
@@ -50,7 +51,7 @@ export type BuildPanelProps = {
 
 /** Prep, top left: the units and structures for sale (dimmed when too dear), each with its
  * key; what's placed and what it cost; Load example defense (when the mission has one) and
- * Clear. */
+ * Clear (not in the tutorial, whose cards build the defense). */
 export function BuildPanel({ onTool, onLoadExample, onClear }: BuildPanelProps) {
   const mission = useViewModel((vm) => vm.mission);
   const tool = useViewModel((vm) => vm.tool);
@@ -58,6 +59,7 @@ export function BuildPanel({ onTool, onLoadExample, onClear }: BuildPanelProps) 
     const screen = vm.screen;
     return screen.kind === 'battle' && vm.missions.some((m) => m.id === screen.mission && m.example);
   });
+  const tutorial = useViewModel((vm) => vm.screen.kind === 'battle' && vm.screen.mode === 'tutorial');
   if (mission?.phase !== 'prep') return null;
   const { placed } = mission;
   return (
@@ -100,16 +102,18 @@ export function BuildPanel({ onTool, onLoadExample, onClear }: BuildPanelProps) 
         </span>
         <b className="tabular">{count(placed.structureCost)}</b>
       </div>
-      <div className="build-actions">
-        {example && (
-          <Button className="grow" onClick={onLoadExample}>
-            Load example defense
+      {!tutorial && (
+        <div className="build-actions">
+          {example && (
+            <Button className="grow" onClick={onLoadExample}>
+              Load example defense
+            </Button>
+          )}
+          <Button variant="quiet" onClick={onClear} disabled={placed.squads + placed.structures + mission.zones === 0}>
+            Clear
           </Button>
-        )}
-        <Button variant="quiet" onClick={onClear} disabled={placed.squads + placed.structures + mission.zones === 0}>
-          Clear
-        </Button>
-      </div>
+        </div>
+      )}
     </Panel>
   );
 }

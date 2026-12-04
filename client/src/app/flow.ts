@@ -4,7 +4,10 @@
 // paused, so Continue can show it again; choosing a mission discards it. The worker's clock
 // runs only while a battle (or the briefing or debrief) is in front: every menu pauses it.
 // Retry starts the mission again with the defense the sim reported when the assault
-// started. The only writer of the store's `screen`, `suspended` and `highlight`.
+// started. The tutorial (plan M12) is a battle of its own mode: it starts without a briefing,
+// on its own seed; while a card is up it holds the clock (`hold`), and leaving it keeps
+// nothing for Continue. The only writer of the store's `screen`, `suspended` and
+// `highlight`, and the only one that pauses the worker's clock.
 import { DEFAULT_VIEW, type Defense, type MissionResult, type MissionSetup, PLAYER, type Tier, type View } from '../bridge/protocol';
 import type { MissionId, Screen, ViewModel } from '../state/store';
 
@@ -31,6 +34,10 @@ export type FlowDeps = {
   onMedal?: (mission: MissionId, tier: Tier) => void;
   /** Quit from the title (desktop only). */
   onQuit?: () => void;
+  /** The tutorial's mission and seed (`content/tutorial.json`). */
+  tutorial?: { mission: MissionId; seed: bigint } | undefined;
+  /** A tutorial started (again, from its first step), or the screen left it. */
+  onTutorial?: (event: 'started' | 'ended') => void;
 };
 
 /** Whether a mission ends on its own (it has an objective) and so has a briefing. */
@@ -69,6 +76,8 @@ export class Flow {
   private highlight: MissionId | undefined;
   /** What the worker was last told; undefined before the first screen. */
   private paused: boolean | undefined;
+  /** Whether a tutorial card stops the clock. */
+  private clockHold: 'card' | 'none' = 'none';
 
   constructor(private readonly deps: FlowDeps) {}
 
@@ -77,7 +86,7 @@ export class Flow {
   open(mission: MissionId | undefined): void {
     const setup = mission === undefined ? undefined : this.deps.missions[mission];
     if (mission === undefined || !setup) this.show({ kind: 'title', overlay: 'none' });
-    else this.show(hasObjective(setup) ? { kind: 'briefing', mission } : { kind: 'battle', mission, overlay: 'none' });
+    else this.show(hasObjective(setup) ? { kind: 'briefing', mission } : { kind: 'battle', mission, mode: 'mission', overlay: 'none' });
   }
 
   /** The suspended battle again, paused: the player chooses when it runs. */
@@ -85,7 +94,7 @@ export class Flow {
     if (this.screen.kind !== 'title' || this.suspended === undefined) return;
     const mission = this.suspended;
     this.setSuspended(undefined);
-    this.show({ kind: 'battle', mission, overlay: 'pause' });
+    this.show({ kind: 'battle', mission, mode: 'mission', overlay: 'pause' });
   }
 
   /** The mission list, from the title, the briefing, the debrief, or the pause menu (Quit
@@ -99,11 +108,35 @@ export class Flow {
   }
 
   /** The title: Back from the list, after a failed sim, or Quit to title (which keeps a
-   * battle in progress). */
+   * battle in progress, but not a tutorial). */
   toTitle(): void {
     const screen = this.screen;
-    if (screen.kind === 'battle') this.setSuspended(screen.mission);
+    if (screen.kind === 'battle' && screen.mode === 'mission') this.setSuspended(screen.mission);
+    if ((screen.kind === 'battle' || screen.kind === 'debrief') && screen.mode === 'tutorial') this.setView(DEFAULT_VIEW);
     this.show({ kind: 'title', overlay: 'none' });
+  }
+
+  /** The tutorial from its first step: its mission on its own seed, straight to prep (no
+   * briefing). Any suspended battle is gone. */
+  startTutorial(): void {
+    const tutorial = this.deps.tutorial;
+    const setup = tutorial && this.deps.missions[tutorial.mission];
+    if (!tutorial || !setup) return;
+    this.defense = undefined;
+    this.setSuspended(undefined);
+    this.begin(setup, tutorial.seed);
+    this.clockHold = 'none';
+    this.deps.onTutorial?.('started');
+    this.show({ kind: 'battle', mission: tutorial.mission, mode: 'tutorial', overlay: 'none' });
+  }
+
+  /** A tutorial card stops the clock (`held`), or lets it run again. Only over a tutorial;
+   * a menu over it keeps the clock stopped either way. */
+  hold(held: boolean): void {
+    const next = held ? 'card' : 'none';
+    if (next === this.clockHold) return;
+    this.clockHold = next;
+    this.show(this.screen);
   }
 
   /** Back to title from the error page: a failed battle isn't kept. */
@@ -121,8 +154,8 @@ export class Flow {
     this.defense = undefined;
     this.setSuspended(undefined);
     this.setHighlight(mission);
-    this.begin(setup);
-    this.show(hasObjective(setup) ? { kind: 'briefing', mission } : { kind: 'battle', mission, overlay: 'none' });
+    this.begin(setup, this.deps.seed());
+    this.show(hasObjective(setup) ? { kind: 'briefing', mission } : { kind: 'battle', mission, mode: 'mission', overlay: 'none' });
   }
 
   /** The highlighted card moves `by` (← →), wrapping. */
@@ -143,7 +176,7 @@ export class Flow {
 
   /** From the briefing to prep. */
   toPrep(): void {
-    if (this.screen.kind === 'briefing') this.show({ kind: 'battle', mission: this.screen.mission, overlay: 'none' });
+    if (this.screen.kind === 'briefing') this.show({ kind: 'battle', mission: this.screen.mission, mode: 'mission', overlay: 'none' });
   }
 
   /** Esc or Menu in a battle: the pause menu, and the clock stops. */
@@ -194,22 +227,26 @@ export class Flow {
     if (screen.kind !== 'battle') return;
     if (result?.card) this.deps.onMedal?.(screen.mission, result.card.tier);
     this.setView({ kind: 'all' });
-    this.show({ kind: 'debrief', mission: screen.mission });
+    this.show({ kind: 'debrief', mission: screen.mission, mode: screen.mode });
   }
 
   /** Change the defense (the debrief) or Restart (the pause menu): the same mission again,
-   * in prep, with the last defense placed. */
+   * in prep, with the last defense placed. Restart over a tutorial starts it again. */
   retry(): void {
+    if (this.mode() === 'tutorial') {
+      this.startTutorial();
+      return;
+    }
     const mission = this.battleMission();
     const setup = mission === undefined ? undefined : this.deps.missions[mission];
     if (mission === undefined || !setup) return;
-    this.begin(withDefense(setup, this.defense));
-    this.show({ kind: 'battle', mission, overlay: 'none' });
+    this.begin(withDefense(setup, this.defense), this.deps.seed());
+    this.show({ kind: 'battle', mission, mode: 'mission', overlay: 'none' });
   }
 
   /** Try again (the debrief): the same defense, and the assault starts at once. */
   tryAgain(): void {
-    if (this.screen.kind !== 'debrief') return;
+    if (this.screen.kind !== 'debrief' || this.screen.mode === 'tutorial') return;
     this.retry();
     this.deps.sim.send([{ player: PLAYER, order: { kind: 'startAssault' } }]);
   }
@@ -218,10 +255,10 @@ export class Flow {
   loadDefense(defense: Defense | undefined): void {
     const mission = this.battleMission();
     const setup = mission === undefined ? undefined : this.deps.missions[mission];
-    if (mission === undefined || !setup || this.screen.kind !== 'battle') return;
+    if (mission === undefined || !setup || this.screen.kind !== 'battle' || this.screen.mode === 'tutorial') return;
     this.defense = undefined;
-    this.begin(withDefense(setup, defense));
-    this.show({ kind: 'battle', mission, overlay: 'none' });
+    this.begin(withDefense(setup, defense), this.deps.seed());
+    this.show({ kind: 'battle', mission, mode: 'mission', overlay: 'none' });
   }
 
   /** Load example defense: the mission's own, if it ships one. */
@@ -245,11 +282,17 @@ export class Flow {
     return screen.kind === 'battle' || screen.kind === 'debrief' ? screen.mission : undefined;
   }
 
-  private begin(setup: MissionSetup): void {
+  /** The battle's mode, on a battle or its debrief. */
+  private mode(): 'mission' | 'tutorial' | undefined {
+    const screen = this.screen;
+    return screen.kind === 'battle' || screen.kind === 'debrief' ? screen.mode : undefined;
+  }
+
+  private begin(setup: MissionSetup, seed: bigint): void {
     this.deps.onReset(setup);
     this.deps.view.setDebrief(undefined);
     this.setView(DEFAULT_VIEW);
-    this.deps.sim.restart(setup, this.deps.seed());
+    this.deps.sim.restart(setup, seed);
   }
 
   private setView(view: View): void {
@@ -268,8 +311,13 @@ export class Flow {
   }
 
   private show(screen: Screen): void {
+    const wasTutorial = this.mode() === 'tutorial';
     this.screen = screen;
-    const paused = !clockRuns(screen);
+    if (wasTutorial && this.mode() !== 'tutorial') {
+      this.clockHold = 'none';
+      this.deps.onTutorial?.('ended');
+    }
+    const paused = !clockRuns(screen) || this.clockHold === 'card';
     if (paused !== this.paused) {
       this.paused = paused;
       this.deps.sim.setPaused(paused);

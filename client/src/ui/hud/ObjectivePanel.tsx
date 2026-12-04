@@ -17,7 +17,7 @@ export function ObjectivePanel({ onBlow }: ObjectivePanelProps) {
   const phase = useViewModel((vm) => vm.mission?.phase);
   if (!objective || phase !== 'assault') return null;
   return (
-    <Panel label="Objective" className="objective-panel" data-testid="objective-panel">
+    <Panel label="Objective" className="objective-panel" data-testid="objective-panel" data-tutorial="objective">
       {name && <span className="panel-title">{name}</span>}
       <span className="muted objective-line">{objective.text}</span>
       {objective.charges.map((c) => (

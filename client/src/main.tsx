@@ -13,6 +13,7 @@ import './ui/styles/hud.css';
 import './ui/styles/assault.css';
 import './ui/styles/debrief.css';
 import './ui/styles/debug.css';
+import './ui/styles/tutorial.css';
 import { start } from './app/start';
 
 void start();

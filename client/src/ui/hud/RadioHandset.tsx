@@ -139,7 +139,7 @@ export function RadioHandset({ onLog }: RadioHandsetProps) {
   const fresh = useFresh(hostile?.id);
   if (phase !== 'assault') return null;
   return (
-    <Panel label="Radio" className="radio" data-testid="radio" data-intel={intelKey(intel)}>
+    <Panel label="Radio" className="radio" data-testid="radio" data-intel={intelKey(intel)} data-tutorial="radio">
       <div className="radio-head">
         <Icon name="radio" size={16} />
         <b>Radio</b>

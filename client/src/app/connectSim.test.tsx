@@ -89,10 +89,15 @@ describe('the client wiring', () => {
   let sim: FakeSimClient;
   let battlefield: FakeBattlefield;
   let tools: ToolHost;
+  /** The events the snapshot listener heard, and how often the sim was ready. */
+  let heard: PresentationEvent[];
+  let readies: number;
 
   beforeEach(() => {
+    heard = [];
+    readies = 0;
     useViewModel.setState({
-      screen: { kind: 'battle', mission: 'test', overlay: 'none' },
+      screen: { kind: 'battle', mission: 'test', mode: 'mission', overlay: 'none' },
       objective: undefined,
       debrief: undefined,
       briefing: undefined,
@@ -119,7 +124,17 @@ describe('the client wiring', () => {
     battlefield = new FakeBattlefield();
     const view = useViewModel.getState();
     tools = new ToolHost(sim, MAP, view, battlefield);
-    connectSim(sim, MAP, view, battlefield, (snapshot, catalog) => tools.update(snapshot, catalog));
+    connectSim(
+      sim,
+      MAP,
+      view,
+      battlefield,
+      (snapshot, catalog, events) => {
+        tools.update(snapshot, catalog);
+        heard.push(...events.flatMap((e) => e.events));
+      },
+      { onReady: () => (readies += 1) },
+    );
     const actions = testActions({
       onSpeed: (speed) => sim.setSpeed(speed),
       onTool: (tool) => tools.choose(tool),
@@ -154,6 +169,14 @@ describe('the client wiring', () => {
       }),
     );
   const radioLines = () => within(screen.getByTestId('radio')).getAllByRole('listitem');
+
+  it('hands the snapshot listener the events behind each snapshot, and says when a battle is ready', () => {
+    ready();
+    expect(readies).toBe(1);
+    snapshot(1, [{ kind: 'assaultStarted' }, { kind: 'waveArrived', wave: 0 }]);
+    snapshot(2);
+    expect(heard).toEqual([{ kind: 'assaultStarted' }, { kind: 'waveArrived', wave: 0 }]);
+  });
 
   it('shows loading until the simulation reports', () => {
     expect(screen.getByTestId('sim-status')).toHaveTextContent('loading');

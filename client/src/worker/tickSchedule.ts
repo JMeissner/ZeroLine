@@ -1,5 +1,5 @@
 // How many simulation ticks are due at a given real time. Pure: no timers, no wasm.
-import type { Clock, Speed } from '../bridge/protocol';
+import type { Clock, ClockSpeed } from '../bridge/protocol';
 
 /** The most ticks run in one wake-up. Beyond that the game slows instead of fast-forwarding. */
 export const MAX_CATCH_UP = 8;
@@ -14,12 +14,12 @@ export class TickSchedule {
   constructor(
     nowMs: number,
     private readonly ticksPerSecond: number,
-    private currentSpeed: Speed = 1,
+    private currentSpeed: ClockSpeed = 1,
   ) {
     this.anchorMs = nowMs;
   }
 
-  get speed(): Speed {
+  get speed(): ClockSpeed {
     return this.currentSpeed;
   }
 
@@ -33,7 +33,7 @@ export class TickSchedule {
   }
 
   /** Changes speed from `nowMs` on, without jumping the tick count. */
-  setSpeed(speed: Speed, nowMs: number): void {
+  setSpeed(speed: ClockSpeed, nowMs: number): void {
     this.currentSpeed = speed;
     this.reanchor(nowMs);
   }

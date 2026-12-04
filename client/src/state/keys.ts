@@ -5,6 +5,7 @@
 export const KEYS = {
   // Title
   continue: 'Enter',
+  tutorial: 'T',
   missions: 'M',
   settings: 'S',
   quit: 'Q',
@@ -30,6 +31,8 @@ export const KEYS = {
   tryAgain: 'R',
   changeDefense: 'P',
   debriefMissions: 'M',
+  /** After the tutorial: the mission it leads to. */
+  playNext: 'Enter',
 } as const;
 
 export type KeyAction = keyof typeof KEYS;

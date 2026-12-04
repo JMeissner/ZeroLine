@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type DebriefView, useViewModel } from '../../state/store';
 import { DebriefScreen } from './DebriefScreen';
@@ -27,9 +27,9 @@ const LOST: DebriefView = {
 };
 
 describe('the debrief page', () => {
-  const handlers = { onTryAgain: vi.fn(), onChangeDefense: vi.fn(), onMissions: vi.fn(), onFrame: vi.fn() };
+  const handlers = { onTryAgain: vi.fn(), onChangeDefense: vi.fn(), onMissions: vi.fn(), onPlayNext: vi.fn(), onFrame: vi.fn() };
   beforeEach(() => {
-    useViewModel.setState({ debrief: LOST, screen: { kind: 'debrief', mission: 'river-town' }, best: { 'river-town': 'silver' } });
+    useViewModel.setState({ debrief: LOST, screen: { kind: 'debrief', mission: 'river-town', mode: 'mission' }, best: { 'river-town': 'silver' } });
   });
 
   it('shows a loss: the title, time held, what broke, and no medal', () => {
@@ -56,6 +56,24 @@ describe('the debrief page', () => {
     expect(screen.getByTestId('score-card')).toHaveTextContent('3 sectors held1,200');
     expect(screen.getByTestId('medal')).toHaveTextContent('Gold');
     expect(screen.queryByRole('region', { name: 'What broke' })).toBeNull();
+  });
+
+  it('offers Try again and Change the defense after a mission, and the next mission after the tutorial', () => {
+    const { unmount } = render(<DebriefScreen {...handlers} />);
+    expect(screen.getByRole('button', { name: /Try again/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Play/ })).toBeNull();
+    unmount();
+    useViewModel.setState({
+      screen: { kind: 'debrief', mission: 'river-town-tutorial', mode: 'tutorial' },
+      tutorialNext: { mission: 'river-town', name: 'Hold the line' },
+    });
+    render(<DebriefScreen {...handlers} />);
+    expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Change the defense/ })).toBeNull();
+    const next = screen.getByRole('button', { name: /Play Hold the line/ });
+    expect(next).toHaveAttribute('data-tutorial', 'next');
+    fireEvent.click(next);
+    expect(handlers.onPlayNext).toHaveBeenCalled();
   });
 
   it('draws the momentum as a line over the assault', () => {

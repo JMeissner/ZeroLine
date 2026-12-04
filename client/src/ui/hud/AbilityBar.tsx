@@ -1,5 +1,6 @@
 import { slotKey } from '../../state/keys';
 import { type AbilityItem, type ToolChoice, useViewModel } from '../../state/store';
+import { abilityAnchor } from '../../state/tutorial';
 import { countdownText } from '../format';
 import { abilityIcon, Icon } from '../kit/Icon';
 import { Kbd } from '../kit/Kbd';
@@ -23,6 +24,7 @@ function Ability({ item, hotkey, points, armed, onPick }: { item: AbilityItem; h
       aria-label={`${item.name}, ${item.cost} command points, key ${hotkey}`}
       data-ability={item.index}
       data-ready={ready}
+      data-tutorial={abilityAnchor(item.id)}
       onClick={onPick}
     >
       <span className="ability-key">
@@ -50,7 +52,7 @@ export function AbilityBar({ onTool }: AbilityBarProps) {
   const tool = useViewModel((vm) => vm.tool);
   if (phase !== 'assault' || abilities.length === 0) return null;
   return (
-    <Panel label="Abilities" className="ability-bar" data-testid="ability-bar" data-points={command.points}>
+    <Panel label="Abilities" className="ability-bar" data-testid="ability-bar" data-points={command.points} data-tutorial="abilities">
       {abilities.map((item, i) => (
         <Ability
           key={item.index}

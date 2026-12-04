@@ -1,10 +1,10 @@
-import type { Command, ContentDef, MapDef, MissionSetup, Speed, View } from './protocol';
+import type { Command, ContentDef, MapDef, MissionSetup, ClockSpeed, View } from './protocol';
 import { Listeners, type SimClient, type SimEvent, type Unsubscribe } from './SimClient';
 
 /** A SimClient for tests: records what it was asked and replies only when told to. */
 export class FakeSimClient implements SimClient {
   readonly started: { content: ContentDef; map: MapDef; mission: MissionSetup; seed: bigint }[] = [];
-  readonly speeds: Speed[] = [];
+  readonly speeds: ClockSpeed[] = [];
   /** Every `setPaused`, in order. */
   readonly pauses: boolean[] = [];
   readonly views: View[] = [];
@@ -19,7 +19,7 @@ export class FakeSimClient implements SimClient {
     this.started.push({ content, map, mission, seed });
   }
 
-  setSpeed(speed: Speed): void {
+  setSpeed(speed: ClockSpeed): void {
     this.speeds.push(speed);
   }
 

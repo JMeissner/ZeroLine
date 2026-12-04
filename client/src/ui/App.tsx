@@ -20,12 +20,14 @@ import { PauseMenu } from './menu/PauseMenu';
 import { SettingsPanel } from './menu/SettingsPanel';
 import { TitleScreen } from './menu/TitleScreen';
 import { SimStatusBadge } from './SimStatusBadge';
+import { TutorialLayer } from './tutorial/TutorialLayer';
 
 /** Everything the UI can ask for. Wired in app/: the screen flow, the tools, the sim. The UI
  * never changes game state itself. */
 export type UiActions = {
   // Title and missions
   onContinue: () => void;
+  onTutorial: () => void;
   onMissions: () => void;
   onSettings: () => void;
   onCloseSettings: () => void;
@@ -57,6 +59,11 @@ export type UiActions = {
   onTryAgain: () => void;
   onChangeDefense: () => void;
   onFrame: (rect: WorldRect | undefined) => void;
+  // The tutorial
+  onTutorialNext: () => void;
+  onTutorialLeave: () => void;
+  /** After the tutorial: the mission it leads to. */
+  onPlayNext: () => void;
 };
 
 /** The battle's HUD (plan M11.1, Decision 7): the top bar; in prep the build panel, Intel
@@ -108,7 +115,13 @@ export function App({ actions }: { actions: UiActions }) {
             </div>
           )}
           {screen.kind === 'title' && (
-            <TitleScreen onContinue={actions.onContinue} onMissions={actions.onMissions} onSettings={actions.onSettings} onQuit={actions.onQuit} />
+            <TitleScreen
+              onContinue={actions.onContinue}
+              onTutorial={actions.onTutorial}
+              onMissions={actions.onMissions}
+              onSettings={actions.onSettings}
+              onQuit={actions.onQuit}
+            />
           )}
           {screen.kind === 'missions' && <MissionsScreen onBack={actions.onTitle} onPlay={actions.onChoose} />}
           {screen.kind === 'briefing' && <Briefing onToPrep={actions.onToPrep} onBack={actions.onMissions} />}
@@ -125,7 +138,16 @@ export function App({ actions }: { actions: UiActions }) {
           {screen.kind === 'battle' && screen.overlay === 'radioLog' && <RadioLog onClose={actions.onRadioLog} />}
           {settingsOver && <SettingsPanel onChange={actions.onSettingsChange} onBack={actions.onCloseSettings} />}
           {screen.kind === 'debrief' && (
-            <DebriefScreen onTryAgain={actions.onTryAgain} onChangeDefense={actions.onChangeDefense} onMissions={actions.onMissions} onFrame={actions.onFrame} />
+            <DebriefScreen
+              onTryAgain={actions.onTryAgain}
+              onChangeDefense={actions.onChangeDefense}
+              onMissions={actions.onMissions}
+              onPlayNext={actions.onPlayNext}
+              onFrame={actions.onFrame}
+            />
+          )}
+          {((screen.kind === 'battle' && screen.overlay === 'none') || screen.kind === 'debrief') && (
+            <TutorialLayer onNext={actions.onTutorialNext} onLeave={actions.onTutorialLeave} />
           )}
           {(screen.kind === 'battle' || screen.kind === 'debrief') && debug === 'shown' && (
             <DebugPanel onTool={actions.onTool} onView={actions.onView} />

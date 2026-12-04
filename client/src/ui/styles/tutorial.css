@@ -1,0 +1,96 @@
+/* The tutorial's overlay (plan M12): the dim with its holes, their outlines, the card, and
+   the fast-forward tag. The dim takes no clicks; app/ refuses the ones a locked card
+   doesn't allow. */
+#ui > .tutorial-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.tutorial-dim {
+  position: absolute;
+  inset: 0;
+}
+
+.tutorial-dim path {
+  fill: rgb(22 32 26 / 42%);
+}
+
+.tutorial-hole {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--armed);
+  border-radius: var(--radius);
+  animation: tutorial-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes tutorial-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(168 111 0 / 45%);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(168 111 0 / 0%);
+  }
+}
+
+.tutorial-card {
+  position: absolute;
+  box-sizing: border-box;
+  width: 340px;
+  min-height: 120px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--panel-solid);
+  box-shadow: var(--shadow-lift);
+  font-size: var(--text-page);
+  pointer-events: auto;
+}
+
+.tutorial-count {
+  font-size: 12px;
+}
+
+.tutorial-text {
+  line-height: 1.4;
+}
+
+.tutorial-problem {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--report-bg);
+  color: var(--att-ink);
+  font-size: 12.5px;
+}
+
+.tutorial-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tutorial-actions .btn:only-child {
+  margin-left: 0;
+}
+
+.tutorial-fast {
+  position: absolute;
+  top: calc(var(--top-bar) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--hint-bg);
+  color: var(--on-ink);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.speed .fast-forward {
+  margin-right: 6px;
+  color: var(--armed);
+  font-weight: 600;
+}

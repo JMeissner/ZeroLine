@@ -1,0 +1,7 @@
+[
+  {"tick": 600, "command": {"player": 0, "order": {"kind": "startAssault"}}},
+  {"tick": 2000, "command": {"player": 0, "order": {"kind": "useAbility", "ability": 0, "target": {"kind": "point", "at": {"x": 505, "y": 70}}}}},
+  {"tick": 2200, "command": {"player": 0, "order": {"kind": "useAbility", "ability": 1, "target": {"kind": "point", "at": {"x": 505, "y": 70}}}}},
+  {"tick": 2400, "command": {"player": 0, "order": {"kind": "useAbility", "ability": 2, "target": {"kind": "line", "from": {"x": 505, "y": 30}, "toward": {"x": 505, "y": 110}}}}},
+  {"tick": 5000, "command": {"player": 0, "order": {"kind": "assault", "squad": {"index": 3, "version": 1}, "to": {"x": 221, "y": 61}}}}
+]

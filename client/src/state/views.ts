@@ -87,6 +87,35 @@ export type MapPicture = {
 /** A rectangle in world meters (the camera's view). */
 export type WorldRect = { x: number; y: number; width: number; height: number };
 
+/** A rectangle on the screen, px. */
+export type ScreenRect = { x: number; y: number; width: number; height: number };
+
+/** A tutorial card, as the overlay shows it (plan M12). */
+export type TutorialCard = {
+  /** The step's id in `content/tutorial.json` (the e2e test answers by it). */
+  id: string;
+  text: string;
+  /** Its place among the cards, from 1, and how many there are. */
+  n: number;
+  of: number;
+  /** Read it (Next), do what it asks (a command), or the last card (no Next). */
+  act: 'read' | 'do' | 'end';
+  /** Why the last try didn't count: the step's hint, or the sim's reason. */
+  problem: string | undefined;
+  /** Whether the dim takes the clicks outside the holes. */
+  lock: 'locked' | 'open';
+};
+
+/** The tutorial, as the overlay shows it: off, a card over what it points at, or the battle
+ * running with the card down (fast-forwarding, or at the player's pace). */
+export type TutorialView =
+  | { kind: 'off' }
+  | { kind: 'card'; card: TutorialCard; holes: ScreenRect[] }
+  | { kind: 'running'; pace: 'fast' | 'normal' };
+
+/** Whether the tutorial was played to its end (`app/progress.ts`). */
+export type TutorialProgress = 'new' | 'done';
+
 /** The briefing, as text (`app/briefingText.ts`). */
 export type BriefingView = {
   name: string;

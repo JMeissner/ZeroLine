@@ -1,0 +1,209 @@
+{
+  "mission": "river-town-tutorial",
+  "seed": 4,
+  "next": "river-town",
+  "steps": {
+    "prep": [
+      {
+        "id": "welcome",
+        "text": "This is River town. The enemy comes from the east, across the river. You hold the west bank.",
+        "act": "read"
+      },
+      {
+        "id": "keep",
+        "text": "The map is cut into sectors. Keep West road and Church hill for five minutes once the assault starts: lose either and the mission is lost.",
+        "show": [{ "kind": "sectors", "sectors": ["West road", "Church hill"] }],
+        "act": "read"
+      },
+      {
+        "id": "intel",
+        "text": "Intel says what's coming, and on which road. The red arrows on the map show the same.",
+        "show": [{ "kind": "ui", "anchor": "intel" }],
+        "act": "read"
+      },
+      {
+        "id": "budget",
+        "text": "Everything you place is paid from this budget. What you don't spend adds to your score.",
+        "show": [{ "kind": "ui", "anchor": "budget" }],
+        "act": "read"
+      },
+      {
+        "id": "rifle",
+        "text": "Pick the Rifle squad, then drag a zone on the map by the Town bridge. The squad holds that zone.",
+        "show": [{ "kind": "ui", "anchor": "palette.rifle_squad" }, { "kind": "point", "at": { "x": 378, "y": 198 } }],
+        "act": { "kind": "do", "order": { "kind": "deploy", "unit": "rifle_squad", "in": "Old town" },
+                 "hint": "Pick Rifle squad on the left, then drag a zone in Old town, by the Town bridge." }
+      },
+      {
+        "id": "mg",
+        "text": "An MG team pins infantry down with its fire. Pick it and click your zone to put it there too.",
+        "show": [{ "kind": "ui", "anchor": "palette.mg_team" }, { "kind": "point", "at": { "x": 378, "y": 198 } }],
+        "act": { "kind": "do", "order": { "kind": "deploy", "unit": "mg_team", "in": "Old town" },
+                 "hint": "Pick MG team, then click your zone by the Town bridge." }
+      },
+      {
+        "id": "at",
+        "text": "Armored cars come down the Main road, and only the AT team stops them. Drag it a zone on the road behind the bridge.",
+        "show": [{ "kind": "ui", "anchor": "palette.at_team" }, { "kind": "point", "at": { "x": 346, "y": 198 } }],
+        "act": { "kind": "do", "order": { "kind": "deploy", "unit": "at_team", "in": "Old town" },
+                 "hint": "Pick AT team, then drag a zone in Old town." }
+      },
+      {
+        "id": "garrison",
+        "text": "Soldiers inside a building are hard to hit. Pick another Rifle squad and click the Town hall.",
+        "show": [{ "kind": "ui", "anchor": "palette.rifle_squad" }, { "kind": "building", "building": "Town hall" }],
+        "act": { "kind": "do", "order": { "kind": "deploy", "unit": "rifle_squad", "building": "Town hall" },
+                 "hint": "Pick Rifle squad, then click the Town hall." }
+      },
+      {
+        "id": "engineers",
+        "text": "Engineers can wire a bridge, so you can blow it later. Drag them a zone by the North bridge.",
+        "show": [{ "kind": "ui", "anchor": "palette.engineers" }, { "kind": "point", "at": { "x": 372, "y": 52 } }],
+        "act": { "kind": "do", "order": { "kind": "deploy", "unit": "engineers", "in": "North crossing" },
+                 "hint": "Pick Engineers, then drag a zone in North crossing." }
+      },
+      {
+        "id": "wire",
+        "text": "Click the engineers to select them, then click the North bridge. They'll wire it once the assault starts.",
+        "show": [{ "kind": "squad", "unit": "engineers" }, { "kind": "bridge", "bridge": "North bridge" }],
+        "act": { "kind": "do", "order": { "kind": "wire", "bridge": "North bridge" },
+                 "hint": "Click the engineers, then click the North bridge." }
+      },
+      {
+        "id": "sandbags",
+        "text": "Structures make a line stronger. Sandbags give cover to the squad behind them: put one by the Town bridge. R turns it.",
+        "show": [{ "kind": "ui", "anchor": "palette.sandbags" }, { "kind": "point", "at": { "x": 380, "y": 196 } }],
+        "act": { "kind": "do", "order": { "kind": "build", "structure": "sandbags", "in": "Old town" },
+                 "hint": "Pick Sandbag position, then click by the Town bridge." }
+      },
+      {
+        "id": "free",
+        "text": "The rest of the budget is yours: more squads, a minefield, a roadblock. When you're ready, start the assault.",
+        "show": [{ "kind": "ui", "anchor": "start" }],
+        "act": { "kind": "do", "order": { "kind": "startAssault" }, "others": "pass",
+                 "hint": "Start the assault when you're ready." },
+        "then": { "until": { "kind": "report", "report": "massing" }, "max": 20 }
+      }
+    ],
+    "assault": [
+      {
+        "id": "massing",
+        "text": "The enemy gathers before it pushes. The red marker shows where, and the radio names the sector it will push into.",
+        "show": [{ "kind": "massing" }, { "kind": "ui", "anchor": "radio" }],
+        "act": "read",
+        "then": { "max": 65 }
+      },
+      {
+        "id": "points",
+        "text": "Command points pay for abilities. You have enough for all three; more come in slowly.",
+        "show": [{ "kind": "ui", "anchor": "points" }, { "kind": "ui", "anchor": "abilities" }],
+        "act": "read"
+      },
+      {
+        "id": "barrage",
+        "text": "Pick the Artillery barrage and click on the gathering. The shells land after a short warning.",
+        "show": [{ "kind": "ui", "anchor": "ability.artillery_barrage" }, { "kind": "massing" }],
+        "act": { "kind": "do", "order": { "kind": "useAbility", "ability": "artillery_barrage" },
+                 "hint": "Pick Artillery barrage, then click on the gathering." },
+        "then": { "until": { "kind": "impacts" }, "max": 20, "watch": 6 }
+      },
+      {
+        "id": "drone",
+        "text": "The Recon drone shows what hides in woods and houses. Send it over the gathering.",
+        "show": [{ "kind": "ui", "anchor": "ability.recon_drone" }, { "kind": "massing" }],
+        "act": { "kind": "do", "order": { "kind": "useAbility", "ability": "recon_drone" },
+                 "hint": "Pick Recon drone, then click on the gathering." },
+        "then": { "until": { "kind": "impacts" }, "max": 15, "watch": 4 }
+      },
+      {
+        "id": "airStrike",
+        "text": "The Air strike flies a line: press where it starts, drag the way it flies, and let go.",
+        "show": [{ "kind": "ui", "anchor": "ability.air_strike" }, { "kind": "massing" }],
+        "act": { "kind": "do", "order": { "kind": "useAbility", "ability": "air_strike" },
+                 "hint": "Pick Air strike, then drag a line across the gathering." },
+        "then": { "until": { "kind": "impacts" }, "max": 15, "watch": 5 }
+      },
+      {
+        "id": "contact",
+        "text": "The push goes in soon. Under fire, soldiers get suppressed, then pinned.",
+        "show": [{ "kind": "ui", "anchor": "radio" }],
+        "act": "read",
+        "then": { "until": { "kind": "squadStatus", "status": "pinned" }, "max": 90 }
+      },
+      {
+        "id": "pinned",
+        "text": "This squad is pinned: it keeps its head down and barely fires back. A squad that breaks runs, and rallies once it's safe.",
+        "show": [{ "kind": "squad", "status": "pinned" }],
+        "when": { "kind": "squadStatus", "status": "pinned" },
+        "act": "read"
+      },
+      {
+        "id": "front",
+        "text": "The strip at the top shows who holds each sector. A sector falls when the enemy stands in it and no one holds them off.",
+        "show": [{ "kind": "ui", "anchor": "sectors" }],
+        "act": "read",
+        "then": { "until": { "kind": "sectorTaken", "by": "attacker" }, "max": 120, "watch": 8 }
+      },
+      {
+        "id": "fall",
+        "text": "You lost this sector. Its defenders broke or fell, and nothing else stood in the way.",
+        "show": [{ "kind": "lost" }],
+        "when": { "kind": "sectorLost" },
+        "act": "read"
+      },
+      {
+        "id": "blow",
+        "text": "Your engineers have wired the North bridge. Blow it here: whoever stands on it goes down with it, and no one crosses there again.",
+        "show": [{ "kind": "ui", "anchor": "objective" }, { "kind": "bridge", "bridge": "North bridge" }],
+        "when": { "kind": "wired", "bridge": "North bridge" },
+        "act": { "kind": "do", "order": { "kind": "blow", "bridge": "North bridge" },
+                 "hint": "Press Blow next to the North bridge in the Objective panel." },
+        "then": { "max": 0, "watch": 5 }
+      },
+      {
+        "id": "speed",
+        "text": "From here on the clock is yours: speed the battle up or slow it down here, until the five minutes are up.",
+        "show": [{ "kind": "ui", "anchor": "speed" }],
+        "act": "read"
+      },
+      {
+        "id": "retake",
+        "text": "Take the sector back: select one of your squads, press Assault in its panel, then click inside the lost sector.",
+        "show": [{ "kind": "lost" }, { "kind": "ui", "anchor": "squad" }],
+        "when": { "kind": "all", "facts": [{ "kind": "sectorLost" }, { "kind": "ownSquads" }] },
+        "act": { "kind": "do", "order": { "kind": "assault", "in": "the lost sector" }, "others": "pass",
+                 "hint": "Select a squad, press Assault, then click inside the lost sector." },
+        "then": { "until": { "kind": "sectorTaken", "by": "defender", "sector": "the lost sector" }, "max": 90, "pace": "player" }
+      },
+      {
+        "id": "advance",
+        "text": "Squads take orders: select one and click where it should go. It moves there, and stops to fight on the way.",
+        "show": [{ "kind": "ui", "anchor": "squad" }],
+        "when": { "kind": "all", "facts": [{ "kind": "not", "fact": { "kind": "sectorLost" } }, { "kind": "ownSquads" }] },
+        "act": { "kind": "do", "order": { "kind": "advance" }, "others": "pass",
+                 "hint": "Select one of your squads, then click where it should go." },
+        "then": { "until": { "kind": "arrived" }, "max": 30, "pace": "player" }
+      }
+    ],
+    "debrief": [
+      {
+        "id": "tier",
+        "text": "A win earns a medal. Holding ground, taking it back and budget left over all add to the score.",
+        "show": [{ "kind": "ui", "anchor": "medal" }],
+        "act": "read"
+      },
+      {
+        "id": "why",
+        "text": "The timeline marks each wave, each report and each sector lost: where your line gave way, and when.",
+        "show": [{ "kind": "ui", "anchor": "timeline" }],
+        "act": "read"
+      },
+      {
+        "id": "next",
+        "text": "That's the basics. Hold the line is the real thing: ten minutes, four waves and a bigger budget.",
+        "show": [{ "kind": "ui", "anchor": "next" }],
+        "act": "end"
+      }
+    ]
+  }
+}

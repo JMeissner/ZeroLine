@@ -27,9 +27,34 @@ const CARD: MissionCard = {
 const BRIDGES: MissionCard = { ...CARD, id: 'river-town-bridges', n: 2, name: 'Delay and demolish' };
 
 describe('the title', () => {
-  const handlers = { onContinue: vi.fn(), onMissions: vi.fn(), onSettings: vi.fn(), onQuit: vi.fn() };
+  const handlers = { onContinue: vi.fn(), onTutorial: vi.fn(), onMissions: vi.fn(), onSettings: vi.fn(), onQuit: vi.fn() };
   beforeEach(() => {
-    useViewModel.setState({ title: { ...NO_TITLE, tagline: 'Build a defense.' }, suspended: undefined, missions: [CARD], best: {}, mission: undefined });
+    useViewModel.setState({
+      title: { ...NO_TITLE, tagline: 'Build a defense.' },
+      suspended: undefined,
+      missions: [CARD],
+      best: {},
+      mission: undefined,
+      tutorialNext: undefined,
+      tutorialProgress: 'new',
+    });
+  });
+
+  it('puts the Tutorial first, marked Start here, until it was finished; T is its key', () => {
+    useViewModel.setState({ tutorialNext: { mission: 'river-town', name: 'Hold the line' } });
+    const { unmount } = render(<TitleScreen {...handlers} />);
+    const [first, second] = within(screen.getByRole('navigation', { name: 'Main menu' })).getAllByRole('button');
+    expect(first).toHaveTextContent('TutorialTStart here');
+    expect(first).toHaveClass('primary');
+    expect(second).not.toHaveClass('primary');
+    fireEvent.click(first as HTMLElement);
+    expect(handlers.onTutorial).toHaveBeenCalled();
+    unmount();
+    useViewModel.setState({ tutorialProgress: 'done' });
+    render(<TitleScreen {...handlers} />);
+    const items = within(screen.getByRole('navigation', { name: 'Main menu' })).getAllByRole('button');
+    expect(items.map((b) => b.querySelector('.menu-label')?.textContent)).toEqual(['Missions', 'Tutorial', 'Settings']);
+    expect(items[0]).toHaveClass('primary');
   });
 
   it('shows Continue only with a suspended battle', () => {

@@ -52,7 +52,7 @@ export function actionFor(screen: Screen, phase: Phase | undefined, key: string,
     case 'loading':
       return undefined;
     case 'title':
-      return screen.overlay === 'settings' ? match(label, ['back']) : match(label, ['continue', 'missions', 'settings', 'quit']);
+      return screen.overlay === 'settings' ? match(label, ['back']) : match(label, ['continue', 'tutorial', 'missions', 'settings', 'quit']);
     case 'missions':
       if (key === 'ArrowLeft') return { kind: 'nextCard', by: -1 };
       if (key === 'ArrowRight') return { kind: 'nextCard', by: 1 };
@@ -60,7 +60,7 @@ export function actionFor(screen: Screen, phase: Phase | undefined, key: string,
     case 'briefing':
       return match(label, ['toPrep', 'back']);
     case 'debrief':
-      return match(label, ['tryAgain', 'changeDefense', 'debriefMissions']);
+      return screen.mode === 'tutorial' ? match(label, ['playNext', 'debriefMissions']) : match(label, ['tryAgain', 'changeDefense', 'debriefMissions']);
     case 'battle':
       switch (screen.overlay) {
         case 'pause':

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Speed } from '../bridge/protocol';
+import { type ClockSpeed, FAST_FORWARD } from '../bridge/protocol';
 import { MAX_CATCH_UP, TickSchedule } from './tickSchedule';
 
 const RATE = 20;
@@ -12,11 +12,12 @@ function run(schedule: TickSchedule, fromMs: number, toMs: number, stepMs = 4): 
 }
 
 describe('TickSchedule', () => {
-  it.each<[Speed, number]>([
+  it.each<[ClockSpeed, number]>([
     [0.5, 10],
     [1, 20],
     [2, 40],
     [4, 80],
+    [FAST_FORWARD, 160],
   ])('runs %sx at %i ticks per second', (speed, expected) => {
     const schedule = new TickSchedule(0, RATE, speed);
     expect(run(schedule, 0, 1000)).toBe(expected);

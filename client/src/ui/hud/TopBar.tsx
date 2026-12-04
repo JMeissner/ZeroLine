@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { SPEEDS, type Speed } from '../../bridge/protocol';
+import { FAST_FORWARD, SPEEDS, type Speed } from '../../bridge/protocol';
 import { KEYS } from '../../state/keys';
 import { type CommandInfo, type MissionView, useViewModel } from '../../state/store';
 import { clockText, count, countdownText, wavesText } from '../format';
@@ -77,7 +77,7 @@ function SectorStrip() {
   if (sectors.length === 0) return null;
   const held = sectors.filter((s) => s.holder === player).length;
   return (
-    <span className="sector-strip" data-testid="sectors-held" data-held={held}>
+    <span className="sector-strip" data-testid="sectors-held" data-held={held} data-tutorial="sectors">
       <span className="squares" role="img" aria-label="Sectors held">
         {sectors.map((s) => (
           <span key={s.name} title={s.name} className={`square ${s.contested ? 'contested' : s.holder}`} />
@@ -95,7 +95,7 @@ function AssaultCenter({ mission }: { mission: MissionView }) {
   const waves = wavesText(mission.waves);
   return (
     <div className="top-center">
-      <span className="clock tabular" data-testid="assault-clock">
+      <span className="clock tabular" data-testid="assault-clock" data-tutorial="clock">
         {timeText(mission, secondsLeft)}
       </span>
       {waves && (
@@ -120,7 +120,7 @@ function CommandPoints() {
   if (command.max === 0) return null;
   const next = nextPointText(command);
   return (
-    <span className="command-points">
+    <span className="command-points" data-tutorial="points">
       <span className="wide-only">
         <Pips label={`${command.points} of ${command.max} command points`} count={command.max} filled={command.points} tone="cp" shape="cp" />
       </span>
@@ -130,12 +130,17 @@ function CommandPoints() {
   );
 }
 
+/** The speeds; while the tutorial runs the clock (a card is up, or it fast-forwards) they
+ * do nothing, and fast-forward says so. */
 function SpeedControl({ onSpeed }: { onSpeed: (speed: Speed) => void }) {
   const current = useViewModel((vm) => (vm.sim.kind === 'running' ? vm.sim.clock.speed : null));
+  const tutorial = useViewModel((vm) => vm.tutorial);
+  const owned = tutorial.kind === 'card' || (tutorial.kind === 'running' && tutorial.pace === 'fast');
   return (
-    <span className="speed" role="group" aria-label="Speed">
+    <span className="speed" role="group" aria-label="Speed" data-tutorial="speed">
+      {current === FAST_FORWARD && <span className="fast-forward">Fast-forward</span>}
       {SPEEDS.map((speed) => (
-        <button key={speed} type="button" aria-pressed={speed === current} disabled={current === null} onClick={() => onSpeed(speed)}>
+        <button key={speed} type="button" aria-pressed={speed === current} disabled={current === null || owned} onClick={() => onSpeed(speed)}>
           {SPEED_LABELS[speed]}
         </button>
       ))}
@@ -176,7 +181,7 @@ export function TopBar({ step, onStart, onSpeed, onMenu }: TopBarProps) {
       <div className="top-right">
         {phase === 'prep' && mission && (
           <>
-            <span className="budget" data-testid="budget" data-budget={mission.budget} data-zones={mission.zones}>
+            <span className="budget" data-testid="budget" data-budget={mission.budget} data-zones={mission.zones} data-tutorial="budget">
               <span className="muted wide-only">Budget</span>
               <Meter label="Budget left" value={mission.total > 0 ? mission.budget / mission.total : 0} tone="def" width={120} />
               <span className="tabular">
@@ -184,7 +189,7 @@ export function TopBar({ step, onStart, onSpeed, onMenu }: TopBarProps) {
                 <span className="muted"> of {count(mission.total)} left</span>
               </span>
             </span>
-            <Button variant="primary" keyHint={KEYS.startAssault} onClick={onStart}>
+            <Button variant="primary" keyHint={KEYS.startAssault} onClick={onStart} data-tutorial="start">
               Start the assault
             </Button>
           </>

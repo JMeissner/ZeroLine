@@ -123,12 +123,18 @@ export const PLAYER = 0;
 export const SPEEDS = [0.5, 1, 2, 4] as const;
 export type Speed = (typeof SPEEDS)[number];
 
+/** The tutorial's fast-forward (plan M12, Decision 5): not one of `SPEEDS`, so the player
+ * can't pick it. */
+export const FAST_FORWARD = 8;
+/** A speed the worker runs at: the player's, or the tutorial's fast-forward. */
+export type ClockSpeed = Speed | typeof FAST_FORWARD;
+
 /** The worker's clock: running or paused, and its speed. */
-export type Clock = { kind: 'running' | 'paused'; speed: Speed };
+export type Clock = { kind: 'running' | 'paused'; speed: ClockSpeed };
 
 export type ToWorker =
   | { kind: 'init'; content: ContentDef; map: MapDef; mission: MissionSetup; seed: bigint }
-  | { kind: 'setSpeed'; speed: Speed }
+  | { kind: 'setSpeed'; speed: ClockSpeed }
   /** Stops or restarts the clock; the battle stays as it is. */
   | { kind: 'setPaused'; paused: boolean }
   /** Which side's picture the snapshots show (not game state: no Command). */

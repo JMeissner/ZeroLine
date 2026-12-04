@@ -4,7 +4,7 @@ import type { Screen } from '../state/store';
 import { type Action, actionFor } from './keys';
 
 const TITLE: Screen = { kind: 'title', overlay: 'none' };
-const BATTLE: Screen = { kind: 'battle', mission: 'm', overlay: 'none' };
+const BATTLE: Screen = { kind: 'battle', mission: 'm', mode: 'mission', overlay: 'none' };
 const on = (overlay: 'pause' | 'settings' | 'radioLog'): Screen => ({ ...BATTLE, overlay });
 
 const CASES: [string, Screen, Phase | undefined, string, boolean, Action | undefined][] = [
@@ -12,6 +12,7 @@ const CASES: [string, Screen, Phase | undefined, string, boolean, Action | undef
   ['title M', TITLE, undefined, 'm', false, { kind: 'missions' }],
   ['title S', TITLE, undefined, 's', false, { kind: 'settings' }],
   ['title Q', TITLE, undefined, 'q', false, { kind: 'quit' }],
+  ['title T', TITLE, undefined, 't', false, { kind: 'tutorial' }],
   ['title W (not a pan here, nothing)', TITLE, undefined, 'w', false, undefined],
   ['title settings Esc', { kind: 'title', overlay: 'settings' }, undefined, 'Escape', false, { kind: 'back' }],
   ['missions Esc', { kind: 'missions' }, undefined, 'Escape', false, { kind: 'back' }],
@@ -47,9 +48,12 @@ const CASES: [string, Screen, Phase | undefined, string, boolean, Action | undef
   ['pause R', on('pause'), 'prep', 'r', false, { kind: 'restart' }],
   ['pause 1', on('pause'), 'assault', '1', false, undefined],
   ['battle settings Esc', on('settings'), 'assault', 'Escape', false, { kind: 'back' }],
-  ['debrief R', { kind: 'debrief', mission: 'm' }, 'resolved', 'r', false, { kind: 'tryAgain' }],
-  ['debrief P', { kind: 'debrief', mission: 'm' }, 'resolved', 'p', false, { kind: 'changeDefense' }],
-  ['debrief M', { kind: 'debrief', mission: 'm' }, 'resolved', 'm', false, { kind: 'debriefMissions' }],
+  ['debrief R', { kind: 'debrief', mission: 'm', mode: 'mission' }, 'resolved', 'r', false, { kind: 'tryAgain' }],
+  ['debrief P', { kind: 'debrief', mission: 'm', mode: 'mission' }, 'resolved', 'p', false, { kind: 'changeDefense' }],
+  ['debrief M', { kind: 'debrief', mission: 'm', mode: 'mission' }, 'resolved', 'm', false, { kind: 'debriefMissions' }],
+  ['tutorial debrief Enter', { kind: 'debrief', mission: 'm', mode: 'tutorial' }, 'resolved', 'Enter', false, { kind: 'playNext' }],
+  ['tutorial debrief M', { kind: 'debrief', mission: 'm', mode: 'tutorial' }, 'resolved', 'm', false, { kind: 'debriefMissions' }],
+  ['tutorial debrief R (no Try again)', { kind: 'debrief', mission: 'm', mode: 'tutorial' }, 'resolved', 'r', false, undefined],
   ['loading', { kind: 'loading' }, undefined, 'Enter', false, undefined],
 ];
 

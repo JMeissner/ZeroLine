@@ -1,4 +1,4 @@
-import type { Command, ContentDef, FromWorker, MapDef, MissionSetup, SnapshotLayout, Speed, ToWorker, View } from './protocol';
+import type { Command, ContentDef, FromWorker, MapDef, MissionSetup, SnapshotLayout, ClockSpeed, ToWorker, View } from './protocol';
 import { Listeners, type SimClient, type SimEvent, type Unsubscribe } from './SimClient';
 import { decodeSnapshot } from './snapshot';
 
@@ -17,7 +17,7 @@ export class WorkerSimClient implements SimClient {
     this.post({ kind: 'init', content, map, mission, seed });
   }
 
-  setSpeed(speed: Speed): void {
+  setSpeed(speed: ClockSpeed): void {
     this.post({ kind: 'setSpeed', speed });
   }
 

@@ -7,6 +7,7 @@ import { expectGameScreen } from './expectGameScreen';
 import { expectLayout, expectMinimap } from './expectLayout';
 import { expectDebriefToTitle, expectNoDeadEnds, expectPause, expectSettings } from './expectMenus';
 import { expectPrep } from './expectPrep';
+import { expectLeaveTutorial, expectTutorial } from './expectTutorial';
 import { toPrep } from './openMission';
 
 test('The title, the mission list, the briefing, then prep: a squad bought into a zone, sandbags refused in the river, the assault started', async ({ page }) => {
@@ -15,6 +16,28 @@ test('The title, the mission list, the briefing, then prep: a squad bought into 
 
   await page.goto('/?seed=42');
   await expectPrep(page);
+
+  test.expect(errors).toEqual([]);
+});
+
+test('The tutorial from the title to Play Hold the line, every card answered', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await page.goto('/?tutorial=fast');
+  await expectTutorial(page);
+
+  test.expect(errors).toEqual([]);
+});
+
+test('Leaving the tutorial in prep and in the assault: the title has no Continue', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await page.goto('/?tutorial=fast');
+  await expectLeaveTutorial(page);
 
   test.expect(errors).toEqual([]);
 });

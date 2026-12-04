@@ -8,7 +8,7 @@ export function IntelPanel() {
   const phase = useViewModel((vm) => vm.mission?.phase);
   if (!intel || phase !== 'prep') return null;
   return (
-    <Panel label="Intel" className="intel-panel" data-testid="intel">
+    <Panel label="Intel" className="intel-panel" data-testid="intel" data-tutorial="intel">
       <span className="panel-title">Intel</span>
       <span className="muted">{intel.summary}</span>
       {intel.roads.map((r) => (

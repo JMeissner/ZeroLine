@@ -86,7 +86,7 @@ export function SquadPanel({ onHold, onArm }: SquadPanelProps) {
   const phase = useViewModel((vm) => vm.mission?.phase);
   if (phase !== 'assault') return null;
   return (
-    <Panel label="Selected" className="squad-panel" data-testid="squad-panel">
+    <Panel label="Selected" className="squad-panel" data-testid="squad-panel" data-tutorial="squad">
       {selection?.kind === 'squad' ? (
         <Squad s={selection} onHold={onHold} onArm={onArm} />
       ) : selection?.kind === 'zone' ? (

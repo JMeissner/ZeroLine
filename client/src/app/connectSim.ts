@@ -62,16 +62,19 @@ export type SimSink = Pick<
   | 'setDebrief'
 >;
 
-/** What the flow hears from the battle (`app/flow.ts`). */
+/** What the flow and the tutorial hear from the battle (`app/flow.ts`, `app/tutorial/`). */
 export type BattleHooks = {
+  /** The sim built a battle (the first, or a restart); its snapshots follow. */
+  onReady?: () => void;
   /** The defense standing when the assault started. */
   onDefense?: (defense: Defense) => void;
   /** The battle was decided (once, after the debrief view is in the store). */
   onResolved?: (result: MissionResult) => void;
 };
 
-/** Called with every snapshot, once the catalog is known (the tools use it). */
-export type SnapshotListener = (snapshot: Snapshot, catalog: Catalog) => void;
+/** Called with every snapshot and the events of the steps behind it, once the catalog is
+ * known (the tools and the tutorial use it). */
+export type SnapshotListener = (snapshot: Snapshot, catalog: Catalog, events: readonly TickEvents[]) => void;
 
 /** What one battle keeps besides the store; a new battle starts it fresh. */
 class BattleRecord {
@@ -225,7 +228,7 @@ export function connectSim(
     }
     const panel = r.objective?.add(snapshot);
     if (panel) view.setObjective(panel);
-    if (catalog) onSnapshot?.(snapshot, catalog);
+    if (catalog) onSnapshot?.(snapshot, catalog, event.events);
     for (const e of all) {
       if (e.kind === 'defense') hooks.onDefense?.(e.defense);
       if (e.kind === 'missionResolved') {
@@ -246,6 +249,7 @@ export function connectSim(
         catalog = event.catalog;
         fresh(event.catalog);
         battlefield.showMap(map, event.catalog);
+        hooks.onReady?.();
         setSim({ kind: 'running', mapName, tick: event.status.tick, agentCount: event.status.agentCount, clock: event.clock, stepMs: 0 });
         break;
       case 'snapshot':

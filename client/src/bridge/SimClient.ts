@@ -1,4 +1,4 @@
-import type { Catalog, Clock, Command, ContentDef, MapDef, MissionSetup, SimStatus, Speed, TickEvents, View } from './protocol';
+import type { Catalog, Clock, Command, ContentDef, MapDef, MissionSetup, SimStatus, ClockSpeed, TickEvents, View } from './protocol';
 import type { Snapshot } from './snapshot';
 
 export type Unsubscribe = () => void;
@@ -22,7 +22,7 @@ export type SimEvent =
 /** The client's only way to talk to the simulation. */
 export interface SimClient {
   start(content: ContentDef, map: MapDef, mission: MissionSetup, seed: bigint): void;
-  setSpeed(speed: Speed): void;
+  setSpeed(speed: ClockSpeed): void;
   /** Stops the worker's clock (the pause menu), or starts it again. */
   setPaused(paused: boolean): void;
   /** Which side's picture the next snapshots show. */

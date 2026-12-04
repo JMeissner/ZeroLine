@@ -1,6 +1,6 @@
 # ZeroLine — Implementation Plan: Vertical Slice
 
-> Status: 2026-11-29. Step 4.
+> Status: 2026-12-04. Step 4.
 > Inputs: [design-research.md](design-research.md) (§F starter content, §G MVP scope) and [architecture.md](architecture.md).
 > Each milestone below gets its own detailed plan before work on it starts. This document only fixes **order, scope and the definition of done**.
 
@@ -16,7 +16,7 @@ Prove that **prep → watch → intervene** is fun against an enemy that shoots 
 
 | Area | Content |
 |---|---|
-| Map | *River town*: 3 bridges, 1 ford, about 8 sectors |
+| Maps | *River town*: 3 bridges, 1 ford, about 8 sectors; the small map and the tutorial's (M12). Two large maps with many more troops on both sides (M13) |
 | Player units (4) | rifle squad, MG team, AT team, engineers |
 | Structures (3) | sandbag position, minefield, roadblock (plus garrisonable buildings from the map) |
 | Abilities (3) | artillery barrage, recon drone, air strike, paid with command points |
@@ -181,8 +181,50 @@ Replace placeholder visuals: the River town map (terrain, water, bridges, buildi
 Add an audio layer driven by `PresentationEvent`s, with no input into the simulation. Cover fire, impacts, deaths, ability warnings and strikes, bridge blow, radio chatter and staging cues, UI clicks, and phase changes. Add a volume control to settings (M11.1). Music is out of scope.
 **Done when:** every `PresentationEvent` that matters to the player has a sound or a deliberate silence. Thousands of simultaneous events stay within a voice limit and don't clip. Muting and volume persist.
 
-### M12: Playtest and polish
-Run playtests with 3–5 people. Collect what was unclear. Fix readability issues (visual states, telegraphs, UI text) and adjust audio (the basics are in M11.4).
+### M12: Tutorial
+A guided first mission, reached from the main menu, on River town in *Hold the line*. It teaches the fundamentals one at a time, in the order the player meets them:
+- reading the map: sectors, own ground, the objective and the timer
+- prep: the budget, deploying a squad to a zone, what each of the four units is for, structures, garrisoning a building
+- starting the assault and reading it: the massing marker and the radio, suppression, pinned and routing squads, a sector falling
+- intervening: command points and the three abilities, ordering a squad to advance or assault, retaking a sector
+- the end: win or lose, score tiers and the debrief
+
+Each step runs the same way:
+1. **Pause:** the clock stops and the game shows a short, hand-written text.
+2. **Highlight:** the game points out what the player can or must do: a UI element, a map area or a squad. The rest of the screen is dimmed and, where the step needs one action, locked.
+3. **Act:** the player does it. A step that needs an action waits for the matching `Command`.
+4. **Fast-forward:** the game runs at high speed until the effect can be seen (the squad has arrived, the barrage has landed, the sector has fallen), then slows to normal speed so the player watches it happen.
+
+The steps are data (content JSON): text, a highlight target, the action to wait for and the condition that ends the fast-forward. The enemy's waves and seed are fixed, so each lesson's moment comes on cue. Pause and speed are client clock, not game state, so the simulation stays unchanged and deterministic.
+**Done when:**
+- The tutorial is reached from the main menu, can be left at any step, and ends on a screen that offers *Hold the line* on River town.
+- Every step can be completed whatever the player did before. No step dead-ends.
+- It covers every item in the list above and takes about 10–15 minutes.
+- Someone who has never played finishes it without help and can then explain prep, the enemy's telegraphs, abilities and why a sector fell.
+- An e2e test plays it from start to finish.
+- `npm run check` passes.
+
+**Plan:** [plans/m12-tutorial.md](plans/m12-tutorial.md)
+**Status:** built, 2026-12-04 (see the plan's *As built*); the playtest with someone who has never played is still to do.
+
+### M13: Two large maps
+Two large maps, each with its own *Hold the line* mission, so the playtest has River town as the small tutorial map and two large maps with many friendly and enemy troops. They're made with the editor and `harness map` / `harness mission` (the `map-design` and `mission-design` skills).
+- **Size and troops:** several times River town's area, more sectors and entry roads, a larger budget and many more squads on both sides, up to the slice's 3,000 agents at the peak.
+- **Two characters:** the maps differ in what they test, for example a wide front with several crossings against a dense town with hills. The plan picks them.
+- **What large maps need:** fix what a larger map exposes. Likely candidates: the enemy commander picking between many axes and pushing on more than one, camera, minimap and map symbols at a long front, flow-field and line-of-sight costs on a larger grid, and the prep UI with many squads.
+- **Balance:** each mission tuned with `harness battle` and `harness sweep` like River town in M11.2.
+
+**Done when:**
+- Both maps are in mission select and are played from start to finish.
+- `check:maps` passes, with no gameplay warnings on either map.
+- `check:missions` passes for both missions.
+- Each map's example defense wins at Bronze or better on most seeds, doing nothing loses, and sweeps show more than one way to lose.
+- The tick stays within 12 ms in WASM at each mission's peak agent count.
+- A full mission takes 15–25 minutes.
+- `npm run check` passes.
+
+### M14: Playtest and polish
+Run playtests with 3–5 people on all three maps, starting with the tutorial. Collect what was unclear. Fix readability issues (visual states, telegraphs, UI text) and adjust audio (the basics are in M11.4). Ideas for after the slice go into [ideas.md](ideas.md).
 **Done when:** the success criterion of the slice is met, or the playtest findings are written down with a decision on what to change.
 
 ---
@@ -190,10 +232,12 @@ Run playtests with 3–5 people. Collect what was unclear. Fix readability issue
 ## Order and dependencies
 
 ```
-M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8 → M9 → M10 → M11 → M12
-                          │                   ▲
+M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8 → M9 → M10 → M11 ─┬→ M12 ─┬→ M14
+                          │                   ▲                 └→ M13 ─┘
                           └── M6 (prep UI) can start in parallel with M5
 ```
+
+M12 and M13 don't depend on each other and can be built in either order. The playtest (M14) needs both.
 
 The riskiest questions are answered early:
 - simulation performance and determinism (M1)
@@ -210,14 +254,14 @@ Features that were planned for a milestone and moved out of the slice. Each one 
 ### Ammo & Reloading
 Soldiers carry limited ammo: firing uses it, an empty weapon reloads, and a squad out of ammo stops firing. Supply refills ammo in supplied sectors, and a resupply ability (design-research §B.6) refills it in an area. The snapshot shows a squad that's low or out.
 **Why dropped:** M4 moved ammo to M7. M7 makes supply work through morale only ([plans/m7-territory-momentum.md](plans/m7-territory-momentum.md)), because a per-soldier resource and a resupply loop aren't needed to show the snowball.
-**Revisit:** after M12's playtest, if fights drag on or defenses never wear down.
+**Revisit:** after M14's playtest, if fights drag on or defenses never wear down.
 
 ### Smoke
 A `Smoke { radius, seconds }` step: an effect that blocks sight and line of fire where it lies. The player can use it to screen a withdrawal. *Steamroller* lays it on the target before a push launches (design-research §B.5's "smoke screen before the assault").
 **Why dropped:** M4, M5 and M8 left it for M9. M9 ([plans/m9-abilities.md](plans/m9-abilities.md)) builds only the slice's three abilities. Smoke needs fog and `line_clear` to read effects, plus a doctrine rule for when to use it, and *Steamroller* is already telegraphed three ways (the gathering, the radio, the barrage).
-**Revisit:** in M11 if River town's attacker can't cross a defended bridge, or after M12's playtest. It's one `EffectKind` and one step on M9's runner.
+**Revisit:** in M11 if River town's attacker can't cross a defended bridge, or after M14's playtest. It's one `EffectKind` and one step on M9's runner.
 
 ### Reinforcements in the assault
 Spending command points on a fresh squad during the assault: a reserve deploy at an own rally point (design-research §B.6, *Reserve deploy*).
 **Why dropped:** M6 and M7 left it for M9. M9's command points buy the slice's three abilities. A deploy needs its own rules (where a squad may arrive, what it costs next to a barrage) and competes with them for the same points.
-**Revisit:** after M12's playtest, if defenses run dry before the last wave. It's a `spawnSquad` step or a `deploy` order in the assault.
+**Revisit:** after M14's playtest, if defenses run dry before the last wave. It's a `spawnSquad` step or a `deploy` order in the assault.

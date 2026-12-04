@@ -23,7 +23,7 @@ export function Timeline({ marks, length }: { marks: readonly TimelineMark[]; le
   const placed = layoutTimeline(marks, length, width);
   const rows = Math.max(1, ...placed.map((p) => p.row + 1));
   return (
-    <section className="timeline" aria-label="Timeline" data-testid="timeline">
+    <section className="timeline" aria-label="Timeline" data-testid="timeline" data-tutorial="timeline">
       <b>Timeline</b>
       <div className="timeline-track" ref={track} style={{ height: 22 + rows * ROW_PX }}>
         <div className="timeline-rule" />

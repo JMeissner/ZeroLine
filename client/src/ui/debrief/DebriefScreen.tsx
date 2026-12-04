@@ -13,6 +13,8 @@ export type DebriefScreenProps = {
   onTryAgain: () => void;
   onChangeDefense: () => void;
   onMissions: () => void;
+  /** After the tutorial: the mission it leads to. */
+  onPlayNext: () => void;
   /** The field's frame on the screen (px), to fit the map into; none when it goes. */
   onFrame: (rect: WorldRect | undefined) => void;
 };
@@ -84,7 +86,7 @@ function ScoreCard({ d }: { d: DebriefView }) {
 
 function Medals({ tier, best }: { tier: Tier | undefined; best: Tier | undefined }) {
   return (
-    <div className="debrief-medals">
+    <div className="debrief-medals" data-tutorial="medal">
       <div className="medals-head">
         <b data-testid="medal">{tier ? TIER_NAMES[tier] : 'No medal this time'}</b>
         <span className="muted">{best ? `Best: ${TIER_NAMES[best]}` : 'Best: none yet'}</span>
@@ -101,10 +103,38 @@ function Medals({ tier, best }: { tier: Tier | undefined; best: Tier | undefined
   );
 }
 
+/** The debrief's buttons: Try again and Change the defense, or after the tutorial the
+ * mission it leads to (plan M12, Decision 10); and Missions. */
+function Actions({ onTryAgain, onChangeDefense, onMissions, onPlayNext }: Omit<DebriefScreenProps, 'onFrame'>) {
+  const tutorial = useViewModel((vm) => vm.screen.kind === 'debrief' && vm.screen.mode === 'tutorial');
+  const next = useViewModel((vm) => vm.tutorialNext);
+  return (
+    <div className="debrief-actions">
+      {tutorial ? (
+        <Button variant="primary" keyHint={KEYS.playNext} onClick={onPlayNext} data-tutorial="next">
+          Play {next?.name ?? 'the next mission'}
+        </Button>
+      ) : (
+        <>
+          <Button variant="primary" keyHint={KEYS.tryAgain} onClick={onTryAgain}>
+            Try again
+          </Button>
+          <Button keyHint={KEYS.changeDefense} onClick={onChangeDefense}>
+            Change the defense
+          </Button>
+        </>
+      )}
+      <Button keyHint={KEYS.debriefMissions} onClick={onMissions}>
+        Missions
+      </Button>
+    </div>
+  );
+}
+
 /** After the battle (plan M11.1, Decision 15): the outcome and how long the line held, the
  * actions, the frozen field in a frame (the canvas shows through it), what broke, a win's
  * score, the momentum, the stats, the medals and the timeline. */
-export function DebriefScreen({ onTryAgain, onChangeDefense, onMissions, onFrame }: DebriefScreenProps) {
+export function DebriefScreen({ onTryAgain, onChangeDefense, onMissions, onPlayNext, onFrame }: DebriefScreenProps) {
   const d = useViewModel((vm) => vm.debrief);
   const best = useViewModel((vm) => (vm.screen.kind === 'debrief' ? vm.best[vm.screen.mission] : undefined));
   if (!d) return null;
@@ -135,17 +165,7 @@ export function DebriefScreen({ onTryAgain, onChangeDefense, onMissions, onFrame
             <span>{countdownText(d.seconds)}</span>
           </div>
         </div>
-        <div className="debrief-actions">
-          <Button variant="primary" keyHint={KEYS.tryAgain} onClick={onTryAgain}>
-            Try again
-          </Button>
-          <Button keyHint={KEYS.changeDefense} onClick={onChangeDefense}>
-            Change the defense
-          </Button>
-          <Button keyHint={KEYS.debriefMissions} onClick={onMissions}>
-            Missions
-          </Button>
-        </div>
+        <Actions onTryAgain={onTryAgain} onChangeDefense={onChangeDefense} onMissions={onMissions} onPlayNext={onPlayNext} />
       </header>
       <Field onFrame={onFrame} />
       <aside className="debrief-side">

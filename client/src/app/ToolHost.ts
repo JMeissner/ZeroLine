@@ -123,7 +123,8 @@ export class ToolHost {
     if (PUT_AWAY.has(this.active.kind)) this.putAway();
   }
 
-  private putAway(): void {
+  /** Back to selecting, with nothing selected (a new tutorial card). */
+  putAway(): void {
     this.active = new SelectTool();
     this.refresh();
   }

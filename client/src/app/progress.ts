@@ -1,7 +1,8 @@
 // The best medal per mission, stored under `zeroline.best` as `{ [missionId]: tier }`. A
-// win writes it when it beats the stored one; a loss writes nothing.
+// win writes it when it beats the stored one; a loss writes nothing. And whether the
+// tutorial was finished, under `zeroline.tutorial`.
 import type { Tier } from '../bridge/protocol';
-import type { BestMedals, MissionId } from '../state/store';
+import type { BestMedals, MissionId, TutorialProgress } from '../state/store';
 import { type Persist, readJson } from './persist';
 
 export const BEST_KEY = 'zeroline.best';
@@ -32,4 +33,17 @@ export function recordMedal(persist: Persist, best: BestMedals, mission: Mission
   const next = withMedal(best, mission, tier);
   if (next !== best) persist.write(BEST_KEY, JSON.stringify(next));
   return next;
+}
+
+/** Whether the tutorial was played to its last card, stored as `"done"`. */
+export const TUTORIAL_KEY = 'zeroline.tutorial';
+
+export function loadTutorialProgress(persist: Persist): TutorialProgress {
+  return persist.read(TUTORIAL_KEY) === 'done' ? 'done' : 'new';
+}
+
+/** The tutorial's last card was reached. */
+export function recordTutorialDone(persist: Persist): TutorialProgress {
+  persist.write(TUTORIAL_KEY, 'done');
+  return 'done';
 }

@@ -87,6 +87,7 @@ Run `test:fast` after every change, then the groups that match what you touched;
 |---|---|
 | Combat, behavior, morale, movement, territory, the AI or abilities (code or `content/*.json` tuning) | `test:slow`, `test:river` |
 | River town: `maps-src/river-town.map.json`, `content/maps/river-town.*`, `content/missions/river-town*`, `content/debug/river-*` | `test:river`, `check:maps` |
+| The tutorial: `content/tutorial.json`, `content/missions/river-town-tutorial*`, `client/src/app/tutorial/`, `client/src/ui/tutorial/` | `test:river`, `test:e2e` |
 | Any map source, `content/map-style.json`, or `map-source` | `check:maps`, `test:river` (River town must stay clean of warnings) |
 | Missions or the setup's types (`sim/src/setup*`) | `check:missions` |
 | `sim-wasm`, `core/math.rs`, the rng, anything in the tick's order or the state hash | `test:determinism` |
@@ -97,6 +98,7 @@ A test joins a group by where it lives:
 - **slow:** put a test that runs a battle for seconds or more in a `mod slow` in its file. `test:fast` skips `::slow::`.
 - **river:** a test that asserts on River town's ground, missions or exact placements goes in `crates/sim/tests/river_*.rs` or has `river_town` in its path (a `mod river_town`, or the name). On the client it's a `*.riverTown.test.ts` file.
 - Client tests run in `node`. A file that renders React or uses DOM events starts with `// @vitest-environment jsdom`.
+- The tutorial's river tests: `crates/sim/tests/river_tutorial.rs` (its mission gives each lesson on cue at the script's seed) and `client/src/app/tutorial/tutorial.riverTown.test.ts` (the shipped script parses and runs to its last card). The e2e test plays it at `?tutorial=fast` (test only, like `?capture`): every `watch` runs at fast-forward too.
 
 A replay is seed + content + map + mission + command log. `harness hash` prints its state hash per tick (what `test:determinism` runs natively):
 

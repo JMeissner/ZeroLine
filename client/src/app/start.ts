@@ -1,5 +1,6 @@
 // Wires the client together: simulation → battlefield + store → UI, UI → simulation, keys →
-// the key map → actions, and pointer input → tools → commands.
+// the key map → actions, and pointer input → tools → commands. In the tutorial (plan M12)
+// every command goes through its gate first, and a locked card refuses keys and clicks.
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import abilities from '../../../content/abilities.json';
@@ -16,6 +17,8 @@ import starterTemplate from '../../../content/missions/starter.json';
 import menuJson from '../../../content/menu.json';
 import riverTown from '../../../content/missions/river-town.json';
 import riverTownBridges from '../../../content/missions/river-town-bridges.json';
+import riverTownTutorial from '../../../content/missions/river-town-tutorial.json';
+import tutorialJson from '../../../content/tutorial.json';
 import movement from '../../../content/movement.json';
 import orders from '../../../content/orders.json';
 import structures from '../../../content/structures.json';
@@ -26,7 +29,7 @@ import weapons from '../../../content/weapons.json';
 import { decodeSectors } from '../bridge/mapGrid';
 import type { Drawing } from '../bridge/mapSource';
 import { starter, type StarterTemplate } from '../bridge/starter';
-import { type ContentDef, type Defense, type MapDef, type MissionSetup, PLAYER, SPEEDS, type Speed } from '../bridge/protocol';
+import { type ClockSpeed, type Command, type ContentDef, type Defense, type MapDef, type MissionSetup, PLAYER, SPEEDS, type Speed } from '../bridge/protocol';
 import { WorkerSimClient } from '../bridge/WorkerSimClient';
 import { loadMapFont } from '../render/ground/font';
 import type { MapLook } from '../render/ground/look';
@@ -42,10 +45,12 @@ import { mapPicture } from './mapPicture';
 import { parseMenu } from './menu';
 import { localPersist } from './persist';
 import { prepIntel } from './prepIntelText';
-import { loadBest, recordMedal } from './progress';
+import { loadBest, loadTutorialProgress, recordMedal, recordTutorialDone } from './progress';
 import { pinnedSeed, seeds } from './seed';
 import { loadSettings, saveSettings } from './settings';
 import { ToolHost } from './ToolHost';
+import { connectTutorial } from './tutorial/connect';
+import { keyAllowed, type TutorialWire } from './tutorial/wire';
 
 /** Casts, not checks: TS widens JSON strings, so `"impassable"` or `"attacker"` can't be
  * matched against their unions at compile time. The sim validates everything it gets. */
@@ -58,6 +63,7 @@ const CONTENT = { units, weapons, movement, combat, behavior, structures, orders
 const MISSIONS = {
   'river-town': riverTown,
   'river-town-bridges': riverTownBridges,
+  'river-town-tutorial': riverTownTutorial,
   'river-crossing': riverCrossing,
   'river-battle': riverBattle,
   'river-breach': riverBreach,
@@ -100,6 +106,8 @@ const MENU = parseMenu(menuJson, Object.keys(MISSIONS));
 const LISTED = MENU.missions.map((m) => m.id);
 /** The battle behind the title, before a mission is chosen. */
 const FIRST = 'river-town';
+/** The tutorial's mission and seed (the script is checked once the map is there). */
+const TUTORIAL = { mission: tutorialJson.mission, seed: BigInt(tutorialJson.seed) };
 /** How often the frame rate is copied into the store. */
 const FPS_SAMPLE_MS = 500;
 const LEFT = 0;
@@ -113,6 +121,8 @@ export async function start(): Promise<void> {
    * clock stops at that tick so the picture can be taken. */
   const capture = params.has('capture');
   const captureTick = Number(params.get('capture') || 0);
+  /** `?tutorial=fast` (the e2e test): the tutorial's watches run fast too. */
+  const tutorialFast = params.get('tutorial') === 'fast';
   /** A fresh seed each battle (`?seed=<n>` pins it); logged, so a playtest can be replayed. */
   const nextSeed = seeds(pinnedSeed(params.get('seed')));
   const seed = (): bigint => {
@@ -126,14 +136,24 @@ export async function start(): Promise<void> {
   const settings = loadSettings(persist);
   view.setSettings(settings);
   view.setBest(loadBest(persist));
+  view.setTutorialProgress(loadTutorialProgress(persist));
   view.setDebugPanel(params.has('debug') ? 'shown' : 'hidden');
   view.setTitle({ ...MENU.title, platform: navigator.userAgent.includes('Electron') ? 'desktop' : 'web' });
   ui.dataset.keyHints = settings.keyHints;
   if (capture) ui.hidden = true;
 
   const sim = new WorkerSimClient();
-  // The UI shows "loading" before the map and the renderer are ready; the tools come then.
-  const parts: { host?: ToolHost; renderer?: Renderer; map?: MapDef } = {};
+  const mapName = params.get('map') ?? FIRST_MAP;
+  // The UI shows "loading" before the map and the renderer are ready; the tools and the
+  // tutorial come then.
+  const parts: { host?: ToolHost; renderer?: Renderer; map?: MapDef; tutorial?: TutorialWire | undefined } = {};
+  /** The sim behind the tutorial's gate: every command the player sends goes through it. */
+  const gated = {
+    send: (commands: Command[]) => {
+      const passed = parts.tutorial ? parts.tutorial.gate(commands) : commands;
+      if (passed.length > 0) sim.send(passed);
+    },
+  };
   /** Per battle: the tools and the debrief marks reset; the approaches and the Intel for
    * the mission about to start. */
   const prepare = (setup: MissionSetup) => {
@@ -155,8 +175,14 @@ export async function start(): Promise<void> {
     onReset: prepare,
     onMedal: (mission, tier) => view.setBest(recordMedal(persist, useViewModel.getState().best, mission, tier)),
     onQuit: () => window.close(),
+    // The tutorial plays on River town only.
+    tutorial: mapName === FIRST_MAP ? TUTORIAL : undefined,
+    onTutorial: (event) => (event === 'started' ? parts.tutorial?.start() : parts.tutorial?.stop()),
   });
-  const send = (order: { kind: 'startAssault' } | { kind: 'blow'; bridge: number }) => sim.send([{ player: PLAYER, order }]);
+  const send = (order: { kind: 'startAssault' } | { kind: 'blow'; bridge: number }) => gated.send([{ player: PLAYER, order }]);
+  const setSpeed = (speed: ClockSpeed) => {
+    if (!parts.tutorial?.ownsSpeed()) sim.setSpeed(speed);
+  };
   const applySettings = (next: Settings) => {
     view.setSettings(next);
     saveSettings(persist, next);
@@ -165,6 +191,7 @@ export async function start(): Promise<void> {
   };
   const actions: UiActions = {
     onContinue: () => flow.continue(),
+    onTutorial: () => flow.startTutorial(),
     onMissions: () => flow.toMissions(),
     onSettings: () => flow.settings(),
     onCloseSettings: () => flow.closeSettings(),
@@ -184,7 +211,7 @@ export async function start(): Promise<void> {
     onRestart: () => flow.retry(),
     onQuitToMissions: () => flow.toMissions(),
     onQuitToTitle: () => flow.toTitle(),
-    onSpeed: (speed) => sim.setSpeed(speed),
+    onSpeed: setSpeed,
     onTool: (tool) => parts.host?.choose(tool),
     onView: (next) => {
       sim.setView(next);
@@ -201,8 +228,13 @@ export async function start(): Promise<void> {
     onTryAgain: () => flow.tryAgain(),
     onChangeDefense: () => flow.retry(),
     onFrame: (rect) => parts.renderer?.fitInto(rect),
+    onTutorialNext: () => parts.tutorial?.next(),
+    onTutorialLeave: () => {
+      parts.tutorial?.leave();
+      flow.toTitle();
+    },
+    onPlayNext: () => actions.onChoose(tutorialJson.next),
   };
-  const mapName = params.get('map') ?? FIRST_MAP;
   createRoot(ui).render(createElement(App, { actions }));
   view.setYourMaps(yourMaps());
   const [{ map, look, svg }, renderer] = await Promise.all([
@@ -226,15 +258,43 @@ export async function start(): Promise<void> {
       return [missionCard(id, i + 1, setup, { menu, map, abilityName, example: id in EXAMPLES })];
     }),
   );
-  const host = new ToolHost(sim, map, view, renderer);
+  const host = new ToolHost(gated, map, view, renderer);
   parts.host = host;
-  connectSim(sim, map, view, renderer, (snapshot, catalog) => host.update(snapshot, catalog), {
-    onDefense: (defense) => flow.defenseReported(defense),
-    onResolved: (result) => {
-      renderer.setResult(result);
-      flow.resolved(result);
+  const tutorial =
+    mapName === FIRST_MAP
+      ? connectTutorial({
+          json: tutorialJson,
+          content: { units, structures, abilities },
+          missions: MISSIONS,
+          map,
+          renderer,
+          battlefield,
+          flow,
+          sim,
+          tools: host,
+          fastWatch: tutorialFast,
+          onFinished: () => view.setTutorialProgress(recordTutorialDone(persist)),
+        })
+      : undefined;
+  parts.tutorial = tutorial;
+  connectSim(
+    sim,
+    map,
+    view,
+    renderer,
+    (snapshot, catalog, events) => {
+      host.update(snapshot, catalog);
+      tutorial?.observe(snapshot, events);
     },
-  });
+    {
+      onReady: () => tutorial?.ready(),
+      onDefense: (defense) => flow.defenseReported(defense),
+      onResolved: (result) => {
+        renderer.setResult(result);
+        flow.resolved(result);
+      },
+    },
+  );
 
   // The camera and the tools listen only in a battle with nothing over it.
   const battleInFront = () => {
@@ -244,7 +304,22 @@ export async function start(): Promise<void> {
   useViewModel.subscribe((state, previous) => {
     if (state.screen !== previous.screen) renderer.setInput(battleInFront() || capture ? 'on' : 'off');
     if (state.debugPanel !== previous.debugPanel) ui.dataset.debug = state.debugPanel;
+    if (state.camera !== previous.camera) tutorial?.refresh();
+    // A panel that grows (a squad selected, a tool picked) moves the holes over it.
+    if (state.selection !== previous.selection || state.tool !== previous.tool) requestAnimationFrame(() => tutorial?.refresh());
   });
+  window.addEventListener('resize', () => tutorial?.refresh());
+  // A locked tutorial card refuses left clicks outside its holes, on the map and the HUD
+  // alike, before anything else hears them; its own card and the Menu button still work.
+  const refuse = (event: MouseEvent) => {
+    if (event.button !== LEFT || !tutorial || !battleInFront()) return;
+    if (event.target instanceof Element && event.target.closest('.tutorial-card, .menu-button')) return;
+    if (!tutorial.blocks({ x: event.clientX, y: event.clientY })) return;
+    event.stopPropagation();
+    event.preventDefault();
+  };
+  window.addEventListener('pointerdown', refuse, { capture: true });
+  window.addEventListener('click', refuse, { capture: true });
   ui.dataset.debug = useViewModel.getState().debugPanel;
   renderer.setInput('off');
 
@@ -277,10 +352,18 @@ export async function start(): Promise<void> {
   const perform = (action: Action) => {
     const state = useViewModel.getState();
     const screen = state.screen;
+    const abilityOrder = state.abilities.map((a) => a.index);
+    if (battleInFront() && !keyAllowed(action, tutorial?.expected(), state.mission, abilityOrder)) return;
     switch (action.kind) {
       case 'continue':
         if (state.suspended !== undefined) flow.continue();
         else flow.toMissions();
+        break;
+      case 'tutorial':
+        if (state.tutorialNext) flow.startTutorial();
+        break;
+      case 'playNext':
+        actions.onPlayNext();
         break;
       case 'missions':
       case 'debriefMissions':
@@ -336,7 +419,7 @@ export async function start(): Promise<void> {
         break;
       case 'slower':
       case 'faster':
-        if (state.sim.kind === 'running') sim.setSpeed(nextSpeed(state.sim.clock.speed, action.kind === 'faster' ? 1 : -1));
+        if (state.sim.kind === 'running') setSpeed(nextSpeed(state.sim.clock.speed, action.kind === 'faster' ? 1 : -1));
         break;
       case 'radioLog':
         flow.toggleRadioLog();
@@ -361,6 +444,14 @@ export async function start(): Promise<void> {
   window.addEventListener('keydown', (event) => {
     if (isTyping(event.target) || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     const state = useViewModel.getState();
+    // Enter reads on: Next on a tutorial card to read.
+    const card = state.tutorial.kind === 'card' ? state.tutorial.card : undefined;
+    const front = (state.screen.kind === 'battle' && state.screen.overlay === 'none') || state.screen.kind === 'debrief';
+    if (event.key === 'Enter' && card?.act === 'read' && front) {
+      event.preventDefault();
+      tutorial?.next();
+      return;
+    }
     const armed = state.tool.kind !== 'select' || state.selection !== undefined;
     const action = actionFor(state.screen, state.mission?.phase, event.key, armed);
     if (!action) return;
@@ -418,11 +509,13 @@ function titleOf(name: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** One step up or down the speeds, stopping at the ends. */
-function nextSpeed(speed: Speed, by: 1 | -1): Speed {
-  const i = SPEEDS.indexOf(speed);
-  return SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, i + by))] ?? speed;
+/** One step up or down the speeds, stopping at the ends (from fast-forward: the top). */
+function nextSpeed(speed: ClockSpeed, by: 1 | -1): Speed {
+  const i = SPEEDS.indexOf(speed as Speed);
+  const at = i < 0 ? SPEEDS.length - 1 : i;
+  return SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, at + by))] ?? 1;
 }
+
 
 /** Keys typed into a text field aren't commands (a slider is no text field). */
 function isTyping(target: EventTarget | null): boolean {

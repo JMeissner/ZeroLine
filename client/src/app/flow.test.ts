@@ -27,6 +27,7 @@ describe('the screen flow', () => {
   let medals: [MissionId, Tier][];
   let resets: MissionSetup[];
   let quits: number;
+  let tutorials: string[];
   let seed: bigint;
   let flow: Flow;
   const screen = () => screens.at(-1);
@@ -40,6 +41,7 @@ describe('the screen flow', () => {
     medals = [];
     resets = [];
     quits = 0;
+    tutorials = [];
     seed = 0n;
     flow = new Flow({
       sim,
@@ -57,6 +59,8 @@ describe('the screen flow', () => {
       onReset: (setup) => resets.push(setup),
       onMedal: (mission, tier) => medals.push([mission, tier]),
       onQuit: () => (quits += 1),
+      tutorial: { mission: 'town', seed: 42n },
+      onTutorial: (event) => tutorials.push(event),
     });
   });
 
@@ -73,7 +77,7 @@ describe('the screen flow', () => {
     flow.open('town');
     expect(screen()).toEqual({ kind: 'briefing', mission: 'town' });
     flow.open('debug');
-    expect(screen()).toEqual({ kind: 'battle', mission: 'debug', overlay: 'none' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'debug', mode: 'mission', overlay: 'none' });
     flow.open('nowhere');
     expect(screen()).toEqual({ kind: 'title', overlay: 'none' });
     expect(sim.restarts).toEqual([]);
@@ -107,7 +111,7 @@ describe('the screen flow', () => {
     expect(screen()).toEqual({ kind: 'missions' });
     flow.choose('town');
     flow.toPrep();
-    expect(screen()).toEqual({ kind: 'battle', mission: 'town', overlay: 'none' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'town', mode: 'mission', overlay: 'none' });
   });
 
   it('pauses the clock behind every menu and runs it in the battle, briefing and debrief', () => {
@@ -117,29 +121,29 @@ describe('the screen flow', () => {
     expect(sim.pauses).toEqual([true, false]);
     flow.toPrep();
     flow.pause();
-    expect(screen()).toEqual({ kind: 'battle', mission: 'town', overlay: 'pause' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'town', mode: 'mission', overlay: 'pause' });
     flow.settings();
-    expect(screen()).toEqual({ kind: 'battle', mission: 'town', overlay: 'settings' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'town', mode: 'mission', overlay: 'settings' });
     expect(sim.pauses).toEqual([true, false, true]);
     flow.closeSettings();
-    expect(screen()).toEqual({ kind: 'battle', mission: 'town', overlay: 'pause' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'town', mode: 'mission', overlay: 'pause' });
     flow.resume();
-    expect(screen()).toEqual({ kind: 'battle', mission: 'town', overlay: 'none' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'town', mode: 'mission', overlay: 'none' });
     expect(sim.pauses).toEqual([true, false, true, false]);
-    expect(clockRuns({ kind: 'debrief', mission: 'town' })).toBe(true);
+    expect(clockRuns({ kind: 'debrief', mission: 'town', mode: 'mission' })).toBe(true);
     expect(clockRuns({ kind: 'missions' })).toBe(false);
   });
 
   it('the radio log opens over the running battle and closes again', () => {
     toBattle();
     flow.toggleRadioLog();
-    expect(screen()).toEqual({ kind: 'battle', mission: 'town', overlay: 'radioLog' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'town', mode: 'mission', overlay: 'radioLog' });
     expect(sim.pauses.at(-1)).toBe(false);
     flow.toggleRadioLog();
-    expect(screen()).toEqual({ kind: 'battle', mission: 'town', overlay: 'none' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'town', mode: 'mission', overlay: 'none' });
     flow.toggleRadioLog();
     flow.pause();
-    expect(screen()).toEqual({ kind: 'battle', mission: 'town', overlay: 'pause' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'town', mode: 'mission', overlay: 'pause' });
   });
 
   it('quit to title keeps the battle, and Continue shows it paused', () => {
@@ -150,7 +154,7 @@ describe('the screen flow', () => {
     expect(suspended.at(-1)).toBe('town');
     expect(sim.restarts).toHaveLength(1);
     flow.continue();
-    expect(screen()).toEqual({ kind: 'battle', mission: 'town', overlay: 'pause' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'town', mode: 'mission', overlay: 'pause' });
     expect(sim.pauses.at(-1)).toBe(true);
     expect(sim.restarts).toHaveLength(1);
     flow.resume();
@@ -190,7 +194,7 @@ describe('the screen flow', () => {
     flow.defenseReported(DEFENSE);
     flow.pause();
     flow.retry();
-    expect(screen()).toEqual({ kind: 'battle', mission: 'town', overlay: 'none' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'town', mode: 'mission', overlay: 'none' });
     expect(sim.restarts.at(-1)).toEqual(withDefense(MISSION, DEFENSE));
     expect(sim.pauses.at(-1)).toBe(false);
   });
@@ -198,7 +202,7 @@ describe('the screen flow', () => {
   it('resolved → debrief with the fog lifted; a win keeps its medal, a loss keeps none', () => {
     toBattle();
     flow.resolved({} as MissionResult);
-    expect(screen()).toEqual({ kind: 'debrief', mission: 'town' });
+    expect(screen()).toEqual({ kind: 'debrief', mission: 'town', mode: 'mission' });
     expect(sim.views.at(-1)).toEqual({ kind: 'all' });
     expect(views.at(-1)).toBe('all');
     expect(medals).toEqual([]);
@@ -212,13 +216,13 @@ describe('the screen flow', () => {
     flow.defenseReported(DEFENSE);
     flow.resolved({} as MissionResult);
     flow.tryAgain();
-    expect(screen()).toEqual({ kind: 'battle', mission: 'town', overlay: 'none' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'town', mode: 'mission', overlay: 'none' });
     expect(sim.restarts.at(-1)?.start).toMatchObject({ kind: 'prep', defense: DEFENSE });
     expect(sim.sent).toEqual([START]);
     expect(views.at(-1)).toBe('defender');
     flow.resolved({} as MissionResult);
     flow.retry();
-    expect(screen()).toEqual({ kind: 'battle', mission: 'town', overlay: 'none' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'town', mode: 'mission', overlay: 'none' });
     expect(sim.restarts.at(-1)?.start).toMatchObject({ defense: DEFENSE });
     expect(sim.sent).toEqual([START]);
     flow.resolved({} as MissionResult);
@@ -239,7 +243,7 @@ describe('the screen flow', () => {
     expect(sim.restarts.at(-1)).toEqual(withDefense(MISSION, EXAMPLE));
     flow.loadDefense(undefined);
     expect(sim.restarts.at(-1)).toEqual(MISSION);
-    expect(screen()).toEqual({ kind: 'battle', mission: 'town', overlay: 'none' });
+    expect(screen()).toEqual({ kind: 'battle', mission: 'town', mode: 'mission', overlay: 'none' });
   });
 
   it('moves the highlighted card and plays it', () => {
@@ -267,5 +271,74 @@ describe('the screen flow', () => {
     flow.open(undefined);
     flow.resolved();
     expect(screen()).toEqual({ kind: 'title', overlay: 'none' });
+  });
+
+  describe('the tutorial', () => {
+    const TUTORIAL: Screen = { kind: 'battle', mission: 'town', mode: 'tutorial', overlay: 'none' };
+
+    it('starts on its own seed, straight in prep without a briefing', () => {
+      flow.open(undefined);
+      flow.startTutorial();
+      expect(screen()).toEqual(TUTORIAL);
+      expect(sim.restartSeeds.at(-1)).toBe(42n);
+      expect(tutorials).toEqual(['started']);
+      expect(sim.pauses.at(-1)).toBe(false);
+    });
+
+    it('holds the clock while a card is up, and a menu over it keeps it stopped', () => {
+      flow.open(undefined);
+      flow.startTutorial();
+      flow.hold(true);
+      expect(sim.pauses.at(-1)).toBe(true);
+      flow.pause();
+      flow.hold(false);
+      expect(sim.pauses.at(-1)).toBe(true);
+      flow.resume();
+      expect(sim.pauses.at(-1)).toBe(false);
+      flow.hold(true);
+      flow.pause();
+      flow.resume();
+      expect(sim.pauses.at(-1)).toBe(true);
+    });
+
+    it('is not kept by Quit to title, and Restart starts it again', () => {
+      flow.open(undefined);
+      flow.startTutorial();
+      flow.pause();
+      flow.retry();
+      expect(screen()).toEqual(TUTORIAL);
+      expect(tutorials).toEqual(['started', 'started']);
+      flow.hold(true);
+      flow.pause();
+      flow.toTitle();
+      expect(screen()).toEqual({ kind: 'title', overlay: 'none' });
+      expect(suspended.at(-1)).toBeUndefined();
+      expect(tutorials.at(-1)).toBe('ended');
+      expect(sim.pauses.at(-1)).toBe(true);
+      flow.continue();
+      expect(screen()).toEqual({ kind: 'title', overlay: 'none' });
+    });
+
+    it('ends on its debrief, which offers the next mission but no Try again', () => {
+      flow.open(undefined);
+      flow.startTutorial();
+      flow.resolved(won('bronze'));
+      expect(screen()).toEqual({ kind: 'debrief', mission: 'town', mode: 'tutorial' });
+      const restarts = sim.restarts.length;
+      flow.tryAgain();
+      expect(sim.restarts.length).toBe(restarts);
+      flow.choose('bridges');
+      expect(screen()).toEqual({ kind: 'briefing', mission: 'bridges' });
+      expect(tutorials.at(-1)).toBe('ended');
+    });
+
+    it('keeps the example and Clear out of it', () => {
+      flow.open(undefined);
+      flow.startTutorial();
+      const restarts = sim.restarts.length;
+      flow.loadExample();
+      flow.loadDefense(undefined);
+      expect(sim.restarts.length).toBe(restarts);
+    });
   });
 });

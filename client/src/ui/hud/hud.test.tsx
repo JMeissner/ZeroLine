@@ -26,7 +26,7 @@ const MISSION: MissionView = {
 
 describe('the build panel', () => {
   beforeEach(() => {
-    useViewModel.setState({ mission: MISSION, tool: { kind: 'select' }, screen: { kind: 'battle', mission: 'm', overlay: 'none' }, missions: [] });
+    useViewModel.setState({ mission: MISSION, tool: { kind: 'select' }, screen: { kind: 'battle', mission: 'm', mode: 'mission', overlay: 'none' }, missions: [] });
   });
 
   it('dims what’s too dear, gives each item its key, and sums what’s placed', () => {

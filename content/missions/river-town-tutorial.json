@@ -1,0 +1,48 @@
+{
+  "player": "defender",
+  "briefing": {
+    "name": "Tutorial",
+    "text": "The enemy is massing east of the river. Hold West road and Church hill for five minutes. Follow the cards: they show you one thing at a time."
+  },
+  "objective": { "kind": "holdTheLine", "keep": ["West road", "Church hill"], "seconds": 300 },
+  "score": {
+    "per": { "held": 400, "retaken": 200, "kept": 10, "budget": 1, "secondsLeft": 5 },
+    "tiers": { "silver": 2000, "gold": 2400, "platinum": 2700, "diamond": 2950 }
+  },
+  "home": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
+  "territory": {
+    "defender": ["West road", "North crossing", "Old town", "Church hill", "Mill quarter"],
+    "attacker": ["East fields", "East suburb", "South woods"]
+  },
+  "attack": {
+    "doctrine": "steamroller",
+    "interval": 70,
+    "waves": [
+      { "groups": [
+        { "unit": "rifle_squad", "count": 6, "from": "North road" },
+        { "unit": "assault_squad", "count": 2, "from": "North road" }
+      ] },
+      { "groups": [
+        { "unit": "rifle_squad", "count": 3, "from": "Main road" },
+        { "unit": "assault_squad", "count": 1, "from": "Main road" },
+        { "unit": "apc", "count": 1, "from": "Main road" }
+      ] },
+      { "groups": [
+        { "unit": "rifle_squad", "count": 2, "from": "Forest track" }
+      ] }
+    ]
+  },
+  "abilities": {
+    "defender": { "use": ["artillery_barrage", "recon_drone", "air_strike"],
+                  "commandPoints": { "start": 10, "every": 30, "max": 10 } },
+    "attacker": { "use": ["artillery_barrage"],
+                  "commandPoints": { "start": 0, "every": 30, "max": 6 } }
+  },
+  "start": {
+    "kind": "prep",
+    "budget": 1200,
+    "deploy": ["West road", "Church hill", "North crossing", "Old town", "Mill quarter"],
+    "units": ["rifle_squad", "mg_team", "at_team", "engineers"],
+    "structures": ["sandbags", "roadblock", "minefield"]
+  }
+}

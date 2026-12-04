@@ -46,6 +46,8 @@ import type {
   ObjectiveView,
   Settings,
   TitleView,
+  TutorialProgress,
+  TutorialView,
   WorldRect,
   YourMap,
 } from './views';
@@ -62,9 +64,13 @@ export type {
   MissionCard,
   MissionId,
   ObjectiveView,
+  ScreenRect,
   Settings,
   TimelineMark,
   TitleView,
+  TutorialCard,
+  TutorialProgress,
+  TutorialView,
   WorldRect,
   YourMap,
 } from './views';
@@ -74,6 +80,10 @@ export { DEFAULT_SETTINGS } from './views';
  * full radio log. */
 export type Overlay = 'none' | 'pause' | 'settings' | 'radioLog';
 
+/** A battle is a mission, or the tutorial's (plan M12): the pause menu and the debrief
+ * differ. */
+export type BattleMode = 'mission' | 'tutorial';
+
 /** Which screen is up (plan M11.1, Decision 3). Set only by `app/flow.ts`. The battle is
  * prep or the assault, as the snapshot says. */
 export type Screen =
@@ -81,8 +91,8 @@ export type Screen =
   | { kind: 'title'; overlay: 'none' | 'settings' }
   | { kind: 'missions' }
   | { kind: 'briefing'; mission: MissionId }
-  | { kind: 'battle'; mission: MissionId; overlay: Overlay }
-  | { kind: 'debrief'; mission: MissionId };
+  | { kind: 'battle'; mission: MissionId; mode: BattleMode; overlay: Overlay }
+  | { kind: 'debrief'; mission: MissionId; mode: BattleMode };
 
 /** Something for sale: an index into the catalog's units or structures. */
 export type PaletteItem = {
@@ -274,6 +284,12 @@ export type ViewModel = {
   best: BestMedals;
   /** The debug panel (`?debug` or F3). */
   debugPanel: 'shown' | 'hidden';
+  /** The tutorial's card and its holes, or the battle running under it. */
+  tutorial: TutorialView;
+  /** Whether the tutorial was finished: until then the title marks it. */
+  tutorialProgress: TutorialProgress;
+  /** The mission the tutorial leads to, and its name (its debrief's last button). */
+  tutorialNext: { mission: MissionId; name: string } | undefined;
   setScreen: (screen: Screen) => void;
   setSuspended: (suspended: MissionId | undefined) => void;
   setHighlight: (highlight: MissionId | undefined) => void;
@@ -305,7 +321,12 @@ export type ViewModel = {
   setSettings: (settings: Settings) => void;
   setBest: (best: BestMedals) => void;
   setDebugPanel: (debugPanel: 'shown' | 'hidden') => void;
+  setTutorial: (tutorial: TutorialView) => void;
+  setTutorialProgress: (tutorialProgress: TutorialProgress) => void;
+  setTutorialNext: (tutorialNext: { mission: MissionId; name: string } | undefined) => void;
 };
+
+export const NO_TUTORIAL: TutorialView = { kind: 'off' };
 
 export const NO_SQUADS: SquadCounts = {
   total: 0,
@@ -356,6 +377,9 @@ export const useViewModel = create<ViewModel>()((set) => ({
   settings: DEFAULT_SETTINGS,
   best: {},
   debugPanel: 'hidden',
+  tutorial: NO_TUTORIAL,
+  tutorialProgress: 'new',
+  tutorialNext: undefined,
   setScreen: (screen) => set({ screen }),
   setSuspended: (suspended) => set({ suspended }),
   setHighlight: (highlight) => set({ highlight }),
@@ -387,4 +411,7 @@ export const useViewModel = create<ViewModel>()((set) => ({
   setSettings: (settings) => set({ settings }),
   setBest: (best) => set({ best }),
   setDebugPanel: (debugPanel) => set({ debugPanel }),
+  setTutorial: (tutorial) => set({ tutorial }),
+  setTutorialProgress: (tutorialProgress) => set({ tutorialProgress }),
+  setTutorialNext: (tutorialNext) => set({ tutorialNext }),
 }));

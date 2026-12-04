@@ -39,6 +39,10 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 | `missions/<id>.example.json` | A mission's example defense (a `Defense`: zones, squads, structures), loaded by prep's **Load example defense**. The button shows only for a mission that has one |
 | `missions/river-town.example.json` | River town's (M11.2): a line with an MG team behind sandbags at each crossing and at the ford, two AT teams on the Main road behind the Town bridge, a minefield at the Town bridge's west exit, rifle squads in the Town hall, the Mill and the West road village, and a reserve of two rifle squads behind Old town. `harness battle --defense` plays it; it's what the balance suite measures |
 | `missions/river-town.example.respond.json` | The example's reserve and barrage for `harness battle --respond`: the reserve goes to the West road village when the enemy masses on North crossing or West road, and the barrage goes to every gathering |
+| `missions/river-town-tutorial.json` | The tutorial's mission (M12), not in the list: *Hold the line* for 5 minutes with a 1,200 budget and three small pushes (North road, then Main road with an APC, then the Forest track); the player starts with the 10 command points all three abilities cost. At the script's seed the first push masses on North crossing at once and takes it at about 3:20 |
+| `missions/river-town-tutorial.defense.json` | What the tutorial's locked prep steps place (a `Defense`): a rifle squad and an MG team by the Town bridge, an AT team on the Main road, a rifle squad in the Town hall, engineers wiring the North bridge, one sandbag position. `harness battle --defense` and the tutorial's river test play it |
+| `missions/river-town-tutorial.commands.json` | A command log for the tutorial: the assault started after 30 s of prep, the barrage, drone and air strike on the gathering about 70–90 s in, and a rifle squad's assault on North crossing at 3:40, about when a player following the cards sends them |
+| `tutorial.json` | The tutorial's script, read by the client only: see *The tutorial* below |
 | `debug/river-town-axis-{north,main,forest}.json` | *Hold the line* with every wave from one entry (North road, Main road, Forest track): "every sector can be the main axis" as three sweeps. Regenerate them when `river-town.json` changes (a harness test checks they match) |
 
 The simulation reads the ten files together as one `ContentDef` (`{ units, weapons, movement, combat, behavior, structures, orders, territory, doctrines, abilities }`). Tools assemble it from the files: the client in `client/src/app/start.ts`, the harness from `--content <dir>`, the determinism script in `scripts/determinism.mjs`.
@@ -61,6 +65,42 @@ The simulation reads the ten files together as one `ContentDef` (`{ units, weapo
 - `missions` lists the missions the list shows, in order; each `id` must be one the client bundles (`client/src/app/start.ts`). The name, objective, brief, budget and abilities come from the mission's own file.
 - **The title's backdrop is one picture.** `src` is a path under `client/public/` (served next to `index.html`). To swap it, drop in a new file and change `src`, or overwrite `client/public/backdrops/title.webp`. `focus` is the CSS `object-position`, so a new picture can keep its subject clear of the menu on the left. `caption` is optional.
 - The first backdrop is the game's own battlefield: `npm run capture:backdrop` (after `npm run build`) runs the `river-crossing` battle at 4x to minute 1 with no UI and saves the picture. Re-run it only when the old one stops looking like the game.
+
+## The tutorial (`tutorial.json`)
+
+The guided first mission (M12), read by the client only (`client/src/app/tutorial/script.ts`, which checks every name in it against the content, River town and the missions; a bad name fails the client's tests). The sim never sees it: the tutorial pauses, speeds up and gates the player's commands on the client.
+
+```json
+{ "mission": "river-town-tutorial", "seed": 4, "next": "river-town",
+  "steps": { "prep": [ … ], "assault": [ … ], "debrief": [ … ] } }
+```
+
+- `mission`: the mission it plays (one the client bundles); `seed`: its battle's seed, so each lesson comes on cue (the enemy's first target depends on the seed only, not on the defense); `next`: the mission the last card offers (**Play Hold the line**).
+- `steps`: the cards in order, by stage. The debrief's come after the battle ends, whenever that is.
+
+A step:
+
+```json
+{ "id": "barrage",
+  "text": "Pick the Artillery barrage and click on the gathering. The shells land after a short warning.",
+  "show": [{ "kind": "ui", "anchor": "ability.artillery_barrage" }, { "kind": "massing" }],
+  "act": { "kind": "do", "order": { "kind": "useAbility", "ability": "artillery_barrage" },
+           "hint": "Pick Artillery barrage, then click on the gathering.", "others": "drop" },
+  "then": { "until": { "kind": "impacts" }, "max": 20, "watch": 6, "pace": "fast" } }
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique; the e2e test answers each card by it |
+| `text` | The card, by hand: one idea, two sentences at most, the HUD's words. At most 240 characters |
+| `show` | What the card points at: each is a hole in the dim, and the camera goes to the first on the map. `{ kind: "ui", anchor }` (an element's `data-tutorial`: `budget`, `intel`, `start`, `clock`, `sectors`, `points`, `abilities`, `speed`, `radio`, `objective`, `squad`, `medal`, `timeline`, `next`, `palette.<unit or structure id>`, `ability.<ability id>`), `{ kind: "sectors", sectors: [names] }`, `{ kind: "bridge", bridge }`, `{ kind: "building", building }`, `{ kind: "point", at: { x, y } }` (m), `{ kind: "squad", unit?, status? }` (the player's first such squad), `{ kind: "massing" }` (the last gathering reported), `{ kind: "lost" }` (the sector lost last) |
+| `when` | Optional: the step is skipped unless this holds when it's reached (a sector lost to retake, a bridge wired to blow) |
+| `act` | `"read"` (Next), `"end"` (the last card, no Next), or `{ kind: "do", order, hint, others }`: the card waits for the order. `others: "drop"` (default) locks the screen to the holes and drops any other command, showing `hint`; `"pass"` lets other commands through. If the sim refuses the order, the card comes back with its reason |
+| `then` | Optional, after the act: the battle runs until `until` holds or `max` game seconds pass (`max` is required, so no step dead-ends), then `watch` seconds at 1x (default 0) before the next card. `pace`: `fast` (8x, the default) or `player` (the player's speed; the card is down) |
+
+**Orders** (`act.order`): `{ kind: "deploy", unit, in?, building? }`, `{ kind: "build", structure, in? }`, `{ kind: "wire", bridge }`, `{ kind: "blow", bridge }`, `{ kind: "startAssault" }`, `{ kind: "useAbility", ability, in? }`, `{ kind: "advance" | "assault", in? }`. `in` is a sector's name, or `"the lost sector"`. A unit or structure must be for sale in the mission, and the mission's starting command points must cover every `useAbility` step.
+
+**Facts** (`when`, `then.until`): `{ kind: "report", report: "massing" | "attacking", sector? }` (the enemy's last report), `{ kind: "sectorTaken", by: "attacker" | "defender", sector? }` (during the wait), `{ kind: "squadStatus", status }` (one of the player's squads, e.g. `pinned`), `{ kind: "wired", bridge }`, `{ kind: "impacts" }` (the step's own cast has landed), `{ kind: "arrived" }` (the squad the step ordered got there), `{ kind: "sectorLost" }`, `{ kind: "ownSquads", unit? }`, `{ kind: "resolved" }`, `{ kind: "not", fact }`, `{ kind: "all", facts: [ … ] }`.
 
 ## Ids
 

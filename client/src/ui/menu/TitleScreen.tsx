@@ -6,6 +6,7 @@ import { Backdrop } from './Backdrop';
 
 export type TitleScreenProps = {
   onContinue: () => void;
+  onTutorial: () => void;
   onMissions: () => void;
   onSettings: () => void;
   onQuit: () => void;
@@ -14,19 +15,23 @@ export type TitleScreenProps = {
 /** The build line under the caption. */
 const BUILD = 'Early build · M11';
 
-function MenuItem({ label, keyHint, onClick, primary }: { label: string; keyHint: string; onClick: () => void; primary: boolean }) {
+function MenuItem({ label, keyHint, onClick, primary, sub }: { label: string; keyHint: string; onClick: () => void; primary: boolean; sub?: string }) {
   return (
     <button type="button" className={primary ? 'menu-item primary' : 'menu-item'} onClick={onClick}>
       <span className="menu-label">{label}</span>
       <Kbd>{keyHint}</Kbd>
+      {sub && <span className="menu-sub">{sub}</span>}
     </button>
   );
 }
 
-/** The title: the name, the tagline, and the menu (Continue with a battle left paused,
- * Missions, Settings, and Quit on the desktop), over the backdrop. */
-export function TitleScreen({ onContinue, onMissions, onSettings, onQuit }: TitleScreenProps) {
+/** The title: the name, the tagline, and the menu (Continue with a battle left paused, the
+ * Tutorial on River town, Missions, Settings, and Quit on the desktop), over the backdrop.
+ * Until the tutorial is finished it comes first, marked as the place to start. */
+export function TitleScreen({ onContinue, onTutorial, onMissions, onSettings, onQuit }: TitleScreenProps) {
   const title = useViewModel((vm) => vm.title);
+  const offered = useViewModel((vm) => vm.tutorialNext !== undefined);
+  const fresh = useViewModel((vm) => vm.tutorialNext !== undefined && vm.tutorialProgress === 'new');
   const suspended = useViewModel((vm) => vm.suspended);
   const card = useViewModel((vm) => vm.missions.find((m) => m.id === vm.suspended));
   const phase = useViewModel((vm) => vm.mission?.phase);
@@ -56,7 +61,9 @@ export function TitleScreen({ onContinue, onMissions, onSettings, onQuit }: Titl
             </span>
           </button>
         )}
-        <MenuItem label="Missions" keyHint={KEYS.missions} onClick={onMissions} primary={suspended === undefined} />
+        {fresh && <MenuItem label="Tutorial" keyHint={KEYS.tutorial} onClick={onTutorial} primary={suspended === undefined} sub="Start here" />}
+        <MenuItem label="Missions" keyHint={KEYS.missions} onClick={onMissions} primary={suspended === undefined && !fresh} />
+        {offered && !fresh && <MenuItem label="Tutorial" keyHint={KEYS.tutorial} onClick={onTutorial} primary={false} />}
         <MenuItem label="Settings" keyHint={KEYS.settings} onClick={onSettings} primary={false} />
         {title.platform === 'desktop' && <MenuItem label="Quit" keyHint={KEYS.quit} onClick={onQuit} primary={false} />}
       </nav>
