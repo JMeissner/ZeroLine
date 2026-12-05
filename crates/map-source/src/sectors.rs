@@ -147,7 +147,7 @@ fn report_coverage(
     }
     if let Some(first) = owner.iter().position(Option::is_none) {
         let gaps = owner.iter().filter(|o| o.is_none()).count();
-        #[allow(clippy::cast_possible_truncation)] // map sides are at most 1,024 cells
+        #[allow(clippy::cast_possible_truncation)] // map sides are at most 1,536 cells
         let cell = sim::core::grid::Cell {
             x: (first % frame.width as usize) as u32,
             y: (first / frame.width as usize) as u32,

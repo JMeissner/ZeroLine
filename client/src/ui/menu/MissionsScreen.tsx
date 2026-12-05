@@ -20,7 +20,7 @@ export function medalsText(missions: readonly MissionCard[], best: BestMedals): 
 }
 
 function Card({ card, highlighted, onPlay }: { card: MissionCard; highlighted: boolean; onPlay: () => void }) {
-  const picture = useViewModel((vm) => vm.picture);
+  const picture = card.picture;
   const best = useViewModel((vm) => vm.best[card.id]);
   const support = card.abilities.length > 0 ? ` · ${card.abilities.join(', ')}` : '';
   return (

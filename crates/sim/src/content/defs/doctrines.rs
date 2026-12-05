@@ -14,6 +14,9 @@ pub struct DoctrineDef {
     pub name: String,
     /// How often the commander decides, s.
     pub period: Scalar,
+    /// How many pushes go on at once, each on its own target (1: one axis at a time).
+    #[serde(default = "one_axis", skip_serializing_if = "is_one_axis")]
+    pub axes: u32,
     pub staging: StagingDef,
     /// The share of a push's squads that must stand in the staging zone before it launches.
     pub launch: Scalar,
@@ -31,6 +34,15 @@ pub struct DoctrineDef {
     /// Shelling what it sees in the target while a push gathers and goes in; none: never.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bombard: Option<BombardDef>,
+}
+
+fn one_axis() -> u32 {
+    1
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if signature
+fn is_one_axis(axes: &u32) -> bool {
+    *axes == 1
 }
 
 /// When the commander calls in an area ability (plan M9, Decision 10).

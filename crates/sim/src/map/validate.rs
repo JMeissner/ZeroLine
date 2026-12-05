@@ -23,7 +23,7 @@ use crate::map::sectors::Sectors;
 use crate::map::terrain::{Terrain, derive_ground};
 
 /// The largest map, in cells along each side.
-pub const MAX_SIDE: u32 = 1024;
+pub const MAX_SIDE: u32 = 1536;
 const CELL_SIZE: (Scalar, Scalar) = (0.5, 10.0);
 
 /// One thing wrong with a map, and what it's about.

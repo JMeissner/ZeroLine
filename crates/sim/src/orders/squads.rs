@@ -128,7 +128,7 @@ pub(super) fn settle(target: Target, side: Side, zones: &mut Zones) -> SquadOrde
 }
 
 /// A new zone's size: inside the map, each side within the content's limits.
-#[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+#[allow(clippy::cast_precision_loss)] // map sides are at most 1,536 cells
 pub(super) fn shape(area: CellArea, r: &Reads<'_>) -> Result<(), String> {
     let (w, h) = (r.map.terrain.width(), r.map.terrain.height());
     let inside = area.width > 0

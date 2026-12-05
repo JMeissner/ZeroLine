@@ -221,9 +221,8 @@ fn a_map_change_rebuilds_only_the_classes_it_affects() {
     assert_eq!(w.flow_fields.stale_count(), 0);
 }
 
-#[test]
-fn stale_fields_are_rebuilt_a_few_per_tick_most_used_first() {
-    // Five squads to five goals, three of them to the first; then the bridge goes.
+/// Five squads to four goals, three of them to the first, on `two_bridges`.
+fn five_squads() -> World {
     let goals = [at(3.0, 5.0), at(3.0, 7.0), at(3.0, 9.0), at(3.0, 11.0)];
     let mut world = TestWorld::new().map(two_bridges());
     for (i, &to) in goals.iter().chain([goals[0], goals[0]].iter()).enumerate() {
@@ -234,15 +233,29 @@ fn stale_fields_are_rebuilt_a_few_per_tick_most_used_first() {
             &[at(21.0, 2.0 + f32::from(u8::try_from(i).unwrap()))],
         );
     }
-    let mut w = world.build();
-    assert_eq!((w.flow_fields.len(), w.flow_fields.builds()), (4, 4));
-    let first = *w
-        .flow_fields
-        .keys()
-        .find(|k| k.goal == Goal::Cell(Cell { x: 1, y: 2 }))
-        .unwrap();
-    let old = w.flow_fields.get(&first).unwrap().clone();
+    world.build()
+}
 
+fn blow_first_bridge(w: &mut World) {
+    w.events.demolish.push(Demolish {
+        target: DestructibleId(0),
+    });
+    demolish(
+        &mut w.map,
+        &w.content,
+        &w.events.demolish,
+        &mut w.events.map_changed,
+        &mut w.events.explosions,
+        &mut w.events.collapses,
+        &mut w.events.out,
+    );
+    w.events.demolish.clear();
+}
+
+#[test]
+fn stale_fields_are_rebuilt_within_the_tick_on_a_small_map() {
+    let mut w = five_squads();
+    assert_eq!((w.flow_fields.len(), w.flow_fields.builds()), (4, 4));
     step(
         &mut w,
         &[crate::orders::Command::new(
@@ -251,15 +264,82 @@ fn stale_fields_are_rebuilt_a_few_per_tick_most_used_first() {
             },
         )],
     );
-    assert_eq!(w.flow_fields.stale_count(), 2);
+    assert_eq!(w.flow_fields.stale_count(), 0);
+    assert_eq!(w.flow_fields.builds(), 8);
+}
+
+#[test]
+fn with_little_work_a_tick_stale_fields_go_most_used_first_and_old_ones_serve_meanwhile() {
+    let mut w = five_squads();
+    let first = *w
+        .flow_fields
+        .keys()
+        .find(|k| k.goal == Goal::Cell(Cell { x: 1, y: 2 }))
+        .unwrap();
+    let old = w.flow_fields.get(&first).unwrap().clone();
+    blow_first_bridge(&mut w);
+    let changes = std::mem::take(&mut w.events.map_changed);
+    // A field on this map is 24 × 12 cells: a few hundred cells of work each.
+    let tick = |w: &mut World, changes: &EventQueue<crate::core::events::MapChanged>| {
+        flow_fields::update_within(
+            &mut w.flow_fields,
+            &w.map,
+            &w.content,
+            &w.forces.squads,
+            &w.mission.home,
+            &w.zones,
+            changes,
+            60,
+        );
+    };
+    tick(&mut w, &changes);
+    assert_eq!(
+        w.flow_fields.stale_count(),
+        4,
+        "nothing finished in the first tick"
+    );
+    assert!(w.flow_fields.building());
+    let none = EventQueue::default();
+    let mut ticks = 1;
+    while w.flow_fields.stale_count() == 4 {
+        assert_eq!(
+            *w.flow_fields.get(&first).unwrap(),
+            old,
+            "the old field serves meanwhile"
+        );
+        tick(&mut w, &none);
+        ticks += 1;
+    }
+    assert!(ticks > 2, "a field takes several ticks of this little work");
+    assert_eq!(w.flow_fields.stale_count(), 3);
     assert_ne!(
         *w.flow_fields.get(&first).unwrap(),
         old,
         "the most-used field goes first"
     );
-    step(&mut w, &[]);
-    assert_eq!(w.flow_fields.stale_count(), 0);
+    while w.flow_fields.stale_count() > 0 {
+        tick(&mut w, &none);
+    }
+    assert!(!w.flow_fields.building());
     assert_eq!(w.flow_fields.builds(), 8);
+}
+
+#[test]
+fn a_field_built_in_slices_is_the_field_built_at_once() {
+    let map = load(two_bridges());
+    let content = shipped_content();
+    for (class, _) in content.classes() {
+        let costs = StepCosts::new(content.class(class), map.cell_size());
+        let goals = [Cell { x: 1, y: 2 }, Cell { x: 2, y: 9 }];
+        let whole = FlowField::build(&goals, map.ground(), &costs);
+        for slice in [1, 7, 50] {
+            let mut build = crate::movement::flow_field::Build::start(&goals, map.ground(), &costs);
+            while !build.done() {
+                build.advance(slice);
+            }
+            assert_eq!(build.finish(), whole, "{slice} cells at a time");
+        }
+    }
 }
 
 #[test]

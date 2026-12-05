@@ -7,12 +7,27 @@ fn doctrine_ids_are_unique_and_there_is_one() {
     let mut def = TestContent::new().build();
     let first = def.doctrines[0].clone();
     def.doctrines.push(first);
+    let twice = def.doctrines.len() - 1;
     assert_eq!(
         messages(&def),
-        ["doctrines[1]: id \"steamroller\" is used twice"]
+        [format!(
+            "doctrines[{twice}]: id \"steamroller\" is used twice"
+        )]
     );
     def.doctrines.clear();
     assert_eq!(messages(&def), ["content: no doctrines"]);
+}
+
+#[test]
+fn axes_are_one_to_eight() {
+    let mut def = TestContent::new().build();
+    def.doctrines[0].axes = 0;
+    assert_eq!(
+        messages(&def),
+        ["doctrines[0]: axes must be between 1 and 8, got 0"]
+    );
+    def.doctrines[0].axes = 8;
+    assert_eq!(messages(&def), Vec::<String>::new());
 }
 
 #[test]

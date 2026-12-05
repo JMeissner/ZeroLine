@@ -3,9 +3,9 @@ import menu from '../../../content/menu.json';
 import { parseMenu } from './menu';
 
 describe('menu.json', () => {
-  it('lists River town’s two missions with their copy, and the backdrop', () => {
-    const parsed = parseMenu(menu, ['river-town', 'river-town-bridges']);
-    expect(parsed.missions.map((m) => m.id)).toEqual(['river-town', 'river-town-bridges']);
+  it('lists River town’s two missions and Hochdorf’s with their copy, and the backdrop', () => {
+    const parsed = parseMenu(menu, ['river-town', 'river-town-bridges', 'hochdorf/hold']);
+    expect(parsed.missions.map((m) => m.id)).toEqual(['river-town', 'river-town-bridges', 'hochdorf/hold']);
     expect(parsed.missions[0]?.question).toBe('Where do you hold the river?');
     expect(parsed.title.backdrop.src).toBe('backdrops/title.webp');
   });

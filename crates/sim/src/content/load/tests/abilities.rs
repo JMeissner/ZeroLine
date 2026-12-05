@@ -18,7 +18,9 @@ fn impact(place: ImpactPlace) -> StepDef {
 /// The content with one ability, `test`, on an area of 20 m with these steps.
 fn with(steps: Vec<StepDef>) -> ContentDef {
     let mut def = TestContent::new().build();
-    def.doctrines[0].bombard = None;
+    for d in &mut def.doctrines {
+        d.bombard = None;
+    }
     def.abilities = vec![AbilityDef {
         id: "test".into(),
         name: "Test".into(),

@@ -248,7 +248,7 @@ A class also says how it turns:
 
 ## Doctrines (`doctrines.json`)
 
-How the enemy commander plays. A mission names its doctrine by `id`; the slice has one, *Steamroller*:
+How the enemy commander plays. A mission names its doctrine by `id`. There are two, both the *Steamroller* commander tuned differently: `steamroller` (River town: one push at a time) and `broad_front` (Hochdorf: three at once, quicker to launch, nearer targets):
 
 ```json
 [ { "id": "steamroller", "name": "Steamroller", "period": 1,
@@ -262,6 +262,7 @@ How the enemy commander plays. A mission names its doctrine by `id`; the slice h
 | Field | Meaning |
 |---|---|
 | `period` | How often the commander decides, s (0.05–10) |
+| `axes` | Optional, 1 by default: how many pushes go on at once (1–8), each on its own target. Squads are dealt out every decision: one assaulting a push's target stays in that push; the others go to the nearest staging point, each push taking at most an even share. The snapshot's intel shows the first active push; the radio reports every push |
 | `staging` | `{ min, max }`: a push launches no sooner than `min` s after it's reported, and at the latest after `max` (0–600, `min ≤ max`); `size`: the staging zone's side, m (4 – `orders.zone.maxSide`) |
 | `launch` | The share of the push's squads that must stand in the staging zone before it launches (0–1) |
 | `reserve` | The share of the squads in the zone held back when it launches (0–1) |

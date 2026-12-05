@@ -19,7 +19,7 @@ describe('newMap', () => {
   it('checks sizes and file names', () => {
     expect(sizeProblem(640)).toBeUndefined();
     expect(sizeProblem(641)).toBe('a multiple of 2 m');
-    expect(sizeProblem(4096)).toBe('at most 2048 m');
+    expect(sizeProblem(4096)).toBe('at most 3072 m');
     expect(sizeProblem(0)).toBe('at least 2 m');
     expect(FILE_NAME.test('river-town')).toBe(true);
     expect(FILE_NAME.test('River town')).toBe(false);

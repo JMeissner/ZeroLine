@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# `harness profile`: the tick timed system by system (sim's `profile` feature).
+profile = ["sim/profile"]
+
 [dependencies]
 sim = { workspace = true, features = ["schema"] }
 map-source = { workspace = true, features = ["schema"] }

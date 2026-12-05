@@ -53,7 +53,7 @@ fn size() {
         found,
         [
             "map: name is empty",
-            "map: width must be between 1 and 1024, got 0",
+            "map: width must be between 1 and 1536, got 0",
             "map: cellSize must be between 0.5 and 10, got 0",
         ]
     );

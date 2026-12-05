@@ -77,7 +77,7 @@ Meters throughout, y down, north first. Every feature has an `id`, unique in the
 ```jsonc
 {
   "format": 1, "name": "River town", "cellSize": 2,
-  "size": { "width": 640, "height": 400 },          // whole cells, at most 1,024 a side
+  "size": { "width": 640, "height": 400 },          // whole cells, at most 1,536 a side
   "elevation": 100,                                 // the height of open ground, for contour labels
   "areas":     [ { "id": "a1", "kind": "forest", "smooth": true, "points": [[412, 250], …], "corners": [3] } ],
   "hills":     [ { "id": "h1", "height": 15, "smooth": true, "points": [ … ] } ],

@@ -11,6 +11,8 @@ publish.workspace = true
 ts = ["dep:tsify", "dep:wasm-bindgen"]
 # A JSON Schema for missions (`harness mission schema` → content/missions/mission.schema.json).
 schema = ["dep:schemars"]
+# Wall-clock time per system of the tick (`sim::profile`), for `harness profile`. Diagnostics only.
+profile = []
 
 [dependencies]
 libm.workspace = true

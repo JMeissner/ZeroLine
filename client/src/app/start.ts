@@ -34,7 +34,7 @@ import { WorkerSimClient } from '../bridge/WorkerSimClient';
 import { loadMapFont } from '../render/ground/font';
 import type { MapLook } from '../render/ground/look';
 import { Renderer } from '../render/Renderer';
-import { type Settings, useViewModel, type YourMap } from '../state/store';
+import { type MapPicture, type Settings, useViewModel, type YourMap } from '../state/store';
 import { App, type UiActions } from '../ui/App';
 import { approaches } from './approaches';
 import { missionCard, setupObjectiveText } from './briefingText';
@@ -248,13 +248,17 @@ export async function start(): Promise<void> {
   // The map editor's Test play: another map has no missions of its own, so it gets one
   // made for it, and the list (River town's missions) stays empty.
   if (mapName !== FIRST_MAP) MISSIONS[TEST_PLAY] = await starter(map, starterTemplate as StarterTemplate);
+  // The menu's missions, each on its own map, while one of their maps is loaded (on a map
+  // from the editor the list stays empty).
+  const cardMaps = LISTED.some((id) => mapOf(id) === mapName) ? await listedMaps(mapName, map, svg) : new Map<string, CardMap>();
   view.setMissions(
-    (mapName === FIRST_MAP ? LISTED : []).flatMap((id, i) => {
+    LISTED.flatMap((id, i) => {
       const setup = MISSIONS[id];
       const menu = MENU.missions[i];
-      if (!setup || !menu) return [];
+      const own = cardMaps.get(mapOf(id));
+      if (!setup || !menu || !own) return [];
       const abilityName = (ability: string) => abilities.find((a) => a.id === ability)?.name ?? ability;
-      return [missionCard(id, i + 1, setup, { menu, map, abilityName, example: id in EXAMPLES })];
+      return [missionCard(id, i + 1, setup, { menu, map: own.map, picture: own.picture, abilityName, example: id in EXAMPLES })];
     }),
   );
   const host = new ToolHost(gated, map, view, renderer);
@@ -477,6 +481,23 @@ export async function start(): Promise<void> {
   setInterval(() => view.setFps(renderer.fps()), FPS_SAMPLE_MS);
 }
 
+type CardMap = { map: MapDef; picture: MapPicture };
+
+/** The maps of the menu's missions, for their cards: the loaded one, and the others read
+ * from their files. */
+async function listedMaps(loaded: string, map: MapDef, svg: string): Promise<Map<string, CardMap>> {
+  const out = new Map<string, CardMap>([[loaded, { map, picture: mapPicture(map, svg) }]]);
+  for (const name of new Set(LISTED.map(mapOf))) {
+    const file = MAP_FILES[`../../../content/maps/${name}.json`];
+    const url = MAP_SVGS[`../../../content/maps/${name}.svg`];
+    if (out.has(name) || !file || !url) continue;
+    const [json, picture] = await Promise.all([file(), url()]);
+    const other = json.default as MapDef;
+    out.set(name, { map: other, picture: mapPicture(other, picture) });
+  }
+  return out;
+}
+
 /** The map a mission plays on: `<map>` of `<map>/<id>`, else the first map. */
 function mapOf(mission: string): string {
   return mission.includes('/') ? (mission.split('/')[0] ?? FIRST_MAP) : FIRST_MAP;
@@ -486,6 +507,8 @@ function mapOf(mission: string): string {
 function yourMaps(): YourMap[] {
   const by = new Map<string, YourMap>();
   for (const [id, setup] of Object.entries(YOUR_MISSIONS)) {
+    // A mission the menu lists is in the main list, not here too.
+    if (LISTED.includes(id)) continue;
     const map = mapOf(id);
     if (!MAP_FILES[`../../../content/maps/${map}.json`]) continue;
     const entry = by.get(map) ?? { map, title: titleOf(map), picture: undefined, missions: [] };

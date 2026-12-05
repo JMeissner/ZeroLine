@@ -279,7 +279,7 @@ fn a_size_off_the_cell_grid_has_no_map() {
     };
     assert_eq!(
         problems[0].to_string(),
-        "error: map: size.width is 15 m; it must be a whole number of 2 m cells, at most 1024"
+        "error: map: size.width is 15 m; it must be a whole number of 2 m cells, at most 1536"
     );
 }
 

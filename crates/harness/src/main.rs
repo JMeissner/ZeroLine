@@ -5,6 +5,8 @@ mod hash;
 mod maps;
 mod missions;
 mod overrides;
+#[cfg(feature = "profile")]
+mod profile;
 mod respond;
 mod sweep;
 
@@ -55,6 +57,19 @@ enum Command {
         #[arg(long)]
         watch: Option<String>,
     },
+    /// Run one seed of a mission and time the tick system by system (build with
+    /// `--features profile`).
+    #[cfg(feature = "profile")]
+    Profile {
+        #[command(flatten)]
+        battle: battle::BattleArgs,
+        /// Seconds of game time per progress line.
+        #[arg(long, default_value_t = 60)]
+        window: u32,
+        /// How many of the worst ticks to list.
+        #[arg(long, default_value_t = 12)]
+        top: usize,
+    },
     /// Build and check vector map sources (maps-src/*.map.json).
     #[command(subcommand)]
     Map(maps::MapCommand),
@@ -91,6 +106,12 @@ fn main() -> ExitCode {
             vary,
             watch,
         } => report(sweep::run(&battle, &vary.0, watch.as_deref())),
+        #[cfg(feature = "profile")]
+        Command::Profile {
+            battle,
+            window,
+            top,
+        } => report(profile::run(&battle, window, top)),
         Command::Map(command) => exit(maps::run(&command)),
         Command::Mission(command) => exit(missions::run(&command)),
     }

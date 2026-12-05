@@ -28,12 +28,24 @@ pub struct Border {
     pub length: u32,
 }
 
+/// Two cells of different sectors that touch along an edge, and the index of their border in
+/// `Sectors::borders`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Touch {
+    pub here: Cell,
+    pub there: Cell,
+    pub border: usize,
+}
+
 #[derive(Clone, Debug)]
 pub struct Sectors {
     list: Vec<Sector>,
     grid: Grid<SectorId>,
     /// Sorted by `(a, b)`.
     borders: Vec<Border>,
+    /// Every touching pair, in grid order: what crossability looks at, so it needn't scan
+    /// every cell of a large map when the ground changes.
+    touches: Vec<Touch>,
 }
 
 impl Sectors {
@@ -51,10 +63,12 @@ impl Sectors {
             list[id.index()].cells += 1;
         }
         let borders = borders(&grid);
+        let touches = touches(&grid, &borders);
         Sectors {
             list,
             grid,
             borders,
+            touches,
         }
     }
 
@@ -81,6 +95,11 @@ impl Sectors {
 
     pub fn borders(&self) -> &[Border] {
         &self.borders
+    }
+
+    /// Every pair of touching cells of different sectors, with its border.
+    pub fn touches(&self) -> &[Touch] {
+        &self.touches
     }
 
     /// The sector at `pos` (meters). Positions outside the map count as the nearest edge cell.
@@ -123,6 +142,34 @@ fn borders(grid: &Grid<SectorId>) -> Vec<Border> {
         .into_iter()
         .map(|((a, b), length)| Border { a, b, length })
         .collect()
+}
+
+/// The touching pairs, looking east and south of each cell, in grid order.
+fn touches(grid: &Grid<SectorId>, borders: &[Border]) -> Vec<Touch> {
+    let mut out = Vec::new();
+    for y in 0..grid.height() {
+        for x in 0..grid.width() {
+            let here = Cell { x, y };
+            let a = *grid.get(here);
+            let east = (x + 1 < grid.width()).then_some(Cell { x: x + 1, y });
+            let south = (y + 1 < grid.height()).then_some(Cell { x, y: y + 1 });
+            for there in [east, south].into_iter().flatten() {
+                let b = *grid.get(there);
+                if a == b {
+                    continue;
+                }
+                let key = (a.min(b), a.max(b));
+                if let Ok(border) = borders.binary_search_by_key(&key, |r| (r.a, r.b)) {
+                    out.push(Touch {
+                        here,
+                        there,
+                        border,
+                    });
+                }
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]

@@ -192,6 +192,7 @@ describe('the briefing', () => {
       map,
       abilityName: (id) => (id === 'artillery_barrage' ? 'Artillery barrage' : id),
       example: false,
+      picture: undefined,
     });
     expect(card).toEqual({
       id: 'river-town',
@@ -206,6 +207,7 @@ describe('the briefing', () => {
       budget: 2000,
       abilities: ['Artillery barrage'],
       area: '6 × 2 m',
+      picture: undefined,
       territory: ['attacker', 'defender', 'defender'],
       keep: [2, 1],
       example: false,

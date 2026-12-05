@@ -382,3 +382,42 @@ fn every_command_the_push_issues_is_accepted() {
     assert!(log.rejected.is_empty(), "{:?}", log.rejected);
     assert_ne!(log.massing().len(), 0);
 }
+
+fn pushes(w: &World) -> Vec<Push> {
+    match &w.commander {
+        crate::ai::Commander::Steamroller { doctrine, .. } => doctrine.pushes().to_vec(),
+        crate::ai::Commander::Scripted => panic!("scripted"),
+    }
+}
+
+#[test]
+fn with_two_axes_it_masses_on_both_targets_and_shares_the_squads() {
+    let mut w = world(&[("rifle_squad", 6)], |c| c.doctrines[0].axes = 2).build();
+    let mut log = Log::default();
+    run(&mut w, &mut log, 3 * SECOND);
+    let mut targets: Vec<SectorId> = log.massing().iter().map(|&(_, s, _)| s).collect();
+    targets.sort_unstable();
+    assert_eq!(targets, vec![NORTH, SOUTH], "{:?}", log.reports);
+    let now = pushes(&w);
+    assert_eq!(now.len(), 2);
+    assert_ne!(now[0].target(), now[1].target());
+    // Each push's zone gets half the wave.
+    run(&mut w, &mut log, 5 * SECOND);
+    let held: Vec<u32> = w
+        .zones
+        .iter()
+        .filter(|(_, z)| z.side == Side::Attacker)
+        .map(|(id, _)| {
+            let zone = ZoneRef::of(id);
+            u32::try_from(
+                attackers(&w)
+                    .iter()
+                    .filter(|(_, _, o)| o.zone() == Some(zone))
+                    .count(),
+            )
+            .unwrap()
+        })
+        .collect();
+    assert_eq!(held, vec![3, 3], "{:?}", attackers(&w));
+    assert!(log.rejected.is_empty(), "{:?}", log.rejected);
+}

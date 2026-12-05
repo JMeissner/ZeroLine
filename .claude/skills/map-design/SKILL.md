@@ -26,7 +26,7 @@ If the editor is open (`npm run editor`), it reloads the file whenever it change
 
 ## Rules that matter
 
-- Meters, y down, `[x, y]`. Size: a whole number of 2 m cells, at most 1,024 a side.
+- Meters, y down, `[x, y]`. Size: a whole number of 2 m cells, at most 1,536 a side.
 - `smooth: true` makes a curve *through* the points; `corners: [i, …]` keeps those points sharp. Consecutive points at least 2 m apart.
 - Kinds come from `content/map-style.json`. Areas: `forest`, `water`, `ford`, `open` (a clearing), and look-only `field`, `grass`, `residential`, `sand`. Lines: `river` (water), `stream` (ford), `hedgerow` (forest). Roads: `primary`, `secondary`, `minor`, `track`, and look-only `path`; width from class and `lanes`, or `width`.
 - Paint order: areas in list order (later wins), hills, lines, roads. Roads never paint over water or a ford.

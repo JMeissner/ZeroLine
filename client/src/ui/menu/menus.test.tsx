@@ -20,6 +20,7 @@ const CARD: MissionCard = {
   budget: 2000,
   abilities: ['Artillery barrage'],
   area: '640 × 400 m',
+  picture: undefined,
   territory: ['defender', 'attacker'],
   keep: [0],
   example: false,

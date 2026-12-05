@@ -4,7 +4,7 @@ import type { Doc } from './doc';
 
 export const CELL = 2;
 /** The most cells a side (the simulation's limit). */
-export const MAX_CELLS = 1024;
+export const MAX_CELLS = 1536;
 
 /** `my-map`: lowercase words joined by `-`, as a file name. */
 export const FILE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;

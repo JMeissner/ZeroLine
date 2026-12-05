@@ -22,6 +22,7 @@ pub mod objectives;
 pub mod orders;
 pub mod output;
 mod pipeline;
+pub mod profile;
 pub mod record;
 pub mod score;
 pub mod setup;

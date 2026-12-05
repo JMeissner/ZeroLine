@@ -26,6 +26,7 @@
     "test:slow": "cargo test --workspace --lib -- ::slow::",
     "test:river": "cargo test --workspace --test \"river_*\" && cargo test --workspace --lib --bins -- river_town && npm run test -w client -- riverTown",
     "test:determinism": "node scripts/determinism.mjs",
+    "perf": "node scripts/perf.mjs",
     "test:balance": "cargo test --release -p harness -- --ignored",
     "test:e2e": "playwright test",
     "build:maps": "cargo run -q -p harness --release -- map build maps-src",

@@ -54,6 +54,9 @@ export type MissionCard = {
   abilities: string[];
   /** `640 × 400 m`. */
   area: string;
+  /** The mission's own map as a picture (a mission may play on another map than the one
+   * loaded); undefined until it has loaded. */
+  picture: MapPicture | undefined;
   /** Per sector, in map order: who holds it at the start. */
   territory: Holder[];
   /** The sectors to keep, as indices into the map's sectors. */

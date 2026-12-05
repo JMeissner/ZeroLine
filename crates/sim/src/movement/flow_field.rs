@@ -32,12 +32,16 @@ pub const BLOCKED: u8 = 10;
 
 const UNREACHED: u32 = u32::MAX;
 
+/// Stored on the padded grid the build ran on, so finishing a build moves its arrays
+/// rather than copying them (on a large map a copy alone would cost a tick's budget).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlowField {
     width: u32,
     height: u32,
-    /// Cost from each cell to the goal (`UNREACHED` if there's no route). Needed to tell
-    /// "no route" from "far away".
+    /// The padded width.
+    stride: usize,
+    /// Cost from each (padded) cell to the goal (`UNREACHED` if there's no route). Needed
+    /// to tell "no route" from "far away".
     cost: Vec<u32>,
     direction: Vec<u8>,
 }
@@ -45,9 +49,8 @@ pub struct FlowField {
 /// Each cell's kind of ground, on the grid padded with a border of impassable cells, so a
 /// neighbour is a fixed index offset with no bounds check; plus the step cost of each kind
 /// (`UNREACHED` where the class can't be). One byte per cell keeps the build in cache.
+#[derive(Clone, Debug)]
 struct CellCosts {
-    width: usize,
-    height: usize,
     /// The padded width.
     stride: usize,
     kinds: Vec<u8>,
@@ -80,8 +83,6 @@ impl CellCosts {
             t
         };
         CellCosts {
-            width,
-            height,
             stride,
             kinds,
             orthogonal: table(false),
@@ -110,7 +111,7 @@ impl CellCosts {
 
     /// Whether a move from `i` in direction `k` would cut a corner: for a diagonal, both
     /// cells beside the move must be passable.
-    #[allow(clippy::cast_possible_wrap)] // map sides are at most 1,024 cells
+    #[allow(clippy::cast_possible_wrap)] // map sides are at most 1,536 cells
     fn cuts_corner(&self, i: usize, k: usize) -> bool {
         if k.is_multiple_of(2) {
             return false;
@@ -129,12 +130,6 @@ impl CellCosts {
             self.diagonal[kind]
         }
     }
-
-    /// The padded indices of every cell inside the border, row by row.
-    fn interior(&self) -> impl Iterator<Item = usize> + '_ {
-        (0..self.height)
-            .flat_map(move |y| (0..self.width).map(move |x| (y + 1) * self.stride + x + 1))
-    }
 }
 
 impl FlowField {
@@ -142,27 +137,16 @@ impl FlowField {
     /// describe. A goal the class can't enter (a bridge that was blown after the order) is
     /// still a goal: agents gather next to it. Without goals, nothing has a route.
     pub fn build(goals: &[Cell], ground: &Grid<Ground>, costs: &StepCosts) -> FlowField {
-        let cells = CellCosts::new(ground, costs);
-        let mut seeds: Vec<usize> = goals.iter().map(|&g| cells.index(g)).collect();
-        seeds.sort_unstable();
-        seeds.dedup();
-        let (padded, toward) = integrate(&cells, &seeds, costs.max_step());
-        let direction = cells
-            .interior()
-            .map(|i| direction(&cells, &padded, &toward, i))
-            .collect();
-        let cost = cells.interior().map(|i| padded[i]).collect();
-        FlowField {
-            width: ground.width(),
-            height: ground.height(),
-            cost,
-            direction,
+        let mut build = Build::start(goals, ground, costs);
+        while !build.done() {
+            build.advance(u32::MAX);
         }
+        build.finish()
     }
 
     fn index(&self, cell: Cell) -> usize {
         debug_assert!(cell.x < self.width && cell.y < self.height);
-        cell.y as usize * self.width as usize + cell.x as usize
+        (cell.y as usize + 1) * self.stride + cell.x as usize + 1
     }
 
     /// `0..8` (into `DIRECTIONS`), `GOAL`, `NO_ROUTE` or `BLOCKED`.
@@ -192,84 +176,153 @@ impl FlowField {
     }
 
     /// The directions, row by row (for tests and debug views).
-    pub fn directions(&self) -> &[u8] {
-        &self.direction
+    pub fn directions(&self) -> Vec<u8> {
+        (0..self.height)
+            .flat_map(|y| (0..self.width).map(move |x| Cell { x, y }))
+            .map(|c| self.direction(c))
+            .collect()
     }
 }
 
-/// Cost to the nearest goal from every (padded) cell, and the direction each cell was
-/// reached from: Dial's algorithm, run outward from every goal at once. A move costs the step out of the cell
-/// it starts in, so `cost[v] = cost[u] + step(v)`. A cell's direction is the one toward
-/// the neighbour that last lowered its cost, which is the cheapest (on a tie, the first
-/// found, in bucket and `DIRECTIONS` order).
-#[allow(clippy::cast_possible_truncation)] // k < 8
-fn integrate(cells: &CellCosts, goals: &[usize], max_step: u32) -> (Vec<u32>, Vec<u8>) {
-    let mut cost = vec![UNREACHED; cells.padded_len()];
-    let mut toward = vec![NO_ROUTE; cells.padded_len()];
-    // A ring of buckets: every step is shorter than the ring, so a cell pushed while one
-    // bucket is processed never lands in that bucket.
-    let ring = max_step as usize + 1;
-    let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); ring];
-    for &goal in goals {
-        cost[goal] = 0;
-        toward[goal] = GOAL;
-        buckets[0].push(u32::try_from(goal).expect("grids have fewer than u32::MAX cells"));
-    }
-    let mut pending = goals.len();
-    let mut d: u32 = 0;
-    while pending > 0 {
-        let slot = d as usize % ring;
-        if buckets[slot].is_empty() {
-            d += 1;
-            continue;
-        }
-        let mut bucket = std::mem::take(&mut buckets[slot]);
-        pending -= bucket.len();
-        for &u in &bucket {
-            let u = u as usize;
-            if cost[u] != d {
-                continue; // a stale entry: u was reached more cheaply since
-            }
-            for k in 0..DIRECTIONS.len() {
-                let v = cells.neighbour(u, k);
-                // Cheapest tests first: most neighbours are settled already.
-                let before = cost[v];
-                if before <= d {
-                    continue;
-                }
-                let step = cells.step(v, k);
-                if step == UNREACHED {
-                    continue;
-                }
-                let Some(new) = d.checked_add(step) else {
-                    continue;
-                };
-                if new < before && !cells.cuts_corner(u, k) {
-                    cost[v] = new;
-                    // From `v`, the way to the goal is back toward `u`.
-                    toward[v] = ((k + 4) % 8) as u8;
-                    buckets[new as usize % ring]
-                        .push(u32::try_from(v).expect("grids have fewer than u32::MAX cells"));
-                    pending += 1;
-                }
-            }
-        }
-        bucket.clear();
-        buckets[slot] = bucket; // keeps its memory
-        d += 1;
-    }
-    (cost, toward)
+/// A field being built, which can stop after any cell and go on later (a build on a large
+/// map is spread over several ticks). Dial's algorithm, run outward from every goal at
+/// once: a move costs the step out of the cell it starts in, so `cost[v] = cost[u] +
+/// step(v)`. A cell's direction is the one toward the neighbour that last lowered its cost,
+/// which is the cheapest (on a tie, the first found, in bucket and `DIRECTIONS` order).
+/// Stopping and going on doesn't change that order, so the field is the same however the
+/// work is cut.
+#[derive(Clone, Debug)]
+pub struct Build {
+    width: u32,
+    height: u32,
+    cells: CellCosts,
+    /// Cost to the nearest goal from every (padded) cell so far.
+    cost: Vec<u32>,
+    toward: Vec<u8>,
+    /// A ring of buckets: every step is shorter than the ring, so a cell pushed while one
+    /// bucket is processed never lands in that bucket.
+    buckets: Vec<Vec<u32>>,
+    /// The bucket being processed (taken out of the ring), and how far into it.
+    current: Vec<u32>,
+    at: usize,
+    /// Cells waiting in the ring.
+    pending: usize,
+    d: u32,
 }
 
-/// The direction of (padded) cell `i`.
-fn direction(cells: &CellCosts, cost: &[u32], toward: &[u8], i: usize) -> u8 {
-    if cost[i] == 0 && toward[i] == GOAL {
-        GOAL
-    } else if !cells.passable(i) {
-        BLOCKED
-    } else if cost[i] == UNREACHED {
-        NO_ROUTE
-    } else {
-        toward[i]
+impl Build {
+    #[allow(clippy::cast_possible_truncation)] // grids have fewer than u32::MAX cells
+    pub fn start(goals: &[Cell], ground: &Grid<Ground>, costs: &StepCosts) -> Build {
+        let cells = CellCosts::new(ground, costs);
+        let mut seeds: Vec<usize> = goals.iter().map(|&g| cells.index(g)).collect();
+        seeds.sort_unstable();
+        seeds.dedup();
+        let mut cost = vec![UNREACHED; cells.padded_len()];
+        // A cell's direction as it will be read: `BLOCKED` where the class can't be (never
+        // reached), `NO_ROUTE` until reached, `GOAL` at the goals.
+        let toward: Vec<u8> = (0..cells.padded_len())
+            .map(|i| if cells.passable(i) { NO_ROUTE } else { BLOCKED })
+            .collect();
+        let mut toward = toward;
+        let ring = costs.max_step() as usize + 1;
+        let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); ring];
+        for &goal in &seeds {
+            cost[goal] = 0;
+            toward[goal] = GOAL;
+            buckets[0].push(goal as u32);
+        }
+        Build {
+            width: ground.width(),
+            height: ground.height(),
+            cells,
+            cost,
+            toward,
+            buckets,
+            current: Vec::new(),
+            at: 0,
+            pending: seeds.len(),
+            d: 0,
+        }
+    }
+
+    /// Whether every cell has its cost.
+    pub fn done(&self) -> bool {
+        self.pending == 0 && self.at >= self.current.len()
+    }
+
+    /// Settles cells until done or `budget` of them were taken from the queue; returns how
+    /// many were.
+    #[allow(clippy::cast_possible_truncation)] // k < 8; grids have fewer than u32::MAX cells
+    pub fn advance(&mut self, budget: u32) -> u32 {
+        let ring = self.buckets.len();
+        let mut work = 0;
+        loop {
+            if self.at < self.current.len() {
+                if work >= budget {
+                    return work;
+                }
+                let u = self.current[self.at] as usize;
+                self.at += 1;
+                work += 1;
+                let d = self.d;
+                if self.cost[u] != d {
+                    continue; // a stale entry: u was reached more cheaply since
+                }
+                for k in 0..DIRECTIONS.len() {
+                    let v = self.cells.neighbour(u, k);
+                    // Cheapest tests first: most neighbours are settled already.
+                    let before = self.cost[v];
+                    if before <= d {
+                        continue;
+                    }
+                    let step = self.cells.step(v, k);
+                    if step == UNREACHED {
+                        continue;
+                    }
+                    let Some(new) = d.checked_add(step) else {
+                        continue;
+                    };
+                    if new < before && !self.cells.cuts_corner(u, k) {
+                        self.cost[v] = new;
+                        // From `v`, the way to the goal is back toward `u`.
+                        self.toward[v] = ((k + 4) % 8) as u8;
+                        self.buckets[new as usize % ring].push(v as u32);
+                        self.pending += 1;
+                    }
+                }
+                continue;
+            }
+            if !self.current.is_empty() {
+                // The bucket is done: give it back to the ring (it keeps its memory).
+                let mut bucket = std::mem::take(&mut self.current);
+                bucket.clear();
+                self.buckets[self.d as usize % ring] = bucket;
+                self.at = 0;
+                self.d += 1;
+            }
+            if self.pending == 0 {
+                return work;
+            }
+            let slot = self.d as usize % ring;
+            if self.buckets[slot].is_empty() {
+                self.d += 1;
+                continue;
+            }
+            self.current = std::mem::take(&mut self.buckets[slot]);
+            self.pending -= self.current.len();
+            self.at = 0;
+        }
+    }
+
+    /// The field, once `done`.
+    pub fn finish(self) -> FlowField {
+        debug_assert!(self.done());
+        FlowField {
+            width: self.width,
+            height: self.height,
+            stride: self.cells.stride,
+            cost: self.cost,
+            direction: self.toward,
+        }
     }
 }

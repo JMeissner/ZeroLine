@@ -4,7 +4,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/out/**', '**/node_modules/**', 'target/**', 'client/src/generated/**', 'test-results/**', 'playwright-report/**', '.run/**'] },
+  { ignores: ['**/dist/**', '**/out/**', '**/node_modules/**', 'target/**', 'client/src/generated/**', 'test-results/**', 'playwright-report/**', '.run/**', 'tools/osm-map/.venv/**', 'tools/osm-map/data/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

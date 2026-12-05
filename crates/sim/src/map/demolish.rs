@@ -126,7 +126,7 @@ fn wear(
 }
 
 /// The corners of a cell rectangle, m.
-#[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+#[allow(clippy::cast_precision_loss)] // map sides are at most 1,536 cells
 fn corners(area: CellRect, cell_size: Scalar) -> (Vec2, Vec2) {
     let min = vec2(area.min.x as Scalar, area.min.y as Scalar) * cell_size;
     let max = vec2((area.max.x + 1) as Scalar, (area.max.y + 1) as Scalar) * cell_size;

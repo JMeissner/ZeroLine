@@ -13,6 +13,7 @@ const ATTACK: (Scalar, Scalar) = (10.0, 1200.0);
 const MEMORY: (Scalar, Scalar) = (0.0, 600.0);
 const WEIGHT: (Scalar, Scalar) = (0.0, 10.0);
 const BOMBARD_MIN: (u32, u32) = (1, 100);
+const AXES: (u32, u32) = (1, 8);
 const CLEAR: (Scalar, Scalar) = (0.0, 5.0);
 /// The smallest staging zone, m.
 const MIN_SIZE: Scalar = 4.0;
@@ -47,6 +48,7 @@ pub(super) fn doctrines(
         }
         r.name(&d.name);
         r.between("period", d.period, PERIOD);
+        r.between_u32("axes", d.axes, AXES);
         let s = &d.staging;
         r.between("staging min", s.min, STAGING);
         r.between("staging max", s.max, STAGING);

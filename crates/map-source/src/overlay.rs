@@ -57,7 +57,7 @@ fn fill(points: Vec<Point>, color: &str, alpha: f64) -> Figure {
 }
 
 /// Each cell in the colour of its terrain: what the simulation sees.
-#[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+#[allow(clippy::cast_precision_loss)] // map sides are at most 1,536 cells
 pub fn grid(def: &MapDef, style: &MapStyle) -> Vec<Figure> {
     let cell = f64::from(def.cell_size);
     let terrain_of = |c: char| {
@@ -105,7 +105,7 @@ pub fn grid(def: &MapDef, style: &MapStyle) -> Vec<Figure> {
 }
 
 /// The lines between cells of different sectors, merged into straight runs.
-#[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+#[allow(clippy::cast_precision_loss)] // map sides are at most 1,536 cells
 fn borders(rows: &[Vec<char>], w: usize, h: usize, cell: f64) -> Vec<Figure> {
     let mut out = Vec::new();
     let mut line = |a: [usize; 2], b: [usize; 2]| {
@@ -153,7 +153,7 @@ fn borders(rows: &[Vec<char>], w: usize, h: usize, cell: f64) -> Vec<Figure> {
 }
 
 /// Sector borders and names, and the entries, rally and staging points with their names.
-#[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+#[allow(clippy::cast_precision_loss)] // map sides are at most 1,536 cells
 pub fn sectors(def: &MapDef) -> Vec<Figure> {
     let cell = f64::from(def.cell_size);
     let rows: Vec<Vec<char>> = def

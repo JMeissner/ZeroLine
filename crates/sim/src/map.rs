@@ -27,7 +27,7 @@ pub use demolish::demolish;
 pub use destructibles::{Destructible, DestructibleKind, DestructibleState, cell_rect};
 pub use rows::{symbol_char, write_rows};
 pub use seats::Seats;
-pub use sectors::{Border, Sector, Sectors};
+pub use sectors::{Border, Sector, Sectors, Touch};
 pub use structures::{Structure, StructureRef, StructureState, Structures};
 pub use terrain::{Ground, GroundKind, Stamp, Terrain, derive_ground};
 pub use validate::{MAX_SIDE, MapProblem, MapSubject, validate};
@@ -151,7 +151,7 @@ impl Map {
     /// The two ends of a bridge, where engineers wire it from: the middle of a cell past
     /// each end of its long side (`standoff` cells out: the first by default), clamped to
     /// the map. Engineers wire it from the end nearer their side's home.
-    #[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+    #[allow(clippy::cast_precision_loss)] // map sides are at most 1,536 cells
     pub fn bridge_ends(&self, bridge: DestructibleId) -> [Vec2; 2] {
         let a = self.destructible(bridge).area;
         let size = self.cell_size();
@@ -199,7 +199,7 @@ impl Map {
     }
 
     /// How far `at` is from the rectangle of destructible `id`, m (0 on it).
-    #[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+    #[allow(clippy::cast_precision_loss)] // map sides are at most 1,536 cells
     pub fn distance_to(&self, id: DestructibleId, at: Vec2) -> Scalar {
         let a = self.destructible(id).area;
         let size = self.cell_size();
@@ -252,7 +252,7 @@ impl Map {
     }
 
     /// The center of `cell`, m.
-    #[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+    #[allow(clippy::cast_precision_loss)] // map sides are at most 1,536 cells
     pub fn cell_center(&self, cell: Cell) -> Vec2 {
         let size = self.cell_size();
         Vec2 {

@@ -223,6 +223,8 @@ Two large maps, each with its own *Hold the line* mission, so the playtest has R
 - A full mission takes 15–25 minutes.
 - `npm run check` passes.
 
+**Status:** Hochdorf built, 2026-12-05. The map comes from OpenStreetMap ([tools/osm-map](../tools/osm-map/README.md)). Maps can now be up to 1,536 cells a side. The mission is *Hold the line* with a 15,000 budget, 3,820 attackers and about 4,500 agents at the peak. The commander can push on several axes (`axes` in `doctrines.json`; Hochdorf's `broad_front` uses 3). Performance: [performance/m13-hochdorf.md](performance/m13-hochdorf.md). Still to do: the second map, and a full mission takes 35 minutes of game time (about 18 at 2×), longer than 15–25.
+
 ### M14: Playtest and polish
 Run playtests with 3–5 people on all three maps, starting with the tutorial. Collect what was unclear. Fix readability issues (visual states, telegraphs, UI text) and adjust audio (the basics are in M11.4). Ideas for after the slice go into [ideas.md](ideas.md).
 **Done when:** the success criterion of the slice is met, or the playtest findings are written down with a decision on what to change.

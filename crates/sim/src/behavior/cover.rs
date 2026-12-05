@@ -26,7 +26,7 @@ pub struct Search<'a> {
 
 /// The best post near `pos`, or `None` if every cell in reach is taken (or impassable).
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-#[allow(clippy::cast_possible_wrap)] // map sides are at most 1,024 cells
+#[allow(clippy::cast_possible_wrap)] // map sides are at most 1,536 cells
 pub fn post(s: &Search<'_>, pos: Vec2, taken: &[Cell]) -> Option<Cell> {
     let ground = s.map.ground();
     let here = s.map.cell_at(pos)?;

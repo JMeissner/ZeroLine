@@ -255,15 +255,28 @@ fn with_every_bridge_blown_vehicles_have_no_route_and_foot_fords() {
         .map(|n| blow(bridge(sim.map(), n)))
         .collect();
     sim.step(&all);
-    let armor_start = squads(&sim)[0].centroid;
+    // The fields are rebuilt within a second (a tick's work at a time); from then on the APC
+    // knows it has no route and stands.
+    let mut knows: Option<(u32, Vec2)> = None;
     let mut forded = false;
     run(&mut sim, 400, |sim| {
         forded |= kinds_under(sim).contains(&GroundKind::Ford);
         let armor = squads(sim)[0];
-        assert_eq!(armor.status, SquadStatus::NoRoute, "tick {}", sim.tick().0);
-        assert!((armor.centroid - armor_start).length() < 0.5);
+        let tick = sim.tick().0;
+        match knows {
+            None if armor.status == SquadStatus::NoRoute => knows = Some((tick, armor.centroid)),
+            None => assert!(
+                tick <= TICKS_PER_SECOND + 1,
+                "still no NoRoute at tick {tick}"
+            ),
+            Some((_, at)) => {
+                assert_eq!(armor.status, SquadStatus::NoRoute, "tick {tick}");
+                assert!((armor.centroid - at).length() < 0.5, "tick {tick}");
+            }
+        }
         Vec::new()
     });
+    assert!(knows.is_some());
     let rifles = squads(&sim)[1];
     assert_eq!(rifles.status, SquadStatus::Arrived, "{rifles:?}");
     assert!(forded);

@@ -1,0 +1,1384 @@
+{
+ "name": "Hochdorf",
+ "anchor": [
+  48.887343,
+  9.0002922
+ ],
+ "turn": 180,
+ "size": [
+  3072,
+  1660
+ ],
+ "scale": 3.3,
+ "origin": [
+  -900,
+  -2900
+ ],
+ "elevation": 300,
+ "minBuildingArea": 70,
+ "lenses": [
+  [
+   "Hochdorf an der Enz",
+   520,
+   1.55
+  ],
+  [
+   "Eberdingen",
+   450,
+   1.6
+  ],
+  [
+   "Riet",
+   330,
+   1.6
+  ],
+  [
+   "Nussdorf",
+   460,
+   1.6
+  ],
+  [
+   "Iptingen",
+   430,
+   1.6
+  ]
+ ],
+ "buildingPlaces": [
+  "Hochdorf an der Enz",
+  "Eberdingen",
+  "Riet",
+  "Nussdorf",
+  "Iptingen",
+  "Ampfertal",
+  "Weissacher Berg",
+  "Steingrube",
+  "Seehöfe",
+  "Spitzenhöfe",
+  "Rohrhof",
+  "Bürkleshof",
+  "Rieter Tal",
+  "Eichhof",
+  "Sorgenmühle",
+  "Sonnenhaldenhof",
+  "Serres",
+  "Grenzbachhof",
+  "Lerchenhof",
+  "Grund",
+  "Sonnenberg"
+ ],
+ "water": {
+  "Strudelbach": {
+   "kind": "river",
+   "width": 10
+  },
+  "Grenzbach": {
+   "kind": "stream",
+   "width": 6
+  },
+  "Kreuzbach": {
+   "kind": "stream",
+   "width": 5
+  },
+  "Glattbach": {
+   "kind": "stream",
+   "width": 6
+  }
+ },
+ "fords": [
+  {
+   "water": "Strudelbach",
+   "at": [
+    1033,
+    246
+   ],
+   "length": 30
+  },
+  {
+   "water": "Strudelbach",
+   "at": [
+    748,
+    1500
+   ],
+   "length": 30
+  },
+  {
+   "water": "Strudelbach",
+   "at": [
+    1110,
+    900
+   ],
+   "length": 30
+  }
+ ],
+ "hills": [
+  {
+   "height": 15,
+   "points": [
+    [
+     1160,
+     980
+    ],
+    [
+     1230,
+     950
+    ],
+    [
+     1300,
+     980
+    ],
+    [
+     1320,
+     1050
+    ],
+    [
+     1290,
+     1120
+    ],
+    [
+     1210,
+     1130
+    ],
+    [
+     1150,
+     1080
+    ]
+   ]
+  },
+  {
+   "height": 12,
+   "points": [
+    [
+     2080,
+     640
+    ],
+    [
+     2160,
+     610
+    ],
+    [
+     2220,
+     650
+    ],
+    [
+     2230,
+     730
+    ],
+    [
+     2180,
+     780
+    ],
+    [
+     2100,
+     770
+    ],
+    [
+     2060,
+     710
+    ]
+   ]
+  },
+  {
+   "height": 10,
+   "points": [
+    [
+     630,
+     640
+    ],
+    [
+     700,
+     620
+    ],
+    [
+     760,
+     650
+    ],
+    [
+     770,
+     720
+    ],
+    [
+     720,
+     760
+    ],
+    [
+     650,
+     750
+    ],
+    [
+     620,
+     700
+    ]
+   ]
+  },
+  {
+   "height": 12,
+   "points": [
+    [
+     1450,
+     560
+    ],
+    [
+     1530,
+     530
+    ],
+    [
+     1600,
+     570
+    ],
+    [
+     1610,
+     640
+    ],
+    [
+     1550,
+     680
+    ],
+    [
+     1470,
+     660
+    ]
+   ]
+  },
+  {
+   "height": 10,
+   "points": [
+    [
+     2350,
+     1120
+    ],
+    [
+     2420,
+     1100
+    ],
+    [
+     2480,
+     1140
+    ],
+    [
+     2470,
+     1210
+    ],
+    [
+     2400,
+     1230
+    ],
+    [
+     2340,
+     1180
+    ]
+   ]
+  }
+ ],
+ "sectors": [
+  {
+   "id": "s1",
+   "name": "Seehöfe",
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     600,
+     0
+    ],
+    [
+     600,
+     560
+    ],
+    [
+     0,
+     560
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s2",
+   "name": "Hochdorf",
+   "points": [
+    [
+     0,
+     560
+    ],
+    [
+     600,
+     560
+    ],
+    [
+     600,
+     1160
+    ],
+    [
+     0,
+     1160
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s3",
+   "name": "Hardt",
+   "points": [
+    [
+     0,
+     1160
+    ],
+    [
+     600,
+     1160
+    ],
+    [
+     600,
+     1660
+    ],
+    [
+     0,
+     1660
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s4",
+   "name": "Spitzenhöfe",
+   "points": [
+    [
+     600,
+     0
+    ],
+    [
+     860,
+     0
+    ],
+    [
+     860,
+     420
+    ],
+    [
+     800,
+     420
+    ],
+    [
+     800,
+     520
+    ],
+    [
+     600,
+     520
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s5",
+   "name": "Steingrube",
+   "points": [
+    [
+     600,
+     520
+    ],
+    [
+     800,
+     520
+    ],
+    [
+     800,
+     1000
+    ],
+    [
+     600,
+     1000
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s6",
+   "name": "Rieter Tal",
+   "points": [
+    [
+     600,
+     1000
+    ],
+    [
+     800,
+     1000
+    ],
+    [
+     800,
+     1330
+    ],
+    [
+     860,
+     1330
+    ],
+    [
+     860,
+     1660
+    ],
+    [
+     600,
+     1660
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s7",
+   "name": "Weissacher Berg",
+   "points": [
+    [
+     860,
+     0
+    ],
+    [
+     1350,
+     0
+    ],
+    [
+     1350,
+     420
+    ],
+    [
+     860,
+     420
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s8",
+   "name": "Eberdingen",
+   "points": [
+    [
+     800,
+     420
+    ],
+    [
+     1350,
+     420
+    ],
+    [
+     1350,
+     880
+    ],
+    [
+     800,
+     880
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s9",
+   "name": "Riet",
+   "points": [
+    [
+     800,
+     880
+    ],
+    [
+     1350,
+     880
+    ],
+    [
+     1350,
+     1330
+    ],
+    [
+     800,
+     1330
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s10",
+   "name": "Lerchenhof",
+   "points": [
+    [
+     860,
+     1330
+    ],
+    [
+     1350,
+     1330
+    ],
+    [
+     1350,
+     1660
+    ],
+    [
+     860,
+     1660
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s11",
+   "name": "Hegwald",
+   "points": [
+    [
+     1350,
+     0
+    ],
+    [
+     1820,
+     0
+    ],
+    [
+     1820,
+     420
+    ],
+    [
+     1350,
+     420
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s12",
+   "name": "Ampfertal",
+   "points": [
+    [
+     1350,
+     420
+    ],
+    [
+     1820,
+     420
+    ],
+    [
+     1820,
+     940
+    ],
+    [
+     1350,
+     940
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s13",
+   "name": "Nussdorf",
+   "points": [
+    [
+     1350,
+     940
+    ],
+    [
+     1850,
+     940
+    ],
+    [
+     1850,
+     1380
+    ],
+    [
+     1350,
+     1380
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s14",
+   "name": "Eichhof",
+   "points": [
+    [
+     1350,
+     1380
+    ],
+    [
+     1850,
+     1380
+    ],
+    [
+     1850,
+     1660
+    ],
+    [
+     1350,
+     1660
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s15",
+   "name": "Buchhalde",
+   "points": [
+    [
+     1820,
+     0
+    ],
+    [
+     2250,
+     0
+    ],
+    [
+     2250,
+     380
+    ],
+    [
+     1820,
+     380
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s16",
+   "name": "Langer Wald",
+   "points": [
+    [
+     1820,
+     380
+    ],
+    [
+     2250,
+     380
+    ],
+    [
+     2250,
+     940
+    ],
+    [
+     1820,
+     940
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s17",
+   "name": "Sonnenberg",
+   "points": [
+    [
+     1850,
+     940
+    ],
+    [
+     2250,
+     940
+    ],
+    [
+     2250,
+     1660
+    ],
+    [
+     1850,
+     1660
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s18",
+   "name": "Grenzbach",
+   "points": [
+    [
+     2250,
+     0
+    ],
+    [
+     2760,
+     0
+    ],
+    [
+     2760,
+     600
+    ],
+    [
+     2250,
+     600
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s19",
+   "name": "Iptingen",
+   "points": [
+    [
+     2250,
+     600
+    ],
+    [
+     2760,
+     600
+    ],
+    [
+     2760,
+     1080
+    ],
+    [
+     2250,
+     1080
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s20",
+   "name": "Sorgenmühle",
+   "points": [
+    [
+     2250,
+     1080
+    ],
+    [
+     2760,
+     1080
+    ],
+    [
+     2760,
+     1250
+    ],
+    [
+     2640,
+     1250
+    ],
+    [
+     2640,
+     1660
+    ],
+    [
+     2250,
+     1660
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s21",
+   "name": "Grenzbachhof",
+   "points": [
+    [
+     2760,
+     0
+    ],
+    [
+     3072,
+     0
+    ],
+    [
+     3072,
+     760
+    ],
+    [
+     2760,
+     760
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s22",
+   "name": "Sonnenhalde",
+   "points": [
+    [
+     2760,
+     760
+    ],
+    [
+     3072,
+     760
+    ],
+    [
+     3072,
+     1250
+    ],
+    [
+     2760,
+     1250
+    ]
+   ],
+   "smooth": false
+  },
+  {
+   "id": "s23",
+   "name": "Kleiner Grund",
+   "points": [
+    [
+     2640,
+     1250
+    ],
+    [
+     3072,
+     1250
+    ],
+    [
+     3072,
+     1660
+    ],
+    [
+     2640,
+     1660
+    ]
+   ],
+   "smooth": false
+  }
+ ],
+ "points": [
+  {
+   "id": "p1",
+   "kind": "entry",
+   "name": "Wiernsheim road",
+   "at": [
+    3070,
+    219
+   ]
+  },
+  {
+   "id": "p2",
+   "kind": "entry",
+   "name": "Serres road",
+   "at": [
+    3070,
+    994
+   ]
+  },
+  {
+   "id": "p3",
+   "kind": "entry",
+   "name": "Waldenser road",
+   "at": [
+    3070,
+    1121
+   ]
+  },
+  {
+   "id": "p4",
+   "kind": "entry",
+   "name": "Glattbach road",
+   "at": [
+    2666,
+    1658
+   ]
+  },
+  {
+   "id": "p5",
+   "kind": "rally",
+   "name": "Seehof yard",
+   "at": [
+    200,
+    300
+   ]
+  },
+  {
+   "id": "p6",
+   "kind": "rally",
+   "name": "Hochdorf square",
+   "at": [
+    150,
+    980
+   ]
+  },
+  {
+   "id": "p7",
+   "kind": "rally",
+   "name": "Hardt fields",
+   "at": [
+    300,
+    1400
+   ]
+  },
+  {
+   "id": "p8",
+   "kind": "rally",
+   "name": "Spitzenhof yard",
+   "at": [
+    720,
+    300
+   ]
+  },
+  {
+   "id": "p9",
+   "kind": "rally",
+   "name": "Steingrube yard",
+   "at": [
+    700,
+    760
+   ]
+  },
+  {
+   "id": "p10",
+   "kind": "rally",
+   "name": "Rieter Tal mill",
+   "at": [
+    700,
+    1250
+   ]
+  },
+  {
+   "id": "p11",
+   "kind": "rally",
+   "name": "Berg farm",
+   "at": [
+    1200,
+    330
+   ]
+  },
+  {
+   "id": "p12",
+   "kind": "rally",
+   "name": "Eberdingen square",
+   "at": [
+    1180,
+    620
+   ]
+  },
+  {
+   "id": "p13",
+   "kind": "rally",
+   "name": "Riet heights",
+   "at": [
+    1150,
+    1100
+   ]
+  },
+  {
+   "id": "p14",
+   "kind": "rally",
+   "name": "Lerchenhof yard",
+   "at": [
+    1100,
+    1500
+   ]
+  },
+  {
+   "id": "p15",
+   "kind": "rally",
+   "name": "Hegwald clearing",
+   "at": [
+    1600,
+    360
+   ]
+  },
+  {
+   "id": "p16",
+   "kind": "rally",
+   "name": "Ampfertal farm",
+   "at": [
+    1560,
+    700
+   ]
+  },
+  {
+   "id": "p17",
+   "kind": "rally",
+   "name": "Nussdorf square",
+   "at": [
+    1500,
+    1300
+   ]
+  },
+  {
+   "id": "p18",
+   "kind": "rally",
+   "name": "Eichhof yard",
+   "at": [
+    1700,
+    1500
+   ]
+  },
+  {
+   "id": "p19",
+   "kind": "rally",
+   "name": "Buchhalde camp",
+   "at": [
+    2000,
+    330
+   ]
+  },
+  {
+   "id": "p20",
+   "kind": "rally",
+   "name": "Langer Wald edge",
+   "at": [
+    2150,
+    860
+   ]
+  },
+  {
+   "id": "p21",
+   "kind": "rally",
+   "name": "Sonnenberg farm",
+   "at": [
+    2000,
+    1200
+   ]
+  },
+  {
+   "id": "p22",
+   "kind": "rally",
+   "name": "Grenzbach meadow",
+   "at": [
+    2400,
+    560
+   ]
+  },
+  {
+   "id": "p23",
+   "kind": "rally",
+   "name": "Iptingen church",
+   "at": [
+    2350,
+    900
+   ]
+  },
+  {
+   "id": "p24",
+   "kind": "rally",
+   "name": "Grenzbachhof camp",
+   "at": [
+    2950,
+    500
+   ]
+  },
+  {
+   "id": "p25",
+   "kind": "rally",
+   "name": "Sonnenhalde camp",
+   "at": [
+    2900,
+    1200
+   ]
+  },
+  {
+   "id": "p26",
+   "kind": "rally",
+   "name": "Sorgenmühle yard",
+   "at": [
+    2450,
+    1400
+   ]
+  },
+  {
+   "id": "p27",
+   "kind": "rally",
+   "name": "Kleiner Grund camp",
+   "at": [
+    2900,
+    1500
+   ]
+  },
+  {
+   "id": "p28",
+   "kind": "staging",
+   "name": "Grenzbachhof assembly",
+   "at": [
+    2850,
+    380
+   ]
+  },
+  {
+   "id": "p29",
+   "kind": "staging",
+   "name": "Sonnenhalde assembly",
+   "at": [
+    2800,
+    1000
+   ]
+  },
+  {
+   "id": "p30",
+   "kind": "staging",
+   "name": "Kleiner Grund assembly",
+   "at": [
+    2750,
+    1400
+   ]
+  },
+  {
+   "id": "p31",
+   "kind": "staging",
+   "name": "Grenzbach assembly",
+   "at": [
+    2330,
+    420
+   ]
+  },
+  {
+   "id": "p32",
+   "kind": "staging",
+   "name": "Iptingen assembly",
+   "at": [
+    2300,
+    960
+   ]
+  },
+  {
+   "id": "p33",
+   "kind": "staging",
+   "name": "Sorgenmühle assembly",
+   "at": [
+    2300,
+    1250
+   ]
+  },
+  {
+   "id": "p34",
+   "kind": "staging",
+   "name": "Buchhalde assembly",
+   "at": [
+    1900,
+    300
+   ]
+  },
+  {
+   "id": "p35",
+   "kind": "staging",
+   "name": "Langer Wald assembly",
+   "at": [
+    1880,
+    700
+   ]
+  },
+  {
+   "id": "p36",
+   "kind": "staging",
+   "name": "Sonnenberg assembly",
+   "at": [
+    1880,
+    1150
+   ]
+  },
+  {
+   "id": "p37",
+   "kind": "staging",
+   "name": "Hegwald assembly",
+   "at": [
+    1420,
+    330
+   ]
+  },
+  {
+   "id": "p38",
+   "kind": "staging",
+   "name": "Ampfertal assembly",
+   "at": [
+    1420,
+    700
+   ]
+  },
+  {
+   "id": "p39",
+   "kind": "staging",
+   "name": "Nussdorf assembly",
+   "at": [
+    1400,
+    1150
+   ]
+  },
+  {
+   "id": "p40",
+   "kind": "staging",
+   "name": "Eichhof assembly",
+   "at": [
+    1420,
+    1500
+   ]
+  },
+  {
+   "id": "p41",
+   "kind": "staging",
+   "name": "Weissacher Berg assembly",
+   "at": [
+    1100,
+    200
+   ]
+  },
+  {
+   "id": "p42",
+   "kind": "staging",
+   "name": "Eberdingen assembly",
+   "at": [
+    1100,
+    760
+   ]
+  },
+  {
+   "id": "p43",
+   "kind": "staging",
+   "name": "Riet assembly",
+   "at": [
+    1250,
+    1000
+   ]
+  },
+  {
+   "id": "p44",
+   "kind": "staging",
+   "name": "Lerchenhof assembly",
+   "at": [
+    1000,
+    1450
+   ]
+  },
+  {
+   "id": "p45",
+   "kind": "staging",
+   "name": "Spitzenhöfe assembly",
+   "at": [
+    800,
+    200
+   ]
+  },
+  {
+   "id": "p46",
+   "kind": "staging",
+   "name": "Steingrube assembly",
+   "at": [
+    700,
+    600
+   ]
+  },
+  {
+   "id": "p47",
+   "kind": "staging",
+   "name": "Rieter Tal assembly",
+   "at": [
+    700,
+    1150
+   ]
+  }
+ ],
+ "labels": [
+  {
+   "kind": "place",
+   "text": "HOCHDORF",
+   "place": "Hochdorf an der Enz",
+   "dy": -60
+  },
+  {
+   "kind": "place",
+   "text": "EBERDINGEN",
+   "place": "Eberdingen",
+   "dy": -40
+  },
+  {
+   "kind": "place",
+   "text": "RIET",
+   "place": "Riet",
+   "dy": -30
+  },
+  {
+   "kind": "place",
+   "text": "NUSSDORF",
+   "place": "Nussdorf",
+   "dy": -40
+  },
+  {
+   "kind": "place",
+   "text": "IPTINGEN",
+   "place": "Iptingen",
+   "dy": -50
+  },
+  {
+   "kind": "place",
+   "text": "SERRES",
+   "place": "Serres"
+  },
+  {
+   "kind": "place",
+   "text": "Ampfertal",
+   "place": "Ampfertal"
+  },
+  {
+   "kind": "place",
+   "text": "Steingrube",
+   "place": "Steingrube"
+  },
+  {
+   "kind": "place",
+   "text": "Weissacher Berg",
+   "place": "Weissacher Berg"
+  },
+  {
+   "kind": "place",
+   "text": "Seehöfe",
+   "place": "Seehöfe"
+  },
+  {
+   "kind": "place",
+   "text": "Spitzenhöfe",
+   "place": "Spitzenhöfe"
+  },
+  {
+   "kind": "place",
+   "text": "Rohrhof",
+   "place": "Rohrhof"
+  },
+  {
+   "kind": "place",
+   "text": "Rieter Tal",
+   "place": "Rieter Tal"
+  },
+  {
+   "kind": "place",
+   "text": "Eichhof",
+   "place": "Eichhof"
+  },
+  {
+   "kind": "place",
+   "text": "Sorgenmühle",
+   "place": "Sorgenmühle"
+  },
+  {
+   "kind": "place",
+   "text": "Sonnenhaldenhof",
+   "place": "Sonnenhaldenhof"
+  },
+  {
+   "kind": "place",
+   "text": "Grenzbachhof",
+   "place": "Grenzbachhof"
+  },
+  {
+   "kind": "place",
+   "text": "Lerchenhof",
+   "place": "Lerchenhof"
+  },
+  {
+   "kind": "place",
+   "text": "Grund",
+   "place": "Grund"
+  },
+  {
+   "kind": "place",
+   "text": "Sonnenberg",
+   "place": "Sonnenberg"
+  }
+ ],
+ "placeShort": {
+  "Hochdorf an der Enz": "Hochdorf"
+ },
+ "bridgeRename": {
+  "Eberdingen bridge 2": {
+   "name": "Eberdingen bridge",
+   "hp": 600
+  },
+  "Riet bridge": {
+   "name": "Riet bridge",
+   "hp": 500
+  },
+  "Iptingen bridge": {
+   "name": "Iptingen bridge",
+   "hp": 300
+  },
+  "Iptingen bridge 2": {
+   "name": "Kreuzbach bridge",
+   "hp": 400
+  },
+  "Eberdingen bridge": {
+   "name": "Eberdingen north bridge",
+   "hp": 300
+  }
+ }
+}

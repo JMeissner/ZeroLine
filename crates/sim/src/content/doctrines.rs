@@ -13,6 +13,8 @@ pub struct DoctrineTuning {
     pub name: String,
     /// How often the commander decides (at least every tick).
     pub period: Duration,
+    /// Pushes at once, at least 1.
+    pub axes: usize,
     pub staging_min: Duration,
     pub staging_max: Duration,
     /// The staging zone's side, m.
@@ -48,6 +50,7 @@ impl DoctrineTuning {
             id: def.id.clone(),
             name: def.name.clone(),
             period: Duration(Duration::from_seconds(def.period).0.max(1)),
+            axes: usize::try_from(def.axes).unwrap_or(1).max(1),
             staging_min: Duration::from_seconds(def.staging.min),
             staging_max: Duration::from_seconds(def.staging.max),
             staging_size: def.staging.size,

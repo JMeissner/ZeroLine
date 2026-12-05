@@ -307,7 +307,7 @@ pub fn hex_points(center: Vec2, spacing: Scalar) -> impl Iterator<Item = Vec2> {
 }
 
 /// The area in meters: `(min, max)` corners.
-#[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+#[allow(clippy::cast_precision_loss)] // map sides are at most 1,536 cells
 pub fn bounds(area: CellArea, cell_size: Scalar) -> (Vec2, Vec2) {
     let min = vec2(area.x as Scalar, area.y as Scalar) * cell_size;
     let max = vec2(

@@ -29,7 +29,7 @@ pub fn line_clear(
 }
 
 /// The cells of the Bresenham line from `a` to `b`, without `a` and `b`.
-#[allow(clippy::cast_possible_wrap, clippy::cast_sign_loss)] // map sides are at most 1,024
+#[allow(clippy::cast_possible_wrap, clippy::cast_sign_loss)] // map sides are at most 1,536
 fn cells_between(a: Cell, b: Cell) -> impl Iterator<Item = Cell> {
     let (x0, y0, x1, y1) = (a.x as i32, a.y as i32, b.x as i32, b.y as i32);
     let dx = (x1 - x0).abs();

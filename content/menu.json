@@ -19,6 +19,12 @@
       "question": "Which bridge do you blow first?",
       "length": "10–15 minutes",
       "enemy": "Steamroller: masses, then pushes one sector at a time"
+    },
+    {
+      "id": "hochdorf/hold",
+      "question": "How much ground do you give for time?",
+      "length": "20–35 minutes",
+      "enemy": "Broad front: pushes on three axes at once"
     }
   ]
 }

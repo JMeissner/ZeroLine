@@ -4,9 +4,12 @@
 //! plus one escape field per class. Derived data: not hashed, and only this module
 //! writes it.
 //!
-//! A field a new order needs is built at once. Fields a `MapChanged` made stale are rebuilt
-//! a few per tick, most-used first, so blowing a bridge doesn't stall one tick; until then a
-//! squad follows its old field, and the movement guard keeps it out of the water.
+//! Fields are built with at most `WORK_PER_TICK` cells of work per tick, one at a time: the
+//! ones a squad waits for first (in key order), then the ones a `MapChanged` made stale,
+//! most-used first. On River town a field takes about a tick's work; on a large map one
+//! spreads over many ticks (Hochdorf: about a second), so a new order or a blown bridge never stalls a tick. Until
+//! its field is ready a squad stands (`behavior::steer`), or follows its old field, and the
+//! movement guard keeps it out of the water.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,11 +23,14 @@ use crate::forces::{PerSide, Squad, Squads};
 use crate::map::{GroundKind, Map, seats};
 use crate::movement::costs::StepCosts;
 use crate::movement::escape::Escape;
-use crate::movement::flow_field::FlowField;
+use crate::movement::flow_field::{Build, FlowField};
 use crate::zones::Zones;
 
-/// The most stale fields rebuilt in one tick (a build is about 2 ms native).
-const REBUILDS_PER_TICK: usize = 2;
+/// Cells of field building per tick (about 4 ms native, as much in WASM): what
+/// `Build::advance` settles, plus a build's `size` / `SIZE_SHARE` to start it.
+const WORK_PER_TICK: u32 = 60_000;
+/// Starting a build costs about one cell of work per this many cells.
+const SIZE_SHARE: u32 = 8;
 
 /// Where a field leads. `Sector` comes with M7/M8, as another multi-cell goal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -51,6 +57,8 @@ pub struct FlowFields {
     fields: BTreeMap<FieldKey, FlowField>,
     /// Fields built before a map change that touched their class, waiting to be rebuilt.
     stale: BTreeSet<FieldKey>,
+    /// The field being built, if one is: it goes on next tick.
+    building: Option<(FieldKey, Build)>,
     /// The ground the fields were built on, to tell what a `MapChanged` changed.
     built_on: Grid<GroundKind>,
     /// How many fields have been built, ever (for tests and the bench).
@@ -73,6 +81,7 @@ impl FlowFields {
                 .collect(),
             fields: BTreeMap::new(),
             stale: BTreeSet::new(),
+            building: None,
             built_on: Grid::from_cells(ground.width(), ground.height(), ground.cell_size(), kinds),
             builds: 0,
         }
@@ -106,6 +115,11 @@ impl FlowFields {
     pub fn stale_count(&self) -> usize {
         self.stale.len()
     }
+
+    /// Whether a field is being built (it goes on next tick).
+    pub fn building(&self) -> bool {
+        self.building.is_some()
+    }
 }
 
 /// The field a squad's objective needs, if any.
@@ -123,8 +137,9 @@ pub fn key_of(
 }
 
 /// Brings the cache up to date: marks fields stale whose class's costs a `MapChanged`
-/// touched (and rebuilds that class's escape field), drops fields no squad needs, builds
-/// the missing ones, and rebuilds up to `REBUILDS_PER_TICK` stale ones, most-used first.
+/// touched (and rebuilds that class's escape field), drops fields no squad needs, and
+/// builds for `WORK_PER_TICK`: the field being built, then the missing ones, then the stale
+/// ones, most-used first.
 pub fn update(
     fields: &mut FlowFields,
     map: &Map,
@@ -134,14 +149,41 @@ pub fn update(
     zones: &Zones,
     changes: &EventQueue<MapChanged>,
 ) {
+    update_within(
+        fields,
+        map,
+        content,
+        squads,
+        home,
+        zones,
+        changes,
+        WORK_PER_TICK,
+    );
+}
+
+/// `update` with `work` cells of building instead of `WORK_PER_TICK` (for tests).
+#[allow(clippy::too_many_arguments)] // update's reads, and the work
+pub(crate) fn update_within(
+    fields: &mut FlowFields,
+    map: &Map,
+    content: &Content,
+    squads: &Squads,
+    home: &PerSide<Vec2>,
+    zones: &Zones,
+    changes: &EventQueue<MapChanged>,
+    work: u32,
+) {
     let touched = touched_classes(fields, map, changes);
     for (class, _) in content.classes().filter(|(c, _)| touched[c.index()]) {
-        fields.escapes[class.index()] = Escape::build(map.ground(), content.class(class));
+        for change in changes {
+            fields.escapes[class.index()].repair(map.ground(), content.class(class), change.area);
+        }
     }
     let FlowFields {
         costs,
         fields: cache,
         stale,
+        building,
         builds,
         ..
     } = fields;
@@ -157,36 +199,66 @@ pub fn update(
     }
     cache.retain(|key, _| needed.contains_key(key));
     stale.retain(|key| needed.contains_key(key));
-
-    for key in needed.keys() {
-        cache.entry(*key).or_insert_with(|| {
-            *builds += 1;
-            build(key, map, zones, costs)
-        });
+    // A build on ground that changed since it started starts again.
+    if building
+        .as_ref()
+        .is_some_and(|(key, _)| !needed.contains_key(key) || touched[key.class.index()])
+    {
+        *building = None;
     }
 
-    let mut queue: Vec<FieldKey> = stale.iter().copied().collect();
-    // Most-used first; the sort is stable, so ties stay in key order.
-    queue.sort_by_key(|k| std::cmp::Reverse(needed[k]));
-    for key in queue.into_iter().take(REBUILDS_PER_TICK) {
-        cache.insert(key, build(&key, map, zones, costs));
+    let mut budget = work;
+    while budget > 0 {
+        if building.is_none() {
+            let missing = needed.keys().find(|k| !cache.contains_key(k)).copied();
+            // Most-used first; ties in key order.
+            let most_used = || {
+                stale
+                    .iter()
+                    .copied()
+                    .min_by_key(|k| (std::cmp::Reverse(needed[k]), *k))
+            };
+            let Some(key) = missing.or_else(most_used) else {
+                break;
+            };
+            // A start that wouldn't fit in what's left of this tick waits for the next.
+            let cost = map.ground().width() * map.ground().height() / SIZE_SHARE;
+            if cost > budget && budget < work {
+                break;
+            }
+            let started = start(&key, map, zones, costs);
+            budget = budget.saturating_sub(cost);
+            *building = Some((key, started));
+        }
+        let Some((_, build)) = building.as_mut() else {
+            break;
+        };
+        budget -= build.advance(budget);
+        if !build.done() {
+            break;
+        }
+        let Some((key, build)) = building.take() else {
+            break;
+        };
+        cache.insert(key, build.finish());
         stale.remove(&key);
         *builds += 1;
     }
 }
 
-fn build(key: &FieldKey, map: &Map, zones: &Zones, costs: &[StepCosts]) -> FlowField {
+/// The build of `key`'s field, started.
+fn start(key: &FieldKey, map: &Map, zones: &Zones, costs: &[StepCosts]) -> Build {
     let costs = &costs[key.class.index()];
     let ground = map.ground();
     match key.goal {
-        Goal::Cell(goal) => FlowField::build(&[goal], ground, costs),
+        Goal::Cell(goal) => Build::start(&[goal], ground, costs),
         Goal::Building(building) => {
             let area = map.destructible(building).area;
             let doors: Vec<Cell> = seats::ring(area, ground.width(), ground.height())
                 .into_iter()
                 .filter(|&c| costs.passable(ground.get(c).kind()))
                 .collect();
-            FlowField::build(&doors, ground, costs)
+            Build::start(&doors, ground, costs)
         }
         Goal::Zone(zone) => {
             let cells: Vec<Cell> = zones.get(zone).map_or_else(Vec::new, |z| {
@@ -194,7 +266,7 @@ fn build(key: &FieldKey, map: &Map, zones: &Zones, costs: &[StepCosts]) -> FlowF
                     .filter(|&c| costs.passable(ground.get(c).kind()))
                     .collect()
             });
-            FlowField::build(&cells, ground, costs)
+            Build::start(&cells, ground, costs)
         }
     }
 }

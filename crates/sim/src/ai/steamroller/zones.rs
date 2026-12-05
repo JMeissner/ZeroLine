@@ -3,7 +3,7 @@
 
 use crate::ai::Decision;
 use crate::ai::steamroller::Push;
-use crate::ai::view::{CommanderView, OwnZone};
+use crate::ai::view::{CommanderView, OwnSquad, OwnZone};
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{SquadOrder, SquadRef};
 use crate::map::CellArea;
@@ -12,11 +12,11 @@ use crate::orders::{Command, Order, Place};
 /// How far outside its zone a squad's centroid may be and still count as standing in it, m.
 const IN_ZONE_MARGIN: Scalar = 5.0;
 
-/// The push's standing orders: in a gathering every squad goes to the staging zone (`size`
-/// m across); in an attack, squads that just arrived do. Zones nobody holds any more are
-/// erased.
+/// The push's standing orders to its `share`: in a gathering every squad goes to the
+/// staging zone (`size` m across); in an attack, squads that just arrived do.
 pub(super) fn standing_orders(
     push: Push,
+    share: &[&OwnSquad],
     size: Scalar,
     view: &CommanderView<'_>,
     out: &mut Decision,
@@ -36,7 +36,7 @@ pub(super) fn standing_orders(
         })
         .collect();
     let mut drawn = false;
-    for s in view.own_squads().filter(|s| !s.shaken()) {
+    for s in share {
         if ordered.contains(&s.squad) {
             continue;
         }
@@ -64,8 +64,16 @@ pub(super) fn standing_orders(
         out.commands
             .push(Command::new(Order::Send { squad: s.squad, to }));
     }
+}
+
+/// Erases the zones nobody holds any more, but those at a push's staging point.
+pub(super) fn erase_unheld(stagings: &[Vec2], view: &CommanderView<'_>, out: &mut Decision) {
+    let keep: Vec<_> = stagings
+        .iter()
+        .filter_map(|&at| zone_at(view, at).map(|z| z.zone))
+        .collect();
     for z in view.own_zones() {
-        if z.holders == 0 && zone.is_none_or(|keep| keep.zone != z.zone) {
+        if z.holders == 0 && !keep.contains(&z.zone) {
             out.commands
                 .push(Command::new(Order::EraseZone { zone: z.zone }));
         }

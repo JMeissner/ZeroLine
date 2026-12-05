@@ -14,28 +14,11 @@ use crate::territory::Territory;
 
 /// Per border, in `Sectors::borders` order: whether a soldier can walk across it.
 pub fn crossable(map: &Map) -> Vec<bool> {
-    let borders = map.sectors.borders();
-    let mut out = vec![false; borders.len()];
-    let (sectors, ground) = (map.sectors.grid(), map.ground());
-    for y in 0..sectors.height() {
-        for x in 0..sectors.width() {
-            let here = Cell { x, y };
-            if !ground.get(here).walkable() {
-                continue;
-            }
-            let a = *sectors.get(here);
-            let east = (x + 1 < sectors.width()).then_some(Cell { x: x + 1, y });
-            let south = (y + 1 < sectors.height()).then_some(Cell { x, y: y + 1 });
-            for there in [east, south].into_iter().flatten() {
-                let b = *sectors.get(there);
-                if a == b || !ground.get(there).walkable() {
-                    continue;
-                }
-                let key = (a.min(b), a.max(b));
-                if let Ok(i) = borders.binary_search_by_key(&key, |border| (border.a, border.b)) {
-                    out[i] = true;
-                }
-            }
+    let mut out = vec![false; map.sectors.borders().len()];
+    let ground = map.ground();
+    for t in map.sectors.touches() {
+        if ground.get(t.here).walkable() && ground.get(t.there).walkable() {
+            out[t.border] = true;
         }
     }
     out
@@ -64,26 +47,11 @@ fn lasting(map: &Map, cell: Cell) -> GroundKind {
 }
 
 fn crossable_for(map: &Map, class: &MovementClass) -> Vec<bool> {
-    let borders = map.sectors.borders();
-    let mut out = vec![false; borders.len()];
-    let sectors = map.sectors.grid();
+    let mut out = vec![false; map.sectors.borders().len()];
     let passable = |c: Cell| class.passable(lasting(map, c));
-    for y in 0..sectors.height() {
-        for x in 0..sectors.width() {
-            let here = Cell { x, y };
-            let a = *sectors.get(here);
-            let east = (x + 1 < sectors.width()).then_some(Cell { x: x + 1, y });
-            let south = (y + 1 < sectors.height()).then_some(Cell { x, y: y + 1 });
-            for there in [east, south].into_iter().flatten() {
-                let b = *sectors.get(there);
-                if a == b || !passable(here) || !passable(there) {
-                    continue;
-                }
-                let key = (a.min(b), a.max(b));
-                if let Ok(i) = borders.binary_search_by_key(&key, |border| (border.a, border.b)) {
-                    out[i] = true;
-                }
-            }
+    for t in map.sectors.touches() {
+        if passable(t.here) && passable(t.there) {
+            out[t.border] = true;
         }
     }
     out

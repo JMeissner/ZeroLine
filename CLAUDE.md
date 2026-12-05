@@ -23,6 +23,7 @@ client/src/editor/ the map editor (client/editor.html): doc, tools, canvas, ui; 
 desktop/           Electron shell
 content/           JSON definitions (units, structures, abilities, modifiers, maps, missions); missions/<map>/<id>.json for editor maps
 maps-src/          map sources (.map.json); build with `harness map build`; templates/ (tracing images) is git-ignored
+tools/osm-map/     maps from OpenStreetMap (Python): the generator, its hand files, README
 ```
 
 Dependencies point one way: `content → sim → sim-wasm → client/bridge → render | ui | tools`, wired by `client/src/app`. `render`, `ui` and `tools` never import each other.
@@ -74,16 +75,23 @@ npm run test:e2e           Playwright smoke test
 npm run build:maps         maps-src/*.map.json → content/maps/*.json, .drawing.json, .svg (harness map build)
 npm run check:maps         fail if content/maps is out of date with maps-src (or holds a map whose source is gone)
 npm run check:missions     every mission checked (harness mission check --all) and its schema up to date
-npm run check              all of the above (run before calling work done)
+npm run check              all of the above (the user runs it; see Test groups)
 npm run test:balance       River town's balance targets (minutes; not part of check)
 cargo bench                tick performance (budget: ≤ 12 ms per tick in WASM at 3,000 agents)
+npm run perf -- <mission> --defense <file>   a whole mission's tick in WASM, per minute (scripts/perf.mjs)
+```
+
+`harness profile` (built with `--features profile`) takes `battle`'s arguments, plays the first seed, and times each system of the tick: the totals, a line per window, and the worst ticks with their three costliest systems. Results and causes for the large maps are in `docs/performance/`:
+
+```
+cargo run -p harness --release --features profile -- profile --content content   --mission content/missions/hochdorf/hold.json --defense content/missions/hochdorf/hold.example.json --seeds 42..42
 ```
 
 ### Test groups
 
-Run `test:fast` after every change, then the groups that match what you touched; `check` runs them all.
+**Run only `test:fast` (plus `lint` if needed).** Don't run `check`, `test:slow`, `test:river`, `test:e2e` or `test:balance` by yourself: they take minutes. Run one of the groups below only when it is absolutely necessary, meaning the change can't be verified any other way (for example a change to the tick's order needs `test:determinism`). Otherwise name the group in your summary and let the user run it.
 
-| You changed | Also run |
+| You changed | The group that covers it |
 |---|---|
 | Combat, behavior, morale, movement, territory, the AI or abilities (code or `content/*.json` tuning) | `test:slow`, `test:river` |
 | River town: `maps-src/river-town.map.json`, `content/maps/river-town.*`, `content/missions/river-town*`, `content/debug/river-*` | `test:river`, `check:maps` |

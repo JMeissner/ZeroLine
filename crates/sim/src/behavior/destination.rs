@@ -54,7 +54,7 @@ pub fn objective(
         SquadOrder::Wire { bridge } => to_point(map.bridge_end(bridge, home.get(squad.side)), map),
         SquadOrder::Garrison { building } => {
             let area = map.intact_building(building)?.area;
-            #[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+            #[allow(clippy::cast_precision_loss)] // map sides are at most 1,536 cells
             let corner = |x: u32, y: u32| vec2(x as Scalar, y as Scalar) * map.cell_size();
             let middle =
                 (corner(area.min.x, area.min.y) + corner(area.max.x + 1, area.max.y + 1)) * 0.5;

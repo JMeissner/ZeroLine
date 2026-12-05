@@ -1,7 +1,7 @@
 // The objective in words, from the catalog and the map's names: for the mission cards, the
 // briefing and the objective panel. Hand-written, short.
 import type { Catalog, CatalogObjective, MapDef, MissionSetup } from '../bridge/protocol';
-import type { BriefingView, Holder, MissionCard, MissionId } from '../state/store';
+import type { BriefingView, Holder, MapPicture, MissionCard, MissionId } from '../state/store';
 import { count, countdownText } from '../ui/format';
 import type { MenuMission } from './menu';
 
@@ -55,6 +55,8 @@ export type CardSource = {
   /** An ability's name by its id (`abilities.json`). */
   abilityName: (id: string) => string;
   example: boolean;
+  /** The map's picture, if it has loaded. */
+  picture: MapPicture | undefined;
 };
 
 /** `640 × 400 m`. */
@@ -82,6 +84,7 @@ export function missionCard(id: MissionId, n: number, setup: MissionSetup, sourc
     budget: setup.start.kind === 'prep' ? setup.start.budget : 0,
     abilities: (setup.abilities?.[setup.player]?.use ?? []).map(source.abilityName),
     area: areaText(map),
+    picture: source.picture,
     territory,
     keep,
     example: source.example,

@@ -114,7 +114,7 @@ impl<'a> Flood<'a> {
         self.class.passable(self.ground.get(cell).kind())
     }
 
-    #[allow(clippy::cast_precision_loss)] // map sides are at most 1,024 cells
+    #[allow(clippy::cast_precision_loss)] // map sides are at most 1,536 cells
     fn near(&self, cell: Cell) -> bool {
         let dx = cell.x.abs_diff(self.start.x) as Scalar;
         let dy = cell.y.abs_diff(self.start.y) as Scalar;

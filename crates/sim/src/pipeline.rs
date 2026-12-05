@@ -3,6 +3,7 @@
 
 use crate::orders::Command;
 use crate::output::TickOutput;
+use crate::profile;
 use crate::world::World;
 use crate::{
     abilities, ai, behavior, combat, demolition, economy, forces, map, mission, morale, movement,
@@ -18,287 +19,340 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         return output::collect(&mut w.events, &w.vision, &w.map, &w.mission);
     }
     // The commander reads last tick's world, through its side's fog, as the player would.
-    ai::decide(
-        &mut w.commander,
-        &ai::Reads {
-            forces: &w.forces,
-            rosters: &w.rosters,
-            zones: &w.zones,
-            vision: &w.vision,
-            territory: &w.territory,
-            map: &w.map,
-            mission: &w.mission,
-            content: &w.content,
-            economy: &w.economy,
-            abilities: &w.abilities,
-            phase: w.phase,
-            waves: w.waves,
-            clock: w.clock,
-        },
-        &mut w.events.commander,
-        &mut w.events.out,
-    );
+    profile::span!("ai::decide", {
+        ai::decide(
+            &mut w.commander,
+            &ai::Reads {
+                forces: &w.forces,
+                rosters: &w.rosters,
+                zones: &w.zones,
+                vision: &w.vision,
+                territory: &w.territory,
+                map: &w.map,
+                mission: &w.mission,
+                content: &w.content,
+                economy: &w.economy,
+                abilities: &w.abilities,
+                phase: w.phase,
+                waves: w.waves,
+                clock: w.clock,
+            },
+            &mut w.events.commander,
+            &mut w.events.out,
+        );
+    });
     let decided: Vec<Command> = w.events.commander.drain().collect();
-    apply_orders(w, commands, &decided);
-    mission::start_assault(
-        &mut w.phase,
-        &w.events.start_assault,
-        w.clock,
-        &mission::DefenseReads {
-            side: w.mission.player,
-            zones: &w.zones,
-            squads: &w.forces.squads,
-            rosters: &w.rosters,
-            deploying: &w.events.deploy,
-            map: &w.map,
-            content: &w.content,
-        },
-        &mut w.events.out,
-    );
+    profile::span!("orders::apply", apply_orders(w, commands, &decided));
+    profile::span!("mission::start_assault", {
+        mission::start_assault(
+            &mut w.phase,
+            &w.events.start_assault,
+            w.clock,
+            &mission::DefenseReads {
+                side: w.mission.player,
+                zones: &w.zones,
+                squads: &w.forces.squads,
+                rosters: &w.rosters,
+                deploying: &w.events.deploy,
+                map: &w.map,
+                content: &w.content,
+            },
+            &mut w.events.out,
+        );
+    });
     economy::accrue(&mut w.economy, &w.mission, w.phase);
     // A strike cast this tick does its beats due at 0 now. Impacts are blasts for
     // `combat::explode`; reveals are effects for `vision`.
-    abilities::run(
-        &mut w.abilities,
-        &mut w.effects,
-        &w.content,
-        w.territory.momentum(),
-        w.clock,
-        &w.events.cast,
-        &mut w.rng,
-        &mut w.events.explosions,
-        &mut w.events.out,
-    );
+    profile::span!("abilities::run", {
+        abilities::run(
+            &mut w.abilities,
+            &mut w.effects,
+            &w.content,
+            w.territory.momentum(),
+            w.clock,
+            &w.events.cast,
+            &mut w.rng,
+            &mut w.events.explosions,
+            &mut w.events.out,
+        );
+    });
     // Last tick's territory: the momentum, and the forward sectors waves may arrive at.
-    mission::reinforce(
-        &mut w.waves,
-        w.phase,
-        &w.mission,
-        &w.territory,
-        &w.content,
-        &w.map,
-        w.clock,
-        &mut w.rng,
-        &mut w.forces,
-        &mut w.events.out,
-    );
-    forces::deploy(
-        &w.events.deploy,
-        &w.zones,
-        &w.content,
-        &w.map,
-        &w.mission.home,
-        &mut w.rng,
-        &mut w.forces,
-    );
+    profile::span!("mission::reinforce", {
+        mission::reinforce(
+            &mut w.waves,
+            w.phase,
+            &w.mission,
+            &w.territory,
+            &w.content,
+            &w.map,
+            w.clock,
+            &mut w.rng,
+            &mut w.forces,
+            &mut w.events.out,
+        );
+    });
+    profile::span!("forces::deploy", {
+        forces::deploy(
+            &w.events.deploy,
+            &w.zones,
+            &w.content,
+            &w.map,
+            &w.mission.home,
+            &mut w.rng,
+            &mut w.forces,
+        );
+    });
     // Mines read the positions from the start of the tick, like fire and blasts.
-    combat::mines(
-        &w.map,
-        &w.forces,
-        &w.spatial,
-        &w.content,
-        &mut w.rng,
-        &mut w.events.explosions,
-        &mut w.events.mine_spent,
-    );
-    map::build(
-        &mut w.map,
-        &w.content,
-        &w.events.build,
-        &w.events.clear,
-        &w.events.mine_spent,
-        &mut w.events.map_changed,
-    );
+    profile::span!("combat::mines", {
+        combat::mines(
+            &w.map,
+            &w.forces,
+            &w.spatial,
+            &w.content,
+            &mut w.rng,
+            &mut w.events.explosions,
+            &mut w.events.mine_spent,
+        );
+    });
+    profile::span!("map::build", {
+        map::build(
+            &mut w.map,
+            &w.content,
+            &w.events.build,
+            &w.events.clear,
+            &w.events.mine_spent,
+            &mut w.events.map_changed,
+        );
+    });
     // After the abilities and mines, so their blasts wear buildings and structures down this
     // tick. Before vision, so a building blown this tick stops blocking sight this tick.
-    map::demolish(
-        &mut w.map,
-        &w.content,
-        &w.events.demolish,
-        &mut w.events.map_changed,
-        &mut w.events.explosions,
-        &mut w.events.collapses,
-        &mut w.events.out,
-    );
-    vision::update(
-        &mut w.vision,
-        &w.map,
-        &w.forces.squads,
-        &w.rosters,
-        &w.behavior.stances,
-        &w.content,
-        &w.effects,
-        &w.events.map_changed,
-        w.clock,
-    );
+    profile::span!("map::demolish", {
+        map::demolish(
+            &mut w.map,
+            &w.content,
+            &w.events.demolish,
+            &mut w.events.map_changed,
+            &mut w.events.explosions,
+            &mut w.events.collapses,
+            &mut w.events.out,
+        );
+    });
+    profile::span!("vision::update", {
+        vision::update(
+            &mut w.vision,
+            &w.map,
+            &w.forces.squads,
+            &w.rosters,
+            &w.behavior.stances,
+            &w.content,
+            &w.effects,
+            &w.events.map_changed,
+            w.clock,
+        );
+    });
     // Before the flow fields, so a squad that breaks gets its rally field this tick. It
     // reads last tick's candidates and rosters.
-    behavior::update_squads(
-        &mut w.forces.squads,
-        &behavior::Reads {
-            rosters: &w.rosters,
-            combat: &w.combat,
-            stances: &w.behavior.stances,
-            map: &w.map,
-            content: &w.content,
-            home: &w.mission.home,
-            zones: &w.zones,
-            territory: &w.territory,
-            clock: w.clock,
-        },
-        &mut w.events.broke,
-        &mut w.events.out,
-    );
-    behavior::update_agents(
-        &mut w.behavior.stances,
-        &w.forces,
-        &w.rosters,
-        &w.combat,
-        &w.map,
-        &w.content,
-        &w.zones,
-    );
-    movement::flow_fields::update(
-        &mut w.flow_fields,
-        &w.map,
-        &w.content,
-        &w.forces.squads,
-        &w.mission.home,
-        &w.zones,
-        &w.events.map_changed,
-    );
-    behavior::steer(
-        &mut w.forces.agents,
-        &w.forces.squads,
-        &w.behavior.stances,
-        &w.flow_fields,
-        &w.map,
-        &w.content,
-        &w.mission.home,
-        &w.zones,
-        &w.rosters,
-    );
+    profile::span!("behavior::update_squads", {
+        behavior::update_squads(
+            &mut w.forces.squads,
+            &behavior::Reads {
+                rosters: &w.rosters,
+                combat: &w.combat,
+                stances: &w.behavior.stances,
+                map: &w.map,
+                content: &w.content,
+                home: &w.mission.home,
+                zones: &w.zones,
+                territory: &w.territory,
+                clock: w.clock,
+            },
+            &mut w.events.broke,
+            &mut w.events.out,
+        );
+    });
+    profile::span!("behavior::update_agents", {
+        behavior::update_agents(
+            &mut w.behavior.stances,
+            &w.forces,
+            &w.rosters,
+            &w.combat,
+            &w.map,
+            &w.content,
+            &w.zones,
+        );
+    });
+    profile::span!("movement::flow_fields::update", {
+        movement::flow_fields::update(
+            &mut w.flow_fields,
+            &w.map,
+            &w.content,
+            &w.forces.squads,
+            &w.mission.home,
+            &w.zones,
+            &w.events.map_changed,
+        );
+    });
+    profile::span!("behavior::steer", {
+        behavior::steer(
+            &mut w.forces.agents,
+            &w.forces.squads,
+            &w.behavior.stances,
+            &w.flow_fields,
+            &w.map,
+            &w.content,
+            &w.mission.home,
+            &w.zones,
+            &w.rosters,
+        );
+    });
     // Fire and blasts read the positions from the start of the tick, like the spatial hash.
-    combat::fire(
-        &mut w.combat,
-        &w.forces,
-        &w.rosters,
-        &w.map,
-        &w.vision,
-        &w.content,
-        w.clock,
-        &mut w.rng,
-        &mut w.events.hits,
-        &mut w.events.out,
-    );
-    combat::explode(
-        &w.spatial,
-        &w.map,
-        &w.content,
-        &w.events.explosions,
-        &w.events.collapses,
-        &mut w.events.hits,
-        &mut w.events.out,
-    );
-    forces::apply_hits(
-        &mut w.forces.agents,
-        &w.content,
-        &w.events.hits,
-        &mut w.events.deaths,
-    );
-    morale::update(
-        &mut w.forces.squads,
-        &w.rosters,
-        &w.behavior.stances,
-        &w.combat,
-        &w.territory,
-        &w.map,
-        &w.content,
-        &w.events.deaths,
-        &w.events.broke,
-    );
-    forces::despawn_dead(
-        &mut w.forces,
-        &w.events.deaths,
-        &w.events.withdraw,
-        &mut w.events.out,
-    );
-    movement::move_agents(
-        &mut w.forces.agents,
-        &w.forces.squads,
-        &w.behavior.stances,
-        &w.spatial,
-        &w.flow_fields,
-        &w.map,
-        &w.content,
-    );
+    profile::span!("combat::fire", {
+        combat::fire(
+            &mut w.combat,
+            &w.forces,
+            &w.rosters,
+            &w.map,
+            &w.vision,
+            &w.content,
+            w.clock,
+            &mut w.rng,
+            &mut w.events.hits,
+            &mut w.events.out,
+        );
+    });
+    profile::span!("combat::explode", {
+        combat::explode(
+            &w.spatial,
+            &w.map,
+            &w.content,
+            &w.events.explosions,
+            &w.events.collapses,
+            &mut w.events.hits,
+            &mut w.events.out,
+        );
+    });
+    profile::span!("forces::apply_hits", {
+        forces::apply_hits(
+            &mut w.forces.agents,
+            &w.content,
+            &w.events.hits,
+            &mut w.events.deaths,
+        );
+    });
+    profile::span!("morale::update", {
+        morale::update(
+            &mut w.forces.squads,
+            &w.rosters,
+            &w.behavior.stances,
+            &w.combat,
+            &w.territory,
+            &w.map,
+            &w.content,
+            &w.events.deaths,
+            &w.events.broke,
+        );
+    });
+    profile::span!("forces::despawn_dead", {
+        forces::despawn_dead(
+            &mut w.forces,
+            &w.events.deaths,
+            &w.events.withdraw,
+            &mut w.events.out,
+        );
+    });
+    profile::span!("movement::move_agents", {
+        movement::move_agents(
+            &mut w.forces.agents,
+            &w.forces.squads,
+            &w.behavior.stances,
+            &w.spatial,
+            &w.flow_fields,
+            &w.map,
+            &w.content,
+        );
+    });
     // After movement, so presence counts where soldiers are now.
-    territory::update(
-        &mut w.territory,
-        &w.forces,
-        &w.map,
-        &w.content,
-        w.clock,
-        &w.events.map_changed,
-        &mut w.events.out,
-    );
+    profile::span!("territory::update", {
+        territory::update(
+            &mut w.territory,
+            &w.forces,
+            &w.map,
+            &w.content,
+            w.clock,
+            &w.events.map_changed,
+            &mut w.events.out,
+        );
+    });
     // After movement, so the work counts where the engineers stand now.
-    demolition::wire(
-        &mut w.charges,
-        &demolition::Reads {
-            squads: &w.forces.squads,
-            rosters: &w.rosters,
-            agents: &w.forces.agents,
-            map: &w.map,
-            content: &w.content,
-            phase: w.phase,
-        },
-        &mut w.events.out,
-    );
+    profile::span!("demolition::wire", {
+        demolition::wire(
+            &mut w.charges,
+            &demolition::Reads {
+                squads: &w.forces.squads,
+                rosters: &w.rosters,
+                agents: &w.forces.agents,
+                map: &w.map,
+                content: &w.content,
+                phase: w.phase,
+            },
+            &mut w.events.out,
+        );
+    });
     // After every system that reports.
-    record::note(
-        &mut w.record,
-        &w.events.out,
-        &record::Reads {
-            mission: &w.mission,
-            content: &w.content,
-            forces: &w.forces,
-            map: &w.map,
-            clock: w.clock,
-        },
-    );
+    profile::span!("record::note", {
+        record::note(
+            &mut w.record,
+            &w.events.out,
+            &record::Reads {
+                mission: &w.mission,
+                content: &w.content,
+                forces: &w.forces,
+                map: &w.map,
+                clock: w.clock,
+            },
+        );
+    });
     // This tick's territory: a sector taken this tick is lost this tick.
-    objectives::judge(
-        &objectives::Reads {
-            mission: &w.mission,
-            phase: w.phase,
-            territory: &w.territory,
-            squads: &w.forces.squads,
-            map: &w.map,
-            waves: w.waves,
-            clock: w.clock,
-        },
-        &mut w.events.verdicts,
-    );
-    mission::resolve(
-        &mut w.phase,
-        &w.events.verdicts,
-        &mission::ResolveReads {
-            mission: &w.mission,
-            record: &w.record,
-            territory: &w.territory,
-            forces: &w.forces,
-            map: &w.map,
-            economy: &w.economy,
-            clock: w.clock,
-        },
-        &mut w.events.out,
-    );
+    profile::span!("objectives::judge", {
+        objectives::judge(
+            &objectives::Reads {
+                mission: &w.mission,
+                phase: w.phase,
+                territory: &w.territory,
+                squads: &w.forces.squads,
+                map: &w.map,
+                waves: w.waves,
+                clock: w.clock,
+            },
+            &mut w.events.verdicts,
+        );
+    });
+    profile::span!("mission::resolve", {
+        mission::resolve(
+            &mut w.phase,
+            &w.events.verdicts,
+            &mission::ResolveReads {
+                mission: &w.mission,
+                record: &w.record,
+                territory: &w.territory,
+                forces: &w.forces,
+                map: &w.map,
+                economy: &w.economy,
+                clock: w.clock,
+            },
+            &mut w.events.out,
+        );
+    });
 
-    w.spatial.rebuild(w.forces.bodies(&w.content));
-    w.rosters.rebuild(&w.forces.agents);
+    profile::span!(
+        "spatial::rebuild",
+        w.spatial.rebuild(w.forces.bodies(&w.content))
+    );
+    profile::span!("rosters::rebuild", w.rosters.rebuild(&w.forces.agents));
     w.clock = w.clock.next();
-    output::collect(&mut w.events, &w.vision, &w.map, &w.mission)
+    profile::span!("output::collect", {
+        output::collect(&mut w.events, &w.vision, &w.map, &w.mission)
+    })
 }
 
 /// The player's commands as the player's side, then the commander's as the other.
