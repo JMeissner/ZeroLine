@@ -18,13 +18,17 @@ LAT0, LON0 = hand['anchor']            # the real point the window is measured f
 KY = 111200.0                          # meters per degree of latitude
 KX = KY * math.cos(math.radians(LAT0)) # meters per degree of longitude here
 XMIN, YMIN = hand['origin']            # real meters (game orientation) at the map's top-left
-TURN = hand.get('turn', 0)             # 180: real north is at the bottom, real east at the left
+TURN = hand.get('turn', 0)             # degrees clockwise; 180: real north is at the bottom, real east at the left
+COS, SIN = math.cos(math.radians(TURN)), math.sin(math.radians(TURN))
 
 def real(lat, lon):
     """Real meters from the anchor, along the game's axes (x right, y down)."""
     if TURN == 180:
         return (LON0 - lon) * KX, (lat - LAT0) * KY
-    return (lon - LON0) * KX, (LAT0 - lat) * KY
+    x, y = (lon - LON0) * KX, (LAT0 - lat) * KY
+    if TURN == 0:
+        return x, y
+    return x * COS - y * SIN, x * SIN + y * COS
 
 PLACES = {}
 for e in d['elements']:
@@ -506,6 +510,9 @@ for b in hand.get('bridges', []):
     for o in roads:
         if o['osm'] == b['osm']:
             o['bridges'] = b['names']
+# by hand: short links where OSM leaves a gap (a gallery, a tunnel)
+for j in hand.get('joins', []):
+    roads.append({'id': '', 'class': j['class'], 'points': j['points'], 'osm': 0})
 cls_rank = {'path': 0, 'track': 1, 'minor': 2, 'secondary': 3, 'primary': 4}
 roads.sort(key=lambda o: cls_rank[o['class']])
 for i, o in enumerate(roads):
@@ -832,10 +839,38 @@ for lab in hand['labels']:
 for o in roads:
     del o['osm']
 
+# ---------- hills ----------
+hills = [{'height': h['height'], 'points': h['points']} for h in hand.get('hills', [])]
+valley = hand.get('valley')
+if valley:
+    # the slopes: everything a tier's distance or more from the valley floor, in tiers that stack;
+    # drawn well past the map's edge so the ground keeps rising off it
+    floor = Polygon(valley['floor'])
+    far = box(-valley['beyond'], -valley['beyond'], W + valley['beyond'], H + valley['beyond'])
+    for tier in valley['tiers']:
+        # [from, height]: everything past `from` m off the floor; [from, to, height]: a band, a shoulder of the slope
+        dist, height = tier[0], tier[-1]
+        g = far.difference(floor.buffer(dist, quad_segs=8))
+        if len(tier) == 3:
+            g = g.intersection(floor.buffer(tier[1], quad_segs=8))
+        parts = list(g.geoms) if hasattr(g, 'geoms') else [g]
+        for q in sorted(parts, key=lambda q: (q.centroid.y, q.centroid.x)):
+            if q.area < 2000 or not q.intersects(MAP):
+                continue
+            # where a tier's edge meets the map's at a slant, the wedge inside is too thin for a hill:
+            # inside the map keep only what a 21 m disc covers; outside it, everything
+            inside = q.intersection(MAP).buffer(-10.5, join_style=2).buffer(10.5, quad_segs=4)
+            q = unary_union([inside, q.difference(MAP)]).buffer(0.5, join_style=2).buffer(-0.5, join_style=2)
+            if hasattr(q, 'geoms'):
+                q = max(q.geoms, key=lambda x: x.area)
+            pts = list(q.exterior.simplify(valley.get('simplify', 4)).coords)[:-1]
+            pts = spaced(pts, 4.0, closed=True)
+            hills.append({'height': height, 'points': [rnd(p) for p in pts]})
+
 doc = {
     'format': 1, 'name': hand['name'], 'cellSize': 2, 'size': {'width': W, 'height': H}, 'elevation': hand['elevation'],
     'areas': areas,
-    'hills': [{'id': f'h{i + 1}', 'height': h['height'], 'points': h['points'], 'smooth': True} for i, h in enumerate(hand['hills'])],
+    'hills': [{'id': f'h{i + 1}', 'height': h['height'], 'points': h['points'], 'smooth': True} for i, h in enumerate(hills)],
     'lines': lines, 'roads': roads, 'buildings': buildings, 'bridges': hand.get('handBridges', []),
     'sectors': hand['sectors'], 'points': hand['points'], 'approaches': [], 'labels': labels,
 }

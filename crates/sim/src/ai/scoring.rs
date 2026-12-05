@@ -134,6 +134,35 @@ fn squads_center(view: &CommanderView<'_>) -> Option<Vec2> {
     (n > 0).then(|| sum / n as Scalar)
 }
 
+/// The enemy remembered in `sector`, and half of what's remembered in the enemy's sectors
+/// next to it: the threat `weakness` weighs.
+pub fn threat(
+    view: &CommanderView<'_>,
+    picture: &Picture,
+    memory: Duration,
+    sector: SectorId,
+) -> Scalar {
+    let me = view.side();
+    let now = view.clock();
+    let remembered = |s: SectorId| Scalar::from(picture.remembered(s, now, memory));
+    let next: Scalar = view
+        .borders()
+        .iter()
+        .filter_map(|b| {
+            if b.a == sector {
+                Some(b.b)
+            } else if b.b == sector {
+                Some(b.a)
+            } else {
+                None
+            }
+        })
+        .filter(|&n| view.sector(n).holder != me)
+        .map(remembered)
+        .sum();
+    remembered(sector) + 0.5 * next
+}
+
 /// Every candidate's scores, in sector order. `current` is the target the doctrine is
 /// on, if any.
 #[allow(clippy::cast_precision_loss)] // sector counts and soldier counts are small
@@ -144,29 +173,11 @@ pub fn score(
     current: Option<SectorId>,
     weights: &WeightsDef,
 ) -> Vec<Scores> {
-    let me = view.side();
-    let now = view.clock();
     let candidates = candidates(view);
-    let remembered = |s: SectorId| Scalar::from(picture.remembered(s, now, memory));
-    let threat = |c: SectorId| {
-        let next: Scalar = view
-            .borders()
-            .iter()
-            .filter_map(|b| {
-                if b.a == c {
-                    Some(b.b)
-                } else if b.b == c {
-                    Some(b.a)
-                } else {
-                    None
-                }
-            })
-            .filter(|&n| view.sector(n).holder != me)
-            .map(remembered)
-            .sum();
-        remembered(c) + 0.5 * next
-    };
-    let threats: Vec<Scalar> = candidates.iter().map(|&c| threat(c)).collect();
+    let threats: Vec<Scalar> = candidates
+        .iter()
+        .map(|&c| threat(view, picture, memory, c))
+        .collect();
     let most = threats.iter().copied().fold(0.0, Scalar::max);
     let steps = steps_to_enemy_home(view);
     let count = view.sector_count().max(1) as Scalar;

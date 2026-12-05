@@ -11,18 +11,22 @@
 //! combat rolls after it.
 
 mod picture;
+mod push;
+mod recon;
 pub mod scoring;
 mod steamroller;
 mod view;
 
 pub use picture::{Picture, Sighting};
-pub use steamroller::{Push, Steamroller};
+pub use push::Push;
+pub use recon::{Effort, Probe, ReconInForce};
+pub use steamroller::Steamroller;
 pub use view::{CommanderView, OwnAbility, OwnSquad, OwnZone, SectorState, SeenSoldier, Sources};
 
 use serde::Serialize;
 
 use crate::abilities::Abilities;
-use crate::content::Content;
+use crate::content::{Content, Plan};
 use crate::core::clock::Tick;
 use crate::core::events::EventQueue;
 use crate::core::ids::SectorId;
@@ -41,8 +45,8 @@ use crate::zones::Zones;
 /// The commander's rng stream: independent of the simulation's for the same seed.
 const AI_STREAM: u64 = 0x0041_4943_4d44; // "AICMD"
 
-/// A way of commanding an attack. Two real implementations (`Scripted` aside: *Steamroller*
-/// and the tests' fixed command list).
+/// A way of commanding an attack: *Steamroller* and *Recon in force* (and the tests' fixed
+/// command list; `Scripted` aside).
 pub trait Doctrine {
     /// Called every `period` with what its side knows. Returns commands through `out`, and
     /// reports what the enemy is allowed to learn.
@@ -58,12 +62,13 @@ pub struct Decision {
     pub reports: Vec<Report>,
 }
 
-/// A radio report: what the defender learns of the commander's plan. *Steamroller*'s are
-/// always true.
+/// A radio report: what the defender learns of the commander's plan. Always true.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub enum Report {
+    /// A probe goes at `sector` (*Recon in force*).
+    Probing { sector: SectorId },
     /// A gathering starts at `at`, opposite `sector`; `armor`: with vehicles.
     Massing {
         sector: SectorId,
@@ -110,6 +115,10 @@ pub enum Commander {
         rng: Rng,
         doctrine: Steamroller,
     },
+    ReconInForce {
+        rng: Rng,
+        doctrine: ReconInForce,
+    },
 }
 
 impl Commander {
@@ -117,10 +126,21 @@ impl Commander {
     pub fn new(mission: &Mission, content: &Content, map: &Map, seed: u64) -> Commander {
         match mission.commander {
             CommanderKind::Scripted => Commander::Scripted,
-            CommanderKind::Doctrine(id) => Commander::Steamroller {
-                rng: Rng::new(seed, AI_STREAM),
-                doctrine: Steamroller::new(content.doctrine(id).clone(), map.sectors.len()),
-            },
+            CommanderKind::Doctrine(id) => {
+                let tuning = content.doctrine(id).clone();
+                let rng = Rng::new(seed, AI_STREAM);
+                let sectors = map.sectors.len();
+                match tuning.plan {
+                    Plan::Steamroller { axes } => Commander::Steamroller {
+                        rng,
+                        doctrine: Steamroller::new(tuning, axes, sectors),
+                    },
+                    Plan::Probe(probing) => Commander::ReconInForce {
+                        rng,
+                        doctrine: ReconInForce::new(tuning, probing, sectors),
+                    },
+                }
+            }
         }
     }
 
@@ -128,6 +148,7 @@ impl Commander {
         match self {
             Commander::Scripted => Intel::Quiet,
             Commander::Steamroller { doctrine, .. } => doctrine.intel(),
+            Commander::ReconInForce { doctrine, .. } => doctrine.intel(),
         }
     }
 }
@@ -190,6 +211,11 @@ pub fn decide(
                 run(doctrine, rng, &r.view(), commands, out);
             }
         }
+        Commander::ReconInForce { rng, doctrine } => {
+            if r.clock.0.is_multiple_of(doctrine.period().0.max(1)) {
+                run(doctrine, rng, &r.view(), commands, out);
+            }
+        }
     }
 }
 
@@ -217,6 +243,7 @@ pub fn explain(commander: &Commander, r: &Reads<'_>) -> Vec<scoring::Scores> {
     match commander {
         Commander::Scripted => Vec::new(),
         Commander::Steamroller { doctrine, .. } => doctrine.explain(&r.view()),
+        Commander::ReconInForce { doctrine, .. } => doctrine.explain(&r.view()),
     }
 }
 

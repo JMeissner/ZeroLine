@@ -26,9 +26,11 @@ pub use defs::{
     StructureDef, StructureEffectDef, StructureSize, SuppressionDef, UnitDef, WeaponDef, WireDef,
     ZoneDef,
 };
-pub use defs::{AttackDef, BombardDef, CommitDef, DoctrineDef, StagingDef, WeightsDef};
+pub use defs::{
+    AttackDef, BombardDef, CommitDef, DoctrineDef, PlanDef, ResistanceDef, StagingDef, WeightsDef,
+};
 pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
-pub use doctrines::{Bombard, DoctrineTuning};
+pub use doctrines::{Bombard, DoctrineTuning, Plan, Probing};
 pub use load::{ContentProblem, ContentSubject};
 pub use territory::TerritoryRules;
 

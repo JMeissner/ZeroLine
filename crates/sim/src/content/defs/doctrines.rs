@@ -4,19 +4,18 @@ use serde::{Deserialize, Serialize};
 
 use crate::core::math::Scalar;
 
-/// One doctrine's tuning. The slice has one doctrine, *Steamroller*, so these are its
-/// fields; a second doctrine turns this into an enum tagged by `kind`.
+/// One doctrine's tuning. Every doctrine runs pushes (`ai::push`) with the same fields; its
+/// `plan` says how it picks where (none: *Steamroller* on one axis).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct DoctrineDef {
     pub id: String,
     pub name: String,
+    #[serde(default, skip_serializing_if = "PlanDef::is_default")]
+    pub plan: PlanDef,
     /// How often the commander decides, s.
     pub period: Scalar,
-    /// How many pushes go on at once, each on its own target (1: one axis at a time).
-    #[serde(default = "one_axis", skip_serializing_if = "is_one_axis")]
-    pub axes: u32,
     pub staging: StagingDef,
     /// The share of a push's squads that must stand in the staging zone before it launches.
     pub launch: Scalar,
@@ -36,13 +35,58 @@ pub struct DoctrineDef {
     pub bombard: Option<BombardDef>,
 }
 
+/// How a doctrine picks where to push.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum PlanDef {
+    /// *Steamroller*: scores the candidates and pushes on the best, on `axes` axes at once,
+    /// each on its own target (1: one axis at a time).
+    Steamroller {
+        #[serde(default = "one_axis")]
+        axes: u32,
+    },
+    /// *Recon in force*: sends `squads` squads at each of up to `width` candidates for `time`
+    /// s while the rest assemble, then pushes with everything on the one that resisted least.
+    Probe {
+        width: u32,
+        squads: u32,
+        /// How long the probes go in before the commander weighs what they found, s.
+        time: Scalar,
+        resistance: ResistanceDef,
+    },
+}
+
+impl Default for PlanDef {
+    fn default() -> PlanDef {
+        PlanDef::Steamroller { axes: 1 }
+    }
+}
+
+impl PlanDef {
+    #[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if signature
+    fn is_default(plan: &PlanDef) -> bool {
+        *plan == PlanDef::default()
+    }
+}
+
 fn one_axis() -> u32 {
     1
 }
 
-#[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if signature
-fn is_one_axis(axes: &u32) -> bool {
-    *axes == 1
+/// How much each finding of a probe counts toward its target's resistance (*Recon in force*):
+/// the lowest resistance is where the push goes.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct ResistanceDef {
+    /// The share of the probe's soldiers lost, 0–1.
+    pub losses: Scalar,
+    /// The enemy soldiers remembered in the target and half those next to it, against the
+    /// most of any probed target, 0–1.
+    pub seen: Scalar,
+    /// The target's capture the probe reached, 0–1 (it counts against resistance).
+    pub progress: Scalar,
 }
 
 /// When the commander calls in an area ability (plan M9, Decision 10).

@@ -181,7 +181,7 @@ pub fn note(record: &mut Record, events: &EventQueue<PresentationEvent>, r: &Rea
                     moment(record, Moment::Massing { sector, at });
                 }
                 Report::Attacking { sector } => moment(record, Moment::Attacking { sector }),
-                Report::ReserveCommitted { .. } | Report::Regrouping => {}
+                Report::Probing { .. } | Report::ReserveCommitted { .. } | Report::Regrouping => {}
             },
             PresentationEvent::StrikeCalled { side, ability, at } => {
                 let ability = AbilityDefId(ability);

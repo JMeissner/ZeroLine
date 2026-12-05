@@ -15,7 +15,9 @@ pub use abilities::{AbilityDef, AbilityLook, ImpactPlace, StepDef, TargetDef};
 pub use behavior::{
     BehaviorDef, BreakDef, CascadeDef, ContactDef, CoverSearchDef, FallBackDef, MoraleDef, RoutDef,
 };
-pub use doctrines::{AttackDef, BombardDef, CommitDef, DoctrineDef, StagingDef, WeightsDef};
+pub use doctrines::{
+    AttackDef, BombardDef, CommitDef, DoctrineDef, PlanDef, ResistanceDef, StagingDef, WeightsDef,
+};
 pub use structures::{
     BlastDef, OrdersDef, StructureDef, StructureEffectDef, StructureSize, ZoneDef,
 };

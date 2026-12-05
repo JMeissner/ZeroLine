@@ -25,6 +25,12 @@
       "question": "How much ground do you give for time?",
       "length": "20–35 minutes",
       "enemy": "Broad front: pushes on three axes at once"
+    },
+    {
+      "id": "linthal/hold",
+      "question": "Where is your line weakest?",
+      "length": "15–25 minutes",
+      "enemy": "Recon in force: probes your line, then strikes the weakest spot"
     }
   ]
 }

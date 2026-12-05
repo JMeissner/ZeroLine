@@ -1,8 +1,7 @@
-//! *Steamroller*'s staging zones: which squad stands in one, where one is drawn, and the
+//! A push's staging zones: which squad stands in one, where one is drawn, and the
 //! standing orders that fill it.
 
 use crate::ai::Decision;
-use crate::ai::steamroller::Push;
 use crate::ai::view::{CommanderView, OwnSquad, OwnZone};
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{SquadOrder, SquadRef};
@@ -12,20 +11,17 @@ use crate::orders::{Command, Order, Place};
 /// How far outside its zone a squad's centroid may be and still count as standing in it, m.
 const IN_ZONE_MARGIN: Scalar = 5.0;
 
-/// The push's standing orders to its `share`: in a gathering every squad goes to the
-/// staging zone (`size` m across); in an attack, squads that just arrived do.
-pub(super) fn standing_orders(
-    push: Push,
+/// Standing orders to `share`: with `everyone` (a gathering, an assembly) every squad goes
+/// to the zone at `staging` (`size` m across); otherwise (an attack) squads that just
+/// arrived do.
+pub(crate) fn standing_orders(
+    staging: Vec2,
+    everyone: bool,
     share: &[&OwnSquad],
     size: Scalar,
     view: &CommanderView<'_>,
     out: &mut Decision,
 ) {
-    let (staging, everyone) = match push {
-        Push::Waiting => return,
-        Push::Gathering { staging, .. } => (staging, true),
-        Push::Attacking { staging, .. } => (staging, false),
-    };
     let zone = zone_at(view, staging);
     let ordered: Vec<SquadRef> = out
         .commands
@@ -67,7 +63,7 @@ pub(super) fn standing_orders(
 }
 
 /// Erases the zones nobody holds any more, but those at a push's staging point.
-pub(super) fn erase_unheld(stagings: &[Vec2], view: &CommanderView<'_>, out: &mut Decision) {
+pub(crate) fn erase_unheld(stagings: &[Vec2], view: &CommanderView<'_>, out: &mut Decision) {
     let keep: Vec<_> = stagings
         .iter()
         .filter_map(|&at| zone_at(view, at).map(|z| z.zone))
@@ -81,7 +77,7 @@ pub(super) fn erase_unheld(stagings: &[Vec2], view: &CommanderView<'_>, out: &mu
 }
 
 /// The own zone that contains `at`, if there is one.
-pub(super) fn zone_at(view: &CommanderView<'_>, at: Vec2) -> Option<OwnZone> {
+pub(crate) fn zone_at(view: &CommanderView<'_>, at: Vec2) -> Option<OwnZone> {
     let cs = view.cell_size();
     view.own_zones().find(|z| {
         let (min, max) = crate::zones::bounds(z.area, cs);
@@ -90,7 +86,7 @@ pub(super) fn zone_at(view: &CommanderView<'_>, at: Vec2) -> Option<OwnZone> {
 }
 
 /// Whether a squad centered at `centroid` stands in the staging zone around `staging`.
-pub(super) fn in_zone(staging: Vec2, centroid: Vec2, size: Scalar) -> bool {
+pub(crate) fn in_zone(staging: Vec2, centroid: Vec2, size: Scalar) -> bool {
     let half = size / 2.0 + IN_ZONE_MARGIN;
     (centroid.x - staging.x).abs() <= half && (centroid.y - staging.y).abs() <= half
 }

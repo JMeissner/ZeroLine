@@ -1,9 +1,12 @@
 //! *Steamroller*'s push, one rule each, on the two-axis map through the full pipeline.
 
 use super::*;
+use crate::ai::{Report, Reserve};
 use crate::content::ContentDef;
 use crate::core::ids::DestructibleId;
 use crate::forces::Side;
+use crate::forces::SquadRef;
+use crate::orders::Order;
 use crate::output::{PresentationEvent, View};
 use crate::testing::{TestWorld, at, refresh, step, two_axis};
 use crate::world::World;
@@ -94,7 +97,7 @@ fn world(wave: &[(&str, u32)], tune: impl FnOnce(&mut ContentDef)) -> TestWorld 
 fn push(w: &World) -> Push {
     match &w.commander {
         crate::ai::Commander::Steamroller { doctrine, .. } => doctrine.push(),
-        crate::ai::Commander::Scripted => panic!("scripted"),
+        _ => panic!("not a steamroller"),
     }
 }
 
@@ -386,13 +389,16 @@ fn every_command_the_push_issues_is_accepted() {
 fn pushes(w: &World) -> Vec<Push> {
     match &w.commander {
         crate::ai::Commander::Steamroller { doctrine, .. } => doctrine.pushes().to_vec(),
-        crate::ai::Commander::Scripted => panic!("scripted"),
+        _ => panic!("not a steamroller"),
     }
 }
 
 #[test]
 fn with_two_axes_it_masses_on_both_targets_and_shares_the_squads() {
-    let mut w = world(&[("rifle_squad", 6)], |c| c.doctrines[0].axes = 2).build();
+    let mut w = world(&[("rifle_squad", 6)], |c| {
+        c.doctrines[0].plan = crate::content::PlanDef::Steamroller { axes: 2 };
+    })
+    .build();
     let mut log = Log::default();
     run(&mut w, &mut log, 3 * SECOND);
     let mut targets: Vec<SectorId> = log.massing().iter().map(|&(_, s, _)| s).collect();

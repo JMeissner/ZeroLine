@@ -14,6 +14,7 @@ const MAP: MapDef = {
 describe('intelText', () => {
   it('says one short line per report', () => {
     const at = { x: 1, y: 2 };
+    expect(intelText({ kind: 'probing', sector: 1 }, MAP)).toBe('Enemy probing Old town');
     expect(intelText({ kind: 'massing', sector: 1, at, armor: false }, MAP)).toBe('Enemy massing opposite Old town');
     expect(intelText({ kind: 'massing', sector: 1, at, armor: true }, MAP)).toBe('Enemy armor massing opposite Old town');
     expect(intelText({ kind: 'attacking', sector: 1 }, MAP)).toBe('Enemy attacking Old town');

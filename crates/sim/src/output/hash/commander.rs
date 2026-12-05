@@ -1,17 +1,55 @@
 //! The state hash of the enemy commander and of the doctrines.
 
-use crate::ai::{Commander, Push, Reserve};
+use crate::ai::{Commander, Effort, Picture, Push, Reserve};
+use crate::content::Plan;
 use crate::core::hash::Fnv1a;
 
-/// The commander's kind, rng, push and picture.
+/// The commander's kind, rng, plan (pushes, probes) and picture.
 pub(super) fn hash_commander(h: &mut Fnv1a, commander: &Commander) {
-    let Commander::Steamroller { rng, doctrine } = commander else {
-        h.u8(0);
-        return;
-    };
-    let (state, inc) = rng.fingerprint();
-    h.u8(1).u64(state).u64(inc);
-    match doctrine.push() {
+    match commander {
+        Commander::Scripted => {
+            h.u8(0);
+        }
+        Commander::Steamroller { rng, doctrine } => {
+            let (state, inc) = rng.fingerprint();
+            h.u8(1).u64(state).u64(inc);
+            hash_push(h, doctrine.push());
+            hash_picture(h, doctrine.picture());
+        }
+        Commander::ReconInForce { rng, doctrine } => {
+            let (state, inc) = rng.fingerprint();
+            h.u8(2).u64(state).u64(inc);
+            match doctrine.effort() {
+                Effort::Waiting => {
+                    h.u8(0);
+                }
+                Effort::Probing {
+                    since,
+                    assembly,
+                    probes,
+                } => {
+                    h.u8(1).u32(since.0).f32(assembly.x).f32(assembly.y);
+                    h.u32(u32::try_from(probes.len()).unwrap_or(u32::MAX));
+                    for p in probes {
+                        h.u16(p.target.0).u32(p.launched);
+                        h.u32(u32::try_from(p.squads.len()).unwrap_or(u32::MAX));
+                        for s in &p.squads {
+                            h.u32(s.index).u32(s.version);
+                        }
+                    }
+                }
+                Effort::Striking(push) => {
+                    h.u8(2);
+                    hash_push(h, *push);
+                }
+            }
+            hash_picture(h, doctrine.picture());
+        }
+    }
+}
+
+fn hash_push(h: &mut Fnv1a, push: Push) {
+    match push {
         Push::Waiting => h.u8(0),
         Push::Gathering {
             target,
@@ -40,7 +78,10 @@ pub(super) fn hash_commander(h: &mut Fnv1a, commander: &Commander) {
             .u32(launched)
             .u8(u8::from(reserve == Reserve::Committed)),
     };
-    for s in doctrine.picture().sightings() {
+}
+
+fn hash_picture(h: &mut Fnv1a, picture: &Picture) {
+    for s in picture.sightings() {
         h.u16(s.soldiers).u32(s.at.0);
     }
 }
@@ -67,4 +108,15 @@ pub(super) fn hash_doctrine(h: &mut Fnv1a, d: &crate::content::DoctrineTuning) {
         None => h.u8(0),
         Some(b) => h.u8(1).u16(b.ability.0).u32(b.min).f32(b.clear),
     };
+    // A steamroller's hash is what it was before plans; a probe adds its probing.
+    if let Plan::Probe(p) = d.plan {
+        let r = p.resistance;
+        h.u8(2)
+            .u32(u32::try_from(p.width).unwrap_or(u32::MAX))
+            .u32(u32::try_from(p.squads).unwrap_or(u32::MAX))
+            .u32(p.time.0)
+            .f32(r.losses)
+            .f32(r.seen)
+            .f32(r.progress);
+    }
 }

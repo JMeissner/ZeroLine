@@ -1,6 +1,7 @@
 //! Checks of `doctrines.json`.
 
 use super::*;
+use crate::content::{DoctrineDef, PlanDef, ResistanceDef};
 
 #[test]
 fn doctrine_ids_are_unique_and_there_is_one() {
@@ -21,13 +22,76 @@ fn doctrine_ids_are_unique_and_there_is_one() {
 #[test]
 fn axes_are_one_to_eight() {
     let mut def = TestContent::new().build();
-    def.doctrines[0].axes = 0;
+    def.doctrines[0].plan = PlanDef::Steamroller { axes: 0 };
     assert_eq!(
         messages(&def),
-        ["doctrines[0]: axes must be between 1 and 8, got 0"]
+        ["doctrines[0]: plan axes must be between 1 and 8, got 0"]
     );
-    def.doctrines[0].axes = 8;
+    def.doctrines[0].plan = PlanDef::Steamroller { axes: 8 };
     assert_eq!(messages(&def), Vec::<String>::new());
+}
+
+#[test]
+fn a_probe_plan_is_checked() {
+    let mut def = TestContent::new().build();
+    def.doctrines[0].plan = PlanDef::Probe {
+        width: 0,
+        squads: 21,
+        time: 1.0,
+        resistance: ResistanceDef {
+            losses: 0.0,
+            seen: 0.0,
+            progress: 0.0,
+        },
+    };
+    assert_eq!(
+        messages(&def),
+        [
+            "doctrines[0]: plan width must be between 1 and 8, got 0",
+            "doctrines[0]: plan squads must be between 1 and 20, got 21",
+            "doctrines[0]: plan time must be between 5 and 600, got 1",
+            "doctrines[0]: plan resistance must not all be 0",
+        ]
+    );
+    def.doctrines[0].plan = PlanDef::Probe {
+        width: 3,
+        squads: 2,
+        time: 90.0,
+        resistance: ResistanceDef {
+            losses: 1.0,
+            seen: 1.0,
+            progress: 0.5,
+        },
+    };
+    assert_eq!(messages(&def), Vec::<String>::new());
+}
+
+#[test]
+fn a_plan_reads_from_json_and_defaults_to_one_axis() {
+    let one: DoctrineDef = serde_json::from_value(serde_json::json!({
+        "id": "s", "name": "S", "period": 1,
+        "staging": { "min": 1, "max": 2, "size": 40 }, "launch": 0.5, "reserve": 0.2,
+        "commit": { "capture": 0.3 }, "spent": 0.3, "attack": { "max": 100 }, "memory": 60,
+        "tie": 0.1, "weights": { "weakness": 1, "depth": 1, "reach": 1, "persistence": 1 }
+    }))
+    .expect("a steamroller");
+    assert_eq!(one.plan, PlanDef::Steamroller { axes: 1 });
+    let plan: PlanDef = serde_json::from_value(serde_json::json!({
+        "kind": "probe", "width": 3, "squads": 2, "time": 90,
+        "resistance": { "losses": 1, "seen": 1, "progress": 1 }
+    }))
+    .expect("a probe");
+    assert!(matches!(
+        plan,
+        PlanDef::Probe {
+            width: 3,
+            squads: 2,
+            ..
+        }
+    ));
+    let unknown =
+        serde_json::from_value::<PlanDef>(serde_json::json!({ "kind": "probe", "axes": 2 }));
+    assert!(unknown.is_err());
 }
 
 #[test]

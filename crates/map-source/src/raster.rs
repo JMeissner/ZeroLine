@@ -25,6 +25,12 @@ pub fn rectangle(x: f64, y: f64, width: f64, height: f64) -> [Point; 4] {
 
 /// The cells of a `width × height` map (cells `tile` units wide) whose centers lie inside
 /// `polygon`, in row-major order.
+///
+/// Row by row: each edge crossing a row is crossed by the centers left of some column and
+/// by none from there on (the test is monotone along the row), so each edge's column is
+/// found with the exact expression of `contains`, and a center is inside where an odd
+/// number of edges lie to its right. The same cells as `contains` for every center, in time
+/// that grows with the box and the edges, not their product.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -36,11 +42,41 @@ pub fn cells_inside(polygon: &[Point], tile: f64, width: u32, height: u32) -> Ve
     }
     let (lo, hi) = bounds(polygon);
     let (xs, ys) = span(lo, hi, tile, width, height);
+    let (x0, x1) = (*xs.start(), *xs.end());
+    if x0 > x1 {
+        return Vec::new();
+    }
     let mut cells = Vec::new();
+    let mut columns: Vec<i64> = Vec::new();
     for y in ys {
-        for x in xs.clone() {
-            let center = [(x as f64 + 0.5) * tile, (y as f64 + 0.5) * tile];
-            if contains(polygon, center) {
+        let py = (y as f64 + 0.5) * tile;
+        columns.clear();
+        for (i, &a) in polygon.iter().enumerate() {
+            let b = polygon[(i + 1) % polygon.len()];
+            let (lo, hi) = if a[1] < b[1] { (a, b) } else { (b, a) };
+            if py < lo[1] || py >= hi[1] {
+                continue;
+            }
+            let right = |x: i64| crosses_right(lo, hi, [(x as f64 + 0.5) * tile, py]);
+            // A guess at the first column the edge isn't right of, then exact.
+            let cross = lo[0] + (py - lo[1]) * (hi[0] - lo[0]) / (hi[1] - lo[1]);
+            let mut k = ((cross / tile - 0.5).ceil() as i64).clamp(x0, x1 + 1);
+            while k > x0 && !right(k - 1) {
+                k -= 1;
+            }
+            while k <= x1 && right(k) {
+                k += 1;
+            }
+            columns.push(k);
+        }
+        columns.sort_unstable();
+        // Edges right of column x: those whose first column past them is beyond x.
+        let mut passed = 0;
+        for x in x0..=x1 {
+            while passed < columns.len() && columns[passed] <= x {
+                passed += 1;
+            }
+            if (columns.len() - passed) % 2 == 1 {
                 cells.push(Cell {
                     x: x as u32,
                     y: y as u32,
@@ -130,7 +166,9 @@ fn span(
     )
 }
 
-/// Even-odd test with the half-open edge rule described above.
+/// Even-odd test with the half-open edge rule described above: the rule `cells_inside`
+/// follows, one center at a time.
+#[cfg(test)]
 fn contains(polygon: &[Point], p: Point) -> bool {
     let mut inside = false;
     for (i, &a) in polygon.iter().enumerate() {
@@ -142,13 +180,16 @@ fn contains(polygon: &[Point], p: Point) -> bool {
         if p[1] < lo[1] || p[1] >= hi[1] {
             continue;
         }
-        // Where the edge crosses the center's row lies to the right of the center.
-        let right = (lo[0] - p[0]) * (hi[1] - lo[1]) + (p[1] - lo[1]) * (hi[0] - lo[0]) > 0.0;
-        if right {
+        if crosses_right(lo, hi, p) {
             inside = !inside;
         }
     }
     inside
+}
+
+/// Whether the edge from `lo` up to `hi` crosses the row of `p` to the right of `p`.
+fn crosses_right(lo: Point, hi: Point, p: Point) -> bool {
+    (lo[0] - p[0]) * (hi[1] - lo[1]) + (p[1] - lo[1]) * (hi[0] - lo[0]) > 0.0
 }
 
 #[cfg(test)]
@@ -226,6 +267,43 @@ mod tests {
         for i in 0..5 {
             let c = cell(i, i);
             assert!(a.contains(&c) != b.contains(&c), "{c:?}");
+        }
+    }
+
+    #[test]
+    fn rows_give_the_same_cells_as_the_test_of_each_center() {
+        // Rings with vertices and edges on cell centers, slivers, a self-crossing ring and
+        // one past the map's edge: every cell as `contains` says, center by center.
+        let mut rings: Vec<Vec<Point>> = vec![
+            vec![[12.0, 4.0], [60.0, 12.0], [36.0, 52.0], [4.0, 44.0]],
+            vec![[4.0, 4.0], [76.0, 4.0], [4.0, 76.0], [76.0, 76.0]],
+            vec![[-30.0, 20.0], [100.0, 21.0], [-30.0, 22.5]],
+            vec![[20.0, 20.0], [20.0, 60.0], [21.0, 60.0], [21.0, 20.0]],
+        ];
+        // And a few hundred jagged rings from a fixed stream of numbers.
+        let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
+        let mut next = |range: f64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            // Halves of a cell: on centers, edges and between.
+            #[allow(clippy::cast_precision_loss)]
+            let v = (seed % 1000) as f64 / 1000.0 * range;
+            (v / 4.0).round() * 4.0 - 8.0
+        };
+        for n in 3..300 {
+            rings.push((0..3 + n % 9).map(|_| [next(96.0), next(96.0)]).collect());
+        }
+        for ring in &rings {
+            let fast = cells_inside(ring, TILE, 10, 9);
+            let slow: Vec<Cell> = (0..9)
+                .flat_map(|y| (0..10).map(move |x| cell(x, y)))
+                .filter(|c| {
+                    let center = [(f64::from(c.x) + 0.5) * TILE, (f64::from(c.y) + 0.5) * TILE];
+                    contains(ring, center)
+                })
+                .collect();
+            assert_eq!(fast, slow, "{ring:?}");
         }
     }
 

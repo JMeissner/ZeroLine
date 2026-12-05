@@ -1,7 +1,7 @@
 //! Checks of the doctrines (`doctrines.json`).
 
 use crate::content::DoctrineTuning;
-use crate::content::defs::{AbilityDef, DoctrineDef, TargetDef};
+use crate::content::defs::{AbilityDef, DoctrineDef, PlanDef, TargetDef};
 use crate::content::load::{ContentProblem, ContentSubject, Report};
 use crate::core::ids::AbilityDefId;
 use crate::core::math::Scalar;
@@ -15,6 +15,9 @@ const WEIGHT: (Scalar, Scalar) = (0.0, 10.0);
 const BOMBARD_MIN: (u32, u32) = (1, 100);
 const AXES: (u32, u32) = (1, 8);
 const CLEAR: (Scalar, Scalar) = (0.0, 5.0);
+const WIDTH: (u32, u32) = (1, 8);
+const PROBE_SQUADS: (u32, u32) = (1, 20);
+const PROBE_TIME: (Scalar, Scalar) = (5.0, 600.0);
 /// The smallest staging zone, m.
 const MIN_SIZE: Scalar = 4.0;
 
@@ -48,7 +51,30 @@ pub(super) fn doctrines(
         }
         r.name(&d.name);
         r.between("period", d.period, PERIOD);
-        r.between_u32("axes", d.axes, AXES);
+        match d.plan {
+            PlanDef::Steamroller { axes } => r.between_u32("plan axes", axes, AXES),
+            PlanDef::Probe {
+                width,
+                squads,
+                time,
+                resistance,
+            } => {
+                r.between_u32("plan width", width, WIDTH);
+                r.between_u32("plan squads", squads, PROBE_SQUADS);
+                r.between("plan time", time, PROBE_TIME);
+                let terms = [
+                    ("losses", resistance.losses),
+                    ("seen", resistance.seen),
+                    ("progress", resistance.progress),
+                ];
+                for (name, v) in terms {
+                    r.between(&format!("plan resistance {name}"), v, WEIGHT);
+                }
+                if terms.iter().all(|(_, v)| *v == 0.0) {
+                    r.push("plan resistance must not all be 0".into());
+                }
+            }
+        }
         let s = &d.staging;
         r.between("staging min", s.min, STAGING);
         r.between("staging max", s.max, STAGING);

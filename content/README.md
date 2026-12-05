@@ -248,7 +248,7 @@ A class also says how it turns:
 
 ## Doctrines (`doctrines.json`)
 
-How the enemy commander plays. A mission names its doctrine by `id`. There are two, both the *Steamroller* commander tuned differently: `steamroller` (River town: one push at a time) and `broad_front` (Hochdorf: three at once, quicker to launch, nearer targets):
+How the enemy commander plays. A mission names its doctrine by `id`. Its `plan` says how it picks where to push; every doctrine then runs its pushes the same way (`staging` to `bombard` below). There are three: `steamroller` (River town: one push at a time) and `broad_front` (Hochdorf: three at once, quicker to launch, nearer targets) play *Steamroller*; `recon_in_force` (Linthal) probes first and then strikes the weakest spot:
 
 ```json
 [ { "id": "steamroller", "name": "Steamroller", "period": 1,
@@ -261,8 +261,8 @@ How the enemy commander plays. A mission names its doctrine by `id`. There are t
 
 | Field | Meaning |
 |---|---|
+| `plan` | Optional, `{ "kind": "steamroller", "axes": 1 }` by default. `kind` `steamroller`: `axes` (1–8, 1 by default) pushes go on at once, each on its own target. Squads are dealt out every decision: one assaulting a push's target stays in that push; the others go to the nearest staging point, each push taking at most an even share. The snapshot's intel shows the first active push; the radio reports every push. `kind` `probe` (*Recon in force*): `width` (1–8), `squads` (1–20), `time` (5–600 s) and `resistance { losses, seen, progress }` (0–10 each, not all 0): see below |
 | `period` | How often the commander decides, s (0.05–10) |
-| `axes` | Optional, 1 by default: how many pushes go on at once (1–8), each on its own target. Squads are dealt out every decision: one assaulting a push's target stays in that push; the others go to the nearest staging point, each push taking at most an even share. The snapshot's intel shows the first active push; the radio reports every push |
 | `staging` | `{ min, max }`: a push launches no sooner than `min` s after it's reported, and at the latest after `max` (0–600, `min ≤ max`); `size`: the staging zone's side, m (4 – `orders.zone.maxSide`) |
 | `launch` | The share of the push's squads that must stand in the staging zone before it launches (0–1) |
 | `reserve` | The share of the squads in the zone held back when it launches (0–1) |
@@ -282,6 +282,12 @@ How the enemy commander plays. A mission names its doctrine by `id`. There are t
 - **After a push.** *Taken:* the next gathering stages from the taken ground. *Spent* (too few left, or `attack.max`): `Enemy regrouping`, and a new gathering, maybe on the same sector. *Cut* (the target can't be crossed into any more): a new gathering at once.
 - A unit goes only where it can cross into the target (armor not over a ford); otherwise it waits in the staging zone. Its reports are always true.
 - **Shelling.** While a push gathers or goes in, at each decision: if the mission gives the attacker `bombard.ability`, it's ready and the attacker can pay, it aims at the enemy soldier it sees in the target with the most seen soldiers within the ability's radius. It casts if that's at least `min` soldiers and none of its own stand within `clear` × the radius. It fires only at what it sees: taken ground, which sees farther, makes it reach farther. A mission without enemy artillery is an easier mission, not an error.
+
+**How *Recon in force* plays** (`"plan": { "kind": "probe", "width": 3, "squads": 2, "time": 75, "resistance": { "losses": 1, "seen": 1, "progress": 1 } }`). It feels out the line, then throws everything at the spot that gave least:
+
+- **Probing.** It scores the candidates as *Steamroller* does and sends a probe of `squads` squads at each of the best `width`: line infantry, the longest reach first, nearest where the probe sets off, never more than half its squads. Each probe assaults its target's rally point, and the radio says so: `Enemy probing Linthal`. Everyone else, and every new wave, assembles in a zone at its own staging point nearest the probes' staging places. The snapshot's intel stays quiet.
+- **Weighing.** The probing ends when every probe has an answer (it reached its target, lost soldiers, saw the enemy in or next to it, is spent or cut off), when one takes its target, or after `time` s. Each probed target that's still a candidate gets a resistance: `losses` × the share of its probe's soldiers lost, plus `seen` × the enemy remembered in and around it against the most of any probed target, minus `progress` × the capture its probe reached. The lowest wins (within `tie`, the seed picks). A probe that took its target opened a gap: the strike goes at the best candidate beyond it.
+- **Striking.** Everything masses opposite that sector (`Enemy massing opposite …`) and goes in as one push: launch, reserve, commitment, bombardment and the end of a push as *Steamroller*'s. When the push is over (taken, spent or cut), it probes again from wherever its line now runs.
 
 ## Abilities (`abilities.json`)
 

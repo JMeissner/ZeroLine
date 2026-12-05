@@ -1,4 +1,4 @@
-//! *Steamroller* bombards (plan M9, Decision 10): while a push gathers or goes in, it shells
+//! A doctrine bombards (plan M9, Decision 10): while a push gathers or goes in, it shells
 //! the densest group of enemy soldiers its side sees in the target sector, if it has the
 //! ability, the ability is ready, the side can pay, the group is big enough and none of its
 //! own soldiers stands near the aim point. The same order, ability and runner as the
@@ -192,7 +192,7 @@ mod tests {
         let w = world(6, 100.0, true);
         let content = &w.content;
         let doctrine = content.doctrine_id("steamroller").unwrap();
-        let mut s = Steamroller::new(content.doctrine(doctrine).clone(), w.map.sectors.len());
+        let mut s = Steamroller::new(content.doctrine(doctrine).clone(), 1, w.map.sectors.len());
         let reads = commander_reads(&w);
         let view = reads.view();
         let mut rng = crate::core::rng::Rng::new(1, 1);
@@ -210,7 +210,7 @@ mod tests {
             .abilities(Side::Attacker, &["artillery_barrage"], (6, 20.0, 6))
             .build();
         let reads = commander_reads(&empty);
-        let mut waiting = Steamroller::new(content.doctrine(doctrine).clone(), 1);
+        let mut waiting = Steamroller::new(content.doctrine(doctrine).clone(), 1, 1);
         let mut out = Decision::default();
         waiting.decide(&reads.view(), &mut rng, &mut out);
         assert_eq!(waiting.push(), Push::Waiting);

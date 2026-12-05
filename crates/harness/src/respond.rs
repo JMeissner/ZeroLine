@@ -119,13 +119,15 @@ impl Respond {
     }
 }
 
-/// The reports as a timeline: `M Old town 12s · A 48s · R 71s · G 90s` (massing on a
-/// sector, the push going in, the reserve committed, regrouping), seconds of the assault.
+/// The reports as a timeline: `P Mill 3s · M Old town 12s · A 48s · R 71s · G 90s` (a probe
+/// at a sector, massing on a sector, the push going in, the reserve committed, regrouping),
+/// seconds of the assault.
 pub fn timeline(sim: &Sim, reports: &[(u32, Report)]) -> String {
     let name = |s: sim::core::ids::SectorId| sim.map().sectors.get(s).name.clone();
     let parts: Vec<String> = reports
         .iter()
         .map(|(t, r)| match r {
+            Report::Probing { sector } => format!("P {} {t}s", name(*sector)),
             Report::Massing { sector, armor, .. } => {
                 let armor = if *armor { " (armor)" } else { "" };
                 format!("M {}{armor} {t}s", name(*sector))

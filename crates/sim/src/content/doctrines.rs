@@ -1,20 +1,19 @@
 //! The validated doctrines (`doctrines.json`), with times in ticks.
 
 use crate::content::Content;
-use crate::content::defs::{DoctrineDef, WeightsDef};
+use crate::content::defs::{DoctrineDef, PlanDef, ResistanceDef, WeightsDef};
 use crate::core::clock::Duration;
 use crate::core::ids::{AbilityDefId, DoctrineId};
 use crate::core::math::Scalar;
 
-/// One doctrine's tuning, validated (*Steamroller*'s, plan M8, Decision 13).
+/// One doctrine's tuning, validated (plan M8, Decision 13).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DoctrineTuning {
     pub id: String,
     pub name: String,
+    pub plan: Plan,
     /// How often the commander decides (at least every tick).
     pub period: Duration,
-    /// Pushes at once, at least 1.
-    pub axes: usize,
     pub staging_min: Duration,
     pub staging_max: Duration,
     /// The staging zone's side, m.
@@ -28,6 +27,27 @@ pub struct DoctrineTuning {
     pub tie: Scalar,
     pub weights: WeightsDef,
     pub bombard: Option<Bombard>,
+}
+
+/// How the doctrine picks where to push, validated.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Plan {
+    /// Pushes at once, at least 1.
+    Steamroller {
+        axes: usize,
+    },
+    Probe(Probing),
+}
+
+/// *Recon in force*'s probing, validated.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Probing {
+    /// Candidates probed at once, at least 1.
+    pub width: usize,
+    /// Squads per probe, at least 1.
+    pub squads: usize,
+    pub time: Duration,
+    pub resistance: ResistanceDef,
 }
 
 /// When to call in an area ability, validated.
@@ -49,8 +69,23 @@ impl DoctrineTuning {
         DoctrineTuning {
             id: def.id.clone(),
             name: def.name.clone(),
+            plan: match def.plan {
+                PlanDef::Steamroller { axes } => Plan::Steamroller {
+                    axes: usize::try_from(axes).unwrap_or(1).max(1),
+                },
+                PlanDef::Probe {
+                    width,
+                    squads,
+                    time,
+                    resistance,
+                } => Plan::Probe(Probing {
+                    width: usize::try_from(width).unwrap_or(1).max(1),
+                    squads: usize::try_from(squads).unwrap_or(1).max(1),
+                    time: Duration::from_seconds(time),
+                    resistance,
+                }),
+            },
             period: Duration(Duration::from_seconds(def.period).0.max(1)),
-            axes: usize::try_from(def.axes).unwrap_or(1).max(1),
             staging_min: Duration::from_seconds(def.staging.min),
             staging_max: Duration::from_seconds(def.staging.max),
             staging_size: def.staging.size,

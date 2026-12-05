@@ -1,0 +1,878 @@
+{
+ "player": "defender",
+ "home": {
+  "defender": {
+   "x": 1021.0,
+   "y": 953.0
+  },
+  "attacker": {
+   "x": 1.0,
+   "y": 1025.0
+  }
+ },
+ "territory": {
+  "defender": [
+   "Hätzingen",
+   "Gerenegg",
+   "Schwändi",
+   "Diesbach",
+   "Schluchen",
+   "Bodmen",
+   "Marglen",
+   "Betschwanden",
+   "Häntschen",
+   "Braunwald",
+   "Bergguet",
+   "Rüti",
+   "Mittelwald",
+   "Sasberg",
+   "Stachelberg",
+   "Sändli",
+   "Restiberg",
+   "Ennetlinth",
+   "Linthal"
+  ],
+  "attacker": [
+   "Rietalp",
+   "Sattelwald",
+   "Fruttberg",
+   "Hütten"
+  ]
+ },
+ "attack": {
+  "doctrine": "recon_in_force",
+  "interval": 60.0,
+  "waves": [
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 8,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 8,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 6,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 6,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Sattelwald"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "apc",
+      "count": 1,
+      "from": "Klausen pass"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Sattelwald"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "apc",
+      "count": 1,
+      "from": "Tierfehd road"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Sattelwald"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "apc",
+      "count": 1,
+      "from": "Klausen pass"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Sattelwald"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "apc",
+      "count": 1,
+      "from": "Tierfehd road"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Sattelwald"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "apc",
+      "count": 1,
+      "from": "Klausen pass"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Sattelwald"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "apc",
+      "count": 1,
+      "from": "Tierfehd road"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Sattelwald"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "apc",
+      "count": 1,
+      "from": "Klausen pass"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Sattelwald"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Klausen pass"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 4,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Tierfehd road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Rietalp"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Sattelwald"
+     },
+     {
+      "unit": "apc",
+      "count": 1,
+      "from": "Tierfehd road"
+     }
+    ]
+   }
+  ]
+ },
+ "abilities": {
+  "defender": {
+   "use": [
+    "artillery_barrage",
+    "recon_drone",
+    "air_strike"
+   ],
+   "commandPoints": {
+    "start": 5,
+    "every": 12.0,
+    "max": 15
+   }
+  },
+  "attacker": {
+   "use": [
+    "artillery_barrage"
+   ],
+   "commandPoints": {
+    "start": 2,
+    "every": 20.0,
+    "max": 10
+   }
+  }
+ },
+ "briefing": {
+  "name": "Hold Linthal",
+  "text": "The enemy is coming over the Klausen pass and up the valley from Tierfehd. It sends patrols to feel out your line, then throws everything at the weakest point. Hold Sändli, the north end of Linthal, for twenty minutes."
+ },
+ "objective": {
+  "kind": "holdTheLine",
+  "keep": [
+   "Sändli"
+  ],
+  "seconds": 1200.0
+ },
+ "score": {
+  "per": {
+   "held": 400,
+   "retaken": 200,
+   "kept": 10,
+   "budget": 1,
+   "secondsLeft": 5
+  },
+  "tiers": {
+   "silver": 11400,
+   "gold": 11600,
+   "platinum": 12100,
+   "diamond": 12600
+  }
+ },
+ "start": {
+  "kind": "prep",
+  "budget": 10000,
+  "deploy": [
+   "Hätzingen",
+   "Gerenegg",
+   "Schwändi",
+   "Diesbach",
+   "Schluchen",
+   "Bodmen",
+   "Marglen",
+   "Betschwanden",
+   "Häntschen",
+   "Braunwald",
+   "Bergguet",
+   "Rüti",
+   "Mittelwald",
+   "Sasberg",
+   "Stachelberg",
+   "Sändli",
+   "Restiberg",
+   "Ennetlinth",
+   "Linthal"
+  ],
+  "units": [
+   "rifle_squad",
+   "mg_team",
+   "at_team",
+   "engineers"
+  ],
+  "structures": [
+   "sandbags",
+   "roadblock",
+   "minefield"
+  ]
+ }
+}
