@@ -76,7 +76,10 @@ export type FirefightDef = {
 
 export type ExplosionDef = { radius: number; exponent: number; minRate: number; maxRate: number };
 
-export type MusicDef = { fadeSeconds: number; duck: number; tracks: Record<string, { file: string; gain: number }> };
+/** A music slot: the tracks one is picked from (never the one playing), at this gain. */
+export type MusicSlotDef = { files: string[]; gain: number };
+
+export type MusicDef = { fadeSeconds: number; duck: number; slots: Record<string, MusicSlotDef> };
 
 export type SceneDef = { muffledHz: number; gain: number };
 
@@ -112,7 +115,7 @@ export function bankFiles(bank: SoundBank): string[] {
   const files = new Set<string>();
   for (const s of Object.values(bank.sounds)) s.files.forEach((f) => files.add(f));
   for (const l of Object.values(bank.loops)) files.add(l.file);
-  for (const t of Object.values(bank.music.tracks)) files.add(t.file);
+  for (const slot of Object.values(bank.music.slots)) slot.files.forEach((f) => files.add(f));
   return [...files];
 }
 
@@ -222,10 +225,9 @@ export function parseSounds(json: unknown, available: readonly string[]): SoundB
     music: {
       fadeSeconds: num(music.fadeSeconds, 'music.fadeSeconds'),
       duck: num(music.duck, 'music.duck'),
-      tracks: mapOf(music.tracks, 'music.tracks', (t, at) => {
+      slots: mapOf(music.slots, 'music.slots', (t, at) => {
         const o = obj(t, at);
-        const [file] = files(o.file, `${at}.file`);
-        return { file: file ?? '', gain: num(o.gain ?? 1, `${at}.gain`) };
+        return { files: files(o.files, `${at}.files`), gain: num(o.gain ?? 1, `${at}.gain`) };
       }),
     },
     menu: { muffledHz: num(menu.muffledHz, 'menu.muffledHz'), gain: num(menu.gain, 'menu.gain') },

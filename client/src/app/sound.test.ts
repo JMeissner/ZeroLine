@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Clock } from '../bridge/protocol';
 import type { Screen, SimView } from '../state/store';
-import { sceneOf, storeCues } from './sound';
+import { musicSlot, sceneOf, storeCues } from './sound';
 
 const battle = (overlay: 'none' | 'pause' | 'settings' | 'radioLog'): Screen => ({ kind: 'battle', mission: 'river-town', mode: 'mission', overlay });
 const running: Clock = { kind: 'running', speed: 1 };
@@ -27,5 +27,18 @@ describe('the interface sounds', () => {
     expect(storeCues({ ...base, screen: battle('pause') }, base)).toEqual(['resume']);
     expect(storeCues(base, { ...base, sim: sim(2) })).toEqual(['speed']);
     expect(storeCues(base, base)).toEqual([]);
+  });
+});
+
+describe('the music slot', () => {
+  it('follows the screen and the phase', () => {
+    expect(musicSlot({ kind: 'title', overlay: 'none' }, undefined)).toBe('menu');
+    expect(musicSlot({ kind: 'missions' }, 'prep')).toBe('menu');
+    expect(musicSlot({ kind: 'briefing', mission: 'river-town' }, 'prep')).toBe('prep');
+    expect(musicSlot(battle('none'), 'prep')).toBe('prep');
+    expect(musicSlot(battle('pause'), 'assault')).toBe('assault');
+    expect(musicSlot(battle('none'), undefined)).toBe('assault');
+    expect(musicSlot(battle('none'), 'resolved')).toBe('debrief');
+    expect(musicSlot({ kind: 'debrief', mission: 'river-town', mode: 'mission' }, 'resolved')).toBe('debrief');
   });
 });

@@ -5,9 +5,10 @@ import soundsJson from '../../../content/sounds.json';
 import { AudioOut } from '../audio/AudioOut';
 import { parseSounds, type SoundBank } from '../audio/bank';
 import { commandCue, type CueContext, uiCue } from '../audio/cues';
-import { Mixer, type LoopSource, type Scene } from '../audio/mixer';
+import { Mixer, type LoopSource, type MusicSlot, type Scene } from '../audio/mixer';
 import { loopSources } from '../audio/sources';
 import type { Catalog, Clock, Command, MapDef, TickEvents } from '../bridge/protocol';
+import type { Phase } from '../bridge/snapshot';
 import type { SimClient } from '../bridge/SimClient';
 import { type Screen, type Settings, type SimView, type ToolState, useViewModel } from '../state/store';
 import { TICKS_PER_SECOND } from './battleViews';
@@ -57,7 +58,8 @@ export function connectSound(sim: SimClient, map: MapDef, ui: HTMLElement): Soun
     const state = useViewModel.getState();
     const scene = sceneOf(state.screen, clock);
     const speed = clock?.kind === 'running' ? clock.speed : 0;
-    const frame = mixer.frame({ nowMs: performance.now(), tick, speed, scene, view: state.camera, events, sources });
+    const music = musicSlot(state.screen, state.mission?.phase);
+    const frame = mixer.frame({ nowMs: performance.now(), tick, speed, scene, music, view: state.camera, events, sources });
     events = [];
     out.play(frame, scene);
   };
@@ -105,6 +107,23 @@ export function sceneOf(screen: Screen, clock: Clock | undefined): Scene {
   if (screen.kind !== 'battle') return 'menu';
   if (screen.overlay === 'pause' || screen.overlay === 'settings' || clock?.kind === 'paused') return 'paused';
   return 'battle';
+}
+
+/** The music for the screen: the menus', prep's (the briefing leads into it), the
+ * assault's, or the debrief's once the battle is decided. */
+export function musicSlot(screen: Screen, phase: Phase | undefined): MusicSlot {
+  switch (screen.kind) {
+    case 'briefing':
+      return 'prep';
+    case 'battle':
+      return phase === 'prep' ? 'prep' : phase === 'resolved' ? 'debrief' : 'assault';
+    case 'debrief':
+      return 'debrief';
+    case 'loading':
+    case 'title':
+    case 'missions':
+      return 'menu';
+  }
 }
 
 type CueState = { screen: Screen; tool: ToolState; sim: SimView };

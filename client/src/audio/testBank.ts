@@ -1,7 +1,7 @@
 // A small bank for the audio tests, independent of the shipped tuning.
 import { parseSounds, type SoundBank } from './bank';
 
-export const TEST_FILES = ['s/shot-1.ogg', 's/shot-2.ogg', 's/mine.ogg', 's/whistle.ogg', 's/radio.ogg', 's/click.ogg', 'l/fire.ogg', 'l/wind.ogg', 'l/engine.ogg', 'm/menu.ogg', 'm/battle.ogg'];
+export const TEST_FILES = ['s/shot-1.ogg', 's/shot-2.ogg', 's/mine.ogg', 's/whistle.ogg', 's/radio.ogg', 's/click.ogg', 'l/fire.ogg', 'l/wind.ogg', 'l/engine.ogg', 'm/menu.ogg', 'm/battle-1.ogg', 'm/battle-2.ogg'];
 
 export function testBank(patch: Record<string, unknown> = {}): SoundBank {
   return parseSounds(
@@ -39,7 +39,7 @@ export function testBank(patch: Record<string, unknown> = {}): SoundBank {
       space: { pan: 1, edgeGain: 0.7, offscreenFalloff: 1, offscreenFloor: 0.05, nearView: 100, farView: 1000, zoomQuiet: 0.5, zoomMuffle: 0.5, distanceMuffle: 0.5, clearHz: 20000, muffledHz: 800, audible: 0.01 },
       firefight: { loop: 'fire', individual: 2, grid: 4, shotsForHalf: 10, smoothSeconds: 1, enemyRate: 0.9 },
       explosions: { radius: 8, exponent: 0.5, minRate: 0.5, maxRate: 1.5 },
-      music: { fadeSeconds: 1, duck: 0.5, tracks: { menu: { file: 'm/menu.ogg' }, battle: { file: 'm/battle.ogg' } } },
+      music: { fadeSeconds: 1, duck: 0.5, slots: { menu: { files: ['m/menu.ogg'] }, assault: { files: 'm/battle-*.ogg', gain: 0.5 } } },
       menu: { muffledHz: 600, gain: 0.4 },
       ...patch,
     },

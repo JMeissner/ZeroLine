@@ -27,7 +27,7 @@ function mixer(patch?: Record<string, unknown>) {
 }
 
 function input(over: Partial<MixInput> & { at?: number; events?: TickEvents[] }): MixInput {
-  return { nowMs: over.nowMs ?? 1000, tick: over.tick ?? 100, speed: 1, scene: 'battle', view: VIEW, events: [], sources: [], ...over };
+  return { nowMs: over.nowMs ?? 1000, tick: over.tick ?? 100, speed: 1, scene: 'battle', music: 'assault', view: VIEW, events: [], sources: [], ...over };
 }
 
 const at = (tick: number, ...events: PresentationEvent[]): TickEvents[] => [{ tick, events }];
@@ -84,7 +84,6 @@ describe('the mixer', () => {
   it('keeps the radio quiet over a menu, but not the battle behind it', () => {
     const frame = mixer().frame(input({ scene: 'menu', events: at(100, broke('defender'), mine()) }));
     expect(frame.voices.map((v) => v.sound)).toEqual(['mine']);
-    expect(frame.music).toBe('menu');
   });
 
   it('fades every loop while paused', () => {
@@ -92,7 +91,6 @@ describe('the mixer', () => {
     const playing = m.frame(input({ sources: [{ key: 'unit:apc', at: MIDDLE }] }));
     expect(playing.loops.find((l) => l.key === 'ambient:wind')?.gain).toBe(0.5);
     expect(playing.loops.find((l) => l.key === 'unit:apc')?.gain).toBeGreaterThan(0.5);
-    expect(playing.music).toBe('battle');
     const paused = m.frame(input({ nowMs: 1100, scene: 'paused', sources: [{ key: 'unit:apc', at: MIDDLE }] }));
     expect(paused.loops.every((l) => l.gain === 0)).toBe(true);
   });
@@ -113,5 +111,40 @@ describe('the mixer', () => {
     const frame = m.frame(input({ view: { x: 5000, y: 5000, width: 100, height: 100 } }));
     expect(frame.voices).toMatchObject([{ sound: 'click', gain: 1, pan: 0 }]);
     expect(m.frame(input({ nowMs: 1100 })).voices).toEqual([]);
+  });
+});
+
+describe('the music', () => {
+  const decoded = () => {
+    const m = mixer();
+    for (const file of ['m/menu.ogg', 'm/battle-1.ogg', 'm/battle-2.ogg']) m.setDuration(file, 10);
+    return m;
+  };
+
+  it('waits for a file to be decoded', () => {
+    expect(mixer().frame(input({})).music).toBeUndefined();
+  });
+
+  it("plays a track of the slot to its end, then another, crossing a fade before it ends", () => {
+    const m = decoded();
+    const first = m.frame(input({ nowMs: 1000 })).music;
+    expect(first).toEqual({ id: 1, slot: 'assault', file: 'm/battle-2.ogg', gain: 0.5 });
+    expect(m.frame(input({ nowMs: 9900 })).music).toBe(first);
+    expect(m.frame(input({ nowMs: 10000 })).music).toEqual({ id: 2, slot: 'assault', file: 'm/battle-1.ogg', gain: 0.5 });
+  });
+
+  it('changes with the slot, and is silent for a slot without tracks', () => {
+    const m = decoded();
+    m.frame(input({ nowMs: 1000 }));
+    expect(m.frame(input({ nowMs: 1100, music: 'menu' })).music).toMatchObject({ id: 2, file: 'm/menu.ogg', gain: 1 });
+    expect(m.frame(input({ nowMs: 1200, music: 'debrief' })).music).toBeUndefined();
+  });
+
+  it('starts the same file again as a new track when the slot has only one', () => {
+    const m = decoded();
+    const first = m.frame(input({ music: 'menu' })).music;
+    const next = m.frame(input({ nowMs: 1000 + 9000, music: 'menu' })).music;
+    expect(next?.file).toBe(first?.file);
+    expect(next?.id).not.toBe(first?.id);
   });
 });

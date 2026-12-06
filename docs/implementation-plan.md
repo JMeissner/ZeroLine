@@ -180,7 +180,9 @@ Replace placeholder visuals: the River town map (terrain, water, bridges, buildi
 #### M11.4: Sound effects
 Add an audio layer driven by `PresentationEvent`s, with no input into the simulation. Cover fire, impacts, deaths, ability warnings and strikes, bridge blow, radio chatter and staging cues, UI clicks, and phase changes. Add a volume control to settings (M11.1). Music is out of scope beyond placeholder slots.
 **Done when:** every `PresentationEvent` that matters to the player has a sound or a deliberate silence. Thousands of simultaneous events stay within a voice limit and don't clip. Muting and volume persist.
-**As built:** `client/src/audio/` (a pure `Mixer`, and `AudioOut` over Web Audio), wired by `app/sound.ts`. `content/sounds.json` maps cues (`shot:<weapon>`, `killed:<unit>:<own|enemy>`, `command:<order>`, `ui:<action>`) to sounds, and a cue set to `null` is a deliberate silence. The sounds in `content/sounds/` are generated placeholders (`tools/sounds/`, with a list of the ones worth recording). Settings have Master, Effects and Music volumes and Sound on/off. Music has two slots, `menu` and `battle`, each a generated drone for now.
+**As built:** `client/src/audio/` (a pure `Mixer`, and `AudioOut` over Web Audio), wired by `app/sound.ts`. `content/sounds.json` maps cues (`shot:<weapon>`, `killed:<unit>:<own|enemy>`, `command:<order>`, `ui:<action>`) to sounds, and a cue set to `null` is a deliberate silence. The sound effects are generated placeholders (`tools/sounds/`). The music's `menu`, `prep`, `assault` and `debrief` slots each play a random track from a VHS pack (`content/sounds/CREDITS.md`). Settings have Master, Effects and Music volumes and Sound on/off.
+**Plan:** [plans/m11-4-sound.md](plans/m11-4-sound.md) (written after the build; read its *Extending it* section before adding a sound)
+**Status:** built 2026-12-06. Not yet tuned by ear or run in e2e, and the music's license is still to check.
 
 ### M12: Tutorial
 A guided first mission, reached from the main menu, on River town in *Hold the line*. It teaches the fundamentals one at a time, in the order the player meets them:

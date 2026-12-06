@@ -16,6 +16,12 @@ import { flat, place, type Placement, type View } from './space';
 /** What the player is looking at: the battle, a menu over the battle behind it, or a pause. */
 export type Scene = 'battle' | 'menu' | 'paused';
 
+/** Which music plays: the menus', prep's (and the briefing's), the assault's or the debrief's. */
+export type MusicSlot = 'menu' | 'prep' | 'assault' | 'debrief';
+
+/** A track playing: `id` is new for every start, so the same file twice is a new start. */
+export type MusicTrack = { id: number; slot: MusicSlot; file: string; gain: number };
+
 /** Something that hums while it exists (a vehicle, a drone): a loop key and where it is. */
 export type LoopSource = { key: string; at: Vec2 };
 
@@ -27,6 +33,8 @@ export type MixInput = {
   /** Sim seconds per real second (0 when paused). */
   speed: number;
   scene: Scene;
+  /** The music the screen and the phase call for. */
+  music: MusicSlot;
   view: View | undefined;
   /** The events of the snapshots since the last frame. */
   events: readonly TickEvents[];
@@ -49,8 +57,8 @@ export type LoopLevel = { key: string; gain: number; pan: number; cutoffHz: numb
 export type Frame = {
   voices: Voice[];
   loops: LoopLevel[];
-  /** The music track to play (a key of `music.tracks`), if any. */
-  music: string | undefined;
+  /** The music track to play, if any. */
+  music: MusicTrack | undefined;
   /** The music's and the loops' gain under a warning: 1 when nothing ducks them. */
   duck: number;
 };
@@ -78,6 +86,9 @@ export class Mixer {
   private lastMs: number | undefined;
   private lastTick = 0;
   private duckUntilMs = 0;
+  private track: MusicTrack | undefined;
+  private trackEndsMs = 0;
+  private tracksStarted = 0;
   private readonly firefight: Firefight;
 
   constructor(
@@ -161,7 +172,7 @@ export class Mixer {
     return {
       voices: this.start(candidates, nowMs, scene),
       loops: this.loops(input, fire),
-      music: this.musicFor(scene),
+      music: this.music(input.music, nowMs),
       duck: nowMs < this.duckUntilMs ? this.bank.music.duck : 1,
     };
   }
@@ -243,8 +254,26 @@ export class Mixer {
     return out;
   }
 
-  private musicFor(scene: Scene): string | undefined {
-    const track = scene === 'menu' ? 'menu' : 'battle';
-    return track in this.bank.music.tracks ? track : undefined;
+  /**
+   * The slot's track: the one playing until it ends, then another at random, not the one
+   * before. The next starts a fade before the last ends, so they cross. Only decoded files
+   * are picked (their length is known): until one is, the slot is silent.
+   */
+  private music(slot: MusicSlot, nowMs: number): MusicTrack | undefined {
+    const playing = this.track;
+    if (playing && playing.slot === slot && nowMs < this.trackEndsMs) return playing;
+    const def = this.bank.music.slots[slot];
+    const ready = def?.files.filter((f) => this.durations.has(f)) ?? [];
+    const fresh = ready.length > 1 ? ready.filter((f) => f !== playing?.file) : ready;
+    const file = fresh[Math.floor(this.random() * fresh.length)];
+    if (!def || file === undefined) {
+      this.track = undefined;
+      return undefined;
+    }
+    const seconds = this.durations.get(file) ?? 0;
+    this.trackEndsMs = nowMs + 1000 * Math.max(seconds / 2, seconds - this.bank.music.fadeSeconds);
+    this.tracksStarted += 1;
+    this.track = { id: this.tracksStarted, slot, file, gain: def.gain };
+    return this.track;
   }
 }

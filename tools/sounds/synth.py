@@ -203,21 +203,43 @@ def loop_freq(f: float, seconds: float) -> float:
 # --- radio -----------------------------------------------------------------------------------
 
 
-def radio_band(x: np.ndarray, rng: np.random.Generator, hiss: float = 0.04, grit: float = 2.5) -> np.ndarray:
-    """Through a handset: 350–2800 Hz, a little distortion and hiss."""
-    y = bandpass(x, 350, 2800, order=3)
+def crush(x: np.ndarray, hold: int = 5, bits: int = 5) -> np.ndarray:
+    """A cheap codec: every `hold`-th sample held (aliasing grit) and `bits` of resolution."""
+    held = np.repeat(x[::hold], hold)[: len(x)]
+    steps = 2 ** (bits - 1)
+    return np.round(held * steps) / steps
+
+
+def flutter(rng: np.random.Generator, n: int, depth: float = 0.35, hz: float = 7.0, dropouts: float = 1.5) -> np.ndarray:
+    """A weak signal's gain: a random wobble around `hz` and a few short dropouts per second."""
+    wobble = lowpass(rng.normal(0, 1, n), hz)
+    wobble = 1 - depth * (0.5 + 0.5 * np.tanh(3 * wobble / (np.std(wobble) + 1e-12)))
+    gate = np.ones(n)
+    for _ in range(rng.poisson(dropouts * n / SR)):
+        start, length = int(rng.integers(n)), samples(0.015 + 0.05 * rng.random())
+        gate[start : start + length] = 0.08
+    return wobble * lowpass(gate, 120)
+
+
+def radio_band(x: np.ndarray, rng: np.random.Generator, hiss: float = 0.12, grit: float = 7.0) -> np.ndarray:
+    """Through a battered handset: clipped hard, crushed, squeezed to 500–2400 Hz, wobbling,
+    dropping out, under hiss."""
+    y = bandpass(x, 300, 3200, order=2)
     y = drive(normalize(y, 0), grit)
-    noise = bandpass(white(rng, len(y) / SR), 500, 4000) * hiss
-    return y + fit(noise, len(y))
+    y = crush(y, hold=5, bits=5)
+    y = bandpass(y, 500, 2400, order=4)
+    y = normalize(y, 0) * flutter(rng, len(y))
+    noise = bandpass(white(rng, len(y) / SR), 900, 3800, order=3) * hiss
+    return drive(y + fit(noise, len(y)), 2.0)
 
 
 def squelch(rng: np.random.Generator, seconds: float = 0.12, level: float = 1.0) -> np.ndarray:
     """The burst of static when a handset keys up or drops."""
     n = white(rng, seconds)
-    n = bandpass(n, 600, 5000, order=2) * decay(seconds, seconds / 2.5, attack=0.003)
+    n = bandpass(n, 900, 3500, order=3) * decay(seconds, seconds / 2.5, attack=0.003)
     click = np.zeros(samples(seconds))
     click[:40] = np.linspace(1, 0, 40)
-    return normalize(n + click * 0.6, -3) * level
+    return normalize(n + click * 0.4, -3) * level
 
 
 # Rough vowel formants (Hz): the "voice" walks between them, one per syllable.
@@ -250,7 +272,7 @@ def garble(rng: np.random.Generator, syllables: int, pitch: float = 120, rate: f
 def radio_call(rng: np.random.Generator, syllables: int, pitch: float = 120, urgency: float = 0.0, hiss: float = 0.04) -> np.ndarray:
     """Squelch, a garbled line, squelch."""
     voice = radio_band(garble(rng, syllables, pitch=pitch, urgency=urgency), rng, hiss=hiss)
-    return np.concatenate([squelch(rng, 0.09, 0.7), normalize(voice, -4), squelch(rng, 0.14, 0.8)])
+    return np.concatenate([squelch(rng, 0.08, 0.4), normalize(voice, -2), squelch(rng, 0.12, 0.45)])
 
 
 # --- weapons and blasts -------------------------------------------------------------------------

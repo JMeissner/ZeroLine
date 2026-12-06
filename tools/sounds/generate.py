@@ -7,6 +7,8 @@ Each recipe makes one sound and its variants (`name-1.ogg`, `name-2.ogg`, …, o
 for a single one) from a seed of its own name, so a run is repeatable. content/sounds.json
 maps the game's cues onto these files: replace a file with a recording of the same name, or
 point the JSON at a new file, and no code changes. See README.md.
+
+A run with no names skips the sounds recordings.py cuts from recordings.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ import numpy as np
 import soundfile as sf
 
 import synth as s
+from recordings import RECORDED
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "content" / "sounds"
@@ -133,10 +136,11 @@ def rallied(rng, i):
 
 
 def lost(rng, i):
-    static = s.bandpass(s.white(rng, 0.7), 400, 6000) * s.adsr(0.7, 0.01, 0.1, 0.8, 0.005)
-    warble = 0.5 + 0.5 * np.sin(2 * np.pi * (9 + 4 * i) * s.t_axis(len(static)))
-    tone = s.tone(1800, 0.7) * 0.15
-    return s.mix((s.drive(static * warble + tone, 2), 0.8), (s.squelch(rng, 0.04), 0.5), at=[0, 0.7])
+    """The line goes dead: a word cut short, then static that dies away."""
+    word = s.radio_call(rng, 2, pitch=130, urgency=0.7)[: s.samples(0.32)]
+    static = s.bandpass(s.white(rng, 0.45), 700, 2800, order=3) * s.decay(0.45, 0.12, attack=0.004)
+    warble = 0.6 + 0.4 * np.sin(2 * np.pi * (9 + 4 * i) * s.t_axis(len(static)))
+    return s.mix((word, 1.0), (s.drive(static * warble, 1.3), 0.35), at=[0, 0.3])
 
 
 def arming_click(rng):
@@ -476,6 +480,9 @@ def main(names: list[str]) -> None:
         sys.exit(f"unknown recipes: {', '.join(unknown)} (have: {', '.join(RECIPES)})")
     for name in names or list(RECIPES):
         folder, variants, recipe = RECIPES[name]
+        if not names and f"{folder}/{name}" in RECORDED:
+            print(f"{folder}/{name}: recorded (recordings.py), skipped; name it to make the placeholder")
+            continue
         for i in range(variants):
             rng = np.random.default_rng(zlib.crc32(f"{name}:{i}".encode()))
             file = f"{name}.ogg" if variants == 1 else f"{name}-{i + 1}.ogg"

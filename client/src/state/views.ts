@@ -21,7 +21,7 @@ export type Settings = {
   frameMeter: 'show' | 'hide';
 };
 
-export const DEFAULT_SETTINGS: Settings = { volume: 80, effects: 100, music: 60, sound: 'on', keyHints: 'show', quality: 'high', frameMeter: 'hide' };
+export const DEFAULT_SETTINGS: Settings = { volume: 45, effects: 100, music: 60, sound: 'on', keyHints: 'show', quality: 'high', frameMeter: 'hide' };
 
 /** What the last half second cost, for the frame meter (ms but `fps` and `ticksPerSecond`).
  * `drawMs`: the battlefield's layers; `renderMs`: Pixi's render (CPU side); `stepMs`: one

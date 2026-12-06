@@ -67,8 +67,9 @@ describe('content/sounds.json', () => {
     for (const id of named) expect(ids.has(id), id).toBe(true);
   });
 
-  it('has a menu and a battle track', () => {
-    expect(Object.keys(bank.music.tracks).sort()).toEqual(['battle', 'menu']);
+  it('has music for every slot', () => {
+    expect(Object.keys(bank.music.slots).sort()).toEqual(['assault', 'debrief', 'menu', 'prep']);
+    for (const slot of Object.values(bank.music.slots)) expect(slot.files.length).toBeGreaterThan(0);
   });
 });
 
@@ -82,7 +83,7 @@ describe('a bank', () => {
     space: { pan: 1, edgeGain: 0.7, offscreenFalloff: 1, offscreenFloor: 0.05, nearView: 100, farView: 1000, zoomQuiet: 0.5, zoomMuffle: 0.5, distanceMuffle: 0.5, clearHz: 20000, muffledHz: 800, audible: 0.01 },
     firefight: { loop: 'fire', individual: 2, grid: 4, shotsForHalf: 10, smoothSeconds: 1 },
     explosions: { radius: 8, exponent: 0.3, minRate: 0.5, maxRate: 1.5 },
-    music: { fadeSeconds: 1, duck: 0.5, tracks: {} },
+    music: { fadeSeconds: 1, duck: 0.5, slots: {} },
     menu: { muffledHz: 600, gain: 0.4 },
     ...patch,
   });

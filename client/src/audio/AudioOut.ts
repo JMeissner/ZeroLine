@@ -8,7 +8,7 @@
 // The context starts on the player's first click or key (browsers keep audio off until
 // then); the files load then.
 import { bankFiles, type SoundBank } from './bank';
-import type { Frame, Scene } from './mixer';
+import type { Frame, MusicTrack, Scene } from './mixer';
 
 /** The player's audio settings: volumes 0–100, and sound on or off. */
 export type Volumes = { master: number; effects: number; music: number; sound: 'on' | 'off' };
@@ -19,7 +19,7 @@ const SETTLE = 0.05;
 const OPEN = 0.95;
 
 type LoopVoice = { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode };
-type Track = { key: string; source: AudioBufferSourceNode; gain: GainNode };
+type Track = { id: number; source: AudioBufferSourceNode; gain: GainNode };
 
 type Graph = {
   ctx: AudioContext;
@@ -39,7 +39,7 @@ export class AudioOut {
   private buffers = new Map<string, AudioBuffer>();
   private loops = new Map<string, LoopVoice>();
   private track: Track | undefined;
-  private volumes: Volumes = { master: 80, effects: 100, music: 60, sound: 'on' };
+  private volumes: Volumes = { master: 45, effects: 100, music: 60, sound: 'on' };
 
   /**
    * `urls` maps each file under content/sounds/ (`shots/rifle-1.ogg`) to where it's served;
@@ -162,14 +162,13 @@ export class AudioOut {
     return loop;
   }
 
-  /** Crossfades to `key`'s track (or to silence). */
-  private setTrack(key: string | undefined): void {
+  /** Crossfades to the mixer's track (or to silence). It plays once: the mixer picks the next. */
+  private setTrack(music: MusicTrack | undefined): void {
     const g = this.graph;
-    if (!g || this.track?.key === key) return;
-    const def = key === undefined ? undefined : this.bank.music.tracks[key];
-    const buffer = def && this.buffers.get(def.file);
-    // Not loaded yet: keep what plays, and try again next frame.
-    if (key !== undefined && !buffer) return;
+    if (!g || this.track?.id === music?.id) return;
+    const buffer = music && this.buffers.get(music.file);
+    // The mixer picks only decoded files; one not here yet stays silent.
+    if (music && !buffer) return;
     const now = g.ctx.currentTime;
     const fade = this.bank.music.fadeSeconds;
     const old = this.track;
@@ -178,16 +177,16 @@ export class AudioOut {
       old.source.stop(now + fade * 2);
     }
     this.track = undefined;
-    if (key === undefined || !def || !buffer) return;
+    if (!music || !buffer) return;
     const source = g.ctx.createBufferSource();
     source.buffer = buffer;
-    source.loop = true;
     const gain = g.ctx.createGain();
     gain.gain.value = 0;
-    gain.gain.setTargetAtTime(def.gain, now, fade / 3);
+    gain.gain.setTargetAtTime(music.gain, now, fade / 3);
     source.connect(gain).connect(g.music);
+    source.onended = () => gain.disconnect();
     source.start();
-    this.track = { key, source, gain };
+    this.track = { id: music.id, source, gain };
   }
 }
 

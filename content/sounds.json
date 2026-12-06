@@ -1,5 +1,5 @@
 {
-  "$comment": "What the game sounds like (plan M11.4; client/src/audio/). `cues` maps what happens onto `sounds`; a cue missing or null is silent. Keys run most specific first, and the first one here plays: killed:apc:enemy, killed:apc, killed:enemy, killed. Files are paths under content/sounds/; a * picks every match, so a recording dropped in as rifle-5.ogg plays at once. tools/sounds/generate.py makes the placeholders; tools/sounds/README.md lists them.",
+  "$comment": "What the game sounds like (plan M11.4; client/src/audio/). `cues` maps what happens onto `sounds`; a cue missing or null is silent. Keys run most specific first, and the first one here plays: killed:apc:enemy, killed:apc, killed:enemy, killed. Files are paths under content/sounds/; a * picks every match, so a recording dropped in as rifle-5.ogg plays at once. Recorded sounds are cut by tools/sounds/recordings.py, all to the same loudness, so `gain` alone sets their level; tools/sounds/generate.py makes the other placeholders; tools/sounds/README.md lists them.",
 
   "maxVoices": 32,
 
@@ -15,44 +15,44 @@
   },
 
   "sounds": {
-    "$comment": "files: a list or one pattern. gain: on top of the category's. pitch: random rate spread, ±. lead: a strike warning starts this many sim seconds before the first impact. delayMs: after its cue.",
-    "rifle":             { "category": "shot", "files": "shots/rifle-*.ogg", "gain": 0.8, "pitch": 0.06 },
-    "carbine":           { "category": "shot", "files": "shots/carbine-*.ogg", "gain": 0.75, "pitch": 0.06 },
-    "smg":               { "category": "shot", "files": "shots/smg-*.ogg", "gain": 0.7, "pitch": 0.05 },
-    "mg":                { "category": "shot", "files": "shots/mg-*.ogg", "gain": 0.9, "pitch": 0.04 },
-    "at-launcher":       { "category": "shot", "files": "shots/at-launcher-*.ogg", "gain": 1.0, "pitch": 0.05 },
-    "autocannon":        { "category": "shot", "files": "shots/autocannon-*.ogg", "gain": 1.0, "pitch": 0.04 },
+    "$comment": "files: a list or one pattern. gain: on top of the category's. pitch: random rate spread, ±. lead: a strike warning starts this many sim seconds before the first impact (the whistles' length, so they end on it). delayMs: after its cue.",
+    "rifle":             { "category": "shot", "files": "shots/rifle-*.ogg", "gain": 0.53, "pitch": 0.06 },
+    "carbine":           { "category": "shot", "files": "shots/carbine-*.ogg", "gain": 0.42, "pitch": 0.06 },
+    "smg":               { "category": "shot", "files": "shots/smg-*.ogg", "gain": 0.55, "pitch": 0.05 },
+    "mg":                { "category": "shot", "files": "shots/mg-*.ogg", "gain": 0.84, "pitch": 0.04 },
+    "at-launcher":       { "category": "shot", "files": "shots/at-launcher-*.ogg", "gain": 1.05, "pitch": 0.05 },
+    "autocannon":        { "category": "shot", "files": "shots/autocannon-*.ogg", "gain": 1.2, "pitch": 0.04 },
 
-    "shell":             { "category": "strike", "files": "blasts/shell-*.ogg", "pitch": 0.08 },
-    "bomb":              { "category": "strike", "files": "blasts/bomb-*.ogg", "pitch": 0.06 },
-    "demolition":        { "category": "strike", "files": "blasts/demolition-*.ogg", "pitch": 0.04 },
-    "bridge-collapse":   { "category": "strike", "files": "blasts/bridge-collapse.ogg", "delayMs": 350 },
-    "building-collapse": { "category": "strike", "files": "blasts/building-collapse-*.ogg", "delayMs": 250, "pitch": 0.05 },
-    "mine":              { "category": "explosion", "files": "blasts/mine-*.ogg", "pitch": 0.08 },
-    "vehicle":           { "category": "explosion", "files": "blasts/vehicle-*.ogg", "pitch": 0.05 },
+    "shell":             { "category": "strike", "files": "blasts/shell-*.ogg", "gain": 1.2, "pitch": 0.08 },
+    "bomb":              { "category": "strike", "files": "blasts/bomb-*.ogg", "gain": 1.12, "pitch": 0.06 },
+    "demolition":        { "category": "strike", "files": "blasts/demolition-*.ogg", "gain": 1.31, "pitch": 0.04 },
+    "bridge-collapse":   { "category": "strike", "files": "blasts/bridge-collapse.ogg", "gain": 1.12, "delayMs": 350 },
+    "building-collapse": { "category": "strike", "files": "blasts/building-collapse-*.ogg", "gain": 1.12, "delayMs": 250, "pitch": 0.05 },
+    "mine":              { "category": "explosion", "files": "blasts/mine-*.ogg", "gain": 0.87, "pitch": 0.08 },
+    "vehicle":           { "category": "explosion", "files": "blasts/vehicle-*.ogg", "gain": 1.27, "pitch": 0.05 },
 
-    "whistle":           { "category": "warning", "files": "cues/whistle-*.ogg", "spatial": true, "lead": 2.3, "pitch": 0.03 },
+    "whistle":           { "category": "warning", "files": "cues/whistle-*.ogg", "gain": 2.53, "spatial": true, "lead": 1.75, "pitch": 0.03 },
     "jet":               { "category": "warning", "files": "cues/jet-*.ogg", "spatial": true, "lead": 3.1 },
     "sector-lost":       { "category": "warning", "files": "cues/sector-lost.ogg", "gain": 0.6 },
     "siren":             { "category": "warning", "files": "cues/siren.ogg", "gain": 0.7 },
     "won":               { "category": "warning", "files": "cues/won.ogg", "gain": 0.8 },
     "lost-mission":      { "category": "warning", "files": "cues/lost-mission.ogg", "gain": 0.8 },
 
-    "broke":             { "category": "radio", "files": "radio/broke-*.ogg", "pitch": 0.04 },
-    "rallied":           { "category": "radio", "files": "radio/rallied-*.ogg", "gain": 0.5 },
-    "lost":              { "category": "radio", "files": "radio/lost-*.ogg", "gain": 0.8 },
-    "wired":             { "category": "radio", "files": "radio/wired.ogg" },
-    "confirm":           { "category": "radio", "files": "radio/confirm-*.ogg", "gain": 0.8 },
-    "intel-probing":     { "category": "radio", "files": "radio/intel-probing.ogg", "gain": 0.7 },
-    "intel-massing":     { "category": "radio", "files": "radio/intel-massing.ogg", "gain": 0.8 },
-    "intel-attacking":   { "category": "radio", "files": "radio/intel-attacking.ogg", "gain": 0.85 },
-    "intel-reserve":     { "category": "radio", "files": "radio/intel-reserve.ogg", "gain": 0.7 },
-    "intel-regrouping":  { "category": "radio", "files": "radio/intel-regrouping.ogg", "gain": 0.6 },
-    "engines":           { "category": "radio", "files": "cues/engines.ogg", "gain": 0.5, "delayMs": 600 },
+    "broke":             { "category": "radio", "files": "radio/broke-*.ogg", "gain": 0.25, "pitch": 0.04 },
+    "rallied":           { "category": "radio", "files": "radio/rallied-*.ogg", "gain": 0.3 },
+    "lost":              { "category": "radio", "files": "radio/lost-*.ogg", "gain": 0.2 },
+    "wired":             { "category": "radio", "files": "radio/wired.ogg", "gain": 0.25 },
+    "confirm":           { "category": "radio", "files": "radio/confirm-*.ogg", "gain": 0.25 },
+    "intel-probing":     { "category": "radio", "files": "radio/intel-probing.ogg", "gain": 0.22 },
+    "intel-massing":     { "category": "radio", "files": "radio/intel-massing.ogg", "gain": 0.25 },
+    "intel-attacking":   { "category": "radio", "files": "radio/intel-attacking.ogg", "gain": 0.27 },
+    "intel-reserve":     { "category": "radio", "files": "radio/intel-reserve.ogg", "gain": 0.22 },
+    "intel-regrouping":  { "category": "radio", "files": "radio/intel-regrouping.ogg", "gain": 0.2 },
+    "engines":           { "category": "radio", "files": "cues/engines.ogg", "gain": 0.72, "delayMs": 600 },
     "horn":              { "category": "radio", "files": "cues/horn.ogg", "gain": 0.5 },
     "sector-won":        { "category": "radio", "files": "cues/sector-won.ogg", "gain": 0.5 },
     "garrison":          { "category": "radio", "files": "ui/garrison-*.ogg", "gain": 0.5 },
-    "ack":               { "category": "radio", "files": "radio/rallied-*.ogg", "gain": 0.3, "pitch": 0.05 },
+    "ack":               { "category": "radio", "files": "radio/rallied-*.ogg", "gain": 0.2, "pitch": 0.05 },
 
     "click":             { "category": "ui", "files": "ui/click-*.ogg", "gain": 0.6 },
     "place-squad":       { "category": "ui", "files": "ui/place-squad-*.ogg", "pitch": 0.05 },
@@ -140,20 +140,22 @@
 
   "loops": {
     "$comment": "ambient:* play under every battle; the firefight loop follows the shots; the rest hum where the snapshot has them: unit:<unit id>, strike:<ability id> (in flight), effect:<kind>.",
-    "ambient:wind":       { "category": "ambient", "file": "loops/wind.ogg", "gain": 0.22, "fadeSeconds": 2 },
-    "firefight":          { "category": "ambient", "file": "loops/firefight.ogg", "gain": 0.8, "fadeSeconds": 1.5 },
-    "unit:apc":           { "category": "ambient", "file": "loops/engine.ogg", "gain": 0.45, "fadeSeconds": 1 },
-    "strike:recon_drone": { "category": "ambient", "file": "loops/drone.ogg", "gain": 0.35, "fadeSeconds": 1 },
-    "effect:reveal":      { "category": "ambient", "file": "loops/drone.ogg", "gain": 0.25, "fadeSeconds": 2 }
+    "ambient:wind":       { "category": "ambient", "file": "loops/wind.ogg", "gain": 0.07, "fadeSeconds": 2 },
+    "firefight":          { "category": "ambient", "file": "loops/firefight.ogg", "gain": 0.95, "fadeSeconds": 1.5 },
+    "unit:apc":           { "category": "ambient", "file": "loops/engine.ogg", "gain": 0.62, "fadeSeconds": 1 },
+    "strike:recon_drone": { "category": "ambient", "file": "loops/drone.ogg", "gain": 0.41, "fadeSeconds": 1 },
+    "effect:reveal":      { "category": "ambient", "file": "loops/drone.ogg", "gain": 0.29, "fadeSeconds": 2 }
   },
 
   "music": {
-    "$comment": "Placeholders: generated drones until real tracks come. menu plays over the menus and the debrief, battle in a mission. duck: the music's gain under a warning.",
+    "$comment": "juanjo_sound's VHS pack (see content/sounds/CREDITS.md); the generated drones menu.ogg and battle.ogg are kept as fallbacks. A slot plays one of its files at random, then another (never the same twice running), crossfading over fadeSeconds: menu over the title and the mission list, prep over the briefing and prep, assault in the assault, debrief once the battle is decided. A track may be in several slots; a new one is a file under music/ added to a slot's list. duck: the music's gain under a warning.",
     "fadeSeconds": 3,
     "duck": 0.45,
-    "tracks": {
-      "menu":   { "file": "music/menu.ogg", "gain": 0.5 },
-      "battle": { "file": "music/battle.ogg", "gain": 0.3 }
+    "slots": {
+      "menu":    { "files": ["music/vhs-boot-portal.ogg", "music/vhs-boot-2000.ogg", "music/vhs-boot-64.ogg"], "gain": 0.8 },
+      "prep":    { "files": ["music/vhs-boot-93.ogg", "music/vhs-boot-64.ogg"], "gain": 0.6 },
+      "assault": { "files": ["music/vhs-boot-alpha.ogg", "music/vhs-boot-2000.ogg", "music/vhs-boot-93.ogg"], "gain": 0.45 },
+      "debrief": { "files": ["music/vhs-boot-portal.ogg", "music/vhs-boot-64.ogg"], "gain": 0.7 }
     }
   },
 
