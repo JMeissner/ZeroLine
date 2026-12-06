@@ -42,6 +42,8 @@ const CASES: [string, Screen, Phase | undefined, string, boolean, Action | undef
   ['assault Esc with a tool', BATTLE, 'assault', 'Escape', true, { kind: 'cancel' }],
   ['assault Esc', BATTLE, 'assault', 'Escape', false, { kind: 'menu' }],
   ['battle F3', BATTLE, 'assault', 'F3', false, { kind: 'debug' }],
+  ['prep F2', BATTLE, 'prep', 'F2', false, { kind: 'frameMeter' }],
+  ['assault F2', BATTLE, 'assault', 'F2', false, { kind: 'frameMeter' }],
   ['radio log Tab', on('radioLog'), 'assault', 'Tab', false, { kind: 'radioLog' }],
   ['radio log Esc', on('radioLog'), 'assault', 'Escape', false, { kind: 'back' }],
   ['pause Esc', on('pause'), 'assault', 'Escape', false, { kind: 'resume' }],

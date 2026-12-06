@@ -23,6 +23,7 @@ export const KEYS = {
   slower: '[',
   faster: ']',
   radioLog: 'Tab',
+  frameMeter: 'F2',
   debug: 'F3',
   // Pause
   resume: 'Esc',

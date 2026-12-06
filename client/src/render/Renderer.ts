@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, type Ticker } from 'pixi.js';
+import { Application, Container, Graphics, type Ticker, UPDATE_PRIORITY } from 'pixi.js';
 import { decodeSectors } from '../bridge/mapGrid';
 import type { Catalog, MapDef, MissionResult, TickEvents } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
@@ -25,6 +25,7 @@ import { attachCameraInput, type CameraInput } from './cameraInput';
 import { EffectLayer } from './EffectLayer';
 import { FlightLayer } from './FlightLayer';
 import { FogLayer } from './FogLayer';
+import { FrameMeter, type FrameStats } from './frameMeter';
 import type { MapLook } from './ground/look';
 import { IntelLayer } from './IntelLayer';
 import { MarkerLayer } from './MarkerLayer';
@@ -73,6 +74,8 @@ type Shown = {
   /** Built once per map: it outlives a restart. */
   terrain: TerrainLayer;
   layers: Layer[];
+  /** Each layer's name, for the frame meter, in the same order. */
+  names: string[];
   debrief: DebriefLayer;
   effects: EffectLayer;
   territory: TerritoryLayer;
@@ -124,6 +127,11 @@ export class Renderer {
    * from before. */
   private frameRect: { rect: Rect; before: Camera | undefined } | undefined;
   private reportedView: Rect | undefined;
+  private readonly meter = new FrameMeter();
+  /** This frame's layer updates, ms. */
+  private drawMs = 0;
+  /** When Pixi's render began this frame (`performance.now()`). */
+  private renderStartMs = 0;
 
   private constructor(
     private readonly app: Application,
@@ -142,6 +150,9 @@ export class Renderer {
       fit: () => this.moveCamera((_, b) => fit(this.view(), b)),
     });
     app.ticker.add((ticker) => this.frame(ticker));
+    // Pixi renders at LOW priority: these two bracket it.
+    app.ticker.add(() => (this.renderStartMs = performance.now()), undefined, UPDATE_PRIORITY.LOW + 1);
+    app.ticker.add((ticker) => this.measure(ticker), undefined, UPDATE_PRIORITY.UTILITY);
   }
 
   static async mount(host: HTMLElement, options: RendererOptions = {}): Promise<Renderer> {
@@ -230,36 +241,38 @@ export class Renderer {
     const symbols = new SymbolLayer(this.app.renderer, catalog);
     const bounds = { width: map.width * map.cellSize, height: map.height * map.cellSize };
     const flights = new FlightLayer(this.app.renderer, catalog, bounds);
-    const layers = [
-      terrain,
-      new StructureLayer(map, catalog),
-      territory,
-      new ObjectiveLayer(map, sectors, catalog),
-      new DeploymentLayer(map, sectors, catalog),
-      zones,
-      new FogLayer(catalog.sightGrid),
+    const named: [string, Layer][] = [
+      ['terrain', terrain],
+      ['structures', new StructureLayer(map, catalog)],
+      ['territory', territory],
+      ['objective', new ObjectiveLayer(map, sectors, catalog)],
+      ['deployment', new DeploymentLayer(map, sectors, catalog)],
+      ['zones', zones],
+      ['fog', new FogLayer(catalog.sightGrid)],
       // Over the fog: the approaches are what the player is told, not what they see.
-      approaches,
-      intel,
-      wrecks,
-      this.agents,
-      this.markers,
-      this.vehicles,
-      symbols,
-      strikes,
-      flights.shells,
-      effects,
+      ['approaches', approaches],
+      ['intel', intel],
+      ['wrecks', wrecks],
+      ['agents', this.agents],
+      ['markers', this.markers],
+      ['vehicles', this.vehicles],
+      ['symbols', symbols],
+      ['strikes', strikes],
+      ['shells', flights.shells],
+      ['effects', effects],
       // Over the fog and the blasts: they fly.
-      flights,
-      new OverlayLayer(catalog, map),
-      debrief,
+      ['flights', flights],
+      ['overlay', new OverlayLayer(catalog, map)],
+      ['debrief', debrief],
     ];
+    const layers = named.map(([, layer]) => layer);
+    const names = named.map(([name]) => name);
     this.world.removeChildren();
     this.world.addChild(...layers.map((l) => l.container));
     this.clip.clear().rect(0, 0, bounds.width, bounds.height).fill(0xffffff);
     this.world.addChild(this.clip);
     const camera = same?.camera ?? fit(this.viewport, bounds);
-    this.shown = { map, bounds, camera, terrain, layers, debrief, effects, territory, intel, wrecks, strikes, flights, zones, symbols, approaches };
+    this.shown = { map, bounds, camera, terrain, layers, names, debrief, effects, territory, intel, wrecks, strikes, flights, zones, symbols, approaches };
     this.world.visible = true;
     this.applyCamera();
   }
@@ -303,8 +316,9 @@ export class Renderer {
     return this.shown?.camera.zoom;
   }
 
-  fps(): number {
-    return this.app.ticker.FPS;
+  /** What the frames cost since the last call. */
+  frameStats(): FrameStats {
+    return this.meter.take();
   }
 
   destroy(): void {
@@ -334,9 +348,21 @@ export class Renderer {
       marks: this.marks,
       time: { nowMs, snapshotMs: latest?.receivedAtMs ?? nowMs, tickMs: latest?.tickMs ?? 50 },
     };
-    for (const layer of shown.layers) layer.update(frame);
+    const drawStart = performance.now();
+    shown.layers.forEach((layer, i) => {
+      const start = performance.now();
+      layer.update(frame);
+      this.meter.layer(shown.names[i] ?? '?', performance.now() - start);
+    });
+    this.drawMs = performance.now() - drawStart;
     this.reportCounts(shown, latest?.snapshot);
     this.reportCamera(shown.camera);
+  }
+
+  /** After Pixi rendered: the frame's times to the meter. */
+  private measure(ticker: Ticker): void {
+    this.meter.frame(ticker.elapsedMS, this.drawMs, performance.now() - this.renderStartMs);
+    this.drawMs = 0;
   }
 
   /** What the e2e tests read off the canvas: counts of what's drawn, the outcome. */

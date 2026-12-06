@@ -9,20 +9,20 @@ describe('settings', () => {
     expect(loadSettings(memoryPersist())).toEqual(DEFAULT_SETTINGS);
     expect(loadSettings(memoryPersist({ [SETTINGS_KEY]: '{not json' }))).toEqual(DEFAULT_SETTINGS);
     expect(loadSettings(memoryPersist({ [SETTINGS_KEY]: '[1,2]' }))).toEqual(DEFAULT_SETTINGS);
-    expect(loadSettings(memoryPersist({ [SETTINGS_KEY]: '{"volume":"loud","keyHints":"maybe","quality":3}' }))).toEqual(
+    expect(loadSettings(memoryPersist({ [SETTINGS_KEY]: '{"volume":"loud","keyHints":"maybe","quality":3,"frameMeter":"on"}' }))).toEqual(
       DEFAULT_SETTINGS,
     );
   });
 
   it('keep what reads, field by field, and clamp the volume', () => {
     const persist = memoryPersist({ [SETTINGS_KEY]: '{"volume":140,"keyHints":"hide"}' });
-    expect(loadSettings(persist)).toEqual({ volume: 100, keyHints: 'hide', quality: 'high' });
+    expect(loadSettings(persist)).toEqual({ volume: 100, keyHints: 'hide', quality: 'high', frameMeter: 'hide' });
   });
 
   it('round-trip', () => {
     const persist = memoryPersist();
-    saveSettings(persist, { volume: 35, keyHints: 'hide', quality: 'low' });
-    expect(loadSettings(persist)).toEqual({ volume: 35, keyHints: 'hide', quality: 'low' });
+    saveSettings(persist, { volume: 35, keyHints: 'hide', quality: 'low', frameMeter: 'show' });
+    expect(loadSettings(persist)).toEqual({ volume: 35, keyHints: 'hide', quality: 'low', frameMeter: 'show' });
   });
 
   it('survive a storage that throws', () => {

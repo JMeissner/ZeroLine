@@ -1,5 +1,5 @@
 // The player's settings, stored under `zeroline.settings`: volume (for M11.4), key hints,
-// render quality. Anything unreadable falls back to the default, field by field.
+// render quality, the frame meter. Anything unreadable falls back to the default, field by field.
 import { DEFAULT_SETTINGS, type Settings } from '../state/store';
 import { type Persist, readJson } from './persist';
 
@@ -13,6 +13,7 @@ export function loadSettings(persist: Persist): Settings {
     volume: Math.round(Math.min(100, Math.max(0, volume))),
     keyHints: raw.keyHints === 'hide' || raw.keyHints === 'show' ? raw.keyHints : DEFAULT_SETTINGS.keyHints,
     quality: raw.quality === 'low' || raw.quality === 'high' ? raw.quality : DEFAULT_SETTINGS.quality,
+    frameMeter: raw.frameMeter === 'show' || raw.frameMeter === 'hide' ? raw.frameMeter : DEFAULT_SETTINGS.frameMeter,
   };
 }
 

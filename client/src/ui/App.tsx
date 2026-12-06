@@ -5,6 +5,7 @@ import { DebriefScreen } from './debrief/DebriefScreen';
 import { DebugPanel } from './DebugPanel';
 import { AbilityBar } from './hud/AbilityBar';
 import { BuildPanel } from './hud/BuildPanel';
+import { FrameMeter } from './hud/FrameMeter';
 import { HintBar } from './hud/HintBar';
 import { IntelPanel } from './hud/IntelPanel';
 import { Minimap } from './hud/Minimap';
@@ -102,6 +103,7 @@ export function App({ actions }: { actions: UiActions }) {
   const screen = useViewModel((vm) => vm.screen);
   const failed = useViewModel((vm) => vm.sim.kind === 'failed');
   const debug = useViewModel((vm) => vm.debugPanel);
+  const frameMeter = useViewModel((vm) => vm.settings.frameMeter);
   const settingsOver = (screen.kind === 'title' || screen.kind === 'battle') && screen.overlay === 'settings';
   return (
     <>
@@ -149,6 +151,7 @@ export function App({ actions }: { actions: UiActions }) {
           {((screen.kind === 'battle' && screen.overlay === 'none') || screen.kind === 'debrief') && (
             <TutorialLayer onNext={actions.onTutorialNext} onLeave={actions.onTutorialLeave} />
           )}
+          {(screen.kind === 'battle' || screen.kind === 'debrief') && frameMeter === 'show' && <FrameMeter />}
           {(screen.kind === 'battle' || screen.kind === 'debrief') && debug === 'shown' && (
             <DebugPanel onTool={actions.onTool} onView={actions.onView} />
           )}

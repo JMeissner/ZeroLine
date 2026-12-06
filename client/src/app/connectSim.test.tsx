@@ -9,7 +9,7 @@ import { testMap } from '../bridge/testMaps';
 import { type TestSquad, type TestWorld, testSnapshot } from '../bridge/testSnapshots';
 import type { Marks } from '../render/Layer';
 import { DEFAULT_VIEW, type TickEvents } from '../bridge/protocol';
-import { NO_BATTLE, NO_COMMAND_POINTS, NO_SQUADS, useViewModel } from '../state/store';
+import { NO_BATTLE, NO_COMMAND_POINTS, NO_FRAME_VIEW, NO_SQUADS, useViewModel } from '../state/store';
 import { App, type UiActions } from '../ui/App';
 import { type Battlefield, connectSim, eventText } from './connectSim';
 import { ToolHost } from './ToolHost';
@@ -102,7 +102,7 @@ describe('the client wiring', () => {
       debrief: undefined,
       briefing: undefined,
       sim: { kind: 'loading' },
-      fps: 0,
+      frame: NO_FRAME_VIEW,
       zoom: 1,
       view: DEFAULT_VIEW,
       tool: { kind: 'select' },

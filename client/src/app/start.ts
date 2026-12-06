@@ -108,8 +108,8 @@ const LISTED = MENU.missions.map((m) => m.id);
 const FIRST = 'river-town';
 /** The tutorial's mission and seed (the script is checked once the map is there). */
 const TUTORIAL = { mission: tutorialJson.mission, seed: BigInt(tutorialJson.seed) };
-/** How often the frame rate is copied into the store. */
-const FPS_SAMPLE_MS = 500;
+/** How often the frame meter's numbers are copied into the store. */
+const FRAME_SAMPLE_MS = 500;
 const LEFT = 0;
 const RIGHT = 2;
 
@@ -188,9 +188,15 @@ export async function start(): Promise<void> {
     ui.dataset.keyHints = next.keyHints;
     parts.renderer?.setQuality(next.quality);
   };
+  /** The tutorial plays on River town: from another map's page, that page loads first
+   * (`?play=tutorial`). */
+  const startTutorial = () => {
+    if (mapName === FIRST_MAP) flow.startTutorial();
+    else window.location.assign('?play=tutorial');
+  };
   const actions: UiActions = {
     onContinue: () => flow.continue(),
-    onTutorial: () => flow.startTutorial(),
+    onTutorial: startTutorial,
     onMissions: () => flow.toMissions(),
     onSettings: () => flow.settings(),
     onCloseSettings: () => flow.closeSettings(),
@@ -280,6 +286,8 @@ export async function start(): Promise<void> {
         })
       : undefined;
   parts.tutorial = tutorial;
+  // Offered on the title of every map (`connectTutorial` sets it on River town).
+  if (!tutorial) view.setTutorialNext({ mission: tutorialJson.next, name: MISSIONS[tutorialJson.next]?.briefing?.name ?? tutorialJson.next });
   connectSim(
     sim,
     map,
@@ -363,7 +371,7 @@ export async function start(): Promise<void> {
         else flow.toMissions();
         break;
       case 'tutorial':
-        if (state.tutorialNext) flow.startTutorial();
+        if (state.tutorialNext) startTutorial();
         break;
       case 'playNext':
         actions.onPlayNext();
@@ -427,6 +435,9 @@ export async function start(): Promise<void> {
       case 'radioLog':
         flow.toggleRadioLog();
         break;
+      case 'frameMeter':
+        applySettings({ ...state.settings, frameMeter: state.settings.frameMeter === 'show' ? 'hide' : 'show' });
+        break;
       case 'debug':
         view.setDebugPanel(state.debugPanel === 'shown' ? 'hidden' : 'shown');
         break;
@@ -466,7 +477,8 @@ export async function start(): Promise<void> {
   const first = MISSIONS[named ?? FIRST] ?? (riverTown as unknown as MissionSetup);
   prepare(first);
   sim.start(CONTENT, map, first, seed());
-  flow.open(named);
+  if (params.get('play') === 'tutorial' && tutorial) flow.startTutorial();
+  else flow.open(named);
   if (capture) {
     sim.setView({ kind: 'all' });
     view.setView({ kind: 'all' });
@@ -478,7 +490,16 @@ export async function start(): Promise<void> {
       document.body.dataset.captured = String(state.sim.tick);
     });
   }
-  setInterval(() => view.setFps(renderer.fps()), FPS_SAMPLE_MS);
+  // The frames' cost, and the ticks that arrived since the last sample (none after a restart).
+  let sampled = { tick: 0, atMs: performance.now() };
+  setInterval(() => {
+    const state = useViewModel.getState();
+    const atMs = performance.now();
+    const tick = state.sim.kind === 'running' ? state.sim.tick : 0;
+    const ticksPerSecond = tick >= sampled.tick && atMs > sampled.atMs ? (1000 * (tick - sampled.tick)) / (atMs - sampled.atMs) : 0;
+    sampled = { tick, atMs };
+    view.setFrame({ ...renderer.frameStats(), ticksPerSecond });
+  }, FRAME_SAMPLE_MS);
 }
 
 type CardMap = { map: MapDef; picture: MapPicture };

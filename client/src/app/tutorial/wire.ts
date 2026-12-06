@@ -168,14 +168,16 @@ export class TutorialWire {
 
 /**
  * Whether a key's action may run while a card waits for `expected` (plan M12, Step 5): the
- * menu, Esc and the debug panel always; a palette or ability key only for the expected
- * unit, structure or ability; Enter only when it's the assault the card waits for.
+ * menu, Esc, the frame meter and the debug panel always; a palette or ability key only for
+ * the expected unit, structure or ability; Enter only when it's the assault the card waits
+ * for.
  */
 export function keyAllowed(action: Action, expected: OrderMatch | undefined, mission: MissionView | undefined, abilities: readonly number[]): boolean {
   if (!expected) return true;
   switch (action.kind) {
     case 'menu':
     case 'cancel':
+    case 'frameMeter':
     case 'debug':
       return true;
     case 'slot': {

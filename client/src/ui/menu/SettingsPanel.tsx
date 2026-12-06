@@ -23,7 +23,7 @@ function Choice<T extends string>({ label, value, options, onPick }: { label: st
 }
 
 /** Settings, from the title or the pause menu: volume (kept for when sound comes), key
- * hints, render quality. Every change is written through at once. */
+ * hints, render quality, the frame meter. Every change is written through at once. */
 export function SettingsPanel({ onChange, onBack }: SettingsPanelProps) {
   const settings = useViewModel((vm) => vm.settings);
   return (
@@ -61,6 +61,15 @@ export function SettingsPanel({ onChange, onBack }: SettingsPanelProps) {
             { value: 'low', label: 'Low' },
           ]}
           onPick={(quality) => onChange({ ...settings, quality })}
+        />
+        <Choice
+          label="Frame meter"
+          value={settings.frameMeter}
+          options={[
+            { value: 'show', label: 'Show' },
+            { value: 'hide', label: 'Hide' },
+          ]}
+          onPick={(frameMeter) => onChange({ ...settings, frameMeter })}
         />
         <div className="modal-actions">
           <Button variant="primary" keyHint={KEYS.back} onClick={onBack}>

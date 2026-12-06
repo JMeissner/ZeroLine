@@ -88,3 +88,36 @@
   top: auto;
   bottom: 120px;
 }
+
+/* The frame meter (F2 or Settings): under the top bar, in the middle. */
+.frame-meter {
+  position: absolute;
+  left: 50%;
+  top: var(--below-bar);
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--hint-bg);
+  color: var(--on-ink);
+  font: 12px ui-monospace, monospace;
+  line-height: 1.45;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.frame-meter-head {
+  font-weight: 600;
+}
+
+.frame-meter[data-level='good'] .frame-meter-head {
+  color: var(--meter-good);
+}
+
+.frame-meter[data-level='fair'] .frame-meter-head {
+  color: var(--meter-fair);
+}
+
+.frame-meter[data-level='poor'] .frame-meter-head {
+  color: var(--meter-poor);
+}

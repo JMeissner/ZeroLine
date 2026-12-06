@@ -68,14 +68,14 @@ export function actionFor(screen: Screen, phase: Phase | undefined, key: string,
         case 'settings':
           return match(label, ['back']);
         case 'radioLog':
-          return match(label, ['radioLog', 'back', 'debug']);
+          return match(label, ['radioLog', 'back', 'frameMeter', 'debug']);
         case 'none':
           if (label === KEYS.cancel && toolArmed) return { kind: 'cancel' };
-          if (phase === 'prep') return slot(label, PREP_SLOTS) ?? match(label, ['turn', 'sell', 'startAssault', 'menu', 'debug']);
+          if (phase === 'prep') return slot(label, PREP_SLOTS) ?? match(label, ['turn', 'sell', 'startAssault', 'menu', 'frameMeter', 'debug']);
           if (phase === 'assault') {
-            return slot(label, ABILITY_SLOTS) ?? match(label, ['hold', 'slower', 'faster', 'radioLog', 'menu', 'debug']);
+            return slot(label, ABILITY_SLOTS) ?? match(label, ['hold', 'slower', 'faster', 'radioLog', 'menu', 'frameMeter', 'debug']);
           }
-          return match(label, ['menu', 'debug']);
+          return match(label, ['menu', 'frameMeter', 'debug']);
       }
   }
 }

@@ -27,6 +27,9 @@
   --suppressed: #b86e00;
   --report-bg: #fbe9e5;
   --hint-bg: rgb(22 32 26 / 88%);
+  --meter-good: #7fd08a;
+  --meter-fair: #f0c048;
+  --meter-poor: #ff7a6e;
   --on-ink: #ffffff;
   --veil: 248 250 245;
 

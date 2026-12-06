@@ -11,9 +11,27 @@ export type Settings = {
   volume: number;
   keyHints: 'show' | 'hide';
   quality: 'high' | 'low';
+  /** The frame meter over the battle (F2). */
+  frameMeter: 'show' | 'hide';
 };
 
-export const DEFAULT_SETTINGS: Settings = { volume: 80, keyHints: 'show', quality: 'high' };
+export const DEFAULT_SETTINGS: Settings = { volume: 80, keyHints: 'show', quality: 'high', frameMeter: 'hide' };
+
+/** What the last half second cost, for the frame meter (ms but `fps` and `ticksPerSecond`).
+ * `drawMs`: the battlefield's layers; `renderMs`: Pixi's render (CPU side); `stepMs`: one
+ * sim tick in the worker. */
+export type FrameView = {
+  fps: number;
+  frameMs: number;
+  worstMs: number;
+  drawMs: number;
+  renderMs: number;
+  slowest: { layer: string; ms: number } | undefined;
+  /** Sim ticks that arrived per second. */
+  ticksPerSecond: number;
+};
+
+export const NO_FRAME_VIEW: FrameView = { fps: 0, frameMs: 0, worstMs: 0, drawMs: 0, renderMs: 0, slowest: undefined, ticksPerSecond: 0 };
 
 /** The best medal won per mission. */
 export type BestMedals = Readonly<Record<MissionId, Tier>>;

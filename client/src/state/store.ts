@@ -39,6 +39,7 @@ import type {
   BestMedals,
   BriefingView,
   DebriefView,
+  FrameView,
   Holder,
   MapPicture,
   MissionCard,
@@ -51,7 +52,7 @@ import type {
   WorldRect,
   YourMap,
 } from './views';
-import { DEFAULT_SETTINGS } from './views';
+import { DEFAULT_SETTINGS, NO_FRAME_VIEW } from './views';
 
 export type {
   BestMedals,
@@ -59,6 +60,7 @@ export type {
   BridgeCharge,
   BriefingView,
   DebriefView,
+  FrameView,
   Holder,
   MapPicture,
   MissionCard,
@@ -74,7 +76,7 @@ export type {
   WorldRect,
   YourMap,
 } from './views';
-export { DEFAULT_SETTINGS } from './views';
+export { DEFAULT_SETTINGS, NO_FRAME_VIEW } from './views';
 
 /** What lies over a battle: nothing, the pause menu, settings (from the pause menu), or the
  * full radio log. */
@@ -250,8 +252,8 @@ export type ViewModel = {
   /** After the battle was decided. */
   debrief: DebriefView | undefined;
   sim: SimView;
-  /** Battlefield frames per second, sampled a few times a second. */
-  fps: number;
+  /** What the battlefield's frames and the sim's ticks cost, sampled twice a second. */
+  frame: FrameView;
   /** The camera's zoom relative to the fitted view (1 = the whole map). */
   zoom: number;
   /** The camera's view, in meters. */
@@ -301,7 +303,7 @@ export type ViewModel = {
   setObjective: (objective: ObjectiveView | undefined) => void;
   setDebrief: (debrief: DebriefView | undefined) => void;
   setSim: (sim: SimView) => void;
-  setFps: (fps: number) => void;
+  setFrame: (frame: FrameView) => void;
   setZoom: (zoom: number) => void;
   setCamera: (camera: WorldRect | undefined) => void;
   setView: (view: View) => void;
@@ -357,7 +359,7 @@ export const useViewModel = create<ViewModel>()((set) => ({
   objective: undefined,
   debrief: undefined,
   sim: { kind: 'loading' },
-  fps: 0,
+  frame: NO_FRAME_VIEW,
   zoom: 1,
   camera: undefined,
   view: DEFAULT_VIEW,
@@ -391,7 +393,7 @@ export const useViewModel = create<ViewModel>()((set) => ({
   setObjective: (objective) => set({ objective }),
   setDebrief: (debrief) => set({ debrief }),
   setSim: (sim) => set({ sim }),
-  setFps: (fps) => set({ fps }),
+  setFrame: (frame) => set({ frame }),
   setZoom: (zoom) => set({ zoom }),
   setCamera: (camera) => set({ camera }),
   setView: (view) => set({ view }),

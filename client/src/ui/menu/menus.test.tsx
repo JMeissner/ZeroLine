@@ -110,8 +110,10 @@ describe('the settings', () => {
     useViewModel.setState({ settings: DEFAULT_SETTINGS });
     const onChange = vi.fn();
     render(<SettingsPanel onChange={onChange} onBack={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Key hints' })).getByRole('button', { name: 'Hide' }));
     expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, keyHints: 'hide' });
+    fireEvent.click(within(screen.getByRole('group', { name: 'Frame meter' })).getByRole('button', { name: 'Show' }));
+    expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, frameMeter: 'show' });
     fireEvent.click(screen.getByRole('button', { name: 'Low' }));
     expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, quality: 'low' });
     fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '35' } });

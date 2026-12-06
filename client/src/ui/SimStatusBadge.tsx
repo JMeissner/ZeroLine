@@ -4,7 +4,7 @@ import { type SimView, useViewModel } from '../state/store';
  * the debug panel; always in the page, for the e2e tests. */
 export function SimStatusBadge() {
   const sim = useViewModel((vm) => vm.sim);
-  const fps = useViewModel((vm) => vm.fps);
+  const fps = useViewModel((vm) => vm.frame.fps);
   const zoom = useViewModel((vm) => vm.zoom);
 
   return (
