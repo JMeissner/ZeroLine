@@ -225,6 +225,7 @@ fn invalid_placements_are_rejected_with_a_reason() {
             structure: StructureDefId(structure),
             at: Cell { x, y },
             turned: false,
+            length: None,
         })
     };
     let out = s.step(&[

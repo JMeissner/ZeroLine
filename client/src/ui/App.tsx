@@ -4,12 +4,14 @@ import { Briefing } from './Briefing';
 import { DebriefScreen } from './debrief/DebriefScreen';
 import { DebugPanel } from './DebugPanel';
 import { AbilityBar } from './hud/AbilityBar';
+import { BridgeButtons } from './hud/BridgeButtons';
 import { BuildPanel } from './hud/BuildPanel';
 import { FrameMeter } from './hud/FrameMeter';
 import { HintBar } from './hud/HintBar';
 import { IntelPanel } from './hud/IntelPanel';
 import { Minimap } from './hud/Minimap';
 import { ObjectivePanel } from './hud/ObjectivePanel';
+import { PaletteCard } from './hud/PaletteCard';
 import { RadioHandset } from './hud/RadioHandset';
 import { RadioLog } from './hud/RadioLog';
 import { SquadPanel } from './hud/SquadPanel';
@@ -67,9 +69,10 @@ export type UiActions = {
   onPlayNext: () => void;
 };
 
-/** The battle's HUD (plan M11.1, Decision 7): the top bar; in prep the build panel, Intel
- * and the hint bar; in the assault the objective, the selected squad, the abilities, the
- * radio and refusals; the minimap in both. */
+/** The battle's HUD (plan M11.1, Decision 7): the top bar; in prep the build panel, the
+ * picked item's card and the hint bar; in the assault Blow at each wired bridge, the
+ * objective, the selected squad, the abilities, the radio and refusals; the minimap in
+ * both, with Intel under it in prep. */
 function BattleHud({ actions }: { actions: UiActions }) {
   const phase = useViewModel((vm) => vm.mission?.phase);
   return (
@@ -78,20 +81,26 @@ function BattleHud({ actions }: { actions: UiActions }) {
       {phase === 'prep' && (
         <>
           <BuildPanel onTool={actions.onTool} onLoadExample={actions.onLoadExample} onClear={actions.onClear} />
-          <IntelPanel />
+          <PaletteCard />
           <HintBar />
         </>
       )}
       {phase === 'assault' && (
         <>
-          <ObjectivePanel onBlow={actions.onBlow} />
+          <BridgeButtons onBlow={actions.onBlow} />
+          <ObjectivePanel onLook={actions.onLook} />
           <SquadPanel onHold={actions.onHold} onArm={actions.onArm} />
           <AbilityBar onTool={actions.onTool} />
           <RadioHandset onLog={actions.onRadioLog} />
           <Toast />
         </>
       )}
-      {(phase === 'prep' || phase === 'assault') && <Minimap onLook={actions.onLook} />}
+      {(phase === 'prep' || phase === 'assault') && (
+        <div className="hud-right">
+          <Minimap onLook={actions.onLook} />
+          {phase === 'prep' && <IntelPanel />}
+        </div>
+      )}
     </div>
   );
 }

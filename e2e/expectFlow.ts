@@ -129,6 +129,6 @@ export async function expectWireAndBlow(page: Page): Promise<void> {
   await expect(charge).toContainText(/wiring \d+%/, { timeout: 30_000 });
   await expect(charge).toHaveAttribute('data-state', 'wired', { timeout: 60_000 });
   await expect(page.locator('#battlefield canvas')).toHaveAttribute('data-wired', '1');
-  await page.getByRole('button', { name: 'Blow' }).click();
+  await page.getByRole('button', { name: 'Blow North bridge' }).click();
   await expect(page.getByTestId('debrief-title')).toHaveText(/^The bridges were down at \d:\d\d$/, { timeout: 10_000 });
 }

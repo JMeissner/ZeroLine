@@ -7,22 +7,25 @@ import { Panel } from '../kit/Panel';
 import { Pips } from '../kit/Pips';
 import { UnitSymbol } from '../kit/UnitSymbol';
 
-/** The status tag: its words and its look (warn for pinned, red for routed). */
-const STATUS: Record<SquadStatus, { text: string; tone: 'warn' | 'bad' | 'plain' }> = {
-  holding: { text: 'Holding', tone: 'plain' },
-  moving: { text: 'Moving', tone: 'plain' },
-  arrived: { text: 'Holding', tone: 'plain' },
-  noRoute: { text: 'No route', tone: 'warn' },
-  inContact: { text: 'In contact', tone: 'plain' },
-  assaulting: { text: 'Assaulting', tone: 'plain' },
-  fallingBack: { text: 'Falling back', tone: 'warn' },
-  routed: { text: 'Routed', tone: 'bad' },
-  garrisoned: { text: 'Garrisoned', tone: 'plain' },
-  pinned: { text: 'Pinned', tone: 'warn' },
-  unknown: { text: 'Seen', tone: 'plain' },
+type StatusTag = { text: string; tone: 'warn' | 'bad' | 'plain'; why: string };
+
+/** The status tag: its words, its look (warn for pinned, red for routed), and why the squad
+ * does what it does (when it stops, when it moves on). */
+const STATUS: Record<SquadStatus, StatusTag> = {
+  holding: { text: 'Holding', tone: 'plain', why: 'Holds its position.' },
+  moving: { text: 'Moving', tone: 'plain', why: 'On its way. Stops to fight if fired on.' },
+  arrived: { text: 'Holding', tone: 'plain', why: 'At its position. Holds there.' },
+  noRoute: { text: 'No route', tone: 'warn', why: 'Can’t get there from here.' },
+  inContact: { text: 'In contact', tone: 'plain', why: 'Stopped to fight. Moves on once the fire dies down.' },
+  assaulting: { text: 'Assaulting', tone: 'plain', why: 'Charging. Doesn’t stop under fire.' },
+  fallingBack: { text: 'Falling back', tone: 'warn', why: 'Morale low. Pulls back, then returns.' },
+  routed: { text: 'Routed', tone: 'bad', why: 'Broken. Runs to the rear until it rallies.' },
+  garrisoned: { text: 'Garrisoned', tone: 'plain', why: 'In a building. Takes fire and losses better.' },
+  pinned: { text: 'Pinned', tone: 'warn', why: 'Under heavy fire. Can’t move until it eases.' },
+  unknown: { text: 'Seen', tone: 'plain', why: '' },
 };
 
-export function statusTag(status: SquadStatus): { text: string; tone: 'warn' | 'bad' | 'plain' } {
+export function statusTag(status: SquadStatus): StatusTag {
   return STATUS[status];
 }
 
@@ -44,6 +47,11 @@ function Squad({ s, onHold, onArm }: { s: SquadSelection } & SquadPanelProps) {
           {tag.text}
         </span>
       </div>
+      {tag.why && (
+        <span className="squad-why muted" data-testid="squad-why">
+          {tag.why}
+        </span>
+      )}
       <div className="squad-stats muted">
         <span>Soldiers</span>
         <Pips label={`${s.alive} of ${s.size} soldiers`} count={s.size} filled={s.alive} tone={s.side === 'defender' ? 'def' : 'att'} shape="soldiers" />

@@ -3,7 +3,10 @@
 
 use serde::Serialize;
 
-use crate::content::{AbilityLook, Content, Look, StructureEffect, TargetDef};
+use crate::content::{
+    AbilityLook, Content, Look, StructureEffect, StructureKind, StructureShape, StructureShapeDef,
+    TargetDef,
+};
 use crate::core::math::Scalar;
 use crate::forces::{PerSide, Side};
 use crate::mission::{CommanderKind, Mission};
@@ -34,14 +37,26 @@ pub struct Catalog {
 pub struct CatalogStructure {
     pub id: String,
     pub name: String,
+    /// Per piece for a fixed shape, per cell of length for a line.
     pub cost: u32,
-    /// Footprint in cells, unturned.
-    pub width: u32,
-    pub height: u32,
-    /// `"ground"` (sandbags, a roadblock) or `"mines"`.
-    pub effect: String,
+    /// Its footprint in cells, unturned.
+    pub shape: StructureShapeDef,
+    pub effect: CatalogStructureEffect,
     /// The kinds of ground it may stand on (`"open"`, `"bridge"`, …).
     pub on: Vec<String>,
+    /// The prep card's sentence.
+    pub role: String,
+}
+
+/// What a structure does, for the prep card.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum CatalogStructureEffect {
+    /// Sandbags, a roadblock: hit points per piece.
+    Ground { hp: Scalar },
+    /// A minefield: how many mines.
+    Mines { charges: u32 },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -162,6 +177,14 @@ pub struct CatalogWeapon {
     /// m.
     pub range: Scalar,
     pub look: Look,
+    /// Damage of one hit.
+    pub damage: Scalar,
+    /// Seconds between shots.
+    pub interval: Scalar,
+    /// The heaviest armor it hurts.
+    pub penetration: u8,
+    /// Suppression one shot adds (0–1).
+    pub suppression: Scalar,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -186,6 +209,14 @@ pub struct CatalogUnit {
     /// Whether it can wire a bridge.
     pub wires: bool,
     pub cost: u32,
+    /// m/s on open ground.
+    pub speed: Scalar,
+    /// Morale losses are divided by it.
+    pub nerve: Scalar,
+    /// The prep card's words: what it's for, good against, beaten by.
+    pub role: String,
+    pub strong: Vec<String>,
+    pub weak: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -214,6 +245,11 @@ impl Catalog {
                     garrison: u.garrison,
                     wires: u.wires,
                     cost: u.cost,
+                    speed: u.speed,
+                    nerve: u.nerve,
+                    role: u.role.clone(),
+                    strong: u.strong.clone(),
+                    weak: u.weak.clone(),
                 })
                 .collect(),
             weapons: content
@@ -223,6 +259,10 @@ impl Catalog {
                     name: w.name.clone(),
                     range: w.range,
                     look: w.look,
+                    damage: w.damage,
+                    interval: w.interval.seconds(),
+                    penetration: w.penetration,
+                    suppression: w.suppression,
                 })
                 .collect(),
             movement_classes: content
@@ -234,19 +274,7 @@ impl Catalog {
                 .collect(),
             structures: content
                 .structures()
-                .map(|(_, s)| CatalogStructure {
-                    id: s.id.clone(),
-                    name: s.name.clone(),
-                    cost: s.cost,
-                    width: s.width,
-                    height: s.height,
-                    effect: match s.effect {
-                        StructureEffect::Ground { .. } => "ground",
-                        StructureEffect::Mines(_) => "mines",
-                    }
-                    .into(),
-                    on: s.allowed().map(|k| k.name().to_owned()).collect(),
-                })
+                .map(|(_, s)| catalog_structure(s))
                 .collect(),
             abilities: content
                 .abilities()
@@ -295,6 +323,26 @@ impl Catalog {
     }
 }
 
+fn catalog_structure(s: &StructureKind) -> CatalogStructure {
+    CatalogStructure {
+        id: s.id.clone(),
+        name: s.name.clone(),
+        cost: s.cost,
+        shape: match s.shape {
+            StructureShape::Fixed { width, height } => StructureShapeDef::Fixed { width, height },
+            StructureShape::Line { thickness, length } => {
+                StructureShapeDef::Line { thickness, length }
+            }
+        },
+        effect: match s.effect {
+            StructureEffect::Ground { hp, .. } => CatalogStructureEffect::Ground { hp },
+            StructureEffect::Mines(m) => CatalogStructureEffect::Mines { charges: m.charges },
+        },
+        on: s.allowed().map(|k| k.name().to_owned()).collect(),
+        role: s.role.clone(),
+    }
+}
+
 fn side_abilities(mission: &Mission, side: Side) -> CatalogSideAbilities {
     let a = mission.abilities.of(side);
     CatalogSideAbilities {
@@ -339,7 +387,19 @@ mod tests {
         assert_eq!(json["units"][5]["garrison"], false);
         assert_eq!(json["units"][1]["cost"], 120);
         assert_eq!(json["structures"][0]["name"], "Sandbag position");
-        assert_eq!(json["structures"][2]["effect"], "mines");
+        assert_eq!(json["structures"][2]["effect"]["kind"], "mines");
+        assert_eq!(json["structures"][2]["effect"]["charges"], 8);
+        assert_eq!(json["structures"][0]["shape"]["kind"], "line");
+        assert_eq!(json["structures"][0]["shape"]["length"]["default"], 4);
+        assert_eq!(json["structures"][0]["cost"], 5);
+        assert_eq!(
+            json["units"][3]["role"],
+            "Wire bridges so you can blow them."
+        );
+        assert_eq!(json["units"][2]["strong"][0], "Armor");
+        assert_eq!(catalog.units[0].speed, 1.4);
+        assert_eq!(json["weapons"][4]["penetration"], 1);
+        assert_eq!(json["weapons"][0]["interval"], 2.5);
         assert_eq!(json["structures"][1]["on"][2], "bridge");
         assert_eq!(json["mission"]["budget"], 1500);
         assert_eq!(json["mission"]["player"], "defender");

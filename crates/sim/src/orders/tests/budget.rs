@@ -17,7 +17,7 @@ use crate::zones::ZoneRef;
 enum Step {
     Deploy(u16, u32, u32),
     Withdraw(usize),
-    Build(u16, u32, u32, bool),
+    Build(u16, u32, u32, bool, Option<u32>),
     Remove(usize),
     Erase(usize),
     Join(u16, usize),
@@ -27,8 +27,14 @@ fn steps() -> impl Strategy<Value = Step> {
     prop_oneof![
         (0u16..4, 0u32..60, 0u32..18).prop_map(|(u, x, y)| Step::Deploy(u, x, y)),
         (0usize..8).prop_map(Step::Withdraw),
-        (0u16..3, 0u32..70, 0u32..20, any::<bool>())
-            .prop_map(|(s, x, y, t)| Step::Build(s, x, y, t)),
+        (
+            0u16..3,
+            0u32..70,
+            0u32..20,
+            any::<bool>(),
+            prop::option::of(1u32..34)
+        )
+            .prop_map(|(s, x, y, t, l)| Step::Build(s, x, y, t, l)),
         (0usize..8).prop_map(Step::Remove),
         (0usize..8).prop_map(Step::Erase),
         (0u16..4, 0usize..8).prop_map(|(u, z)| Step::Join(u, z)),
@@ -58,10 +64,11 @@ fn command(world: &World, planned: &Step) -> Option<Command> {
         Step::Withdraw(i) => Order::Withdraw {
             squad: *own.get(i % own.len().max(1))?,
         },
-        Step::Build(def, x, y, turned) => Order::Build {
+        Step::Build(def, x, y, turned, length) => Order::Build {
             structure: StructureDefId(def),
             at: Cell { x, y },
             turned,
+            length,
         },
         Step::Remove(i) => Order::RemoveStructure {
             structure: *structures.get(i % structures.len().max(1))?,
@@ -93,7 +100,7 @@ fn worth(w: &World) -> u32 {
         .structures()
         .iter()
         .filter(|(_, s)| s.side == Side::Defender)
-        .map(|(_, s)| w.content.structure(s.def).cost)
+        .map(|(_, s)| w.content.structure(s.def).cost_of(s.area))
         .sum();
     w.economy.budget() + squads + structures
 }

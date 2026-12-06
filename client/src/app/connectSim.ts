@@ -136,7 +136,7 @@ export function connectSim(
   /** A new battle (the first, or a restart): nothing of the last one stays. */
   const fresh = (next: Catalog) => {
     record = new BattleRecord();
-    record.mission.setCatalog(next);
+    record.mission.setCatalog(next, map.cellSize);
     record.objective = next.mission.objective && new ObjectiveTracker(next, map);
     view.setEvents([]);
     view.setBattle(NO_BATTLE);

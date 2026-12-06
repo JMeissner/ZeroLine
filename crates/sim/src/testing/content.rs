@@ -113,6 +113,9 @@ impl TestContent {
             garrison: true,
             wires: false,
             cost: 100,
+            role: String::new(),
+            strong: Vec::new(),
+            weak: Vec::new(),
         });
         self
     }

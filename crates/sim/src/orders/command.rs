@@ -65,14 +65,17 @@ pub enum Order {
     /// Erase an own zone. In prep its squads are sold back; in the assault they hold where
     /// they stand.
     EraseZone { zone: ZoneRef },
-    /// Buy a structure and place it with its top-left cell at `at`, turned 90° if `turned`.
-    /// Prep only.
+    /// Buy a structure and place it with its top-left cell at `at`, turned 90° if `turned`;
+    /// a line `length` cells long (its default without one), paid per cell, standing as
+    /// pieces. Prep only.
     Build {
         structure: StructureDefId,
         at: Cell,
         turned: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        length: Option<u32>,
     },
-    /// Sell an own structure back, for its full cost. Prep only.
+    /// Sell an own structure back (one piece of a line), for what it cost. Prep only.
     RemoveStructure { structure: StructureRef },
     /// End prep: the attack comes.
     StartAssault,
@@ -215,7 +218,8 @@ mod tests {
             Order::Build {
                 structure: StructureDefId(0),
                 at: Cell { x: 3, y: 4 },
-                turned: true
+                turned: true,
+                length: None
             }
         );
         let barrage: Order = serde_json::from_str(

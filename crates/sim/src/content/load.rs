@@ -294,6 +294,9 @@ fn units(def: &ContentDef, problems: &mut Vec<ContentProblem>) -> Vec<Unit> {
             garrison: unit.garrison,
             wires: unit.wires,
             cost: unit.cost,
+            role: unit.role.clone(),
+            strong: unit.strong.clone(),
+            weak: unit.weak.clone(),
         });
     }
     units

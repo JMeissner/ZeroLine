@@ -31,13 +31,13 @@ const HOUSE: DestructibleDef = { kind: 'building', name: 'House', area: { x: 20,
 
 const CATALOG: Catalog = {
   units: [
-    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, cost: 100 },
-    { id: 'engineers', name: 'Engineers', squadSize: 6, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 120, weapon: 0, garrison: true, wires: true, cost: 90 },
+    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, cost: 100, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'engineers', name: 'Engineers', squadSize: 6, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 120, weapon: 0, garrison: true, wires: true, cost: 90, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
   ],
   weapons: [],
   movementClasses: [],
   structures: [
-    { id: 'sandbags', name: 'Sandbag position', cost: 20, width: 4, height: 1, effect: 'ground', on: ['open'] },
+    { id: 'sandbags', name: 'Sandbag position', cost: 5, shape: { kind: 'line', thickness: 1, length: { min: 2, default: 4, max: 30 } }, effect: { kind: 'ground', hp: 100 }, on: ['open'], role: '' },
   ],
   abilities: [
     { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0 },
@@ -177,18 +177,59 @@ describe('DeployTool', () => {
 });
 
 describe('BuildTool', () => {
+  const click = (tool: BuildTool, x: number, y: number, context = PREP) => {
+    tool.onPointerDown({ x, y }, context);
+    return tool.onPointerUp({ x, y }, context);
+  };
+  const drag = (tool: BuildTool, from: { x: number; y: number }, to: { x: number; y: number }, context = PREP) => {
+    tool.onPointerDown(from, context);
+    tool.onPointerMove(to, context);
+    return tool.onPointerUp(to, context);
+  };
+
   it('follows the pointer with its footprint; R turns it and the build carries it', () => {
     const tool = new BuildTool(0);
     tool.onPointerMove({ x: 11, y: 11 }, PREP);
     expect(tool.preview().shape).toEqual({ kind: 'footprint', area: { x: 4, y: 5, width: 4, height: 1 }, hint: 'ok' });
-    expect(tool.onPointerDown({ x: 11, y: 11 }, PREP)).toEqual([
-      { player: 0, order: { kind: 'build', structure: 0, at: { x: 4, y: 5 }, turned: false } },
-    ]);
+    expect(click(tool, 11, 11)).toEqual([{ player: 0, order: { kind: 'build', structure: 0, at: { x: 4, y: 5 }, turned: false } }]);
     tool.onKey('r', PREP);
     expect(tool.preview().shape).toMatchObject({ area: { x: 5, y: 4, width: 1, height: 4 } });
-    expect(tool.onPointerDown({ x: 11, y: 11 }, PREP)).toEqual([
-      { player: 0, order: { kind: 'build', structure: 0, at: { x: 5, y: 4 }, turned: true } },
+    expect(click(tool, 11, 11)).toEqual([{ player: 0, order: { kind: 'build', structure: 0, at: { x: 5, y: 4 }, turned: true } }]);
+  });
+
+  it('places on release, not on press', () => {
+    const tool = new BuildTool(0);
+    expect(tool.onPointerDown({ x: 11, y: 11 }, PREP)).toEqual([]);
+    expect(tool.onPointerUp({ x: 11.5, y: 11 }, PREP)).toHaveLength(1);
+  });
+
+  it('lays a line as long as the drag, along it, and measures it while dragging', () => {
+    const tool = new BuildTool(0);
+    // Cell 5 to cell 14 across: 10 cells from the start cell.
+    tool.onPointerDown({ x: 11, y: 11 }, PREP);
+    tool.onPointerMove({ x: 29, y: 12 }, PREP);
+    expect(tool.preview().shape).toEqual({ kind: 'footprint', area: { x: 5, y: 5, width: 10, height: 1 }, hint: 'ok' });
+    expect(tool.line()).toEqual({ cells: 10, cost: 50 });
+    expect(tool.onPointerUp({ x: 29, y: 12 }, PREP)).toEqual([
+      { player: 0, order: { kind: 'build', structure: 0, at: { x: 5, y: 5 }, turned: false, length: 10 } },
     ]);
+    expect(tool.line()).toBeUndefined();
+  });
+
+  it('turns a line dragged down, and lays one dragged back from the start cell', () => {
+    const tool = new BuildTool(0);
+    expect(drag(tool, { x: 11, y: 11 }, { x: 12, y: 21 })).toEqual([
+      { player: 0, order: { kind: 'build', structure: 0, at: { x: 5, y: 5 }, turned: true, length: 6 } },
+    ]);
+    expect(drag(tool, { x: 21, y: 11 }, { x: 11, y: 11 })).toEqual([
+      { player: 0, order: { kind: 'build', structure: 0, at: { x: 5, y: 5 }, turned: false, length: 6 } },
+    ]);
+  });
+
+  it('keeps a line within its longest and what the budget pays for', () => {
+    const tool = new BuildTool(0);
+    expect(drag(tool, { x: 1, y: 11 }, { x: 99, y: 11 })[0]?.order).toMatchObject({ length: 30 });
+    expect(drag(tool, { x: 1, y: 11 }, { x: 99, y: 11 }, { ...PREP, budget: 42 })[0]?.order).toMatchObject({ length: 8 });
   });
 
   it('hints blocked outside the deployment area and when the budget is short', () => {

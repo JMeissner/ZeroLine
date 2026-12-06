@@ -66,7 +66,8 @@ pub enum DefensePlace {
     Wire { bridge: String },
 }
 
-/// A structure (an id from `structures.json`) with its top-left cell at `at`.
+/// A structure (an id from `structures.json`) with its top-left cell at `at`; a line
+/// `length` cells long (its default without one).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
@@ -76,4 +77,6 @@ pub struct DefenseStructure {
     pub at: Cell,
     #[serde(default)]
     pub turned: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length: Option<u32>,
 }

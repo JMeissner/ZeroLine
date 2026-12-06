@@ -1,23 +1,12 @@
-import { useEffect, useState } from 'react';
 import { type ScreenRect, type TutorialCard, useViewModel } from '../../state/store';
 import { Button } from '../kit/Button';
+import { useScreen } from '../useScreen';
 import { cardPlace } from './place';
 
 export type TutorialLayerProps = {
   onNext: () => void;
   onLeave: () => void;
 };
-
-/** The window's size, kept up to date. */
-function useScreen(): { width: number; height: number } {
-  const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight });
-  useEffect(() => {
-    const resize = () => setSize({ width: window.innerWidth, height: window.innerHeight });
-    window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
-  }, []);
-  return size;
-}
 
 /** The dim as one path: the screen, less each hole (even-odd). */
 export function dimPath(holes: readonly ScreenRect[], screen: { width: number; height: number }): string {

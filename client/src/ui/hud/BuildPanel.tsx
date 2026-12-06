@@ -34,7 +34,7 @@ function Item({
         <b>{item.name}</b>
         {kind === 'unit' && <span className="muted"> {item.soldiers}</span>}
       </span>
-      <span className="palette-cost tabular">{item.cost}</span>
+      <span className="palette-cost tabular">{item.price}</span>
       <span className="palette-key">
         <Kbd>{keyHint}</Kbd>
       </span>

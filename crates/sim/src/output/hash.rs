@@ -2,7 +2,7 @@
 
 use crate::behavior::{SquadState, Stance};
 use crate::combat::Aim;
-use crate::content::{Content, Look, Prefers, StructureEffect};
+use crate::content::{Content, Look, Prefers, StructureEffect, StructureShape};
 use crate::core::hash::Fnv1a;
 use crate::core::ids::FrontId;
 use crate::forces::{Side, SquadOrder, SquadRef};
@@ -399,10 +399,16 @@ fn hash_squads(h: &mut Fnv1a, w: &World) {
 
 fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
     for (_, s) in content.structures() {
-        h.bytes(s.id.as_bytes())
-            .u32(s.cost)
-            .u32(s.width)
-            .u32(s.height);
+        h.bytes(s.id.as_bytes()).u32(s.cost);
+        match s.shape {
+            StructureShape::Fixed { width, height } => h.u8(0).u32(width).u32(height),
+            StructureShape::Line { thickness, length } => h
+                .u8(1)
+                .u32(thickness)
+                .u32(length.min)
+                .u32(length.default)
+                .u32(length.max),
+        };
         for kind in s.allowed() {
             h.u8(kind as u8);
         }

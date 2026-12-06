@@ -16,6 +16,7 @@ export const TUTORIAL_ANCHORS = [
   'speed',
   'radio',
   'objective',
+  'blow',
   'squad',
   // The debrief
   'medal',

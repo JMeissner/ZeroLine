@@ -197,7 +197,7 @@ export class ToolHost {
   }
 
   private refresh(): void {
-    const state = toolState(this.active);
+    const state = toolState(this.active, this.map.cellSize);
     if (!sameTool(state, this.shownTool)) {
       this.shownTool = state;
       this.view.setTool(state);
@@ -270,9 +270,13 @@ function sameChoice(tool: Tool, choice: ToolChoice): boolean {
   return tool.kind === choice.kind;
 }
 
-function toolState(tool: Tool): ToolState {
+/** The active tool for the store; a line being dragged measured in meters (`cellSize`). */
+function toolState(tool: Tool, cellSize: number): ToolState {
   if (tool instanceof DeployTool) return { kind: 'deploy', unit: tool.unit };
-  if (tool instanceof BuildTool) return { kind: 'build', structure: tool.structure, turned: tool.isTurned() };
+  if (tool instanceof BuildTool) {
+    const line = tool.line();
+    return { kind: 'build', structure: tool.structure, turned: tool.isTurned(), line: line && { meters: line.cells * cellSize, cost: line.cost } };
+  }
   if (tool instanceof TargetAbilityTool) return { kind: 'ability', ability: tool.ability };
   return tool instanceof DemolishTool ? { kind: 'demolish' } : { kind: 'select' };
 }
@@ -314,7 +318,7 @@ function sameTool(a: ToolState, b: ToolState | undefined): boolean {
     case 'deploy':
       return b.kind === 'deploy' && a.unit === b.unit;
     case 'build':
-      return b.kind === 'build' && a.structure === b.structure && a.turned === b.turned;
+      return b.kind === 'build' && a.structure === b.structure && a.turned === b.turned && a.line?.meters === b.line?.meters && a.line?.cost === b.line?.cost;
     case 'ability':
       return b.kind === 'ability' && a.ability === b.ability;
     case 'select':

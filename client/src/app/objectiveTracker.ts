@@ -38,11 +38,15 @@ export class ObjectiveTracker {
         const d = snapshot.destructibles[bridge];
         const destroyed = d?.destroyed ?? false;
         const progress = destroyed ? 1 : Math.round((d?.wiring ?? 0) * 100) / 100;
+        const def = this.map.destructibles[bridge];
+        const { cellSize } = this.map;
+        const at = def ? { x: (def.area.x + def.area.width / 2) * cellSize, y: (def.area.y + def.area.height / 2) * cellSize } : { x: 0, y: 0 };
         return {
           bridge,
-          name: this.map.destructibles[bridge]?.name ?? `Bridge ${bridge}`,
+          name: def?.name ?? `Bridge ${bridge}`,
           progress,
           state: bridgeState(progress, destroyed),
+          at,
         };
       });
     const secondsLeft = snapshot.ticksLeft === undefined ? undefined : Math.ceil(snapshot.ticksLeft / TICKS_PER_SECOND);

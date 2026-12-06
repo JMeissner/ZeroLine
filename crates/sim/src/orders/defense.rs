@@ -76,7 +76,8 @@ pub fn place_defense(
         let def = r.content.structure_id(&s.structure).ok_or_else(|| {
             FieldError::new(&field, format!("unknown structure \"{}\"", s.structure))
         })?;
-        prep::build(def, s.at, s.turned, side, r, w).map_err(|p| FieldError::new(&field, p))?;
+        prep::build(def, s.at, s.turned, s.length, side, r, w)
+            .map_err(|p| FieldError::new(&field, p))?;
     }
     Ok(())
 }

@@ -12,6 +12,7 @@ mod advance;
 mod budget;
 mod debug;
 mod demolition;
+mod lines;
 mod relocate;
 
 /// 80 × 20 cells of 2 m: a pond at cells 30–32 × 10–12, the river at columns 65–66; a shed
@@ -143,6 +144,7 @@ fn build(w: &World, id: &str, x: u32, y: u32) -> Order {
         structure: structure(w, id),
         at: Cell { x, y },
         turned: false,
+        length: None,
     }
 }
 

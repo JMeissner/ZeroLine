@@ -5,17 +5,29 @@ import { type MapPicture, type MissionView, useViewModel } from '../../state/sto
 import { BuildPanel } from './BuildPanel';
 import { HintBar } from './HintBar';
 import { Minimap } from './Minimap';
+import { PaletteCard } from './PaletteCard';
 import { nextPointText } from './TopBar';
+
+const NO_CARD = { role: '', stats: [], strong: [], weak: [] };
 
 const MISSION: MissionView = {
   phase: 'prep',
   budget: 150,
   total: 2000,
   units: [
-    { index: 0, id: 'rifle_squad', name: 'Rifle squad', cost: 100, soldiers: 10 },
-    { index: 5, id: 'apc', name: 'APC', cost: 250, soldiers: 2 },
+    {
+      index: 0,
+      id: 'rifle_squad',
+      name: 'Rifle squad',
+      cost: 100,
+      price: '100',
+      soldiers: 10,
+      shape: 'squad',
+      card: { role: 'Holds ground and houses.', stats: [{ label: 'Range', value: '120 m' }], strong: ['Infantry'], weak: ['Armor', 'MG fire'] },
+    },
+    { index: 5, id: 'apc', name: 'APC', cost: 250, price: '250', soldiers: 2, shape: 'squad', card: NO_CARD },
   ],
-  structures: [{ index: 0, id: 'sandbags', name: 'Sandbag position', cost: 20, soldiers: 0 }],
+  structures: [{ index: 0, id: 'sandbags', name: 'Sandbag position', cost: 10, price: '5/2 m', soldiers: 0, shape: 'line', card: NO_CARD }],
   assaultSeconds: 0,
   zones: 1,
   momentum: 0,
@@ -63,6 +75,26 @@ describe('the hint bar', () => {
 });
 
 const PICTURE: MapPicture = { width: 320, height: 200, cellSize: 2, ground: 'data:,', sectors: ['M0 0h1v1h-1z', 'M1 0h1v1h-1z'], borders: [] };
+
+describe('the palette card', () => {
+  beforeEach(() => {
+    useViewModel.setState({ mission: MISSION, tool: { kind: 'select' } });
+  });
+
+  it('shows nothing until a unit is picked, then its words and numbers', () => {
+    const { container } = render(<PaletteCard />);
+    expect(container).toBeEmptyDOMElement();
+    act(() => useViewModel.setState({ tool: { kind: 'deploy', unit: 0 } }));
+    const card = screen.getByTestId('palette-card');
+    expect(card).toHaveTextContent('Rifle squad');
+    expect(card).toHaveTextContent('Holds ground and houses.');
+    expect(card).toHaveTextContent('Range120 m');
+    expect(card).toHaveTextContent('Effective againstInfantry');
+    expect(card).toHaveTextContent('WeaknessesArmorMG fire');
+    act(() => useViewModel.setState({ tool: { kind: 'select' } }));
+    expect(screen.queryByTestId('palette-card')).toBeNull();
+  });
+});
 
 describe('the minimap', () => {
   beforeEach(() => {

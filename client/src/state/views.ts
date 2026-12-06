@@ -164,6 +164,8 @@ export type BridgeCharge = {
   /** 0–1. */
   progress: number;
   state: 'wiring' | 'wired' | 'down';
+  /** The bridge's middle, m: where its Blow button goes. */
+  at: { x: number; y: number };
 };
 
 /** The objective and its clock, in the assault. */

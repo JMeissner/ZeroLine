@@ -84,7 +84,7 @@ const ORDERS: Record<string, (page: Page, holes: Rect[]) => Promise<void>> = {
     await click(page, holes[0]);
     await drag(page, holes[1], true);
   },
-  blow: async (page) => page.getByTestId('objective-panel').getByRole('button', { name: 'Blow' }).click(),
+  blow: async (page) => page.getByRole('button', { name: 'Blow North bridge' }).click(),
   retake: async (page, holes) => {
     await clickAt(page, TOWN_BRIDGE);
     await page.getByTestId('squad-panel').getByRole('button', { name: 'Assault' }).click();

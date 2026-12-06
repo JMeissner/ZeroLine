@@ -16,6 +16,8 @@ import {
   type SectorState,
   type SquadCounts,
 } from '../state/store';
+import { cheapest, structureCost } from '../tools/structures';
+import { priceText, structureCard, unitCard } from './cardText';
 
 /** The simulation's fixed rate (architecture §2.2). */
 export const TICKS_PER_SECOND = 20;
@@ -32,17 +34,21 @@ export class MissionTracker {
   private since: number | undefined;
   private shown: MissionView | undefined;
 
-  setCatalog(catalog: Catalog): void {
+  /** The catalog, and the map's cell size (m) the structures are measured in. */
+  setCatalog(catalog: Catalog, cellSize: number): void {
     this.catalog = catalog;
     this.total = catalog.mission.budget;
     this.keep = catalog.mission.objective?.keep ?? [];
-    this.units = catalog.mission.units.map((i) => {
+    this.units = catalog.mission.units.flatMap((i) => {
       const unit = catalog.units[i];
-      return { index: i, id: unit?.id ?? '', name: unit?.name ?? `unit ${i}`, cost: unit?.cost ?? 0, soldiers: unit?.squadSize ?? 0 };
+      if (!unit) return [];
+      const card = unitCard(unit, catalog.weapons[unit.weapon]);
+      return [{ index: i, id: unit.id, name: unit.name, cost: unit.cost, price: String(unit.cost), soldiers: unit.squadSize, shape: 'squad' as const, card }];
     });
-    this.structures = catalog.mission.structures.map((i) => {
+    this.structures = catalog.mission.structures.flatMap((i) => {
       const s = catalog.structures[i];
-      return { index: i, id: s?.id ?? '', name: s?.name ?? `structure ${i}`, cost: s?.cost ?? 0, soldiers: 0 };
+      if (!s) return [];
+      return [{ index: i, id: s.id, name: s.name, cost: cheapest(s), price: priceText(s, cellSize), soldiers: 0, shape: s.shape.kind, card: structureCard(s, cellSize) }];
     });
   }
 
@@ -97,7 +103,10 @@ export class MissionTracker {
       squads: squads.length,
       squadCost: squads.reduce((sum, s) => sum + (this.catalog?.units[s.unit]?.cost ?? 0), 0),
       structures: structures.length,
-      structureCost: structures.reduce((sum, s) => sum + (this.catalog?.structures[s.def]?.cost ?? 0), 0),
+      structureCost: structures.reduce((sum, s) => {
+        const def = this.catalog?.structures[s.def];
+        return sum + (def ? structureCost(def, s.area) : 0);
+      }, 0),
     };
   }
 }

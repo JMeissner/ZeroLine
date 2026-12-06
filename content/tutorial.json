@@ -154,10 +154,10 @@
       {
         "id": "blow",
         "text": "Your engineers have wired the North bridge. Blow it here: whoever stands on it goes down with it, and no one crosses there again.",
-        "show": [{ "kind": "ui", "anchor": "objective" }, { "kind": "bridge", "bridge": "North bridge" }],
+        "show": [{ "kind": "bridge", "bridge": "North bridge" }, { "kind": "ui", "anchor": "blow" }],
         "when": { "kind": "wired", "bridge": "North bridge" },
         "act": { "kind": "do", "order": { "kind": "blow", "bridge": "North bridge" },
-                 "hint": "Press Blow next to the North bridge in the Objective panel." },
+                 "hint": "Press Blow at the North bridge." },
         "then": { "max": 0, "watch": 5 }
       },
       {

@@ -21,8 +21,11 @@ export function toolHint(tool: ToolState, mission: MissionView): { name: string;
       return { name, how: 'drag on the map to draw its zone, or click a zone or building' };
     }
     case 'build': {
-      const name = mission.structures.find((s) => s.index === tool.structure)?.name ?? 'Structure';
-      return { name, how: `click to place · ${KEYS.turn} turns it` };
+      const item = mission.structures.find((s) => s.index === tool.structure);
+      const name = item?.name ?? 'Structure';
+      if (tool.line) return { name, how: `${Math.round(tool.line.meters)} m · ${tool.line.cost}` };
+      const drag = item?.shape === 'line' ? ' · drag for a line' : '';
+      return { name, how: `click to place${drag} · ${KEYS.turn} turns it` };
     }
     default:
       return undefined;

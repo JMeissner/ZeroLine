@@ -14,11 +14,36 @@
 
 .charge {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  padding-top: 4px;
+  padding: 4px 0 0;
+  border: 0;
   border-top: 1px solid rgb(22 32 26 / 8%);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.charge:hover span:first-child {
+  text-decoration: underline;
+}
+
+/* ---- assault: Blow at each wired bridge, on the map ---- */
+/* A layer over the whole map: only its buttons take clicks (`#ui .hud > *` would give it
+   all of them). */
+#ui .hud > .bridge-buttons {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bridge-blow {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 14px));
+  box-shadow: var(--shadow-lift);
+  pointer-events: auto;
 }
 
 .charge-state {
@@ -51,6 +76,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.squad-why {
+  margin-top: -3px;
+  font-size: 12.5px;
 }
 
 .tag {

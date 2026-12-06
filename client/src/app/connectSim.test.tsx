@@ -29,15 +29,15 @@ const MAP: MapDef = {
 };
 const CATALOG: Catalog = {
   units: [
-    { id: 'apc', name: 'APC', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false, wires: false, cost: 250 },
-    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, cost: 100 },
+    { id: 'apc', name: 'APC', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false, wires: false, cost: 250, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, cost: 100, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
   ],
-  weapons: [{ id: 'autocannon', name: 'Autocannon', range: 140, look: 'shell' }],
+  weapons: [{ id: 'autocannon', name: 'Autocannon', range: 140, look: 'shell', damage: 60, interval: 1, penetration: 1, suppression: 0.15 }],
   movementClasses: [
     { id: 'foot', name: 'On foot' },
     { id: 'vehicle', name: 'Vehicle' },
   ],
-  structures: [{ id: 'sandbags', name: 'Sandbag position', cost: 20, width: 4, height: 1, effect: 'ground', on: ['open'] }],
+  structures: [{ id: 'sandbags', name: 'Sandbag position', cost: 5, shape: { kind: 'line', thickness: 1, length: { min: 2, default: 4, max: 30 } }, effect: { kind: 'ground', hp: 100 }, on: ['open'], role: '' }],
   abilities: [
     { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0 },
     { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6, impacts: 16, revealSeconds: 0 },
@@ -408,11 +408,11 @@ describe('the client wiring', () => {
     expect(screen.getByRole('button', { name: /Rifle squad/ })).toBeEnabled();
     expect(screen.getByRole('button', { name: /Rifle squad/ })).toHaveTextContent('Rifle squad 101001');
     expect(screen.getByRole('button', { name: /APC/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Sandbag position/ })).toHaveTextContent('Sandbag position203');
+    expect(screen.getByRole('button', { name: /Sandbag position/ })).toHaveTextContent('Sandbag position5/2 m3');
     fireEvent.click(screen.getByRole('button', { name: /Sandbag position/ }));
     expect(screen.getByRole('button', { name: /Sandbag position/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(useViewModel.getState().tool).toEqual({ kind: 'build', structure: 0, turned: false });
-    expect(screen.getByTestId('notice')).toHaveTextContent('Sandbag position · click to place · R turns it');
+    expect(useViewModel.getState().tool).toEqual({ kind: 'build', structure: 0, turned: false, line: undefined });
+    expect(screen.getByTestId('notice')).toHaveTextContent('Sandbag position · click to place · drag for a line · R turns it');
     fireEvent.click(screen.getByRole('button', { name: /Start the assault/ }));
     expect(sim.sent).toEqual([{ player: 0, order: { kind: 'startAssault' } }]);
     expect(screen.queryByTestId('assault-clock')).toBeNull();

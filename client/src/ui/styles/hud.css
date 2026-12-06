@@ -309,10 +309,101 @@
   background: var(--sunk);
 }
 
-/* ---- top right: minimap ---- */
-.minimap {
+/* ---- prep: the picked item's card (right of the build panel) ---- */
+.palette-card {
+  left: calc(var(--edge) + 256px + 8px);
+  top: var(--below-bar);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 232px;
+  padding: 8px 10px;
+}
+
+.card-role {
+  color: var(--ink-2);
+}
+
+.card-stats {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.card-stats > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  line-height: 20px;
+}
+
+.card-stats dt {
+  color: var(--ink-2);
+}
+
+.card-stats dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.card-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.card-words .panel-heading {
+  padding: 0;
+}
+
+.card-words ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-words li {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+
+.card-words.strong li {
+  background: var(--def-bg);
+  color: var(--def);
+}
+
+.card-words.weak li {
+  background: var(--report-bg);
+  color: var(--att-ink);
+}
+
+/* ---- top right: the minimap, and Intel under it in prep ---- */
+/* The column itself lets clicks through to the map; its panels take them. */
+#ui .hud > .hud-right {
+  position: absolute;
   right: var(--edge);
   top: var(--below-bar);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.hud-right > .panel {
+  pointer-events: auto;
+}
+
+.minimap {
   padding: 6px;
   box-shadow: var(--shadow-lift);
 }
@@ -355,14 +446,13 @@
   stroke-width: 2;
 }
 
-/* ---- prep: intel (bottom right) ---- */
+/* ---- prep: intel (top right, under the minimap) ---- */
 .intel-panel {
-  right: var(--edge);
-  bottom: var(--edge);
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: 300px;
+  box-sizing: border-box;
+  width: 268px;
   padding: 8px 10px;
 }
 

@@ -377,11 +377,19 @@
       ]
     },
     "DefenseStructure": {
-      "description": "A structure (an id from `structures.json`) with its top-left cell at `at`.",
+      "description": "A structure (an id from `structures.json`) with its top-left cell at `at`; a line\n`length` cells long (its default without one).",
       "type": "object",
       "properties": {
         "at": {
           "$ref": "#/$defs/Cell"
+        },
+        "length": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
         },
         "structure": {
           "type": "string"

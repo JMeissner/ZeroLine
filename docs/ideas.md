@@ -29,7 +29,14 @@ The [Next up](#next-up) list at the end holds the few ideas you'd do first, in o
 
 What playtesters said or did, in their words, before it becomes an idea. One line each, with the tester and the map.
 
-- …
+First round (December 2026, tester 1, River town). Everything but false intel is fixed in the same round:
+- "Intel would be nicer under the map, so you see it all at a glance." → Intel sits under the minimap.
+- "Stats for the troops, or a short description. What do the Engineers do?" → the card next to the build panel: role, numbers, Effective against, Weaknesses.
+- "Can sandbags be placed by dragging?" → sandbags and roadblocks are lines, dragged and paid per length.
+- "Should Intel also report false things?" → not yet: see [False intel](#false-intel).
+- "When do troops stop moving?" → the squad panel says why under each status.
+- "The Blow button should be at the bridge, not in the side panel." → Blow sits on the map at the wired bridge.
+- A picked unit put itself away while moving the map: a right-drag pan counted as a right click. Now only a right click or Esc puts it away.
 
 ---
 
@@ -361,6 +368,14 @@ Status: new · Size: S (phases), L (building blocks) · Source: own idea, design
 - **Building blocks (L):** break a doctrine into slots. **Target:** the scoring weights. **Timing:** when to launch (mass threshold, after your abilities are spent). **Method:** frontal, pin-and-flank or bypass. **Support:** shelling, smoke, jamming, paratroopers. A doctrine becomes data that picks one of each, as abilities are built from effect primitives, and "Steamroller with Infiltrator support" is one line of content.
 **Notes:** do phases first, and use building blocks as the structure for each new doctrine, so mixing comes almost for free. *Steamroller* would be split into these pieces. Avoid plain weight blending: a 50/50 mix of two doctrines has no clear tell, and the player can no longer read it. Readability rule for any mix: at most one main doctrine plus one trait at a time, and the [Intel report in prep](#intel-report-in-prep) names them, possibly with a confidence ("likely Feint, 70%"). Mission-specific choices are data the mission loads, never `if mission == …` in the AI.
 
+### False intel
+Status: considered · Size: M · Source: playtest, round 1 (tester 1, River town)
+**Problem:** every radio report is true (`ai.rs`: `Report`, "Always true"). Once a player knows that, a `Massing` report is a sure answer, not a read.
+**Idea:** two ways, both data rather than `if mission == …`:
+1. ***Feint* doctrine:** the commander masses openly on one sector and reports it, then strikes another. Its lies are part of its plan, as [m8-enemy-commander.md](plans/m8-enemy-commander.md) already intends ("*Feint* later reports falsely").
+2. **"Unreliable intel" mission modifier:** some reports, from a seeded roll, name a wrong sector. It's applied at load and shown in the briefing, so the player knows not to trust every line.
+**Notes:** the player must be able to tell, or it's only noise. Give a lie a tell: a mass seen on the map that doesn't match the report, or a confidence on the line ("likely", "confirmed"). Start with *Feint* (see [More doctrines](#more-doctrines)); *Steamroller* stays honest, so the first missions teach reading reports before they can lie.
+
 ### Enemy combat engineers
 Status: new · Size: M · Source: own idea, design-research §B.6
 **Problem:** a blown bridge is a final answer: the enemy has no way back over the river there.
@@ -404,6 +419,20 @@ Status: new · Size: L · Source: own idea
 ### Campaign: fail forward
 Status: new · Size: L · Source: design-research §C.5
 **Idea:** linked missions along a front. A lost mission continues at the next fallback line with less.
+
+### Endless mode
+Status: new · Size: L · Source: own idea
+**Problem:** a mission ends after its last wave. There's no mode where you play until you can't hold any more.
+**Idea:** waves keep coming with no last wave, until the defense falls. Two ways to build it:
+1. **Shrinking and growing map:** when the last held sector is lost, the map grows procedurally around the fallen ground and you fall back to the new part, until a last stand.
+2. **Fixed map, changing directions:** the map stays as it was at the start. You hold a base or town, and the enemy attacks from different directions each wave. Each kill earns points to buy new units, so you can strengthen the defense after every wave. New units start at the base and must travel to the position you assign.
+**Notes:**
+- Option 2 is the cheaper one: no new map, only waves with changing entries and a points income. Option 1 needs a [Map generator](#map-generator) and a map that can grow during a mission, which the sim doesn't allow today.
+- The points are a reinforcement system, the same one that is parked in [Reinforcements in the assault](#reinforcements-in-the-assault). Revisit that entry with this one. Points per kill is a fact in the sim; what you can buy is data. Does the price go up with the wave, so a snowball is not free?
+- Travel time is the cost of a late decision: a squad bought now stands in place only when it has walked there, so you have to read the next entry and buy early.
+- The enemy needs waves without an end: strength grows with the wave number, and the commander picks the entry (a doctrine such as [Broad front](#broad-front) or a new one). The wave list becomes a function, or the mission generates its waves from a seed. No `if mission == …` in the AI.
+- Score: waves survived and kills, not medals for a held time. Needs an objective that ends only on a loss, and a [Saved best tiers](#saved-best-tiers)-like record for the best wave.
+- Does a lost sector stay lost? In option 2, can the player retake it, or is the base all that is left?
 
 ### Co-op
 Status: new · Size: L · Source: design-research §B.8

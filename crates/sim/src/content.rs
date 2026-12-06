@@ -10,21 +10,22 @@ mod catalog;
 pub mod defs;
 mod doctrines;
 mod load;
+mod structures;
 mod territory;
 
 pub use abilities::{Ability, Action, Beat, TargetShape, compile};
 pub use catalog::{
     Catalog, CatalogAbility, CatalogClass, CatalogCommandPoints, CatalogMission, CatalogObjective,
-    CatalogScore, CatalogSideAbilities, CatalogStructure, CatalogUnit, CatalogWeapon,
-    SightGridInfo,
+    CatalogScore, CatalogSideAbilities, CatalogStructure, CatalogStructureEffect, CatalogUnit,
+    CatalogWeapon, SightGridInfo,
 };
 pub use defs::{AbilityDef, AbilityLook, ImpactPlace, StepDef, TargetDef};
 pub use defs::{
     Accuracy, BehaviorDef, BlastDef, BreakDef, CascadeDef, CombatDef, ContactDef, ContentDef, Cost,
-    CoverSearchDef, DemolitionDef, FallBackDef, GroundCosts, HillDef, Impassable, Look, MoraleDef,
-    MovementClassDef, MovementDef, OrdersDef, PerGround, Prefers, RoutDef, SteeringDef,
-    StructureDef, StructureEffectDef, StructureSize, SuppressionDef, UnitDef, WeaponDef, WireDef,
-    ZoneDef,
+    CoverSearchDef, DemolitionDef, FallBackDef, GroundCosts, HillDef, Impassable, LineLength, Look,
+    MoraleDef, MovementClassDef, MovementDef, OrdersDef, PerGround, Prefers, RoutDef, SteeringDef,
+    StructureDef, StructureEffectDef, StructureShapeDef, SuppressionDef, UnitDef, WeaponDef,
+    WireDef, ZoneDef,
 };
 pub use defs::{
     AttackDef, BombardDef, CommitDef, DoctrineDef, PlanDef, ResistanceDef, StagingDef, WeightsDef,
@@ -32,6 +33,7 @@ pub use defs::{
 pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 pub use doctrines::{Bombard, DoctrineTuning, Plan, Probing};
 pub use load::{ContentProblem, ContentSubject};
+pub use structures::{Mines, StructureEffect, StructureKind, StructureShape};
 pub use territory::TerritoryRules;
 
 use crate::core::clock::{Duration, TICK_SECONDS};
@@ -79,6 +81,10 @@ pub struct Unit {
     /// Whether the squad can wire a bridge.
     pub wires: bool,
     pub cost: u32,
+    /// The prep card's words: what it's for, good against, beaten by.
+    pub role: String,
+    pub strong: Vec<String>,
+    pub weak: Vec<String>,
 }
 
 impl Unit {
@@ -115,77 +121,6 @@ impl Weapon {
         match self.prefers {
             Prefers::Infantry => !unit.armored(),
             Prefers::Armor => unit.armored(),
-        }
-    }
-}
-
-/// A validated structure definition.
-#[derive(Clone, Debug, PartialEq)]
-pub struct StructureKind {
-    pub id: String,
-    pub name: String,
-    pub cost: u32,
-    /// Footprint in cells, unturned.
-    pub width: u32,
-    pub height: u32,
-    /// Per kind of ground: whether its cells may stand on it.
-    on: [bool; GroundKind::COUNT],
-    pub effect: StructureEffect,
-}
-
-/// What a structure does, validated.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum StructureEffect {
-    /// Its cells become this ground (`Sandbags`, `Roadblock`). Blasts wear down its `hp`.
-    Ground {
-        ground: GroundKind,
-        hp: Scalar,
-    },
-    Mines(Mines),
-}
-
-/// A minefield's mines.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Mines {
-    pub charges: u32,
-    /// Chance per tick that one enemy soldier standing in the field sets one off.
-    pub chance: Scalar,
-    pub blast: BlastDef,
-}
-
-impl StructureKind {
-    /// Whether its cells may stand on `kind`.
-    pub fn allows(&self, kind: GroundKind) -> bool {
-        self.on[kind.index()]
-    }
-
-    /// The kinds of ground it may stand on, in `GroundKind` order.
-    pub fn allowed(&self) -> impl Iterator<Item = GroundKind> + '_ {
-        GroundKind::ALL.into_iter().filter(|k| self.allows(*k))
-    }
-
-    /// Its footprint in cells, `(width, height)`, turned 90° or not.
-    pub fn size(&self, turned: bool) -> (u32, u32) {
-        if turned {
-            (self.height, self.width)
-        } else {
-            (self.width, self.height)
-        }
-    }
-
-    /// The ground it makes, if it changes the ground.
-    pub fn ground(&self) -> Option<GroundKind> {
-        match self.effect {
-            StructureEffect::Ground { ground, .. } => Some(ground),
-            StructureEffect::Mines(_) => None,
-        }
-    }
-
-    /// Its mines, if it's a minefield.
-    pub fn mines(&self) -> Option<&Mines> {
-        match &self.effect {
-            StructureEffect::Mines(m) => Some(m),
-            StructureEffect::Ground { .. } => None,
         }
     }
 }

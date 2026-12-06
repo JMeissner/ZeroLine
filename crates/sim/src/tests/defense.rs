@@ -64,6 +64,7 @@ fn defense() -> Defense {
             structure: "sandbags".into(),
             at: Cell { x: 14, y: 6 },
             turned: true,
+            length: None,
         }],
     }
 }

@@ -144,7 +144,8 @@ fn apply_one(
             structure,
             at,
             turned,
-        } => prep::build(structure, at, turned, side, r, w)?,
+            length,
+        } => prep::build(structure, at, turned, length, side, r, w)?,
         Order::RemoveStructure { structure } => prep::remove_structure(structure, side, r, w)?,
         Order::UseAbility { ability, target } => {
             abilities::use_ability(ability, target, side, r, w)?;

@@ -44,6 +44,7 @@ import { type Action, actionFor } from './keys';
 import { mapPicture } from './mapPicture';
 import { parseMenu } from './menu';
 import { localPersist } from './persist';
+import { rightClicked, type ScreenPoint } from './pointer';
 import { prepIntel } from './prepIntelText';
 import { loadBest, loadTutorialProgress, recordMedal, recordTutorialDone } from './progress';
 import { pinnedSeed, seeds } from './seed';
@@ -340,15 +341,17 @@ export async function start(): Promise<void> {
   renderer.setInput('off');
 
   // The left button belongs to the active tool; right/middle-drag, wheel and keys to the
-  // camera (a right click also puts a palette or ability tool away). Moves go to the tool
-  // too, for drags, a structure's footprint and an ability's circle.
+  // camera. A right *click* (pressed and let go without panning) puts a palette or ability
+  // tool away; a right drag only pans. Moves go to the tool too, for drags, a structure's
+  // footprint and an ability's circle.
   const worldAt = (event: PointerEvent) => {
     const rect = battlefield.getBoundingClientRect();
     return renderer.screenToWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top });
   };
+  let rightDown: ScreenPoint | undefined;
   battlefield.addEventListener('pointerdown', (event) => {
     if (!battleInFront()) return;
-    if (event.button === RIGHT) host.rightClick();
+    if (event.button === RIGHT) rightDown = { x: event.clientX, y: event.clientY };
     if (event.button !== LEFT) return;
     const at = worldAt(event);
     if (at) host.pointerDown(at, { shift: event.shiftKey });
@@ -359,6 +362,12 @@ export async function start(): Promise<void> {
     if (at) host.pointerMove(at, { shift: event.shiftKey });
   });
   window.addEventListener('pointerup', (event) => {
+    if (event.button === RIGHT) {
+      const down = rightDown;
+      rightDown = undefined;
+      if (battleInFront() && rightClicked(down, { x: event.clientX, y: event.clientY })) host.rightClick();
+      return;
+    }
     if (event.button !== LEFT || !battleInFront()) return;
     const at = worldAt(event);
     if (at) host.pointerUp(at);

@@ -1,7 +1,7 @@
 //! The defense standing when the assault starts, in the setup's format (plan M10,
 //! Decision 12): the client keeps the last one, and a retry places it again.
 
-use crate::content::Content;
+use crate::content::{Content, StructureShape};
 use crate::core::events::{Deploy, EventQueue};
 use crate::core::ids::ZoneId;
 use crate::core::math::Vec2;
@@ -92,10 +92,18 @@ pub fn report_defense(r: &DefenseReads<'_>) -> Defense {
             let kind = r.content.structure(s.def);
             let width = s.area.max.x - s.area.min.x + 1;
             let height = s.area.max.y - s.area.min.y + 1;
+            let (turned, length) = match kind.shape {
+                StructureShape::Fixed { .. } => ((width, height) != kind.size(false), None),
+                StructureShape::Line { length, .. } => {
+                    let long = width.max(height);
+                    (height > width, (long != length.default).then_some(long))
+                }
+            };
             DefenseStructure {
                 structure: kind.id.clone(),
                 at: s.area.min,
-                turned: (width, height) != kind.size(false),
+                turned,
+                length,
             }
         })
         .collect();

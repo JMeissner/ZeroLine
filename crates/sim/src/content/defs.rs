@@ -19,7 +19,7 @@ pub use doctrines::{
     AttackDef, BombardDef, CommitDef, DoctrineDef, PlanDef, ResistanceDef, StagingDef, WeightsDef,
 };
 pub use structures::{
-    BlastDef, OrdersDef, StructureDef, StructureEffectDef, StructureSize, ZoneDef,
+    BlastDef, LineLength, OrdersDef, StructureDef, StructureEffectDef, StructureShapeDef, ZoneDef,
 };
 pub use territory::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 
@@ -83,6 +83,15 @@ pub struct UnitDef {
     pub wires: bool,
     /// What one squad costs in prep (and, later, to the enemy and as reinforcements).
     pub cost: u32,
+    /// What it's for, in one short sentence (the prep card). The simulation doesn't read it.
+    #[serde(default)]
+    pub role: String,
+    /// What it's good against, a few words each (the prep card).
+    #[serde(default)]
+    pub strong: Vec<String>,
+    /// What beats it, a few words each (the prep card).
+    #[serde(default)]
+    pub weak: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

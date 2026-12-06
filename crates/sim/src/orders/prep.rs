@@ -81,11 +81,14 @@ pub(super) fn withdraw(
     Ok(())
 }
 
-/// Buys a structure and places it with its top-left cell at `at`.
+/// Buys a structure and places it with its top-left cell at `at`: a line `length` cells
+/// long (its default without one) stands as pieces, each paid for what its cells cost.
+/// All or nothing.
 pub(super) fn build(
     structure: StructureDefId,
     at: Cell,
     turned: bool,
+    length: Option<u32>,
     side: Side,
     r: &Reads<'_>,
     w: &mut Writes<'_>,
@@ -98,7 +101,7 @@ pub(super) fn build(
     if !r.mission.sells_structure(structure) {
         return Err(format!("{} isn't available here", kind.name));
     }
-    let (width, height) = kind.size(turned);
+    let (width, height) = kind.footprint(turned, length)?;
     let (mw, mh) = (r.map.terrain.width(), r.map.terrain.height());
     if at.x + width > mw || at.y + height > mh {
         return Err("Outside the map".into());
@@ -141,12 +144,14 @@ pub(super) fn build(
             return Err(format!("{} can't go on {}", kind.name, under.name()));
         }
     }
-    w.economy.spend(kind.cost)?;
-    w.events.build.push(Build {
-        def: structure,
-        side,
-        area,
-    });
+    w.economy.spend(kind.cost_of(area))?;
+    for piece in kind.pieces(area) {
+        w.events.build.push(Build {
+            def: structure,
+            side,
+            area: piece,
+        });
+    }
     Ok(())
 }
 
@@ -168,7 +173,7 @@ pub(super) fn remove_structure(
     }
     let s = r.map.structure(id).expect("found above");
     own(s.side, side, "structure")?;
-    w.economy.refund(r.content.structure(s.def).cost);
+    w.economy.refund(r.content.structure(s.def).cost_of(s.area));
     w.events.clear.push(Clear { structure: id });
     Ok(())
 }

@@ -24,9 +24,11 @@ export type SimView =
 export type ToolState =
   | { kind: 'select' }
   | { kind: 'deploy'; unit: number }
-  | { kind: 'build'; structure: number; turned: boolean }
+  | { kind: 'build'; structure: number; turned: boolean; line: LineMeasure | undefined }
   | { kind: 'demolish' }
   | { kind: 'ability'; ability: number };
+/** A line of sandbags or a roadblock being dragged: how long (m) and what it costs. */
+export type LineMeasure = { meters: number; cost: number };
 /** What the panels can pick: a palette item, or a debug tool. Picking the active one again
  * puts it away. */
 export type ToolChoice =
@@ -102,9 +104,24 @@ export type PaletteItem = {
   /** The content id (`rifle_squad`, `sandbags`). */
   id: string;
   name: string;
+  /** The least it costs (a squad, a piece, the shortest line). */
   cost: number;
+  /** Its price as the palette shows it (`85`, `5/2 m`). */
+  price: string;
   /** Soldiers per squad (a unit); 0 for a structure. */
   soldiers: number;
+  /** How it's placed: a squad (in a zone or building), a structure's piece, or a line. */
+  shape: 'squad' | 'fixed' | 'line';
+  card: CardView;
+};
+
+/** The card shown next to the palette while an item is picked: what it's for, its
+ * numbers, what it's good against and what beats it. */
+export type CardView = {
+  role: string;
+  stats: { label: string; value: string }[];
+  strong: string[];
+  weak: string[];
 };
 
 /** What the player has placed in prep, and what it cost. */
