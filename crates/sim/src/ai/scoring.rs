@@ -16,7 +16,7 @@
 //! - **Pick:** the best; when others are within `tie` of it, the rng picks among them.
 
 use crate::ai::picture::Picture;
-use crate::ai::view::CommanderView;
+use crate::ai::view::{CommanderView, OwnSquad};
 use crate::content::WeightsDef;
 use crate::core::clock::Duration;
 use crate::core::ids::{MovementClassId, SectorId};
@@ -102,7 +102,7 @@ pub fn staging_place(view: &CommanderView<'_>, target: SectorId) -> Option<Vec2>
 
 /// Steps from each sector to the enemy's home sector over crossable borders (`None`:
 /// unreachable).
-fn steps_to_enemy_home(view: &CommanderView<'_>) -> Vec<Option<u32>> {
+pub fn steps_to_enemy_home(view: &CommanderView<'_>) -> Vec<Option<u32>> {
     let home = view.sector_at(view.home().get(view.side().other()));
     let mut steps: Vec<Option<u32>> = vec![None; view.sector_count()];
     steps[home.index()] = Some(0);
@@ -125,11 +125,16 @@ fn steps_to_enemy_home(view: &CommanderView<'_>) -> Vec<Option<u32>> {
 }
 
 /// The commander's free squads' mean centroid (not shaken), if it has any.
-#[allow(clippy::cast_precision_loss)] // squad counts are small
 fn squads_center(view: &CommanderView<'_>) -> Option<Vec2> {
-    let (sum, n) = view
-        .own_squads()
-        .filter(|s| !s.shaken())
+    let free: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
+    center_of(&free)
+}
+
+/// The mean centroid of `squads`, if there are any.
+#[allow(clippy::cast_precision_loss)] // squad counts are small
+pub fn center_of(squads: &[OwnSquad]) -> Option<Vec2> {
+    let (sum, n) = squads
+        .iter()
         .fold((Vec2::ZERO, 0u32), |(s, n), q| (s + q.centroid, n + 1));
     (n > 0).then(|| sum / n as Scalar)
 }
@@ -164,14 +169,26 @@ pub fn threat(
 }
 
 /// Every candidate's scores, in sector order. `current` is the target the doctrine is
-/// on, if any.
-#[allow(clippy::cast_precision_loss)] // sector counts and soldier counts are small
+/// on, if any. `reach` is from all its free squads.
 pub fn score(
     view: &CommanderView<'_>,
     picture: &Picture,
     memory: Duration,
     current: Option<SectorId>,
     weights: &WeightsDef,
+) -> Vec<Scores> {
+    score_around(view, picture, memory, current, weights, squads_center(view))
+}
+
+/// `score`, with `reach` from `center` (some of the squads: one effort's).
+#[allow(clippy::cast_precision_loss)] // sector counts and soldier counts are small
+pub fn score_around(
+    view: &CommanderView<'_>,
+    picture: &Picture,
+    memory: Duration,
+    current: Option<SectorId>,
+    weights: &WeightsDef,
+    center: Option<Vec2>,
 ) -> Vec<Scores> {
     let candidates = candidates(view);
     let threats: Vec<Scalar> = candidates
@@ -188,7 +205,6 @@ pub fn score(
     }
     .length()
     .max(1.0);
-    let center = squads_center(view);
     candidates
         .iter()
         .zip(&threats)

@@ -380,6 +380,8 @@ for name, spec in hand['water'].items():
             piece = spaced(dp(piece, 1.0), 3.0)
             if len(piece) < 2 or sum(math.dist(a, b) for a, b in zip(piece, piece[1:])) < 30:
                 continue
+            if all(min(p[0], p[1], W - p[0], H - p[1]) < 20 for p in piece):
+                continue  # grazing the map's edge: nothing could cross it
             river_lines.append((spec['kind'], spec['width'], piece, name))
 
 AUTO_FORDS = []
@@ -601,6 +603,10 @@ for ri, o in enumerate(roads):
     pts = [tuple(p) for p in o['points']]
     for x, wi, rdir, wdir in find_crossings(pts):
         kind, width, wpts, wname = river_lines[wi]
+        if min(x[0], x[1], W - x[0], H - x[1]) < width / 2 + 10:
+            # at the map's edge, where no bridge fits: the road's piece is left out
+            o['drop'] = True
+            break
         if kind == 'river' and o['class'] == 'track':
             AUTO_FORDS.append({'water': wname, 'at': x, 'length': 26})
             continue
@@ -667,7 +673,7 @@ for ri, o in enumerate(roads):
         if still:
             ren = hand.get('bridgeRename', {})
             o['bridges'] = [ren.get(nm, {'name': nm}) for x, nm in sorted(still, key=lambda xn: s_of(moved, arclen(moved), xn[0]))]
-roads = [o for o in roads if len(o['points']) >= 2]
+roads = [o for o in roads if len(o['points']) >= 2 and not o.get('drop')]
 
 # ---------- emit the water ----------
 lines = []
@@ -840,7 +846,7 @@ for o in roads:
     del o['osm']
 
 # ---------- hills ----------
-hills = [{'height': h['height'], 'points': h['points']} for h in hand.get('hills', [])]
+hills = [{'height': h['height'], 'points': h['points'], 'smooth': True} for h in hand.get('hills', [])]
 valley = hand.get('valley')
 if valley:
     # the slopes: everything a tier's distance or more from the valley floor, in tiers that stack;
@@ -865,12 +871,13 @@ if valley:
                 q = max(q.geoms, key=lambda x: x.area)
             pts = list(q.exterior.simplify(valley.get('simplify', 4)).coords)[:-1]
             pts = spaced(pts, 4.0, closed=True)
-            hills.append({'height': height, 'points': [rnd(p) for p in pts]})
+            # dense already: drawn as it is, so the trim at the map's edge holds
+            hills.append({'height': height, 'points': [rnd(p) for p in pts], 'smooth': False})
 
 doc = {
     'format': 1, 'name': hand['name'], 'cellSize': 2, 'size': {'width': W, 'height': H}, 'elevation': hand['elevation'],
     'areas': areas,
-    'hills': [{'id': f'h{i + 1}', 'height': h['height'], 'points': h['points'], 'smooth': True} for i, h in enumerate(hills)],
+    'hills': [{'id': f'h{i + 1}', 'height': h['height'], 'points': h['points'], 'smooth': h['smooth']} for i, h in enumerate(hills)],
     'lines': lines, 'roads': roads, 'buildings': buildings, 'bridges': hand.get('handBridges', []),
     'sectors': hand['sectors'], 'points': hand['points'], 'approaches': [], 'labels': labels,
 }

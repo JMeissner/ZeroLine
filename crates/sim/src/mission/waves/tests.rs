@@ -30,12 +30,16 @@ fn tick(w: &mut World) -> Vec<PresentationEvent> {
     let mut out = EventQueue::default();
     reinforce(
         &mut w.waves,
-        w.phase,
-        &w.mission,
-        &w.territory,
-        &w.content,
-        &w.map,
-        w.clock,
+        &mut w.fronts,
+        &Ground {
+            phase: w.phase,
+            clock: w.clock,
+            mission: &w.mission,
+            territory: &w.territory,
+            vision: &w.vision,
+            content: &w.content,
+            map: &w.map,
+        },
         &mut w.rng,
         &mut w.forces,
         &mut out,
@@ -151,6 +155,94 @@ fn a_wave_arrives_at_a_forward_sector_nearer_its_target() {
     ticks_to_wave(&mut w, 5_000).unwrap();
     let rally = w.map.rally_point(SectorId(1));
     assert!((newest(&w) - rally).length() < 4.0, "{:?}", newest(&w));
+}
+
+#[test]
+fn a_forward_sector_the_player_sees_takes_no_wave() {
+    let mut w = world(2);
+    tick(&mut w);
+    // A defender in A, looking into B: B stays clear of defenders, but its rally point is seen.
+    w.forces = crate::forces::Forces::default();
+    let lookout = TestWorld::new()
+        .squad("soldier", Side::Defender, SquadOrder::Hold, &[at(8.0, 9.0)])
+        .build();
+    w.forces = lookout.forces;
+    crate::testing::refresh(&mut w);
+    let taken = Control {
+        holder: Side::Attacker,
+        since: Tick(0),
+        capture: 0.0,
+    };
+    w.territory.set(SectorId(1), taken, 0.0);
+    assert!(
+        w.vision
+            .sees(Side::Defender, w.map.rally_point(SectorId(1)))
+    );
+    assert_eq!(w.territory.presence(SectorId(1)).defender, 0);
+    ticks_to_wave(&mut w, 5_000).unwrap();
+    let entry = w.map.entries[0].at;
+    assert!((newest(&w) - entry).length() < 4.0, "{:?}", newest(&w));
+}
+
+#[test]
+fn a_fronts_groups_wait_until_its_sector_falls_then_arrive_at_its_entry() {
+    use crate::core::ids::FrontId;
+    use crate::mission::FrontRule;
+    let row = ".".repeat(30);
+    let sectors = format!("{}{}{}", "A".repeat(10), "B".repeat(10), "C".repeat(10));
+    let map = TestMap::rows(&[row.as_str(); 10])
+        .sectors(&[sectors.as_str(); 10])
+        .entry("East", at(59.0, 9.0))
+        .entry("North", at(50.0, 1.0));
+    let assault = SquadOrder::Assault { to: at(2.0, 9.0) };
+    let wave: &[(&str, u32, SquadOrder)] = &[("soldier", 1, assault)];
+    let mut w = TestWorld::new()
+        .map(map)
+        .attacker_holds(&['C'])
+        .waves(60.0, &[wave, wave, wave])
+        .build();
+    // Each wave also brings a squad on the north front, which opens when B falls.
+    for wave in &mut w.mission.waves {
+        let mut flank = wave.groups[0];
+        flank.entry = 1;
+        flank.front = FrontId(1);
+        wave.groups.push(flank);
+    }
+    w.mission.fronts = vec![FrontRule { opens: SectorId(1) }];
+    w.fronts = Fronts::new(&w.mission);
+    let fronts =
+        |w: &World| -> Vec<FrontId> { w.forces.squads.iter().map(|(_, s)| s.front).collect() };
+    tick(&mut w);
+    ticks_to_wave(&mut w, 5_000).unwrap();
+    // Two waves: two squads of the main front, two held.
+    assert_eq!(fronts(&w), [FrontId::MAIN; 2]);
+    assert!(matches!(&w.fronts.states()[0], FrontState::Closed { held } if held.len() == 2));
+    // B falls: both held squads arrive at the north entry, at once.
+    let taken = Control {
+        holder: Side::Attacker,
+        since: w.clock,
+        capture: 0.0,
+    };
+    w.territory.set(SectorId(1), taken, 0.0);
+    tick(&mut w);
+    assert_eq!(w.fronts.states(), [FrontState::Open]);
+    assert_eq!(
+        fronts(&w),
+        [FrontId::MAIN, FrontId::MAIN, FrontId(1), FrontId(1)]
+    );
+    assert!(
+        (newest(&w) - w.map.entries[1].at).length() < 4.0,
+        "{:?}",
+        newest(&w)
+    );
+    // From then on its groups come with their waves, at its entry.
+    ticks_to_wave(&mut w, 5_000).unwrap();
+    assert_eq!(fronts(&w).iter().filter(|&&f| f == FrontId(1)).count(), 3);
+    assert!(
+        (newest(&w) - w.map.entries[1].at).length() < 4.0,
+        "{:?}",
+        newest(&w)
+    );
 }
 
 #[test]

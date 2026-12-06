@@ -197,7 +197,13 @@ fn it_probes_the_best_candidates_with_line_infantry_and_assembles_the_rest() {
 
 #[test]
 fn it_strikes_where_the_probes_met_least_with_everything() {
-    let mut w = world(&[("rifle_squad", 6)], |_| {}, north_held);
+    // Time enough for both probes to get their answer.
+    let patient = |d: &mut crate::content::DoctrineDef| {
+        if let PlanDef::Probe { time, .. } = &mut d.plan {
+            *time = 300.0;
+        }
+    };
+    let mut w = world(&[("rifle_squad", 6)], patient, north_held);
     let mut log = Log::default();
     assert!(run_until(&mut w, &mut log, 400 * SECOND, |_, l| !l
         .attacking()
@@ -292,4 +298,95 @@ fn with_one_squad_it_strikes_without_probing() {
         effort(&w),
         Effort::Striking(Push::Gathering { .. })
     ));
+}
+
+#[test]
+fn each_front_probes_and_strikes_with_its_own_squads_at_its_own_targets() {
+    use crate::core::ids::FrontId;
+    use crate::mission::{FrontRule, Fronts};
+    // A second entry on the east bank's north end, its own front, open from the start (the
+    // attacker holds the sector that opens it).
+    let map = two_axis('=').entry("North east", at(358.0, 40.0));
+    let groups: Vec<(&str, u32, SquadOrder)> = vec![("rifle_squad", 4, SquadOrder::Hold)];
+    let mut w = TestWorld::shipped()
+        .map(map)
+        .attacker_holds(&['E', 'F'])
+        .doctrine("recon_in_force")
+        .waves(600.0, &[&groups])
+        .build();
+    let mut flank = w.mission.waves[0].groups[0];
+    flank.entry = 1;
+    flank.front = FrontId(1);
+    w.mission.waves[0].groups.push(flank);
+    w.mission.fronts = vec![FrontRule { opens: SectorId(2) }];
+    w.fronts = Fronts::new(&w.mission);
+    w.commander = Commander::new(&w.mission, &w.content, &w.map, 7);
+    let mut log = Log::default();
+    assert!(run_until(&mut w, &mut log, 3 * SECOND, |_, l| l
+        .probing()
+        .len()
+        >= 2));
+    let Commander::ReconInForce { doctrine, .. } = &w.commander else {
+        panic!("recon");
+    };
+    let efforts = doctrine.efforts().to_vec();
+    assert_eq!(efforts.len(), 2);
+    let (Effort::Probing { probes: a, .. }, Effort::Probing { probes: b, .. }) =
+        (&efforts[0], &efforts[1])
+    else {
+        panic!("{efforts:?}");
+    };
+    // Never the same target; each probe's squads from its own front.
+    let targets: Vec<SectorId> = a.iter().chain(b).map(|p| p.target).collect();
+    let mut unique = targets.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), targets.len(), "{targets:?}");
+    for (front, probes) in [(FrontId::MAIN, a), (FrontId(1), b)] {
+        for p in probes {
+            for &s in &p.squads {
+                let id = w.forces.squads.find(s).expect("alive");
+                assert_eq!(w.forces.squads.get(id).expect("alive").front, front);
+            }
+        }
+    }
+    assert!(log.rejected.is_empty(), "{:?}", log.rejected);
+}
+
+#[test]
+fn it_feels_forward_from_its_own_ground_only() {
+    // The attacker holds the east bank and North; its squads stand in North. From there
+    // South is sideways (as many steps from the defender's home in R as North), R forward;
+    // South also borders F, ground with no squads of its own.
+    let squad = |x: Scalar, y: Scalar| -> Vec<Vec2> {
+        (0..10u8)
+            .map(|i| at(x + Scalar::from(i % 5) * 2.0, y + Scalar::from(i / 5) * 2.0))
+            .collect()
+    };
+    let mut t = TestWorld::shipped()
+        .map(two_axis('='))
+        .attacker_holds(&['E', 'F', 'N'])
+        .home(Side::Defender, at(50.0, 200.0))
+        .doctrine("recon_in_force");
+    // Eight squads: room for more than one probe.
+    for k in 0..8u8 {
+        let (x, y) = (
+            140.0 + 12.0 * Scalar::from(k % 4),
+            50.0 + 10.0 * Scalar::from(k / 4),
+        );
+        t = t.squad(
+            "rifle_squad",
+            Side::Attacker,
+            SquadOrder::Hold,
+            &squad(x, y),
+        );
+    }
+    let mut w = t.build();
+    let mut log = Log::default();
+    assert!(run_until(&mut w, &mut log, 3 * SECOND, |_, l| !l
+        .probing()
+        .is_empty()));
+    let targets: Vec<SectorId> = log.probing().iter().map(|p| p.1).collect();
+    assert_eq!(targets, [SectorId(0)], "{:?}", log.reports);
+    assert!(log.rejected.is_empty(), "{:?}", log.rejected);
 }

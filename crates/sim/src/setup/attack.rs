@@ -11,11 +11,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::content::Content;
 use crate::core::clock::Duration;
+use crate::core::ids::FrontId;
 use crate::core::math::Scalar;
 use crate::core::rng::Rng;
 use crate::forces::{Forces, Side, SquadOrder};
 use crate::map::Map;
-use crate::mission::{CommanderKind, Group, Wave, WaveGroup};
+use crate::mission::{CommanderKind, FrontRule, Group, Wave, WaveGroup};
 use crate::setup::{FieldError, MAX_AGENTS};
 
 /// The most waves an attack may have.
@@ -35,8 +36,35 @@ pub struct Attack {
     pub doctrine: Option<String>,
     /// Seconds between waves at momentum 0.
     pub interval: Scalar,
+    /// Fronts after the main one, each with its own entries, held back until it opens.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fronts: Vec<FrontDef>,
     /// The first arrives when the assault starts; each next one when the wave clock is due.
     pub waves: Vec<WaveDef>,
+}
+
+/// A front of the attack after the main one: wave groups from its `entries` are held until
+/// it opens, then arrive together; from then on its waves come in as the others do. A
+/// doctrine commands its squads as their own effort (*Recon in force* probes and strikes
+/// with them separately).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct FrontDef {
+    /// Map entry names, each in at most one front.
+    pub entries: Vec<String>,
+    pub opens: OpensDef,
+}
+
+/// When a front opens.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum OpensDef {
+    /// When the attacker takes the sector named `sector`.
+    Taken { sector: String },
 }
 
 impl Default for Attack {
@@ -45,6 +73,7 @@ impl Default for Attack {
         Attack {
             doctrine: None,
             interval: 60.0,
+            fronts: Vec::new(),
             waves: Vec::new(),
         }
     }
@@ -78,6 +107,7 @@ pub struct WaveGroupDef {
 pub struct Checked {
     pub waves: Vec<Wave>,
     pub interval: Duration,
+    pub fronts: Vec<FrontRule>,
     pub commander: CommanderKind,
 }
 
@@ -110,6 +140,7 @@ pub fn waves(
             format!("at most {MAX_WAVES} waves, got {}", attack.waves.len()),
         ));
     }
+    let (fronts, front_of) = fronts(&attack.fronts, map)?;
     let mut total = placed;
     let mut waves = Vec::with_capacity(attack.waves.len());
     for (w, wave) in attack.waves.iter().enumerate() {
@@ -145,6 +176,7 @@ pub fn waves(
                 count: group.count,
                 entry,
                 order,
+                front: front_of[entry],
             });
         }
         let at_entries: Vec<Group> = groups
@@ -175,8 +207,49 @@ pub fn waves(
     Ok(Checked {
         waves,
         interval: Duration::from_seconds(attack.interval),
+        fronts,
         commander,
     })
+}
+
+/// The fronts, and each map entry's front (the main one for entries no front names).
+fn fronts(defs: &[FrontDef], map: &Map) -> Result<(Vec<FrontRule>, Vec<FrontId>), FieldError> {
+    if defs.len() >= usize::from(u8::MAX) {
+        return Err(FieldError::new("attack.fronts", "too many fronts"));
+    }
+    let mut front_of = vec![FrontId::MAIN; map.entries.len()];
+    let mut rules = Vec::with_capacity(defs.len());
+    for (i, f) in defs.iter().enumerate() {
+        let id = FrontId(u8::try_from(i + 1).expect("checked above"));
+        if f.entries.is_empty() {
+            return Err(FieldError::new(
+                format!("attack.fronts[{i}].entries"),
+                "a front needs an entry",
+            ));
+        }
+        for (k, name) in f.entries.iter().enumerate() {
+            let field = format!("attack.fronts[{i}].entries[{k}]");
+            let Some(e) = map.entries.iter().position(|e| e.name == *name) else {
+                return Err(FieldError::new(field, format!("no entry named \"{name}\"")));
+            };
+            if front_of[e] != FrontId::MAIN {
+                return Err(FieldError::new(
+                    field,
+                    format!("\"{name}\" is in another front already"),
+                ));
+            }
+            front_of[e] = id;
+        }
+        let OpensDef::Taken { sector } = &f.opens;
+        let Some((opens, _)) = map.sectors.iter().find(|(_, s)| s.name == *sector) else {
+            return Err(FieldError::new(
+                format!("attack.fronts[{i}].opens.sector"),
+                format!("no sector named \"{sector}\""),
+            ));
+        };
+        rules.push(FrontRule { opens });
+    }
+    Ok((rules, front_of))
 }
 
 /// A group's order: none with a doctrine (it holds until the commander takes it), else

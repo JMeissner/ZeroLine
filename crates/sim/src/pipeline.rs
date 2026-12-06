@@ -76,16 +76,21 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &mut w.events.out,
         );
     });
-    // Last tick's territory: the momentum, and the forward sectors waves may arrive at.
+    // Last tick's territory and fog: the momentum, the fronts' sectors, and the forward
+    // sectors waves may arrive at unseen.
     profile::span!("mission::reinforce", {
         mission::reinforce(
             &mut w.waves,
-            w.phase,
-            &w.mission,
-            &w.territory,
-            &w.content,
-            &w.map,
-            w.clock,
+            &mut w.fronts,
+            &mission::Ground {
+                phase: w.phase,
+                clock: w.clock,
+                mission: &w.mission,
+                territory: &w.territory,
+                vision: &w.vision,
+                content: &w.content,
+                map: &w.map,
+            },
             &mut w.rng,
             &mut w.forces,
             &mut w.events.out,

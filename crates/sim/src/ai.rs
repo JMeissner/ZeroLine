@@ -137,7 +137,12 @@ impl Commander {
                     },
                     Plan::Probe(probing) => Commander::ReconInForce {
                         rng,
-                        doctrine: ReconInForce::new(tuning, probing, sectors),
+                        doctrine: ReconInForce::new(
+                            tuning,
+                            probing,
+                            1 + mission.fronts.len(),
+                            sectors,
+                        ),
                     },
                 }
             }

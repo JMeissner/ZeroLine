@@ -2,23 +2,19 @@
  "player": "defender",
  "home": {
   "defender": {
-   "x": 1021.0,
-   "y": 953.0
+   "x": 464.0,
+   "y": 728.0
   },
   "attacker": {
-   "x": 1.0,
-   "y": 1025.0
+   "x": 1759.0,
+   "y": 2.0
   }
  },
  "territory": {
   "defender": [
-   "Hätzingen",
-   "Gerenegg",
-   "Schwändi",
+   "Marglen",
    "Diesbach",
    "Schluchen",
-   "Bodmen",
-   "Marglen",
    "Betschwanden",
    "Häntschen",
    "Braunwald",
@@ -26,64 +22,79 @@
    "Rüti",
    "Mittelwald",
    "Sasberg",
+   "Rietalp",
    "Stachelberg",
    "Sändli",
    "Restiberg",
    "Ennetlinth",
-   "Linthal"
-  ],
-  "attacker": [
-   "Rietalp",
+   "Linthal",
    "Sattelwald",
    "Fruttberg",
    "Hütten"
+  ],
+  "attacker": [
+   "Hätzingen",
+   "Gerenegg",
+   "Bodmen",
+   "Schwettiberg"
   ]
  },
  "attack": {
   "doctrine": "recon_in_force",
-  "interval": 60.0,
+  "interval": 50.0,
+  "fronts": [
+   {
+    "entries": [
+     "Schwettiberg"
+    ],
+    "opens": {
+     "kind": "taken",
+     "sector": "Betschwanden"
+    }
+   }
+  ],
   "waves": [
    {
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 8,
-      "from": "Klausen pass"
+      "count": 6,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 8,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 2,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 6,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "rifle_squad",
-      "count": 6,
-      "from": "Sattelwald"
+      "count": 4,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Sattelwald"
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -91,48 +102,48 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 2,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "rifle_squad",
-      "count": 3,
-      "from": "Sattelwald"
+      "count": 2,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Sattelwald"
+      "from": "Gerenegg slope"
      },
      {
       "unit": "apc",
       "count": 1,
-      "from": "Klausen pass"
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -140,43 +151,43 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 1,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -184,48 +195,48 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 2,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "rifle_squad",
-      "count": 3,
-      "from": "Sattelwald"
+      "count": 2,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Sattelwald"
+      "from": "Gerenegg slope"
      },
      {
       "unit": "apc",
       "count": 1,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -233,43 +244,43 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 1,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -277,48 +288,48 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 2,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "rifle_squad",
-      "count": 3,
-      "from": "Sattelwald"
+      "count": 2,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Sattelwald"
+      "from": "Gerenegg slope"
      },
      {
       "unit": "apc",
       "count": 1,
-      "from": "Klausen pass"
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -326,43 +337,43 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 1,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -370,48 +381,48 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 2,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "rifle_squad",
-      "count": 3,
-      "from": "Sattelwald"
+      "count": 2,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Sattelwald"
+      "from": "Gerenegg slope"
      },
      {
       "unit": "apc",
       "count": 1,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -419,43 +430,43 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 1,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -463,48 +474,48 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 2,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "rifle_squad",
-      "count": 3,
-      "from": "Sattelwald"
+      "count": 2,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Sattelwald"
+      "from": "Gerenegg slope"
      },
      {
       "unit": "apc",
       "count": 1,
-      "from": "Klausen pass"
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -512,43 +523,43 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 1,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -556,48 +567,48 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 2,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "rifle_squad",
-      "count": 3,
-      "from": "Sattelwald"
+      "count": 2,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Sattelwald"
+      "from": "Gerenegg slope"
      },
      {
       "unit": "apc",
       "count": 1,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -605,43 +616,43 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 1,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -649,48 +660,48 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 2,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "rifle_squad",
-      "count": 3,
-      "from": "Sattelwald"
+      "count": 2,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Sattelwald"
+      "from": "Gerenegg slope"
      },
      {
       "unit": "apc",
       "count": 1,
-      "from": "Klausen pass"
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -698,43 +709,43 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 1,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      },
      {
       "unit": "assault_squad",
       "count": 1,
-      "from": "Sattelwald"
+      "from": "Schwettiberg"
      }
     ]
    },
@@ -742,48 +753,327 @@
     "groups": [
      {
       "unit": "rifle_squad",
-      "count": 4,
-      "from": "Klausen pass"
+      "count": 3,
+      "from": "Glarus road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Klausen pass"
-     },
-     {
-      "unit": "rifle_squad",
-      "count": 4,
-      "from": "Tierfehd road"
-     },
-     {
-      "unit": "assault_squad",
-      "count": 2,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
      },
      {
       "unit": "rifle_squad",
       "count": 3,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Rietalp"
+      "from": "Luchsingen road"
      },
      {
       "unit": "rifle_squad",
-      "count": 3,
-      "from": "Sattelwald"
+      "count": 2,
+      "from": "Gerenegg slope"
      },
      {
       "unit": "assault_squad",
       "count": 2,
-      "from": "Sattelwald"
+      "from": "Gerenegg slope"
      },
      {
       "unit": "apc",
       "count": 1,
-      "from": "Tierfehd road"
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "apc",
+      "count": 1,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "apc",
+      "count": 1,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
+     }
+    ]
+   },
+   {
+    "groups": [
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Luchsingen road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 2,
+      "from": "Gerenegg slope"
+     },
+     {
+      "unit": "apc",
+      "count": 1,
+      "from": "Glarus road"
+     },
+     {
+      "unit": "rifle_squad",
+      "count": 3,
+      "from": "Schwettiberg"
+     },
+     {
+      "unit": "assault_squad",
+      "count": 1,
+      "from": "Schwettiberg"
      }
     ]
    }
@@ -815,14 +1105,14 @@
  },
  "briefing": {
   "name": "Hold Linthal",
-  "text": "The enemy is coming over the Klausen pass and up the valley from Tierfehd. It sends patrols to feel out your line, then throws everything at the weakest point. Hold Sändli, the north end of Linthal, for twenty minutes."
+  "text": "The enemy is coming down the Linth valley from Glarus. It probes your line with patrols and throws everything at the weakest spot. Once Betschwanden falls, a second force comes over the Schwettiberg toward Braunwald. Keep Linthal until the clock runs out."
  },
  "objective": {
   "kind": "holdTheLine",
   "keep": [
-   "Sändli"
+   "Linthal"
   ],
-  "seconds": 1200.0
+  "seconds": 1290.0
  },
  "score": {
   "per": {
@@ -833,23 +1123,19 @@
    "secondsLeft": 5
   },
   "tiers": {
-   "silver": 11400,
-   "gold": 11600,
-   "platinum": 12100,
-   "diamond": 12600
+   "silver": 7770,
+   "gold": 8400,
+   "platinum": 9300,
+   "diamond": 10500
   }
  },
  "start": {
   "kind": "prep",
-  "budget": 10000,
+  "budget": 9000,
   "deploy": [
-   "Hätzingen",
-   "Gerenegg",
-   "Schwändi",
+   "Marglen",
    "Diesbach",
    "Schluchen",
-   "Bodmen",
-   "Marglen",
    "Betschwanden",
    "Häntschen",
    "Braunwald",
@@ -857,11 +1143,15 @@
    "Rüti",
    "Mittelwald",
    "Sasberg",
+   "Rietalp",
    "Stachelberg",
    "Sändli",
    "Restiberg",
    "Ennetlinth",
-   "Linthal"
+   "Linthal",
+   "Sattelwald",
+   "Fruttberg",
+   "Hütten"
   ],
   "units": [
    "rifle_squad",

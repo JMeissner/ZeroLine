@@ -274,6 +274,7 @@ impl TestWorld {
                             count,
                             entry: 0,
                             order,
+                            front: crate::core::ids::FrontId::MAIN,
                         })
                         .collect(),
                 })
@@ -359,6 +360,7 @@ fn test_mission(
         },
         waves: Vec::new(),
         interval: Duration(1200),
+        fronts: Vec::new(),
         commander: CommanderKind::Scripted,
         abilities: PerSide {
             defender: SideAbilities::default(),

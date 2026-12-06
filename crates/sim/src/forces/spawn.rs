@@ -44,9 +44,10 @@ pub fn spawn_groups(
         let mut cells = Flood::new(ground, start, content.class(unit.movement), cell_size);
         let claim = claim_radius(unit.radius, cell_size);
         for _ in 0..group.count {
-            let squad = forces
-                .squads
-                .spawn(Squad::new(unit_id, group.side, group.order));
+            let squad = forces.squads.spawn(Squad {
+                front: group.front,
+                ..Squad::new(unit_id, group.side, group.order)
+            });
             for _ in 0..unit.squad_size {
                 let Some(cell) = cells.find(|c| !taken[ground.index(*c)]) else {
                     let agents = group.count * unit.squad_size;

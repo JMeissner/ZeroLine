@@ -14,7 +14,7 @@ mod starter;
 mod territory;
 
 pub use abilities::{AbilitiesDef, CommandPointsDef, MAX_ABILITIES, SideAbilitiesDef};
-pub use attack::{Attack, MAX_WAVES, WAVE_SIDE, WaveDef, WaveGroupDef};
+pub use attack::{Attack, FrontDef, MAX_WAVES, OpensDef, WAVE_SIDE, WaveDef, WaveGroupDef};
 pub use defense::{Defense, DefensePlace, DefenseSquad, DefenseStructure, DefenseZone};
 pub use objective::{Briefing, ObjectiveDef, ScoreDef};
 pub use starter::{StarterGroup, StarterTemplate, starter};
@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use crate::content::{Content, ContentProblem};
 use crate::core::clock::Duration;
 use crate::core::grid::Grid;
-use crate::core::ids::{SectorId, StructureDefId, UnitDefId};
+use crate::core::ids::{FrontId, SectorId, StructureDefId, UnitDefId};
 use crate::core::math::Vec2;
 use crate::forces::{PerSide, Side, SquadOrder};
 use crate::map::{Map, MapProblem};
@@ -287,6 +287,7 @@ impl MissionSetup {
         mission.starting = starting;
         mission.waves = attack.waves;
         mission.interval = attack.interval;
+        mission.fronts = attack.fronts;
         mission.commander = attack.commander;
         mission.abilities = abilities;
         mission.briefing.clone_from(&self.briefing);
@@ -324,6 +325,7 @@ fn assault_mission(player: Side, home: PerSide<Vec2>, map: &Map) -> Mission {
         },
         waves: Vec::new(),
         interval: Duration(0),
+        fronts: Vec::new(),
         commander: CommanderKind::Scripted,
         abilities: PerSide {
             defender: crate::mission::SideAbilities::default(),
@@ -401,6 +403,7 @@ fn prep_mission(
         },
         waves: Vec::new(),
         interval: Duration(0),
+        fronts: Vec::new(),
         commander: CommanderKind::Scripted,
         abilities: PerSide {
             defender: crate::mission::SideAbilities::default(),
@@ -477,6 +480,7 @@ fn groups(
             faces: group.order.to().unwrap_or(map.bounds().center()),
             count: group.count,
             order: group.order,
+            front: FrontId::MAIN,
         });
     }
     if total > u64::from(MAX_AGENTS) {

@@ -90,8 +90,8 @@ export const DEPLOY_DIM = 0x2c333b;
 export const DEPLOY_DIM_ALPHA = 0.42;
 /** The attacker's entry points in prep. */
 export const ENTRY_ARROW = SIDE_TINT[1];
-/** The enemy commander's plan (the massing outline and its line): in the attacker's color,
- * so it reads as "theirs"; the reserve's line in a lighter red. */
+/** The enemy commander's plan (the massing ring and the push's arrow): in the attacker's
+ * color, so it reads as "theirs"; the reserve's arrow in a lighter red. */
 export const INTEL = SIDE_TINT[1];
 export const INTEL_RESERVE = 0xe07a6a;
 /** Abilities in flight: the warning circle or corridor in the caster's side color (defender,
@@ -112,9 +112,13 @@ export const AIRCRAFT_SHADOW_ALPHA = 0.28;
 export const AIRCRAFT_SHADOW_PX = { x: 7, y: 9 } as const;
 export const PLANE_PX = 34;
 export const DRONE_PX = 20;
-/** The intel marks' line width and chevron head, screen px (like the strikes' lines). */
-export const INTEL_LINE_PX = 2;
-export const INTEL_HEAD_PX = 10;
+/** The intel marks, screen px: the massing ring (radius to its line's middle) and its line;
+ * a push's block arrow (shaft and head long), the same as the approaches in prep, starting
+ * where the ring was. */
+export const INTEL_RING_PX = 15;
+export const INTEL_LINE_PX = 3;
+export const INTEL_ARROW_PX = 9;
+export const INTEL_ARROW_HEAD_PX = 24;
 
 /** The debrief: the player's squads that broke or were destroyed, and the sectors lost. */
 export const DEBRIEF_MARK = INK;

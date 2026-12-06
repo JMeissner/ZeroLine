@@ -2,43 +2,67 @@ import { Container, Graphics, Text } from 'pixi.js';
 import type { Grid } from '../bridge/mapGrid';
 import type { MapDef, TickEvents } from '../bridge/protocol';
 import type { IntelView } from '../bridge/snapshot';
-import { attackFade, chevron, dashes, edgePointer, ellipseDashes, flow, heading, nearestCellOf, type Point, pop } from './intel';
+import {
+  arrowPolygon,
+  attackFade,
+  type Conveyor,
+  type Crossing,
+  conveyor,
+  edgePointer,
+  heading,
+  nearestCellOf,
+  type Point,
+  pop,
+  ringArcs,
+  vee,
+  veeCrossings,
+} from './intel';
 import type { Frame, Layer } from './Layer';
-import { INTEL, INTEL_HEAD_PX, INTEL_LINE_PX, INTEL_RESERVE, LABEL_HALO } from './palette';
+import { INTEL, INTEL_ARROW_HEAD_PX, INTEL_ARROW_PX, INTEL_LINE_PX, INTEL_RESERVE, INTEL_RING_PX, LABEL_HALO } from './palette';
 
-/** Sizes in screen px, constant at every zoom: the assembly area's outline (across and
- * along the arrow), the attack's thicker line, the dashes and how fast they flow toward
- * the target (px/s), the label, and the pointer at the view's edge. */
-const AREA_ACROSS_PX = 18;
-const AREA_DEEP_PX = 12;
-const AREA_DASHES = 12;
-const ATTACK_LINE_PX = 3;
-const DASH_PX = 8;
-const GAP_PX = 6;
-const FLOW_PX = 10;
+/** Sizes in screen px, constant at every zoom: a massing chevron's line as it enters (it
+ * thins as it shrinks, to no less than the minimum), the gap the ring leaves round a
+ * chevron crossing it, the reserve's thinner arrow (shaft and head), the label, and the pointer at the
+ * view's edge. */
+const CHEVRON_LINE_PX = 2.2;
+const CHEVRON_LINE_MIN_PX = 0.75;
+const KNOCKOUT_PX = 1.5;
+const RESERVE_ARROW_PX = 5;
+const RESERVE_HEAD_PX = 16;
 const LABEL_PX = 11;
 const LABEL_GAP_PX = 6;
-const POINTER_PX = 14;
+const POINTER_PX = 16;
 const POINTER_MARGIN_PX = 18;
-/** An attack's line fades out this long after the attack went in, in ticks (10 s). */
+/** A massing chevron's width across, in ring radii, as it enters. */
+const CHEVRON_WIDTH = 0.8;
+/** How the massing chevrons run in toward the center (distances in ring radii). */
+const BELT: Conveyor = { period: 2000, count: 2, from: 1.45, to: 0.2, shrink: 0.35, fadeIn: 0.15, fadeOut: 0.35 };
+/** Where the chevrons come from: outward from the ring's center, one per side. */
+const SIDES: readonly Point[] = [
+  { x: 0, y: -1 },
+  { x: 1, y: 0 },
+  { x: 0, y: 1 },
+  { x: -1, y: 0 },
+];
+/** An attack's arrow fades out this long after the attack went in, in ticks (10 s). */
 const FADE_TICKS = 200;
-/** A new report pops the outline and label: from this scale, over this long (ms). */
+/** A new report pops the mark and label: from this scale, over this long (ms). */
 const POP_FROM = 1.2;
 const POP_MS = 600;
 
-/** What the line runs from and to, once worked out for an intel. */
+/** What the push runs from and to, once worked out for an intel. */
 type Course = { key: string; from: Point; to: Point };
 
 /**
- * The enemy commander's plan on the map (plan M8, Step 12; redrawn in M11.3c), from the
- * snapshot's intel, in screen px like the map's other marks. While it gathers: an
- * assembly-area outline (a dashed ellipse) at the staging point in the enemy's color,
- * labelled "Massing" (or "Armor massing"), and a thin dashed line from it to the target
- * sector's nearest edge with an open chevron, its dashes flowing slowly toward the target;
- * a small chevron at the view's edge points at a staging point off screen. Once the push
- * goes in: the same line solid and thicker with a filled chevron, fading out 10 s later,
- * and a thinner one when the reserve follows. A new report pops the outline and label.
- * Under the dots, over the territory.
+ * The enemy commander's plan on the map (plan M8, Step 12; redrawn in M11.3c and after),
+ * from the snapshot's intel, in screen px like the map's other marks. While it gathers: a
+ * ring at the staging point in the enemy's color, with open chevrons on each side running
+ * in toward its center, shrinking and fading as the next start outside, the ring leaving a
+ * gap where one crosses it; labelled "Massing" (or "Armor massing"). It doesn't show where
+ * they'll push. A chevron at the view's edge points at a staging point off screen. Once the
+ * push goes in: no ring, a block arrow from where its edge was to the target sector's
+ * nearest edge, fading out 10 s later, and a thinner one when the reserve follows. A new
+ * report pops the mark and label. Under the dots, over the territory.
  */
 export class IntelLayer implements Layer {
   readonly container = new Container();
@@ -92,16 +116,16 @@ export class IntelLayer implements Layer {
       this.committedAt = undefined;
       this.massing(g, course, intel.armor, px, now);
       const pointer = edgePointer(course.from, view, POINTER_MARGIN_PX * px);
-      if (pointer) g.poly(chevron(pointer.at, pointer.along, POINTER_PX * px)).fill(INTEL);
+      if (pointer) strokeVee(g, vee(pointer.at, pointer.along, POINTER_PX * px), { width: INTEL_LINE_PX * px, color: INTEL, alpha: 1 });
       return;
     }
     this.attackedAt ??= snapshot.tick;
     const fade = attackFade(snapshot.tick - this.attackedAt, FADE_TICKS);
-    if (fade > 0) solidArrow(g, course.from, course.to, { width: ATTACK_LINE_PX * px, head: INTEL_HEAD_PX * px, color: INTEL, alpha: fade });
+    if (fade > 0) pushArrow(g, course.from, course.to, px, { color: INTEL, alpha: fade });
     if (intel.reserve === 'committed') {
       this.committedAt ??= snapshot.tick;
       const r = attackFade(snapshot.tick - this.committedAt, FADE_TICKS);
-      if (r > 0) solidArrow(g, course.from, course.to, { width: INTEL_LINE_PX * px, head: INTEL_HEAD_PX * 0.8 * px, color: INTEL_RESERVE, alpha: r });
+      if (r > 0) pushArrow(g, course.from, course.to, px, { color: INTEL_RESERVE, alpha: r, width: RESERVE_ARROW_PX, head: RESERVE_HEAD_PX });
     }
   }
 
@@ -109,37 +133,43 @@ export class IntelLayer implements Layer {
     this.container.destroy({ children: true });
   }
 
-  /** The assembly area, its label and its flowing dashed line. */
+  /** The ring, its chevrons running in, and its label. */
   private massing(g: Graphics, course: Course, armor: boolean, px: number, now: number): void {
     const { from, to } = course;
-    const along = heading(from, to);
     const scale = pop(now - this.reportAt, POP_MS, POP_FROM);
-    const across = AREA_ACROSS_PX * px * scale;
-    const deep = AREA_DEEP_PX * px * scale;
-    for (const dash of ellipseDashes(from, along, across, deep, AREA_DASHES)) {
-      g.poly(dash.flatMap((p) => [p.x, p.y]), false);
+    const radius = INTEL_RING_PX * px * scale;
+    const chevrons: { line: number[]; width: number; alpha: number }[] = [];
+    const crossings: Crossing[] = [];
+    for (const belt of conveyor(now, BELT)) {
+      if (belt.alpha <= 0) continue;
+      const width = Math.max(CHEVRON_LINE_PX * scale * belt.scale, CHEVRON_LINE_MIN_PX) * px;
+      const across = CHEVRON_WIDTH * radius * belt.scale;
+      for (const side of SIDES) {
+        const tip = { x: from.x + side.x * belt.distance * radius, y: from.y + side.y * belt.distance * radius };
+        const along = { x: -side.x, y: -side.y };
+        chevrons.push({ line: vee(tip, along, across), width, alpha: belt.alpha });
+        crossings.push(...veeCrossings(tip, along, across, width, KNOCKOUT_PX * px));
+      }
     }
-    g.stroke({ width: INTEL_LINE_PX * px, color: INTEL });
+    const line = INTEL_LINE_PX * px * scale;
+    for (const [a, b] of ringArcs(from, radius, line, crossings)) {
+      g.moveTo(from.x + Math.cos(a) * radius, from.y + Math.sin(a) * radius).arc(from.x, from.y, radius, a, b);
+    }
+    g.stroke({ width: line, color: INTEL });
+    for (const c of chevrons) strokeVee(g, c.line, { width: c.width, color: INTEL, alpha: c.alpha });
 
-    const start = { x: from.x + along.x * deep, y: from.y + along.y * deep };
-    const head = INTEL_HEAD_PX * px;
-    const offset = flow(now, FLOW_PX * px, (DASH_PX + GAP_PX) * px);
-    for (const [a, b] of dashes(start, to, DASH_PX * px, GAP_PX * px, offset)) g.moveTo(a.x, a.y).lineTo(b.x, b.y);
-    const [lx = 0, ly = 0, tx = 0, ty = 0, rx = 0, ry = 0] = chevron(to, along, head);
-    g.moveTo(lx, ly).lineTo(tx, ty).lineTo(rx, ry);
-    g.stroke({ width: INTEL_LINE_PX * px, color: INTEL, cap: 'round', join: 'round' });
-
-    // Beside the outline, on the side away from the target.
+    // Beside the mark, clear of its outermost chevrons, on the side away from the target.
     const label = this.label;
     label.visible = true;
     label.text = armor ? 'Armor massing' : 'Massing';
     const left = to.x > from.x;
+    const reach = radius * (BELT.from + CHEVRON_WIDTH * 0.5) + LABEL_GAP_PX * px;
     label.anchor.set(left ? 1 : 0, 0.5);
-    label.position.set(from.x + (left ? -1 : 1) * (across + LABEL_GAP_PX * px), from.y);
+    label.position.set(from.x + (left ? -1 : 1) * reach, from.y);
     label.scale.set(px * scale);
   }
 
-  /** The line's ends for `intel`, worked out once per staging point and sector. */
+  /** The push's ends for `intel`, worked out once per staging point and sector. */
   private courseOf(intel: Exclude<IntelView, { kind: 'quiet' }>): Course | undefined {
     const from = intel.kind === 'massing' ? intel.at : intel.from;
     const key = `${intel.sector}@${from.x},${from.y}`;
@@ -151,16 +181,28 @@ export class IntelLayer implements Layer {
   }
 }
 
-/** A thin solid line from `from` to a filled chevron at `to` (an attack going in, and the
- * debrief's pushes). Sizes in m: multiply screen px by `1 / zoom`. */
-export function solidArrow(
+/** Strokes a `vee` polyline with sharp corners. */
+function strokeVee(g: Graphics, line: readonly number[], style: { width: number; color: number; alpha: number }): void {
+  const [lx = 0, ly = 0, tx = 0, ty = 0, rx = 0, ry = 0] = line;
+  g.moveTo(lx, ly).lineTo(tx, ty).lineTo(rx, ry).stroke({ ...style, join: 'miter', cap: 'butt' });
+}
+
+/**
+ * A push from `from` to `to` (an attack going in, and the debrief's pushes): a block arrow
+ * like the approaches in prep, from where the massing ring's edge was (no ring) to `to`,
+ * `width` screen px wide with a `head` px head (`INTEL_ARROW_PX` and `INTEL_ARROW_HEAD_PX`
+ * unless given). `px` is m per screen px (`1 / zoom`).
+ */
+export function pushArrow(
   g: Graphics,
   from: Point,
   to: Point,
-  { width, head, color, alpha }: { width: number; head: number; color: number; alpha: number },
+  px: number,
+  { color, alpha, width = INTEL_ARROW_PX, head = INTEL_ARROW_HEAD_PX }: { color: number; alpha: number; width?: number; head?: number },
 ): void {
+  const radius = INTEL_RING_PX * px;
+  if (Math.hypot(to.x - from.x, to.y - from.y) <= radius) return;
   const along = heading(from, to);
-  const neck = { x: to.x - along.x * head * 0.55, y: to.y - along.y * head * 0.55 };
-  g.moveTo(from.x, from.y).lineTo(neck.x, neck.y).stroke({ width, color, alpha, cap: 'round' });
-  g.poly(chevron(to, along, head)).fill({ color, alpha });
+  const start = { x: from.x + along.x * radius, y: from.y + along.y * radius };
+  g.poly(arrowPolygon(start, to, width * px, head * px)).fill({ color, alpha });
 }

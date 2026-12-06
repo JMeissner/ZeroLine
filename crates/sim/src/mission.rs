@@ -2,8 +2,9 @@
 //! `start_assault` and `resolve` are the only writers of the phase: the first turns prep
 //! into the assault (and reports the defense standing then), the second ends the battle
 //! on a verdict of `objectives::judge`.
-//! `reinforce` is the only writer of the wave clock (`Waves`): it spawns the attacker's
-//! waves, the first when the assault starts, the next ones as the clock comes due.
+//! `reinforce` is the only writer of the wave clock (`Waves`) and the attack's fronts
+//! (`Fronts`): it spawns the attacker's waves, the first when the assault starts, the next
+//! ones as the clock comes due, and those of a listed front once it opens.
 //!
 //! The phase changes only a few things: which commands `orders` accepts, whether the waves
 //! come and points accrue, and (once resolved) whether the world runs at all. Every other
@@ -16,12 +17,12 @@ mod waves;
 
 pub use defense::{DefenseReads, report_defense};
 pub use resolve::{MissionResult, Reads as ResolveReads, resolve, result};
-pub use waves::{Waves, reinforce};
+pub use waves::{FrontState, Fronts, Ground, Waves, reinforce};
 
 use crate::core::clock::{Duration, Tick};
 use crate::core::events::{EventQueue, StartAssault};
 use crate::core::grid::{Cell, CellRect, Grid};
-use crate::core::ids::{AbilityDefId, DoctrineId, SectorId, StructureDefId, UnitDefId};
+use crate::core::ids::{AbilityDefId, DoctrineId, FrontId, SectorId, StructureDefId, UnitDefId};
 use crate::core::math::Vec2;
 use crate::forces::{PerSide, Side, SquadOrder};
 use crate::objectives::{Objective, Outcome};
@@ -73,6 +74,8 @@ pub struct WaveGroup {
     /// Index into the map's entries.
     pub entry: usize,
     pub order: SquadOrder,
+    /// The front of its entry.
+    pub front: FrontId,
 }
 
 impl WaveGroup {
@@ -85,6 +88,7 @@ impl WaveGroup {
             faces,
             count: self.count,
             order: self.order,
+            front: self.front,
         }
     }
 }
@@ -100,6 +104,9 @@ pub struct Group {
     pub faces: Vec2,
     pub count: u32,
     pub order: SquadOrder,
+    /// The attack's front its squads belong to (`FrontId::MAIN` for all but waves of a
+    /// listed front).
+    pub front: FrontId,
 }
 
 /// The mission's rules, fixed at load. A mission that starts in the assault has no budget,
@@ -126,6 +133,9 @@ pub struct Mission {
     pub waves: Vec<Wave>,
     /// Between waves at momentum 0.
     pub interval: Duration,
+    /// The attack's fronts after the main one (`FrontId(i + 1)`), each closed until its
+    /// sector falls.
+    pub fronts: Vec<FrontRule>,
     /// Who commands the attacker.
     pub commander: CommanderKind,
     /// What each side may call in during the assault, and its command point income.
@@ -134,6 +144,13 @@ pub struct Mission {
     pub briefing: Option<Briefing>,
     /// What wins and loses the battle; a mission without one never ends on its own.
     pub objective: Option<Objective>,
+}
+
+/// A front of the attack after the main one: its waves are held until the attacker takes
+/// `opens`, then come in at its entries, and its squads are commanded as their own effort.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrontRule {
+    pub opens: SectorId,
 }
 
 /// One side's abilities, in the mission's order, and its income. A side without abilities

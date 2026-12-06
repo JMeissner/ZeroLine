@@ -112,6 +112,13 @@
             "null"
           ]
         },
+        "fronts": {
+          "description": "Fronts after the main one, each with its own entries, held back until it opens.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FrontDef"
+          }
+        },
         "interval": {
           "description": "Seconds between waves at momentum 0.",
           "type": "number",
@@ -410,6 +417,27 @@
       "maximum": 65535,
       "minimum": 0
     },
+    "FrontDef": {
+      "description": "A front of the attack after the main one: wave groups from its `entries` are held until\nit opens, then arrive together; from then on its waves come in as the others do. A\ndoctrine commands its squads as their own effort (*Recon in force* probes and strikes\nwith them separately).",
+      "type": "object",
+      "properties": {
+        "entries": {
+          "description": "Map entry names, each in at most one front.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "opens": {
+          "$ref": "#/$defs/OpensDef"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "entries",
+        "opens"
+      ]
+    },
     "ObjectiveDef": {
       "description": "What the mission asks of the player.",
       "oneOf": [
@@ -470,6 +498,29 @@
             "bridges",
             "keep",
             "seconds"
+          ]
+        }
+      ]
+    },
+    "OpensDef": {
+      "description": "When a front opens.",
+      "oneOf": [
+        {
+          "description": "When the attacker takes the sector named `sector`.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "taken"
+            },
+            "sector": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "sector"
           ]
         }
       ]

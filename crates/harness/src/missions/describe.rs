@@ -150,6 +150,15 @@ fn waves(out: &mut String, setup: &MissionSetup, map: &MapDef, content: &Content
         ),
         a.interval
     );
+    for (i, f) in a.fronts.iter().enumerate() {
+        let sim::setup::OpensDef::Taken { sector } = &f.opens;
+        let _ = writeln!(
+            out,
+            "  front {}: {}; its groups wait until the attacker takes {sector}",
+            i + 1,
+            list(&f.entries.iter().map(String::as_str).collect::<Vec<_>>())
+        );
+    }
     let unit = |id: &str| content.units.iter().find(|u| u.id == id);
     let mut used: Vec<&str> = Vec::new();
     let (mut squads_all, mut soldiers_all, mut armour_all) = (0, 0, 0);

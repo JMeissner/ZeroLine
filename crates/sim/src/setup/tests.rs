@@ -64,6 +64,7 @@ fn attack() -> Attack {
             }],
         }],
         doctrine: None,
+        fronts: Vec::new(),
     }
 }
 
@@ -268,6 +269,57 @@ fn the_attack_is_checked() {
         error(&s),
         "setup.attack: 20004 agents with the placed squads is more than the maximum of 20000"
     );
+}
+
+#[test]
+fn a_front_names_its_entries_and_the_sector_that_opens_it() {
+    let front = |entries: &[&str], sector: &str| FrontDef {
+        entries: entries.iter().map(|&e| e.into()).collect(),
+        opens: OpensDef::Taken {
+            sector: sector.into(),
+        },
+    };
+    let mut s = mission(prep());
+    s.attack.fronts = vec![front(&["East"], "Sector W")];
+    let (m, _) = s.validate(&shipped_content(), &map()).unwrap();
+    assert_eq!(m.fronts.len(), 1);
+    assert_eq!(m.fronts[0].opens, SectorId(0));
+    // The wave from the east entry is the front's.
+    assert_eq!(m.waves[0].groups[0].front, FrontId(1));
+    // The main front by default.
+    let (m, _) = mission(prep())
+        .validate(&shipped_content(), &map())
+        .unwrap();
+    assert_eq!(m.waves[0].groups[0].front, FrontId::MAIN);
+
+    let check = |fronts: Vec<FrontDef>| {
+        let mut s = mission(prep());
+        s.attack.fronts = fronts;
+        error(&s)
+    };
+    assert_eq!(
+        check(vec![front(&["North"], "Sector W")]),
+        "setup.attack.fronts[0].entries[0]: no entry named \"North\""
+    );
+    assert_eq!(
+        check(vec![
+            front(&["East"], "Sector W"),
+            front(&["West", "East"], "Sector W")
+        ]),
+        "setup.attack.fronts[1].entries[1]: \"East\" is in another front already"
+    );
+    assert_eq!(
+        check(vec![front(&[], "Sector W")]),
+        "setup.attack.fronts[0].entries: a front needs an entry"
+    );
+    assert_eq!(
+        check(vec![front(&["East"], "Old town")]),
+        "setup.attack.fronts[0].opens.sector: no sector named \"Old town\""
+    );
+    // And it reads from JSON.
+    let json = serde_json::json!({ "entries": ["East"], "opens": { "kind": "taken", "sector": "Sector W" } });
+    let def: FrontDef = serde_json::from_value(json).unwrap();
+    assert_eq!(def, front(&["East"], "Sector W"));
 }
 
 #[test]

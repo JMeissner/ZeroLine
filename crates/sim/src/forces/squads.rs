@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use slotmap::SlotMap;
 
 use crate::behavior::SquadState;
-use crate::core::ids::{DestructibleId, SquadId, UnitDefId, key_from_parts, key_parts};
+use crate::core::ids::{DestructibleId, FrontId, SquadId, UnitDefId, key_from_parts, key_parts};
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{PerSide, Side};
 use crate::map::Map;
@@ -23,6 +23,9 @@ pub struct Squad {
     pub state: SquadState,
     /// 0–1, starting at 1. Written only by `morale::update`.
     pub morale: Scalar,
+    /// The attack's front it came in on (a wave's squads); the main front for everyone
+    /// else. Fixed at spawn.
+    pub front: FrontId,
 }
 
 impl Squad {
@@ -34,6 +37,7 @@ impl Squad {
             order,
             state: SquadState::starting(order),
             morale: 1.0,
+            front: FrontId::MAIN,
         }
     }
 }

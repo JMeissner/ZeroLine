@@ -17,7 +17,7 @@ use crate::demolition::Charges;
 use crate::economy::Economy;
 use crate::forces::{Forces, Rosters};
 use crate::map::Map;
-use crate::mission::{Mission, Phase, Waves};
+use crate::mission::{Fronts, Mission, Phase, Waves};
 use crate::movement::FlowFields;
 use crate::objectives::Verdict;
 use crate::orders::Command;
@@ -45,6 +45,9 @@ pub struct World {
     pub commander: Commander,
     /// The wave clock. Written only by `mission::reinforce`.
     pub waves: Waves,
+    /// The attack's listed fronts: closed (holding their groups) or open. Written only by
+    /// `mission::reinforce`.
+    pub fronts: Fronts,
     /// Who holds each sector, and the momentum. Written only by `territory::update`.
     pub territory: Territory,
     /// The prep budget (spent and refunded only by `orders`) and the command points (earned
@@ -123,6 +126,7 @@ impl World {
             phase: mission.opens,
             commander,
             waves: Waves::new(&mission),
+            fronts: Fronts::new(&mission),
             territory,
             economy: Economy::new(mission.budget, &mission),
             mission,

@@ -1,8 +1,8 @@
-// The pure parts of the intel marks: where the arrow ends (the target sector's cell nearest
-// the staging point), the assembly area's dashed outline, a chevron head, dashes that flow
-// along a line, how an attack's line fades, a report's pop, and the pointer at the view's
-// edge toward a staging point off screen. Also the broad arrow polygon other marks use. No
-// Pixi here.
+// The pure parts of the intel marks: where the push's arrow ends (the target sector's cell
+// nearest the staging point), the open chevron, the massing mark's chevrons running inward
+// and the gaps they leave in its ring, how an attack's arrow fades, a report's pop, and the
+// pointer at the view's edge toward a staging point off screen. Also the broad arrow and the
+// dashes other marks use. No Pixi here.
 import type { Grid } from '../bridge/mapGrid';
 import type { Rect } from './camera';
 
@@ -82,50 +82,111 @@ export function dashes(from: Point, to: Point, dash: number, gap: number, offset
   return out;
 }
 
-/** How far a dash pattern `period` long has flowed after `ms` at `speed` per second: the
- * `offset` for `dashes`, in [0, period). */
-export function flow(ms: number, speed: number, period: number): number {
-  if (period <= 0) return 0;
-  const d = (ms / 1000) * speed;
-  return ((d % period) + period) % period;
-}
-
 /** The unit vector from `a` toward `b` (east for the same point). */
 export function heading(a: Point, b: Point): Point {
   const { dx, dy, length } = direction(a, b);
   return length === 0 ? { x: 1, y: 0 } : { x: dx, y: dy };
 }
 
-/**
- * The dashes of an assembly area's outline: an ellipse round `center` with semi-axes
- * `across` (perpendicular to `along`, the unit direction of its arrow) and `deep` (along
- * it), cut into `count` dashes each `fill` of its share. Each dash is a polyline.
- */
-export function ellipseDashes(center: Point, along: Point, across: number, deep: number, count: number, fill = 0.6): Point[][] {
-  const steps = 6;
-  const out: Point[][] = [];
-  for (let k = 0; k < count; k++) {
-    const dash: Point[] = [];
-    for (let i = 0; i <= steps; i++) {
-      const t = ((k + (fill * i) / steps) / count) * 2 * Math.PI;
-      const u = Math.cos(t) * across;
-      const v = Math.sin(t) * deep;
-      // `u` across the arrow (along its normal), `v` along it.
-      dash.push({ x: center.x - along.y * u + along.x * v, y: center.y + along.x * u + along.y * v });
-    }
-    out.push(dash);
+/** Every intel chevron's shape: its depth (arms' ends to tip) per width across its arms. */
+export const VEE_DEPTH = 0.375;
+
+/** An open chevron with its tip at `tip`, pointing along the unit vector `along`, `width`
+ * across its arms' ends and `width × VEE_DEPTH` deep, as a flat polyline `[left, tip,
+ * right]` to stroke. */
+export function vee(tip: Point, along: Point, width: number): number[] {
+  const depth = width * VEE_DEPTH;
+  const bx = tip.x - along.x * depth;
+  const by = tip.y - along.y * depth;
+  const nx = (-along.y * width) / 2;
+  const ny = (along.x * width) / 2;
+  return [bx + nx, by + ny, tip.x, tip.y, bx - nx, by - ny];
+}
+
+/** How the massing mark's chevrons run: each travels from `from` to `to` ring radii from the
+ * center over `period` ms, shrinking to `shrink` of its size, fading in over the first
+ * `fadeIn` of its way and out over the last `fadeOut`; `count` of them on each side, evenly
+ * spaced, so the next starts outside as one disappears. */
+export type Conveyor = { period: number; count: number; from: number; to: number; shrink: number; fadeIn: number; fadeOut: number };
+
+/** One chevron on its way in: its tip's distance from the center in ring radii, its size (1
+ * as it enters) and how strongly it shows. */
+export type Belt = { distance: number; scale: number; alpha: number };
+
+/** The chevrons on one side of the massing mark `ms` into its loop. */
+export function conveyor(ms: number, c: Conveyor): Belt[] {
+  const out: Belt[] = [];
+  for (let k = 0; k < c.count; k++) {
+    const t = ms / c.period + k / c.count;
+    const p = t - Math.floor(t);
+    out.push({
+      distance: c.from + (c.to - c.from) * p,
+      scale: 1 + (c.shrink - 1) * p,
+      alpha: Math.max(0, Math.min(1, p / c.fadeIn, (1 - p) / c.fadeOut)),
+    });
   }
   return out;
 }
 
-/** A chevron head at `tip`, pointing along the unit vector `along`, `size` long and as
- * wide: its two barbs and the notch between them, as a flat polygon `[left, tip, right,
- * notch]` (stroke `left → tip → right` for an open head). */
-export function chevron(tip: Point, along: Point, size: number): number[] {
-  const back = { x: tip.x - along.x * size, y: tip.y - along.y * size };
-  const n = { x: -along.y * size * 0.5, y: along.x * size * 0.5 };
-  const notch = { x: tip.x - along.x * size * 0.55, y: tip.y - along.y * size * 0.55 };
-  return [back.x + n.x, back.y + n.y, tip.x, tip.y, back.x - n.x, back.y - n.y, notch.x, notch.y];
+/** Something crossing a ring: a segment, and how near the ring's line may come to it. */
+export type Crossing = { a: Point; b: Point; clear: number };
+
+/** What a chevron `vee(tip, along, width)` drawn `line` wide keeps clear of a ring it
+ * crosses: its arms and its mitered tip, with `gap` between them and the ring. */
+export function veeCrossings(tip: Point, along: Point, width: number, line: number, gap: number): Crossing[] {
+  const [lx = 0, ly = 0, , , rx = 0, ry = 0] = vee(tip, along, width);
+  // The miter reaches past the tip by half the line over the sine of the half angle.
+  const miter = line / 2 / Math.sin(Math.atan(0.5 / VEE_DEPTH));
+  const point = { x: tip.x + along.x * miter, y: tip.y + along.y * miter };
+  const clear = line / 2 + gap;
+  return [
+    { a: { x: lx, y: ly }, b: tip, clear },
+    { a: tip, b: { x: rx, y: ry }, clear },
+    { a: tip, b: point, clear: gap },
+  ];
+}
+
+/** The distance from `p` to the segment `a`–`b`. */
+function toSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+}
+
+/**
+ * The arcs of a ring round `center` (`radius` to its line's middle, `width` thick) that stay
+ * clear of `crossings`: it's cut wherever its inside edge, middle or outside edge comes
+ * nearer a crossing than its `clear`, so what crosses it shows through a gap. `[start, end]`
+ * angles in radians, increasing, `end` possibly past 2π; the whole ring is `[[0, 2π]]`. A
+ * piece shorter than the ring is thick (one between a chevron's arms) is left out, so it
+ * doesn't read as a stray tick. The cuts fall on `steps` samples round the ring.
+ */
+export function ringArcs(center: Point, radius: number, width: number, crossings: readonly Crossing[], steps = 360): [number, number][] {
+  const full = 2 * Math.PI;
+  const angle = (i: number) => (i / steps) * full;
+  const radii = [radius - width / 2, radius, radius + width / 2];
+  const kept = Array.from({ length: steps }, (_, i) => {
+    const a = angle(i);
+    return radii.every((r) => {
+      const p = { x: center.x + Math.cos(a) * r, y: center.y + Math.sin(a) * r };
+      return crossings.every((c) => toSegment(p, c.a, c.b) >= c.clear);
+    });
+  });
+  const first = kept.indexOf(false);
+  if (first < 0) return [[0, full]];
+  // From the first cut round to it again, so no arc is split at angle 0.
+  const out: [number, number][] = [];
+  let start: number | undefined;
+  for (let i = first + 1; i <= first + steps; i++) {
+    if (kept[i % steps]) start ??= i;
+    else if (start !== undefined) {
+      if ((angle(i - 1) - angle(start)) * radius >= width) out.push([angle(start), angle(i - 1)]);
+      start = undefined;
+    }
+  }
+  return out;
 }
 
 /** A new report's pop: the mark's scale `ms` after it, from `from` easing to 1 over

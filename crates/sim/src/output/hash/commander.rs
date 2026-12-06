@@ -19,31 +19,37 @@ pub(super) fn hash_commander(h: &mut Fnv1a, commander: &Commander) {
         Commander::ReconInForce { rng, doctrine } => {
             let (state, inc) = rng.fingerprint();
             h.u8(2).u64(state).u64(inc);
-            match doctrine.effort() {
-                Effort::Waiting => {
-                    h.u8(0);
-                }
-                Effort::Probing {
-                    since,
-                    assembly,
-                    probes,
-                } => {
-                    h.u8(1).u32(since.0).f32(assembly.x).f32(assembly.y);
-                    h.u32(u32::try_from(probes.len()).unwrap_or(u32::MAX));
-                    for p in probes {
-                        h.u16(p.target.0).u32(p.launched);
-                        h.u32(u32::try_from(p.squads.len()).unwrap_or(u32::MAX));
-                        for s in &p.squads {
-                            h.u32(s.index).u32(s.version);
-                        }
-                    }
-                }
-                Effort::Striking(push) => {
-                    h.u8(2);
-                    hash_push(h, *push);
-                }
+            for effort in doctrine.efforts() {
+                hash_effort(h, effort);
             }
             hash_picture(h, doctrine.picture());
+        }
+    }
+}
+
+fn hash_effort(h: &mut Fnv1a, effort: &Effort) {
+    match effort {
+        Effort::Waiting => {
+            h.u8(0);
+        }
+        Effort::Probing {
+            since,
+            assembly,
+            probes,
+        } => {
+            h.u8(1).u32(since.0).f32(assembly.x).f32(assembly.y);
+            h.u32(u32::try_from(probes.len()).unwrap_or(u32::MAX));
+            for p in probes {
+                h.u16(p.target.0).u32(p.launched);
+                h.u32(u32::try_from(p.squads.len()).unwrap_or(u32::MAX));
+                for s in &p.squads {
+                    h.u32(s.index).u32(s.version);
+                }
+            }
+        }
+        Effort::Striking(push) => {
+            h.u8(2);
+            hash_push(h, *push);
         }
     }
 }

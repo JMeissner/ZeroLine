@@ -4,9 +4,10 @@ use crate::behavior::{SquadState, Stance};
 use crate::combat::Aim;
 use crate::content::{Content, Look, Prefers, StructureEffect};
 use crate::core::hash::Fnv1a;
+use crate::core::ids::FrontId;
 use crate::forces::{Side, SquadOrder, SquadRef};
 use crate::map::{DestructibleKind, DestructibleState, GroundKind, Map, StructureState};
-use crate::mission::{CommanderKind, Mission, Phase, Waves};
+use crate::mission::{CommanderKind, FrontState, Mission, Phase, WaveGroup, Waves};
 use crate::objectives::{LossReason, Outcome};
 use crate::territory::Rally;
 use crate::world::World;
@@ -43,6 +44,19 @@ pub fn state_hash(w: &World) -> u64 {
         Waves::Coming { next, progress } => h.u8(0).u16(next).f32(progress),
         Waves::Done => h.u8(1),
     };
+    for front in w.fronts.states() {
+        match front {
+            FrontState::Closed { held } => {
+                h.u8(0).u32(u32::try_from(held.len()).unwrap_or(u32::MAX));
+                for g in held {
+                    hash_wave_group(&mut h, g);
+                }
+            }
+            FrontState::Open => {
+                h.u8(1);
+            }
+        }
+    }
     commander::hash_commander(&mut h, &w.commander);
     abilities::hash_state(&mut h, w);
     for (_, work) in w.charges.all() {
@@ -244,11 +258,22 @@ fn hash_mission(h: &mut Fnv1a, m: &Mission) {
     for wave in &m.waves {
         h.u32(u32::try_from(wave.groups.len()).unwrap_or(u32::MAX));
         for g in &wave.groups {
-            h.u16(g.unit.0)
-                .u32(g.count)
-                .u32(u32::try_from(g.entry).unwrap_or(u32::MAX));
-            hash_order(h, g.order);
+            hash_wave_group(h, g);
         }
+    }
+    for f in &m.fronts {
+        h.u8(0xf0).u16(f.opens.0);
+    }
+}
+
+/// A wave group; its front only when it isn't the main one.
+fn hash_wave_group(h: &mut Fnv1a, g: &WaveGroup) {
+    h.u16(g.unit.0)
+        .u32(g.count)
+        .u32(u32::try_from(g.entry).unwrap_or(u32::MAX));
+    hash_order(h, g.order);
+    if g.front != FrontId::MAIN {
+        h.u8(0xf1).u8(g.front.0);
     }
 }
 
@@ -334,6 +359,9 @@ fn hash_squads(h: &mut Fnv1a, w: &World) {
     for (id, s) in w.forces.squads.iter() {
         let r = SquadRef::of(id);
         h.u32(r.index).u32(r.version).u16(s.unit.0).u8(s.side as u8);
+        if s.front != FrontId::MAIN {
+            h.u8(0xf1).u8(s.front.0);
+        }
         hash_order(h, s.order);
         match s.state {
             SquadState::Holding => {

@@ -13,7 +13,9 @@ use crate::abilities::Abilities;
 use crate::behavior::SquadState;
 use crate::content::{Content, Unit};
 use crate::core::clock::Tick;
-use crate::core::ids::{AbilityDefId, DestructibleId, MovementClassId, SectorId, UnitDefId};
+use crate::core::ids::{
+    AbilityDefId, DestructibleId, FrontId, MovementClassId, SectorId, UnitDefId,
+};
 use crate::core::math::{Bounds, Scalar, Vec2};
 use crate::economy::Economy;
 use crate::forces::{Forces, PerSide, Rosters, Side, SquadOrder, SquadRef};
@@ -57,6 +59,8 @@ pub struct OwnSquad {
     pub soldiers: u32,
     pub order: SquadOrder,
     pub state: SquadState,
+    /// The attack's front it came in on.
+    pub front: FrontId,
 }
 
 impl OwnSquad {
@@ -169,6 +173,7 @@ impl<'a> CommanderView<'a> {
                     soldiers: u32::try_from(roster.members.len()).unwrap_or(u32::MAX),
                     order: s.order,
                     state: s.state,
+                    front: s.front,
                 })
             })
     }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Grid } from '../bridge/mapGrid';
-import { arrowPolygon, attackFade, chevron, dashes, edgePointer, ellipseDashes, flow, nearestCellOf, pop, pulse } from './intel';
+import { arrowPolygon, attackFade, conveyor, dashes, edgePointer, nearestCellOf, pop, pulse, ringArcs, vee, veeCrossings } from './intel';
 
 describe('the intel arrow', () => {
   // 4 × 2 cells of 2 m: sector 0 on the west half, 1 on the east.
@@ -22,7 +22,7 @@ describe('the intel arrow', () => {
     expect(short[3]).toBeCloseTo(0);
   });
 
-  it('is dashed while the enemy gathers', () => {
+  it('cuts a line into dashes, shifted along it', () => {
     const d = dashes({ x: 0, y: 0 }, { x: 10, y: 0 }, 3, 1);
     expect(d.map(([a, b]) => [a.x, b.x])).toEqual([
       [0, 3],
@@ -30,46 +30,77 @@ describe('the intel arrow', () => {
       [8, 10],
     ]);
     expect(dashes({ x: 0, y: 0 }, { x: 0, y: 0 }, 3, 1)).toEqual([]);
-  });
-
-  it('flows its dashes toward the target', () => {
     // Shifted 2 along: a stub at the start, then the pattern 2 later.
-    const d = dashes({ x: 0, y: 0 }, { x: 10, y: 0 }, 3, 1, 2);
-    expect(d.map(([a, b]) => [a.x, b.x])).toEqual([
+    const shifted = dashes({ x: 0, y: 0 }, { x: 10, y: 0 }, 3, 1, 2);
+    expect(shifted.map(([a, b]) => [a.x, b.x])).toEqual([
       [0, 1],
       [2, 5],
       [6, 9],
     ]);
-    // A whole period later the pattern is back where it started.
-    expect(dashes({ x: 0, y: 0 }, { x: 10, y: 0 }, 3, 1, 4)).toEqual(dashes({ x: 0, y: 0 }, { x: 10, y: 0 }, 3, 1));
-    expect(flow(0, 10, 14)).toBe(0);
-    expect(flow(1000, 10, 14)).toBe(10);
-    expect(flow(2000, 10, 14)).toBe(6);
   });
 
-  it("outlines the assembly area as a dashed ellipse, long across the arrow's line", () => {
-    // The arrow points south (+y): the ellipse is 36 wide (x) and 24 deep (y).
-    const parts = ellipseDashes({ x: 100, y: 50 }, { x: 0, y: 1 }, 18, 12, 12);
-    expect(parts).toHaveLength(12);
-    const points = parts.flat();
-    const xs = points.map((p) => p.x);
-    const ys = points.map((p) => p.y);
-    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(36, 0);
-    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(24.001);
-    for (const p of points) expect(((p.x - 100) / 18) ** 2 + ((p.y - 50) / 12) ** 2).toBeCloseTo(1);
-    // Dashes, not a closed ring: each covers 60 % of its share.
-    const [first] = parts;
-    const end = first?.at(-1) ?? { x: 0, y: 0 };
-    const angle = Math.atan2((end.y - 50) / 12, -(end.x - 100) / 18);
-    expect(angle).toBeCloseTo((0.6 / 12) * 2 * Math.PI);
-  });
-
-  it('heads a line with a small chevron at its tip', () => {
-    const [lx, ly, tx, ty, rx, ry, nx, ny] = chevron({ x: 10, y: 0 }, { x: 1, y: 0 }, 10);
+  it('heads a line with an open chevron at its tip', () => {
+    const [lx, ly, tx, ty, rx, ry] = vee({ x: 10, y: 0 }, { x: 1, y: 0 }, 8);
     expect([tx, ty]).toEqual([10, 0]);
-    expect([lx, rx]).toEqual([0, 0]);
-    expect([ly, ry]).toEqual([5, -5]);
-    expect([nx, ny]).toEqual([4.5, 0]);
+    expect([lx, rx]).toEqual([7, 7]);
+    expect([ly, ry]).toEqual([4, -4]);
+  });
+
+  describe('the massing mark', () => {
+    const belt = { period: 2000, count: 2, from: 1.45, to: 0.2, shrink: 0.35, fadeIn: 0.15, fadeOut: 0.35 };
+
+    it('runs its chevrons inward, shrinking, and starts the next outside', () => {
+      const [first, second] = conveyor(0, belt);
+      expect(first).toEqual({ distance: 1.45, scale: 1, alpha: 0 });
+      expect(second?.distance).toBeCloseTo(0.825);
+      expect(second?.scale).toBeCloseTo(0.675);
+      expect(second?.alpha).toBe(1);
+      // Later, each is nearer the center and smaller.
+      const [later] = conveyor(500, belt);
+      expect(later?.distance).toBeLessThan(1.45);
+      expect(later?.scale).toBeLessThan(1);
+      expect(later?.alpha).toBe(1);
+      // It fades out as it reaches the center; after a whole period, the loop repeats.
+      expect(conveyor(1990, belt)[0]?.alpha).toBeLessThan(0.05);
+      const again = conveyor(2000, belt);
+      expect(again[0]?.distance).toBeCloseTo(1.45);
+      expect(again[1]?.distance).toBeCloseTo(0.825);
+    });
+
+    it('keeps the whole ring with nothing crossing it', () => {
+      expect(ringArcs({ x: 0, y: 0 }, 15, 3, [])).toEqual([[0, 2 * Math.PI]]);
+      const far = { a: { x: 100, y: 0 }, b: { x: 100, y: 10 }, clear: 2 };
+      expect(ringArcs({ x: 0, y: 0 }, 15, 3, [far])).toEqual([[0, 2 * Math.PI]]);
+    });
+
+    it('leaves a gap in its ring where a chevron crosses it', () => {
+      // A line across the ring's east side: one arc round the rest, not split at angle 0.
+      const crossing = { a: { x: 10, y: 0 }, b: { x: 20, y: 0 }, clear: 2.5 };
+      const arcs = ringArcs({ x: 0, y: 0 }, 15, 3, [crossing]);
+      expect(arcs).toHaveLength(1);
+      const [[start, end] = [0, 0]] = arcs;
+      // The gap is as wide as the clearance at the ring's inside edge (2.5 m at 13.5 m).
+      const gap = 2 * Math.PI - (end - start);
+      expect(gap).toBeGreaterThan(2 * Math.asin(2.5 / 13.5));
+      expect(gap).toBeLessThan(2 * Math.asin(2.5 / 13.5) + 0.04);
+      expect(start).toBeCloseTo(-end + 2 * Math.PI, 1);
+    });
+
+    it('drops a piece of ring too short to read', () => {
+      // Two crossings 2 m apart at the ring's east side: what's between them is left out.
+      const at = (y: number) => ({ a: { x: 10, y }, b: { x: 20, y }, clear: 0.5 });
+      const arcs = ringArcs({ x: 0, y: 0 }, 15, 3, [at(-1), at(1)]);
+      expect(arcs).toHaveLength(1);
+    });
+
+    it("keeps the ring clear of a chevron's arms and of its sharp tip", () => {
+      const [left, right, tip] = veeCrossings({ x: 10, y: 0 }, { x: 1, y: 0 }, 8, 2, 1.5);
+      expect(left?.clear).toBe(2.5);
+      expect(right?.clear).toBe(2.5);
+      // The miter reaches past the tip.
+      expect(tip?.b.x).toBeGreaterThan(10);
+      expect(tip?.clear).toBe(1.5);
+    });
   });
 
   it('pops a new report from 1.2 down to 1', () => {
@@ -89,7 +120,7 @@ describe('the intel arrow', () => {
     expect(corner?.along.y).toBeCloseTo(-Math.SQRT1_2);
   });
 
-  it("fades out after the attack went in, and a gathering's arrow pulses", () => {
+  it('fades out after the attack went in, and pulses', () => {
     expect(attackFade(0, 200)).toBe(1);
     expect(attackFade(100, 200)).toBe(1);
     expect(attackFade(167, 200)).toBeCloseTo(0.495, 2);

@@ -104,6 +104,19 @@ impl DoctrineId {
     }
 }
 
+/// A front of the attack: 0 the main one, `i + 1` the mission's `attack.fronts[i]`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct FrontId(pub u8);
+
+impl FrontId {
+    /// The attack's main front: every entry no listed front names.
+    pub const MAIN: FrontId = FrontId(0);
+
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
+
 /// A movement class: an index into `Content`'s classes, in `movement.json` order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MovementClassId(pub u8);
