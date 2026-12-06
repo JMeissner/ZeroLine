@@ -1,6 +1,6 @@
 // Enforces the client's dependency rule (docs/architecture.md §2.3):
-// render, ui and tools never import each other; app wires everything together.
-const LEAF_LAYERS = ['render', 'ui', 'tools'];
+// render, ui, tools and audio never import each other; app wires everything together.
+const LEAF_LAYERS = ['render', 'ui', 'tools', 'audio'];
 
 const leafRules = LEAF_LAYERS.map((from) => ({
   name: `no-${from}-to-other-layers`,
@@ -30,17 +30,17 @@ module.exports = {
     },
     {
       name: 'state-stays-passive',
-      comment: 'The view-model store holds data only; it must not reach into render, ui, tools or app.',
+      comment: 'The view-model store holds data only; it must not reach into render, ui, tools, audio or app.',
       severity: 'error',
       from: { path: '^client/src/state/' },
-      to: { path: '^client/src/(render|ui|tools|app)/' },
+      to: { path: '^client/src/(render|ui|tools|audio|app)/' },
     },
     {
       name: 'bridge-is-low-level',
-      comment: 'bridge/ is below render, ui, tools, state and app.',
+      comment: 'bridge/ is below render, ui, tools, audio, state and app.',
       severity: 'error',
       from: { path: '^client/src/bridge/' },
-      to: { path: '^client/src/(render|ui|tools|state|app)/' },
+      to: { path: '^client/src/(render|ui|tools|audio|state|app)/' },
     },
     {
       name: 'content-is-low-level',
@@ -62,7 +62,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^client/src/editor/' },
       to: {
-        path: '^client/src/(app|state|tools|worker|render|ui)/',
+        path: '^client/src/(app|state|tools|worker|render|ui|audio)/',
         pathNot: ['^client/src/render/(camera|cameraInput)\\.ts$', '^client/src/render/ground/', '^client/src/ui/(kit|styles)/'],
       },
     },

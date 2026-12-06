@@ -22,28 +22,36 @@ function Choice<T extends string>({ label, value, options, onPick }: { label: st
   );
 }
 
-/** Settings, from the title or the pause menu: volume (kept for when sound comes), key
- * hints, render quality, the frame meter. Every change is written through at once. */
+function Volume({ label, value, onPick }: { label: string; value: number; onPick: (value: number) => void }) {
+  return (
+    <label className="setting">
+      <span className="setting-label">{label}</span>
+      <input type="range" min={0} max={100} step={5} value={value} aria-label={label} onChange={(e) => onPick(Number(e.target.value))} />
+      <span className="setting-value tabular">{value}</span>
+    </label>
+  );
+}
+
+/** Settings, from the title or the pause menu: the volumes and mute, key hints, render
+ * quality, the frame meter. Every change is written through at once. */
 export function SettingsPanel({ onChange, onBack }: SettingsPanelProps) {
   const settings = useViewModel((vm) => vm.settings);
   return (
     <div className="scrim">
       <section className="panel modal settings" aria-label="Settings" data-testid="settings">
         <h2>Settings</h2>
-        <label className="setting">
-          <span className="setting-label">Volume</span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={settings.volume}
-            aria-label="Volume"
-            onChange={(e) => onChange({ ...settings, volume: Number(e.target.value) })}
-          />
-          <span className="setting-value tabular">{settings.volume}</span>
-        </label>
-        <p className="muted setting-note">Sound comes in a later build.</p>
+        <Volume label="Master" value={settings.volume} onPick={(volume) => onChange({ ...settings, volume })} />
+        <Volume label="Effects" value={settings.effects} onPick={(effects) => onChange({ ...settings, effects })} />
+        <Volume label="Music" value={settings.music} onPick={(music) => onChange({ ...settings, music })} />
+        <Choice
+          label="Sound"
+          value={settings.sound}
+          options={[
+            { value: 'on', label: 'On' },
+            { value: 'off', label: 'Off' },
+          ]}
+          onPick={(sound) => onChange({ ...settings, sound })}
+        />
         <Choice
           label="Key hints"
           value={settings.keyHints}

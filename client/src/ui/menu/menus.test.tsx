@@ -116,9 +116,15 @@ describe('the settings', () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, frameMeter: 'show' });
     fireEvent.click(screen.getByRole('button', { name: 'Low' }));
     expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, quality: 'low' });
-    fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '35' } });
+    fireEvent.change(screen.getByRole('slider', { name: 'Master' }), { target: { value: '35' } });
     expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, volume: 35 });
-    expect(screen.getByText('Sound comes in a later build.')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('slider', { name: 'Effects' }), { target: { value: '50' } });
+    expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, effects: 50 });
+    fireEvent.change(screen.getByRole('slider', { name: 'Music' }), { target: { value: '0' } });
+    expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, music: 0 });
+    fireEvent.click(within(screen.getByRole('group', { name: 'Sound' })).getByRole('button', { name: 'Off' }));
+    expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, sound: 'off' });
+    expect(screen.queryByText('Sound comes in a later build.')).not.toBeInTheDocument();
   });
 });
 

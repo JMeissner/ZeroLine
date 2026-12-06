@@ -7,15 +7,21 @@ export type MissionId = string;
 
 /** The player's settings (`app/settings.ts`). */
 export type Settings = {
-  /** 0–100. Stored and shown; sound comes in M11.4. */
+  /** The master volume, 0–100. */
   volume: number;
+  /** The battle's and the interface's sounds, 0–100 (under the master). */
+  effects: number;
+  /** The music, 0–100 (under the master). */
+  music: number;
+  /** Mute: off silences everything and keeps the volumes. */
+  sound: 'on' | 'off';
   keyHints: 'show' | 'hide';
   quality: 'high' | 'low';
   /** The frame meter over the battle (F2). */
   frameMeter: 'show' | 'hide';
 };
 
-export const DEFAULT_SETTINGS: Settings = { volume: 80, keyHints: 'show', quality: 'high', frameMeter: 'hide' };
+export const DEFAULT_SETTINGS: Settings = { volume: 80, effects: 100, music: 60, sound: 'on', keyHints: 'show', quality: 'high', frameMeter: 'hide' };
 
 /** What the last half second cost, for the frame meter (ms but `fps` and `ticksPerSecond`).
  * `drawMs`: the battlefield's layers; `renderMs`: Pixi's render (CPU side); `stepMs`: one

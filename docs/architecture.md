@@ -97,15 +97,15 @@ When goals conflict, the higher one wins.
                          │  emits sim.wasm + generated TS types
           ┌──────────────▼──────────────┐
           │ client/src/bridge           │
-          └───▲──────────▲─────────▲────┘
-           render        ui       tools        ◀── client/src/app wires them together
+          └───▲──────────▲─────────▲─────────▲────┘
+           render        ui       tools      audio     ◀── client/src/app wires them together
                          ▲
                      desktop/  (Electron shell; loads the client build)
 ```
 
 **The dependency rule:** arrows point one way only.
 - `sim` depends on nothing project-specific.
-- `render`, `ui` and `tools` don't know each other. They talk through `app` and the bridge's types.
+- `render`, `ui`, `tools` and `audio` don't know each other. They talk through `app` and the bridge's types. `audio` (M11.4) hears `PresentationEvent`s and the snapshot like `render` and sends nothing to the sim: a pure mixer decides what plays, `AudioOut` plays it, and `content/sounds.json` maps cues to files.
 - Rust crate boundaries enforce this on the Rust side. On the TypeScript side, `dependency-cruiser` checks it as part of `npm run lint`.
 
 ### 2.4 The simulation's public API (the whole surface)

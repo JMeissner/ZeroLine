@@ -18,15 +18,16 @@ crates/map-source/ vector map sources (maps-src/*.map.json) → MapDef: curves, 
 crates/sim-wasm/   thin wasm-bindgen wrapper + generated TS types (tsify)
 crates/map-wasm/   the editor's Rust: compiler, bridges, resize, mission check and starter, views (wasm-bindgen), kept out of the game's sim.wasm
 crates/harness/    native CLI: headless battles, replays, sweeps, benches, maps
-client/src/        app, bridge, worker, render, tools, state, ui, events, content
+client/src/        app, bridge, worker, render, tools, state, ui, audio, events, content
 client/src/editor/ the map editor (client/editor.html): doc, tools, canvas, ui; the game never imports it
 desktop/           Electron shell
-content/           JSON definitions (units, structures, abilities, modifiers, maps, missions); missions/<map>/<id>.json for editor maps
+content/           JSON definitions (units, structures, abilities, modifiers, maps, missions); missions/<map>/<id>.json for editor maps; sounds.json + sounds/*.ogg
 maps-src/          map sources (.map.json); build with `harness map build`; templates/ (tracing images) is git-ignored
 tools/osm-map/     maps from OpenStreetMap (Python): the generator, its hand files, README
+tools/sounds/      the placeholder sounds (Python, numpy + scipy + soundfile): generate.py, README
 ```
 
-Dependencies point one way: `content → sim → sim-wasm → client/bridge → render | ui | tools`, wired by `client/src/app`. `render`, `ui` and `tools` never import each other.
+Dependencies point one way: `content → sim → sim-wasm → client/bridge → render | ui | tools | audio`, wired by `client/src/app`. `render`, `ui`, `tools` and `audio` never import each other.
 
 ## Architecture essentials
 

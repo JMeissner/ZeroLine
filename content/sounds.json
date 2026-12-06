@@ -1,0 +1,199 @@
+{
+  "$comment": "What the game sounds like (plan M11.4; client/src/audio/). `cues` maps what happens onto `sounds`; a cue missing or null is silent. Keys run most specific first, and the first one here plays: killed:apc:enemy, killed:apc, killed:enemy, killed. Files are paths under content/sounds/; a * picks every match, so a recording dropped in as rifle-5.ogg plays at once. tools/sounds/generate.py makes the placeholders; tools/sounds/README.md lists them.",
+
+  "maxVoices": 32,
+
+  "categories": {
+    "$comment": "priority: higher plays first when voices run short. voices: at once, per category. cooldownMs: the same sound doesn't start again sooner (real time). inMenus: over the title's battle, muffled, silent or clear. spatial: placed in the world unless a sound says otherwise. ducks: the music and the loops step back while it plays.",
+    "warning":   { "priority": 6, "voices": 3,  "cooldownMs": 800, "gain": 0.9,  "inMenus": "silent",  "spatial": false, "ducks": true },
+    "strike":    { "priority": 5, "voices": 6,  "cooldownMs": 0,   "gain": 0.85, "inMenus": "muffled", "spatial": true },
+    "explosion": { "priority": 4, "voices": 4,  "cooldownMs": 0,   "gain": 0.75, "inMenus": "muffled", "spatial": true },
+    "radio":     { "priority": 3, "voices": 2,  "cooldownMs": 400, "gain": 0.6,  "inMenus": "silent",  "spatial": false },
+    "shot":      { "priority": 2, "voices": 10, "cooldownMs": 70,  "gain": 0.35, "inMenus": "muffled", "spatial": true },
+    "ui":        { "priority": 1, "voices": 4,  "cooldownMs": 30,  "gain": 0.45, "inMenus": "clear",   "spatial": false },
+    "ambient":   { "priority": 0, "voices": 0,  "gain": 1, "inMenus": "muffled" }
+  },
+
+  "sounds": {
+    "$comment": "files: a list or one pattern. gain: on top of the category's. pitch: random rate spread, ±. lead: a strike warning starts this many sim seconds before the first impact. delayMs: after its cue.",
+    "rifle":             { "category": "shot", "files": "shots/rifle-*.ogg", "gain": 0.8, "pitch": 0.06 },
+    "carbine":           { "category": "shot", "files": "shots/carbine-*.ogg", "gain": 0.75, "pitch": 0.06 },
+    "smg":               { "category": "shot", "files": "shots/smg-*.ogg", "gain": 0.7, "pitch": 0.05 },
+    "mg":                { "category": "shot", "files": "shots/mg-*.ogg", "gain": 0.9, "pitch": 0.04 },
+    "at-launcher":       { "category": "shot", "files": "shots/at-launcher-*.ogg", "gain": 1.0, "pitch": 0.05 },
+    "autocannon":        { "category": "shot", "files": "shots/autocannon-*.ogg", "gain": 1.0, "pitch": 0.04 },
+
+    "shell":             { "category": "strike", "files": "blasts/shell-*.ogg", "pitch": 0.08 },
+    "bomb":              { "category": "strike", "files": "blasts/bomb-*.ogg", "pitch": 0.06 },
+    "demolition":        { "category": "strike", "files": "blasts/demolition-*.ogg", "pitch": 0.04 },
+    "bridge-collapse":   { "category": "strike", "files": "blasts/bridge-collapse.ogg", "delayMs": 350 },
+    "building-collapse": { "category": "strike", "files": "blasts/building-collapse-*.ogg", "delayMs": 250, "pitch": 0.05 },
+    "mine":              { "category": "explosion", "files": "blasts/mine-*.ogg", "pitch": 0.08 },
+    "vehicle":           { "category": "explosion", "files": "blasts/vehicle-*.ogg", "pitch": 0.05 },
+
+    "whistle":           { "category": "warning", "files": "cues/whistle-*.ogg", "spatial": true, "lead": 2.3, "pitch": 0.03 },
+    "jet":               { "category": "warning", "files": "cues/jet-*.ogg", "spatial": true, "lead": 3.1 },
+    "sector-lost":       { "category": "warning", "files": "cues/sector-lost.ogg", "gain": 0.6 },
+    "siren":             { "category": "warning", "files": "cues/siren.ogg", "gain": 0.7 },
+    "won":               { "category": "warning", "files": "cues/won.ogg", "gain": 0.8 },
+    "lost-mission":      { "category": "warning", "files": "cues/lost-mission.ogg", "gain": 0.8 },
+
+    "broke":             { "category": "radio", "files": "radio/broke-*.ogg", "pitch": 0.04 },
+    "rallied":           { "category": "radio", "files": "radio/rallied-*.ogg", "gain": 0.5 },
+    "lost":              { "category": "radio", "files": "radio/lost-*.ogg", "gain": 0.8 },
+    "wired":             { "category": "radio", "files": "radio/wired.ogg" },
+    "confirm":           { "category": "radio", "files": "radio/confirm-*.ogg", "gain": 0.8 },
+    "intel-probing":     { "category": "radio", "files": "radio/intel-probing.ogg", "gain": 0.7 },
+    "intel-massing":     { "category": "radio", "files": "radio/intel-massing.ogg", "gain": 0.8 },
+    "intel-attacking":   { "category": "radio", "files": "radio/intel-attacking.ogg", "gain": 0.85 },
+    "intel-reserve":     { "category": "radio", "files": "radio/intel-reserve.ogg", "gain": 0.7 },
+    "intel-regrouping":  { "category": "radio", "files": "radio/intel-regrouping.ogg", "gain": 0.6 },
+    "engines":           { "category": "radio", "files": "cues/engines.ogg", "gain": 0.5, "delayMs": 600 },
+    "horn":              { "category": "radio", "files": "cues/horn.ogg", "gain": 0.5 },
+    "sector-won":        { "category": "radio", "files": "cues/sector-won.ogg", "gain": 0.5 },
+    "garrison":          { "category": "radio", "files": "ui/garrison-*.ogg", "gain": 0.5 },
+    "ack":               { "category": "radio", "files": "radio/rallied-*.ogg", "gain": 0.3, "pitch": 0.05 },
+
+    "click":             { "category": "ui", "files": "ui/click-*.ogg", "gain": 0.6 },
+    "place-squad":       { "category": "ui", "files": "ui/place-squad-*.ogg", "pitch": 0.05 },
+    "place-structure":   { "category": "ui", "files": "ui/place-structure-*.ogg", "pitch": 0.05 },
+    "invalid":           { "category": "ui", "files": "ui/invalid.ogg", "gain": 0.7 },
+    "refund":            { "category": "ui", "files": "ui/refund.ogg", "gain": 0.7 },
+    "arm":               { "category": "ui", "files": "ui/arm.ogg" },
+    "cast":              { "category": "ui", "files": "ui/cast.ogg" },
+    "speed":             { "category": "ui", "files": "ui/speed.ogg", "gain": 0.6 },
+    "pause":             { "category": "ui", "files": "ui/pause.ogg", "gain": 0.6 },
+    "resume":            { "category": "ui", "files": "ui/resume.ogg", "gain": 0.6 }
+  },
+
+  "cues": {
+    "$comment": "Events (PresentationEvent), the player's commands (command:<order>) and the interface (ui:<action>). own/enemy is relative to the player's side.",
+    "shot:rifle": "rifle",
+    "shot:carbine": "carbine",
+    "shot:smg": "smg",
+    "shot:mg": "mg",
+    "shot:at_launcher": "at-launcher",
+    "shot:autocannon": "autocannon",
+
+    "explosion:artillery_barrage": "shell",
+    "explosion:air_strike": "bomb",
+    "explosion:ability": "shell",
+    "explosion:mine": "mine",
+    "explosion:demolition": "demolition",
+
+    "killed:apc": "vehicle",
+    "killed": null,
+
+    "squadBroke:own": "broke",
+    "squadBroke:enemy": null,
+    "squadRallied:own": "rallied",
+    "squadRallied:enemy": null,
+    "squadDestroyed:own": "lost",
+    "squadDestroyed:enemy": null,
+    "garrisoned:own": "garrison",
+    "garrisoned:enemy": null,
+    "wired:own": "wired",
+    "wired": null,
+
+    "demolished:bridge": "bridge-collapse",
+    "demolished:building": "building-collapse",
+
+    "strikeCalled:artillery_barrage:enemy": "whistle",
+    "strikeCalled:air_strike:enemy": "jet",
+    "strikeCalled:recon_drone:enemy": null,
+    "strikeCalled:own": "confirm",
+
+    "intel:probing": "intel-probing",
+    "intel:massing": "intel-massing",
+    "intel:massing:armor": ["intel-massing", "engines"],
+    "intel:attacking": "intel-attacking",
+    "intel:reserveCommitted": "intel-reserve",
+    "intel:regrouping": "intel-regrouping",
+
+    "waveArrived": "horn",
+    "sectorTaken:enemy": "sector-lost",
+    "sectorTaken:own": "sector-won",
+    "assaultStarted": "siren",
+    "missionResolved:won": "won",
+    "missionResolved:lost": "lost-mission",
+    "commandRejected": "invalid",
+    "squadWithdrawn": "refund",
+    "commanderRejected": null,
+    "defense": null,
+
+    "command:deploy": "place-squad",
+    "command:build": "place-structure",
+    "command:useAbility": "cast",
+    "command:wire": "arm",
+    "command:advance": "ack",
+    "command:assault": "ack",
+    "command:send": "ack",
+    "command:relocate": "ack",
+    "command": null,
+
+    "ui:click": "click",
+    "ui:arm": "arm",
+    "ui:speed": "speed",
+    "ui:pause": "pause",
+    "ui:resume": "resume"
+  },
+
+  "loops": {
+    "$comment": "ambient:* play under every battle; the firefight loop follows the shots; the rest hum where the snapshot has them: unit:<unit id>, strike:<ability id> (in flight), effect:<kind>.",
+    "ambient:wind":       { "category": "ambient", "file": "loops/wind.ogg", "gain": 0.22, "fadeSeconds": 2 },
+    "firefight":          { "category": "ambient", "file": "loops/firefight.ogg", "gain": 0.8, "fadeSeconds": 1.5 },
+    "unit:apc":           { "category": "ambient", "file": "loops/engine.ogg", "gain": 0.45, "fadeSeconds": 1 },
+    "strike:recon_drone": { "category": "ambient", "file": "loops/drone.ogg", "gain": 0.35, "fadeSeconds": 1 },
+    "effect:reveal":      { "category": "ambient", "file": "loops/drone.ogg", "gain": 0.25, "fadeSeconds": 2 }
+  },
+
+  "music": {
+    "$comment": "Placeholders: generated drones until real tracks come. menu plays over the menus and the debrief, battle in a mission. duck: the music's gain under a warning.",
+    "fadeSeconds": 3,
+    "duck": 0.45,
+    "tracks": {
+      "menu":   { "file": "music/menu.ogg", "gain": 0.5 },
+      "battle": { "file": "music/battle.ogg", "gain": 0.3 }
+    }
+  },
+
+  "space": {
+    "$comment": "pan at the screen's edge; edgeGain: the gain there; offscreen it falls by e per offscreenFalloff half-screens, to offscreenFloor. Zooming out from nearView to farView (m across) quiets by zoomQuiet and muffles by zoomMuffle; distanceMuffle per half-screen offscreen. Below audible nothing plays.",
+    "pan": 0.8,
+    "edgeGain": 0.7,
+    "offscreenFalloff": 1.0,
+    "offscreenFloor": 0.04,
+    "nearView": 150,
+    "farView": 2000,
+    "zoomQuiet": 0.45,
+    "zoomMuffle": 0.55,
+    "distanceMuffle": 0.5,
+    "clearHz": 20000,
+    "muffledHz": 700,
+    "audible": 0.015
+  },
+
+  "firefight": {
+    "$comment": "The loudest `individual` shot groups (per weapon, side and a cell of a grid `grid` cells across the view) play one by one; every shot feeds the loop, at half with shotsForHalf weighted shots per sim second. The enemy's shots play at enemyRate.",
+    "loop": "firefight",
+    "individual": 3,
+    "grid": 4,
+    "shotsForHalf": 30,
+    "smoothSeconds": 1.2,
+    "enemyRate": 0.93
+  },
+
+  "explosions": {
+    "$comment": "A blast of `radius` m plays at rate 1; bigger plays lower (rate = (radius / r) ^ exponent, within minRate–maxRate).",
+    "radius": 8,
+    "exponent": 0.35,
+    "minRate": 0.6,
+    "maxRate": 1.3
+  },
+
+  "menu": {
+    "$comment": "The battle behind the title, under a menu: muffled to muffledHz and at this gain.",
+    "muffledHz": 600,
+    "gain": 0.35
+  }
+}

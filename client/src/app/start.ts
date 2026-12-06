@@ -48,6 +48,7 @@ import { prepIntel } from './prepIntelText';
 import { loadBest, loadTutorialProgress, recordMedal, recordTutorialDone } from './progress';
 import { pinnedSeed, seeds } from './seed';
 import { loadSettings, saveSettings } from './settings';
+import { connectSound, type Sound } from './sound';
 import { ToolHost } from './ToolHost';
 import { connectTutorial } from './tutorial/connect';
 import { keyAllowed, type TutorialWire } from './tutorial/wire';
@@ -146,12 +147,15 @@ export async function start(): Promise<void> {
   const mapName = params.get('map') ?? FIRST_MAP;
   // The UI shows "loading" before the map and the renderer are ready; the tools and the
   // tutorial come then.
-  const parts: { host?: ToolHost; renderer?: Renderer; map?: MapDef; tutorial?: TutorialWire | undefined } = {};
+  const parts: { host?: ToolHost; renderer?: Renderer; map?: MapDef; tutorial?: TutorialWire | undefined; sound?: Sound } = {};
   /** The sim behind the tutorial's gate: every command the player sends goes through it. */
   const gated = {
     send: (commands: Command[]) => {
       const passed = parts.tutorial ? parts.tutorial.gate(commands) : commands;
-      if (passed.length > 0) sim.send(passed);
+      if (passed.length > 0) {
+        sim.send(passed);
+        parts.sound?.commands(passed);
+      }
     },
   };
   /** Per battle: the tools and the debrief marks reset; the approaches and the Intel for
@@ -249,6 +253,7 @@ export async function start(): Promise<void> {
   ]);
   parts.map = map;
   parts.renderer = renderer;
+  parts.sound = connectSound(sim, map, ui);
   renderer.setLook(look);
   view.setPicture(mapPicture(map, svg));
   // The map editor's Test play: another map has no missions of its own, so it gets one

@@ -9,6 +9,16 @@ body {
   font-family: var(--font);
   font-size: var(--text-hud);
   line-height: 1.25;
+  /* A game, not a page: dragging across the UI doesn't select text. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Fields still select and edit their text. */
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 #battlefield,

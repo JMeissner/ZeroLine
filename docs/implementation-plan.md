@@ -178,8 +178,9 @@ Replace placeholder visuals: the River town map (terrain, water, bridges, buildi
 **Done when:** the whole mission is played with final art and no placeholders remain. Suppressed and routing dots, telegraphs and fog are still readable at full density, and the frame rate holds.
 
 #### M11.4: Sound effects
-Add an audio layer driven by `PresentationEvent`s, with no input into the simulation. Cover fire, impacts, deaths, ability warnings and strikes, bridge blow, radio chatter and staging cues, UI clicks, and phase changes. Add a volume control to settings (M11.1). Music is out of scope.
+Add an audio layer driven by `PresentationEvent`s, with no input into the simulation. Cover fire, impacts, deaths, ability warnings and strikes, bridge blow, radio chatter and staging cues, UI clicks, and phase changes. Add a volume control to settings (M11.1). Music is out of scope beyond placeholder slots.
 **Done when:** every `PresentationEvent` that matters to the player has a sound or a deliberate silence. Thousands of simultaneous events stay within a voice limit and don't clip. Muting and volume persist.
+**As built:** `client/src/audio/` (a pure `Mixer`, and `AudioOut` over Web Audio), wired by `app/sound.ts`. `content/sounds.json` maps cues (`shot:<weapon>`, `killed:<unit>:<own|enemy>`, `command:<order>`, `ui:<action>`) to sounds, and a cue set to `null` is a deliberate silence. The sounds in `content/sounds/` are generated placeholders (`tools/sounds/`, with a list of the ones worth recording). Settings have Master, Effects and Music volumes and Sound on/off. Music has two slots, `menu` and `battle`, each a generated drone for now.
 
 ### M12: Tutorial
 A guided first mission, reached from the main menu, on River town in *Hold the line*. It teaches the fundamentals one at a time, in the order the player meets them:
