@@ -1,4 +1,5 @@
-//! Engineers build lines during the assault, cell by cell, in reach and unpinned only.
+//! Engineers build lines and minefields during the assault, cell by cell, in reach and
+//! unpinned only.
 
 use super::*;
 use crate::core::grid::Cell;
@@ -143,6 +144,19 @@ fn building_is_refused_in_prep_to_others_than_engineers_and_on_enemy_ground() {
     let mut w = world("engineers", &engineers());
     let lay = trench(&w, c(18, 10), c(23, 10));
     assert_eq!(rejected(&mut w, lay), ["The enemy holds that ground"]);
+    // A structure with no `work` can only be bought in prep.
+    let mut w = TestWorld::shipped()
+        .map(map())
+        .attacker_holds(&['E'])
+        .tune(|c| {
+            for s in &mut c.structures {
+                if s.id == "minefield" {
+                    s.work = None;
+                }
+            }
+        })
+        .squad("engineers", Side::Defender, SquadOrder::Hold, &engineers())
+        .build();
     let minefield = Command::new(Order::Construct {
         squad: squad(&w),
         structure: w.content.structure_id("minefield").unwrap(),
@@ -281,7 +295,38 @@ fn engineers_lay_an_anti_tank_field_that_arms_once_all_its_mines_are_down() {
         assert!(s.built(&kind) >= laid, "the work never goes back");
         laid = s.built(&kind);
     }
-    // 24 cells of 15 soldier-seconds for six engineers: a minute, and the walks between.
-    assert!((55..=150).contains(&seconds), "{seconds} s");
+    // 24 cells of 7.5 soldier-seconds for six engineers, spread over the field: 30 s.
+    assert!((29..=40).contains(&seconds), "{seconds} s");
     assert!(laid > 12, "the cells went down one by one");
+}
+
+#[test]
+fn engineers_lay_a_minefield_in_about_half_a_minute() {
+    let mut w = world("engineers", &engineers());
+    let def = w.content.structure_id("minefield").unwrap();
+    let kind = w.content.structure(def).clone();
+    let lay = Command::new(Order::Construct {
+        squad: squad(&w),
+        structure: def,
+        layout: Layout::Piece {
+            at: c(6, 6),
+            turned: false,
+        },
+    });
+    assert_eq!(rejected(&mut w, lay), [] as [String; 0]);
+    let (id, _) = w.map.structures().iter().next().unwrap();
+    let mut seconds = 0;
+    while seconds < 300 {
+        for _ in 0..20 {
+            step(&mut w, &[]);
+        }
+        seconds += 1;
+        if let StructureState::Armed { charges } = w.map.structure(id).unwrap().state {
+            assert_eq!(charges, kind.mines().unwrap().charges);
+            break;
+        }
+    }
+    // 64 cells of 2.8 soldier-seconds for six engineers, spread over the field: 30 s, not
+    // the walks from row to row.
+    assert!((29..=40).contains(&seconds), "{seconds} s");
 }

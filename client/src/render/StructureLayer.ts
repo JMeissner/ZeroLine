@@ -45,13 +45,17 @@ export function lookOf(id: string | undefined): StructureLook {
   }
 }
 
-/** The centers (in cells) of a minefield's dots, one every `every` cells, staggered by row;
- * on a field being laid (`built` of its cells, row by row), only those on laid cells. */
+/** The centers (in cells) of a minefield's dots, one every `every` cells, staggered by row
+ * along its long side, so a field turned 90° has the same dots, turned; on a field being
+ * laid (`built` of its cells, row by row), only those on laid cells. */
 export function mineDots(area: CellArea, every = MINE_EVERY, built = area.width * area.height): { x: number; y: number }[] {
+  const turned = area.height > area.width;
+  const [long, short] = turned ? [area.height, area.width] : [area.width, area.height];
   const dots: { x: number; y: number }[] = [];
-  for (let y = area.y; y < area.y + area.height; y += every) {
-    for (let x = area.x + (((y - area.y) / every) % 2) * Math.floor(every / 2); x < area.x + area.width; x += every) {
-      if ((y - area.y) * area.width + (x - area.x) < built) dots.push({ x: x + 0.5, y: y + 0.5 });
+  for (let row = 0; row < short; row += every) {
+    for (let along = ((row / every) % 2) * Math.floor(every / 2); along < long; along += every) {
+      const [dx, dy] = turned ? [row, along] : [along, row];
+      if (dy * area.width + dx < built) dots.push({ x: area.x + dx + 0.5, y: area.y + dy + 0.5 });
     }
   }
   return dots;

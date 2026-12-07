@@ -101,11 +101,11 @@ pub fn summarize(p: &Picture<'_>) -> SecondaryMap<SquadId, SquadSummary> {
     let rules = p.content.combat();
     let mut tallies: SecondaryMap<SquadId, Tally> = SecondaryMap::new();
     // Where each squad of engineers builds now: the same rule as `construction::work`.
-    let mut sites: SecondaryMap<SquadId, Vec2> = SecondaryMap::new();
+    let mut sites: SecondaryMap<SquadId, crate::construction::WorkPlace> = SecondaryMap::new();
     for (id, squad) in p.squads.iter() {
         tallies.insert(id, Tally::default());
-        if let Some((_, at)) = crate::construction::work_site(squad, p.map, p.content) {
-            sites.insert(id, at);
+        if let Some((_, place)) = crate::construction::work_site(squad, p.map, p.content) {
+            sites.insert(id, place);
         }
     }
     for (id, agent) in p.agents.iter() {
@@ -123,7 +123,7 @@ pub fn summarize(p: &Picture<'_>) -> SecondaryMap<SquadId, SquadSummary> {
         }
         if sites
             .get(agent.squad)
-            .is_some_and(|&at| crate::construction::at_work(agent, at, rules))
+            .is_some_and(|&place| crate::construction::at_work(agent, place, rules))
         {
             tally.building += 1;
         }
