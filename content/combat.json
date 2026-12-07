@@ -1,9 +1,10 @@
 {
-  "blocksSight": {
-    "open": false, "road": false, "forest": true, "water": false, "ford": false,
-    "hill": false, "bridge": false, "rubble": false, "building": true,
-    "sandbags": false, "roadblock": false
+  "sight": {
+    "open": "clear", "road": "clear", "forest": "short", "water": "clear", "ford": "clear",
+    "hill": "clear", "bridge": "clear", "rubble": "clear", "building": "blocked",
+    "sandbags": "clear", "roadblock": "clear"
   },
+  "shortSight": 25,
   "cover": {
     "open": 0, "road": 0, "forest": 0.4, "water": -0.4, "ford": -0.4,
     "hill": 0.1, "bridge": 0, "rubble": 0.4, "building": 0.9,

@@ -18,7 +18,7 @@
       "holdSpeed": 0.3,
       "cost": {
         "open": 1, "road": 0.7, "forest": 3, "hill": 1.5, "ford": "impassable", "water": "impassable",
-        "bridge": 0.7, "rubble": "impassable", "building": "impassable",
+        "bridge": 0.7, "rubble": 2, "building": "impassable",
         "sandbags": 2, "roadblock": "impassable"
       }
     }

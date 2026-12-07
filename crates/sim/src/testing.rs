@@ -390,6 +390,7 @@ pub fn refresh(w: &mut World) {
         &mut w.vision,
         &w.map,
         &w.forces.squads,
+        &w.forces.agents,
         &w.rosters,
         &w.behavior.stances,
         &w.content,

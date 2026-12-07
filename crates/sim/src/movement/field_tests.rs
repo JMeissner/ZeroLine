@@ -212,12 +212,13 @@ fn a_map_change_rebuilds_only_the_classes_it_affects() {
         update(w, &changes);
         w.events.demolish.clear();
     };
-    // A house turned to rubble changes neither: nobody crosses a house or its rubble.
+    // A house turned to rubble changes only the vehicles' field: soldiers cross neither a
+    // house nor its rubble, vehicles drive over the rubble.
     blow(&mut w, 2);
-    assert_eq!(w.flow_fields.builds(), 2);
+    assert_eq!(w.flow_fields.builds(), 3);
     // A blown bridge changes both.
     blow(&mut w, 0);
-    assert_eq!(w.flow_fields.builds(), 4);
+    assert_eq!(w.flow_fields.builds(), 5);
     assert_eq!(w.flow_fields.stale_count(), 0);
 }
 

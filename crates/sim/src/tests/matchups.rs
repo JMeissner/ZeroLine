@@ -344,8 +344,33 @@ fn shift_side(w: &mut World, side: Side, dx: Scalar) {
         &mut w.vision,
         &w.map,
         &w.forces.squads,
+        &w.forces.agents,
         &w.rosters,
         &w.behavior.stances,
         &w.content,
     );
+}
+
+/// A strip of forest, or open ground west of `x` m and forest east of it.
+fn wood_from(x: usize) -> TestMap {
+    let row = format!("{}{}", ".".repeat(x / 2), "T".repeat(150 - x / 2));
+    TestMap::rows(&vec![row.as_str(); 40])
+}
+
+#[test]
+fn squads_in_a_wood_fight_at_close_range_and_not_beyond_the_short_sight() {
+    let mut near = setup(wood_from(0), "rifle_squad", "rifle_squad", 16.0, 1);
+    let b = fight(&mut near, 20);
+    assert!(b.shots[0] > 0 && b.shots[1] > 0, "{b:?}");
+    // 25 m is the shipped short sight.
+    let mut far = setup(wood_from(0), "rifle_squad", "rifle_squad", 40.0, 1);
+    assert_eq!(fight(&mut far, 20).shots, [0, 0]);
+}
+
+#[test]
+fn a_squad_in_the_open_fights_one_just_inside_a_wood() {
+    // The defender stands at 40 m in the open; the wood starts at 44 m.
+    let mut w = setup(wood_from(44), "rifle_squad", "rifle_squad", 12.0, 1);
+    let b = fight(&mut w, 20);
+    assert!(b.shots[0] > 0 && b.shots[1] > 0, "{b:?}");
 }

@@ -173,12 +173,7 @@ fn valid(combat: &Combat, f: &Field<'_>, me: &Agent, target: AgentId) -> Option<
     let distance = (t.pos - me.pos).length();
     let clear = distance <= range
         && f.vision.sees(side, t.pos)
-        && line_clear(
-            f.map.ground(),
-            f.content.combat().sight_blockers(),
-            me.pos,
-            t.pos,
-        );
+        && line_clear(f.map.ground(), &f.content.combat().sight, me.pos, t.pos);
     clear.then_some(distance)
 }
 

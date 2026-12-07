@@ -179,10 +179,12 @@ fn combat_rules_are_checked() {
     def.combat.cover.forest = 1.0;
     def.combat.hill.sight = 0.5;
     def.combat.scan_interval = 0.0;
+    def.combat.short_sight = -1.0;
     assert_eq!(
         messages(&def),
         [
             "combat: cover of forest must be between -1 and 0.9, got 1",
+            "combat: shortSight must be between 0 and 100, got -1",
             "combat: hill sight must be between 1 and 2, got 0.5",
             "combat: scanInterval must be positive, got 0",
         ]
@@ -216,8 +218,15 @@ fn loaded_weapons_count_in_ticks() {
     assert_eq!(rifle.interval.0, 50);
     assert_eq!(rifle.aim.0, 12);
     assert_eq!(content.combat().scan.0, 10);
-    assert!(content.combat().blocks_sight(GroundKind::Forest));
-    assert!(!content.combat().blocks_sight(GroundKind::Rubble));
+    let sight = &content.combat().sight;
+    assert_eq!(sight.of(GroundKind::Forest), crate::content::Sight::Short);
+    assert_eq!(
+        sight.of(GroundKind::Building),
+        crate::content::Sight::Blocked
+    );
+    assert_eq!(sight.of(GroundKind::Rubble), crate::content::Sight::Clear);
+    assert!(!sight.hides(GroundKind::Forest, sight.short));
+    assert!(sight.hides(GroundKind::Forest, sight.short + 1.0));
 }
 
 #[test]

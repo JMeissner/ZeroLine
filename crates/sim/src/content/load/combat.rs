@@ -18,6 +18,7 @@ const MARGIN: (Scalar, Scalar) = (0.0, 50.0);
 const PRONE_COVER: (Scalar, Scalar) = (0.0, 0.9);
 const WIRE_WORK: (Scalar, Scalar) = (1.0, 10_000.0);
 const WIRE_REACH: (Scalar, Scalar) = (1.0, 30.0);
+const SHORT_SIGHT: (Scalar, Scalar) = (0.0, 100.0);
 
 pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) -> Vec<Weapon> {
     let mut seen: Vec<&str> = Vec::new();
@@ -83,6 +84,7 @@ pub(super) fn combat(c: &CombatDef, problems: &mut Vec<ContentProblem>) {
             UNIT,
         );
     }
+    r.between("shortSight", c.short_sight, SHORT_SIGHT);
     r.between("hill sight", c.hill.sight, HILL);
     r.between("hill range", c.hill.range, HILL);
     r.between("suppression recovery", c.suppression.recovery, RECOVERY);

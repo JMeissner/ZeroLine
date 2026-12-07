@@ -294,8 +294,8 @@ fn every_shot_is_in_range_and_in_a_clear_line() {
                 shots += 1;
                 let range = ranges[usize::from(weapon)] * hill;
                 assert!((to - from).length() <= range + 1e-3, "{from:?} → {to:?}");
-                let blocks = sim.content().combat().sight_blockers();
-                assert!(line_clear(sim.map().ground(), blocks, from, to));
+                let sight = &sim.content().combat().sight;
+                assert!(line_clear(sim.map().ground(), sight, from, to));
             }
         }
     });

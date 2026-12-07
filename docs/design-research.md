@@ -299,7 +299,7 @@ Linked missions along an advancing front. **If you lose a mission, the campaign 
 | Ford | Slow crossing; units in the water are exposed. A sneaky axis. |
 | Forest | Blocks line of sight, gives concealment, slows vehicles. Infiltration axis. |
 | Hill / ridge | Extends sight and range for whoever holds it. A natural key point. |
-| Buildings | Garrisonable strongpoints; block line of sight; their walls shield the garrison from blasts. Shells and bombs wear them down (or they are blown) into rubble: an obstacle nobody crosses or garrisons, and the garrison dies in the collapse. |
+| Buildings | Garrisonable strongpoints; block line of sight; their walls shield the garrison from blasts. Shells and bombs wear them down (or they are blown) into rubble: open to sight, an obstacle on foot that vehicles drive over slowly, never garrisoned; the garrison dies in the collapse. |
 | Roads | Vehicles move faster; convoy routes; easy to predict. |
 | Open fields | Kill zones; good for minefields. |
 | Fields that can burn | Fire as area denial (keeps ZAR's fire mechanic). |

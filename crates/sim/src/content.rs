@@ -10,6 +10,7 @@ mod catalog;
 pub mod defs;
 mod doctrines;
 mod load;
+mod sight;
 mod structures;
 mod territory;
 
@@ -23,9 +24,9 @@ pub use defs::{AbilityDef, AbilityLook, ImpactPlace, StepDef, TargetDef};
 pub use defs::{
     Accuracy, BehaviorDef, BlastDef, BreakDef, CascadeDef, CombatDef, ContactDef, ContentDef, Cost,
     CoverSearchDef, DemolitionDef, FallBackDef, GroundCosts, HillDef, Impassable, LineLength, Look,
-    MoraleDef, MovementClassDef, MovementDef, OrdersDef, PerGround, Prefers, RoutDef, SteeringDef,
-    StructureDef, StructureEffectDef, StructureShapeDef, SuppressionDef, UnitDef, WeaponDef,
-    WireDef, ZoneDef,
+    MoraleDef, MovementClassDef, MovementDef, OrdersDef, PerGround, Prefers, RoutDef, Sight,
+    SteeringDef, StructureDef, StructureEffectDef, StructureShapeDef, SuppressionDef, UnitDef,
+    WeaponDef, WireDef, ZoneDef,
 };
 pub use defs::{
     AttackDef, BombardDef, CommitDef, DoctrineDef, PlanDef, ResistanceDef, StagingDef, WeightsDef,
@@ -33,6 +34,7 @@ pub use defs::{
 pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 pub use doctrines::{Bombard, DoctrineTuning, Plan, Probing};
 pub use load::{ContentProblem, ContentSubject};
+pub use sight::SightRules;
 pub use structures::{Mines, StructureEffect, StructureKind, StructureShape};
 pub use territory::TerritoryRules;
 
@@ -128,7 +130,7 @@ impl Weapon {
 /// The validated combat rules, as tables by ground kind and per-tick rates.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CombatRules {
-    blocks_sight: [bool; GroundKind::COUNT],
+    pub sight: SightRules,
     cover: [Scalar; GroundKind::COUNT],
     blast_cover: [Scalar; GroundKind::COUNT],
     pub hill: HillDef,
@@ -153,7 +155,7 @@ pub struct WireRules {
 impl CombatRules {
     pub fn new(def: &CombatDef) -> CombatRules {
         CombatRules {
-            blocks_sight: GroundKind::ALL.map(|k| def.blocks_sight.get(k)),
+            sight: SightRules::new(def),
             cover: GroundKind::ALL.map(|k| def.cover.get(k)),
             blast_cover: GroundKind::ALL.map(|k| def.blast_cover.get(k)),
             hill: def.hill,
@@ -167,15 +169,6 @@ impl CombatRules {
                 reach: def.wire.reach,
             },
         }
-    }
-
-    pub fn blocks_sight(&self, kind: GroundKind) -> bool {
-        self.blocks_sight[kind.index()]
-    }
-
-    /// Blocking by ground kind, indexed by `GroundKind::index`.
-    pub fn sight_blockers(&self) -> &[bool; GroundKind::COUNT] {
-        &self.blocks_sight
     }
 
     pub fn cover(&self, kind: GroundKind) -> Scalar {

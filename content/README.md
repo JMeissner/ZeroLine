@@ -148,7 +148,8 @@ Units don't have a side; a mission says which side each squad fights on.
 
 | Field | Meaning |
 |---|---|
-| `blocksSight` | Per kind of ground: `true` where nobody sees (or shoots) through. Forest and buildings in the slice. A soldier at the edge of a wood sees out and is seen; one cell deeper, he's hidden |
+| `sight` | Per kind of ground: how far one sees (and shoots) through it. `clear`: nothing in the way. `short`: out to `shortSight`, not farther (forest). `blocked`: never (buildings) |
+| `shortSight` | How far soldiers see and shoot through `short` ground, m: two soldiers in a wood fight each other within it. Farther apart, trees hide: a soldier at the edge of a wood sees out and is seen; one cell deeper, he's hidden. 0–100 |
 | `cover` | Per kind of ground: how much harder a soldier standing there is to hit (0.4 = 40 % fewer hits). Negative is exposed: a soldier in a ford is easier to hit. −1–0.9 |
 | `blastCover` | Per kind of ground: how much less a blast (a shell, a bomb, a mine, a demolition) does to a soldier standing there, damage and suppression alike (0.7 = 70 % less). A garrison sits on `building`: its walls shield it until the building comes down. 0–1 |
 | `hill` | `{ sight, range }`: factors for a squad looking from, or a soldier firing from, a hill. 1–2 |
@@ -186,7 +187,7 @@ Suppression is a number per soldier, 0–1. "Suppressed" and "pinned" are derive
 
 ## Movement classes and ground costs (`movement.json`)
 
-A movement class gives a cost for each kind of ground: `open`, `road`, `forest`, `water`, `ford`, `hill`, `bridge`, `rubble` (a destroyed building), `building`, `sandbags`, `roadblock` (the last two are made by structures). Every kind must be listed, here and in `combat.json`'s `blocksSight` and `cover`.
+A movement class gives a cost for each kind of ground: `open`, `road`, `forest`, `water`, `ford`, `hill`, `bridge`, `rubble` (a destroyed building), `building`, `sandbags`, `roadblock` (the last two are made by structures). Every kind must be listed, here and in `combat.json`'s `sight` and `cover`.
 
 A cost is **seconds per meter relative to open ground**: `1` is the unit's own speed, `2` half of it, `0.7` faster (vehicles on roads). `"impassable"` means the class can't go there. Open ground must be passable. Other costs are 0.25–10.
 
@@ -194,7 +195,7 @@ The same number drives both:
 - **pathing**: flow fields prefer cheap ground, so vehicles take roads and go round forest, and foot soldiers cross the ford where vehicles can't;
 - **speed**: on a cell with cost 2.5 (foot in the ford) a soldier moves at speed / 2.5.
 
-Ground changes during a battle: a blown bridge leaves `water` (or whatever is under it), a destroyed building `rubble` (impassable for both shipped classes: a ruin is an obstacle, and nobody garrisons it); a structure that changes the ground turns its cells into its kind, and selling it back, or shelling it to 0 hp, gives the ground under it back. Fields of the classes whose costs changed are rebuilt.
+Ground changes during a battle: a blown bridge leaves `water` (or whatever is under it), a destroyed building `rubble` (impassable on foot, a slow drive for vehicles; clear to see through; nobody garrisons it); a structure that changes the ground turns its cells into its kind, and selling it back, or shelling it to 0 hp, gives the ground under it back. Fields of the classes whose costs changed are rebuilt.
 
 A class also says how it turns:
 

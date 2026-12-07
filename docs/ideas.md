@@ -104,6 +104,12 @@ That adds a layer of countering. Find the enemy's airfield and bomb it, and thei
 - The enemy gets the same rules. Its assets are hidden by fog until found, by your recon drone or scouts, as yours are by its [Enemy recon before the assault](#enemy-recon-before-the-assault). The commander needs to score your assets as targets and guard its own.
 - Readability: show each ability's assets and their range when you pick it, and a ready timer per asset.
 
+### Asymmetric sight in forest
+Status: new · Size: M · Source: own idea
+**Problem:** sight through trees is symmetric: within `shortSight` (25 m), a soldier in the open sees one in the wood exactly when the wood sees him. A wood gives no edge to whoever holds it.
+**Idea:** seeing into a wood is harder than seeing out of it. A soldier in the trees sees the open ground in front of him at full range, while one in the open sees only a short way in.
+**Notes:** today's fog and line of fire are symmetric on purpose (shadowcasting, the Bresenham line walked from the lower cell), so "A shoots B" and "B shoots A" always agree. Asymmetry could count only the trees on the target's side of the line, near the target, as hiding him, or give the trees' own cover a concealment part. Combat must then accept a shooter who sees a target that doesn't see him back. Tuned against [the woods-edge matchup](../crates/sim/src/tests/matchups.rs).
+
 ---
 
 ## Units, structures and abilities

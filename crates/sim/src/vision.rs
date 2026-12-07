@@ -1,9 +1,14 @@
 //! Vision: what each side sees. The only writer of the fog.
 //!
-//! - **Fog** is per side, on a 4 m sight grid (`SightGrid`). Each squad looks from its eye
-//!   (the member nearest its centroid) out to its unit's sight, by symmetric shadowcasting.
+//! - **Fog** is per side, on a 4 m sight grid (`SightGrid`). Each squad looks *far* from its
+//!   eye (the member nearest its centroid) out to its unit's sight, by symmetric
+//!   shadowcasting: walls and trees stop it, so it sees the tree line, not into the wood.
 //!   A squad with soldiers in a building also looks from each one's seat: a garrison sees
 //!   out of every wall it sits at, not through the building.
+//!   Near trees (`SightGrid::trees_near`) every soldier also looks *near*: out to the
+//!   short sight, through trees, so soldiers in a wood see each other at close range, as
+//!   the line of fire lets them shoot. Away from trees a near look adds nothing the
+//!   squad's far one doesn't, so it's skipped.
 //!   Squads cast over `VISION_PERIOD` ticks into the side's `next` grid (a quarter per
 //!   tick, by squad slot), which then replaces `current`. Visibility lags by at most
 //!   `VISION_PERIOD` ticks; the fog is state and is hashed.
@@ -11,7 +16,8 @@
 //!   side's `next` grid just before the swap: no line of sight, so they see into forest and
 //!   buildings (plan M9, Decision 8).
 //! - **Line of fire** between two soldiers is checked on the 2 m ground grid
-//!   (`line_clear`). Both use the content's `blocksSight` table.
+//!   (`line_clear`): walls hide, trees hide beyond the short sight. Both use the content's
+//!   `sight` table and `shortSight`.
 
 mod fog;
 mod line;
@@ -24,11 +30,11 @@ pub use sight_grid::SightGrid;
 
 use crate::abilities::{EffectKind, Effects};
 use crate::behavior::{Stance, Stances};
-use crate::content::{Content, SightGridInfo};
+use crate::content::{Content, Sight, SightGridInfo};
 use crate::core::clock::Tick;
 use crate::core::events::{EventQueue, MapChanged};
 use crate::core::math::{Scalar, Vec2};
-use crate::forces::{Rosters, Side, SquadRef, Squads};
+use crate::forces::{Agents, Rosters, Side, SquadRef, Squads};
 use crate::map::{GroundKind, Map};
 
 /// Ticks over which every squad casts once (5 Hz at 20 ticks/s).
@@ -86,6 +92,7 @@ pub fn update(
     vision: &mut Vision,
     map: &Map,
     squads: &Squads,
+    agents: &Agents,
     rosters: &Rosters,
     stances: &Stances,
     content: &Content,
@@ -102,6 +109,7 @@ pub fn update(
     let eyes = Eyes {
         map,
         squads,
+        agents,
         rosters,
         stances,
         content,
@@ -145,6 +153,7 @@ pub fn init(
     vision: &mut Vision,
     map: &Map,
     squads: &Squads,
+    agents: &Agents,
     rosters: &Rosters,
     stances: &Stances,
     content: &Content,
@@ -152,6 +161,7 @@ pub fn init(
     let eyes = Eyes {
         map,
         squads,
+        agents,
         rosters,
         stances,
         content,
@@ -162,9 +172,10 @@ pub fn init(
     }
 }
 
-/// The sight cells (`SightGrid`'s 4 m cells) one eye at `at` sees out to `range` m, with its
-/// ground's bonus as a squad's (a hill sees farther): the map editor's Sight tool. The same
-/// shadowcasting as the fog, on `sight`, built once per map.
+/// The sight cells (`SightGrid`'s 4 m cells) one soldier at `at` sees out to `range` m, with
+/// its ground's bonus as a squad's (a hill sees farther), and near trees through them out to
+/// the short sight: the map editor's Sight tool. The same casts as the fog, on `sight`,
+/// built once per map.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -182,22 +193,20 @@ pub fn seen_from(
     } else {
         1.0
     };
-    let eye = Eye::new(sight, Side::Defender, at, range * bonus);
+    let far = Eye::far(sight, Side::Defender, at, range * bonus);
+    let near = Eye::near(sight, Side::Defender, at, range);
     let (w, h) = (sight.width() as i32, sight.height() as i32);
     let mut out = Vec::new();
-    shadowcast::cast(
-        (eye.x, eye.y),
-        eye.radius,
-        |x, y| sight.blocks(x, y),
-        |x, y| {
+    for eye in std::iter::once(far).chain(near) {
+        eye.cast(sight, |x, y| {
             if x >= 0 && y >= 0 && x < w && y < h {
                 out.push(crate::core::grid::Cell {
                     x: x as u32,
                     y: y as u32,
                 });
             }
-        },
-    );
+        });
+    }
     out.sort_by_key(|c| (c.y, c.x));
     out.dedup();
     out
@@ -207,6 +216,7 @@ pub fn seen_from(
 struct Eyes<'a> {
     map: &'a Map,
     squads: &'a Squads,
+    agents: &'a Agents,
     rosters: &'a Rosters,
     stances: &'a Stances,
     content: &'a Content,
@@ -217,6 +227,7 @@ fn cast_squads(vision: &mut Vision, from: &Eyes<'_>, phase: Option<u32>) {
     let Eyes {
         map,
         squads,
+        agents,
         rosters,
         stances,
         content,
@@ -237,48 +248,87 @@ fn cast_squads(vision: &mut Vision, from: &Eyes<'_>, phase: Option<u32>) {
         } else {
             1.0
         };
-        eyes.push(Eye::new(sight, squad.side, roster.eye, unit.sight * bonus));
+        eyes.push(Eye::far(sight, squad.side, roster.eye, unit.sight * bonus));
         for &m in roster.members {
-            if let Stance::Seated { building, seat } = stances.get(m)
-                && let Some(&cell) = map.seats(building).get(usize::from(seat))
-            {
+            let seat = match stances.get(m) {
+                Stance::Seated { building, seat } => map.seats(building).get(usize::from(seat)),
+                _ => None,
+            };
+            let at = if let Some(&cell) = seat {
                 let at = map.cell_center(cell);
-                eyes.push(Eye::new(sight, squad.side, at, unit.sight));
-            }
+                eyes.push(Eye::far(sight, squad.side, at, unit.sight));
+                at
+            } else if let Some(agent) = agents.get(m) {
+                agent.pos
+            } else {
+                continue;
+            };
+            eyes.extend(Eye::near(sight, squad.side, at, unit.sight));
         }
     }
     eyes.sort_unstable();
     eyes.dedup();
     for eye in eyes {
         let next = &mut fog[eye.side as usize].next;
-        shadowcast::cast(
-            (eye.x, eye.y),
-            eye.radius,
-            |x, y| sight.blocks(x, y),
-            |x, y| next.set(x, y),
-        );
+        eye.cast(sight, |x, y| next.set(x, y));
     }
 }
 
-/// Where a squad looks from, in sight cells, and how far.
+/// Where a soldier looks from, in sight cells, how far, and through what.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Eye {
     side: Side,
     x: i32,
     y: i32,
     radius: i32,
+    looks: Looks,
+}
+
+/// Which cells stop an eye's cast.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Looks {
+    /// Walls and trees: it sees the tree line, not into the wood.
+    Far,
+    /// Walls only: it sees through trees, out to the short sight.
+    Near,
 }
 
 impl Eye {
+    /// Looking out to `range` m.
     #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
-    fn new(sight: &SightGrid, side: Side, at: Vec2, range: Scalar) -> Eye {
+    fn far(sight: &SightGrid, side: Side, at: Vec2, range: Scalar) -> Eye {
         let c = sight.cell_of(at);
         Eye {
             side,
             x: c.x as i32,
             y: c.y as i32,
             radius: (range / sight.cell_size()) as i32,
+            looks: Looks::Far,
         }
+    }
+
+    /// Looking through trees out to the short sight (rounded up to whole cells, so the fog
+    /// doesn't hide what the line of fire allows), but no farther than `range` m. Only near
+    /// trees: elsewhere it would see nothing the squad's far eye doesn't.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+    fn near(sight: &SightGrid, side: Side, at: Vec2, range: Scalar) -> Option<Eye> {
+        let c = sight.cell_of(at);
+        sight.trees_near(c).then(|| Eye {
+            side,
+            x: c.x as i32,
+            y: c.y as i32,
+            radius: sight.short_reach().min((range / sight.cell_size()) as i32),
+            looks: Looks::Near,
+        })
+    }
+
+    fn cast(self, sight: &SightGrid, reveal: impl FnMut(i32, i32)) {
+        let stops = |x, y| match sight.sight(x, y) {
+            Sight::Clear => false,
+            Sight::Short => self.looks == Looks::Far,
+            Sight::Blocked => true,
+        };
+        shadowcast::cast((self.x, self.y), self.radius, stops, reveal);
     }
 }
 

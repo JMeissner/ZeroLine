@@ -240,6 +240,19 @@ pub struct Accuracy {
     pub far: Scalar,
 }
 
+/// How far one sees through a kind of ground.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum Sight {
+    /// Nothing in the way.
+    Clear,
+    /// Seen and shot through out to the combat rules' `shortSight`, not farther (trees).
+    Short,
+    /// Nobody sees or shoots through it (walls).
+    Blocked,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
@@ -264,8 +277,11 @@ pub enum Look {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct CombatDef {
-    /// Ground nobody sees through (or shoots through).
-    pub blocks_sight: PerGround<bool>,
+    /// How far one sees (and shoots) through each kind of ground.
+    pub sight: PerGround<Sight>,
+    /// How far one sees and shoots through `short` ground (trees), m: two soldiers this
+    /// close see each other through it, farther apart they don't.
+    pub short_sight: Scalar,
     /// How much a soldier standing on it is harder to hit: 0.35 = 35 % fewer hits.
     /// Negative is exposed (a ford).
     pub cover: PerGround<Scalar>,

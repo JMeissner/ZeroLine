@@ -239,3 +239,34 @@ fn a_reveal_shows_only_its_own_side_and_sees_into_buildings() {
     assert!(w.vision.sees(Side::Defender, deep));
     assert_eq!(w.vision.fog(Side::Attacker).current.count(), 0);
 }
+
+/// A wood over the whole map; a defender squad in a north–south column 2 m apart from
+/// (`x`, 10) south, `n` soldiers.
+fn in_a_wood(n: usize) -> World {
+    let rows = vec!["T".repeat(60); 60];
+    let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
+    #[allow(clippy::cast_precision_loss)]
+    let column: Vec<Vec2> = (0..n).map(|i| at(30.0, 10.0 + 2.0 * i as Scalar)).collect();
+    TestWorld::shipped()
+        .map(TestMap::rows(&rows))
+        .squad("rifle_squad", Side::Defender, SquadOrder::Hold, &column)
+        .build()
+}
+
+#[test]
+fn in_a_wood_a_squad_sees_out_to_the_short_sight_and_no_farther() {
+    let w = in_a_wood(1);
+    let sees = |x| w.vision.sees(Side::Defender, at(x, 10.0));
+    // 25 m is the shipped short sight; the fog rounds it up to whole 4 m cells.
+    assert!(sees(32.0) && sees(50.0) && sees(10.0));
+    assert!(!sees(66.0) && !sees(100.0));
+}
+
+#[test]
+fn in_a_wood_every_soldier_looks_for_himself() {
+    // A column 38 m long: its eye is in the middle, 20 m from either end.
+    let w = in_a_wood(20);
+    let tail = at(30.0, 48.0);
+    assert!(w.vision.sees(Side::Defender, tail + vec2(20.0, 10.0)));
+    assert!(w.vision.sees(Side::Defender, tail + vec2(-20.0, 10.0)));
+}

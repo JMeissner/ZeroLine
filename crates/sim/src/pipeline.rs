@@ -147,6 +147,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &mut w.vision,
             &w.map,
             &w.forces.squads,
+            &w.forces.agents,
             &w.rosters,
             &w.behavior.stances,
             &w.content,

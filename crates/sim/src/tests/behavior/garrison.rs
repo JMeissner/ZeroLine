@@ -111,9 +111,9 @@ fn a_squad_walks_in_sits_at_the_walls_and_fires_out_of_them() {
     for (_, p) in inside.iter().filter(|(_, p)| p.x > 150.0) {
         for y in [40.0, 56.0, 72.0] {
             let west = vec2(100.0, y);
-            let blocks = w.content.combat().sight_blockers();
+            let sight = &w.content.combat().sight;
             assert!(
-                !line_clear(w.map.ground(), blocks, west, *p),
+                !line_clear(w.map.ground(), sight, west, *p),
                 "{p:?} from {west:?}"
             );
         }
@@ -189,7 +189,7 @@ mod slow {
 }
 
 #[test]
-fn the_house_coming_down_kills_everyone_inside_and_leaves_rubble_nobody_enters() {
+fn the_house_coming_down_kills_everyone_inside_and_leaves_rubble_no_soldier_enters() {
     let mut w = TestWorld::shipped()
         // No blast: the collapse alone kills.
         .tune(|c| c.combat.demolition.damage = 0.0)
@@ -223,6 +223,11 @@ fn the_house_coming_down_kills_everyone_inside_and_leaves_rubble_nobody_enters()
     assert_eq!(w.map.ground_kind_at(rubble), Some(GroundKind::Rubble));
     let rifles = w.forces.squads.get(outside).unwrap().unit;
     assert!(!w.content.class_of(rifles).passable(GroundKind::Rubble));
+    let apc = w.content.unit_id("apc").unwrap();
+    assert!(
+        w.content.class_of(apc).passable(GroundKind::Rubble),
+        "vehicles drive over it"
+    );
     let order = Command::new(Order::DebugGarrison {
         squad: crate::forces::SquadRef::of(outside),
         building: HOUSE,

@@ -122,8 +122,9 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
     }
     hash_structure_defs(h, content);
     let c = content.combat();
+    h.f32(c.sight.short);
     for kind in GroundKind::ALL {
-        h.u8(u8::from(c.blocks_sight(kind)))
+        h.u8(c.sight.of(kind) as u8)
             .f32(c.cover(kind))
             .f32(c.blast_cover(kind));
     }
