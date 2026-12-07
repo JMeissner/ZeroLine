@@ -62,6 +62,8 @@ pub struct StructureRecord {
     pub footprint: Footprint,
     /// How many of them stand (fewer on a site).
     pub built: u32,
+    /// How far the work on a site's next cell has come, in 65,536ths.
+    pub progress: u32,
 }
 
 impl Snapshot {
@@ -290,6 +292,7 @@ impl Snapshot {
                 area: self.area(at + s.origin as usize, at + s.size as usize),
                 charges: self.word(at + s.charges as usize),
                 built: self.word(at + s.built as usize),
+                progress: self.word(at + s.progress as usize),
                 footprint: {
                     let cell = |w: u32| Cell {
                         x: w & 0xffff,

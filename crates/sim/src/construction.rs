@@ -8,9 +8,11 @@
 //! falling back or routed: building under fire stops, as wiring does. A site's work never
 //! decays; the next squad picks up where the last stopped.
 
-use crate::content::Content;
+use crate::content::{CombatRules, Content};
 use crate::core::events::{EventQueue, Work};
-use crate::forces::{Agents, Rosters, SquadOrder, Squads};
+use crate::core::ids::StructureId;
+use crate::core::math::Vec2;
+use crate::forces::{Agent, Agents, Rosters, Squad, SquadOrder, Squads};
 use crate::map::Map;
 use crate::mission::Phase;
 
@@ -32,26 +34,17 @@ pub fn work(r: &Reads<'_>, out: &mut EventQueue<Work>) {
     }
     let combat = r.content.combat();
     for (id, squad) in r.squads.iter() {
-        let SquadOrder::Construct { from, to } = squad.order else {
-            continue;
-        };
-        if squad.state.shaken() || !r.content.unit(squad.unit).builds {
-            continue;
-        }
-        let Some((site, cell)) = r.map.next_to_build(from, to, squad.side) else {
+        let Some((site, at)) = work_site(squad, r.map, r.content) else {
             continue;
         };
         let Some(roster) = r.rosters.get(id) else {
             continue;
         };
-        let at = r.map.cell_center(cell);
         let working = roster
             .members
             .iter()
             .filter_map(|&m| r.agents.get(m))
-            .filter(|a| {
-                !combat.pinned(a.suppression) && (a.pos - at).length() <= combat.build.reach
-            })
+            .filter(|a| at_work(a, at, combat))
             .count();
         if working > 0 {
             out.push(Work {
@@ -60,6 +53,26 @@ pub fn work(r: &Reads<'_>, out: &mut EventQueue<Work>) {
             });
         }
     }
+}
+
+/// The site `squad` builds on now and the centre of its next cell (m): for a squad of a unit
+/// that builds, on a `Construct` order with something left to build, and not falling back
+/// or routed.
+pub fn work_site(squad: &Squad, map: &Map, content: &Content) -> Option<(StructureId, Vec2)> {
+    let SquadOrder::Construct { from, to } = squad.order else {
+        return None;
+    };
+    if squad.state.shaken() || !content.unit(squad.unit).builds {
+        return None;
+    }
+    let (site, cell) = map.next_to_build(from, to, squad.side)?;
+    Some((site, map.cell_center(cell)))
+}
+
+/// Whether a soldier works on the cell centred at `at`: within `build.reach` of it and not
+/// pinned.
+pub fn at_work(agent: &Agent, at: Vec2, rules: &CombatRules) -> bool {
+    !rules.pinned(agent.suppression) && (agent.pos - at).length() <= rules.build.reach
 }
 
 #[cfg(test)]

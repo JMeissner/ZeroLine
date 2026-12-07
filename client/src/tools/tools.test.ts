@@ -113,7 +113,7 @@ const SANDBAGS: StructureView = {
   area: { x: 20, y: 40, width: 4, height: 1 },
   charges: 0,
   shape: { kind: 'line', from: { x: 20, y: 40 }, to: { x: 23, y: 40 }, first: 0, last: 3 },
-  built: 4,
+  built: 4, progress: 0,
 };
 const OWN = { ...squad(7, 60, 120), side: Side.Defender };
 const PREP: ToolContext = { ...CONTEXT, squads: [...CONTEXT.squads, OWN], zones: [ZONE], structures: [SANDBAGS] };
@@ -261,7 +261,7 @@ describe('engineers building in the assault', () => {
   // Engineers (unit 1) of the player's at (60, 120) m, and a site of sandbags with 1 of its
   // 4 cells built at cells (20–23, 40).
   const ENGINEERS = { ...squad(8, 60, 120), side: Side.Defender, unit: 1 };
-  const SITE = { ...SANDBAGS, ref: { index: 2, version: 1 }, built: 1 };
+  const SITE = { ...SANDBAGS, ref: { index: 2, version: 1 }, built: 1, progress: 0 };
   const ASSAULT: ToolContext = { ...CONTEXT, phase: 'assault', budget: 0, squads: [ENGINEERS], structures: [SITE] };
 
   it('lays a line out for them anywhere, for free, and sends construct', () => {

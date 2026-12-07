@@ -185,9 +185,9 @@ describe('decodeSnapshot', () => {
       area: { x: 186, y: 20, width: 1, height: 4 },
       charges: 0,
       shape: { kind: 'line', from: { x: 186, y: 20 }, to: { x: 186, y: 27 }, first: 0, last: 3 },
-      built: 4,
+      built: 4, progress: 0,
     };
-    const minefield: StructureView = { ref: { index: 4, version: 5 }, def: 2, side: Side.Defender, area: { x: 183, y: 166, width: 8, height: 8 }, charges: 7, shape: { kind: 'piece' }, built: 64 };
+    const minefield: StructureView = { ref: { index: 4, version: 5 }, def: 2, side: Side.Defender, area: { x: 183, y: 166, width: 8, height: 8 }, charges: 7, shape: { kind: 'piece' }, built: 64, progress: 0 };
     const buffer = packSnapshot(9, {
       viewer: Side.Defender,
       phase: 'prep',
@@ -223,7 +223,7 @@ describe('decodeSnapshot', () => {
     ];
     const buffer = packSnapshot(5, {
       viewer: Side.Defender,
-      structures: [{ ref: { index: 1, version: 1 }, def: 0, side: Side.Defender, area: { x: 1, y: 2, width: 1, height: 4 }, charges: 0, shape: { kind: 'piece' }, built: 4 }],
+      structures: [{ ref: { index: 1, version: 1 }, def: 0, side: Side.Defender, area: { x: 1, y: 2, width: 1, height: 4 }, charges: 0, shape: { kind: 'piece' }, built: 4, progress: 0 }],
       sectors,
       momentum: 0.5,
       waves: { arrived: 2, total: 4, nextInTicks: 960 },

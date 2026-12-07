@@ -1,9 +1,10 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Catalog, MapDef } from '../bridge/protocol';
-import { type DestructibleView, sameSquad } from '../bridge/snapshot';
+import { type DestructibleView, type Snapshot, sameSquad } from '../bridge/snapshot';
+import { buildBars } from './building';
 import { arrowPolygon, dashes } from './intel';
 import type { Frame, Layer, MarkShape } from './Layer';
-import { HOLDER_TINT, ORDER_LINE, PREVIEW_BLOCKED, PREVIEW_OK, RANGE_RING, SELECTION, SIGHT_RING } from './palette';
+import { BUILD_BAR, BUILD_BAR_BACK, HOLDER_TINT, ORDER_LINE, PREVIEW_BLOCKED, PREVIEW_OK, RANGE_RING, SELECTION, SIGHT_RING } from './palette';
 
 /** Line widths and sizes in screen px, constant at every zoom. */
 const LINE_PX = 2;
@@ -15,6 +16,11 @@ const FULL_PX = 4;
 const ARROW_PX = 3;
 const HEAD_PX = 12;
 const CHEVRON_PX = 10;
+/** Engineers' progress bar: its size, and how far over the squad's centroid it sits. */
+const BAR_W_PX = 26;
+const BAR_H_PX = 5;
+const BAR_ABOVE_M = 3;
+const BAR_ABOVE_PX = 12;
 /** An assault's arrow: red. */
 const ASSAULT_ARROW = 0xff5a46;
 
@@ -25,7 +31,7 @@ const ASSAULT_ARROW = 0xff5a46;
  * weapon range circles (from the catalog). And the order a click would give it: an arrow
  * to the pointer (the side's color for an advance, a chevroned red one for an assault),
  * with the bridge outlined for engineers that would wire it, and where the squad's zone
- * would go with it.
+ * would go with it. Over each squad of engineers at work, a bar for the cell it digs.
  */
 export class OverlayLayer implements Layer {
   readonly container = new Container();
@@ -44,6 +50,7 @@ export class OverlayLayer implements Layer {
     const px = 1 / camera.zoom;
     snapshot?.destructibles.forEach((d, i) => this.held(g, d, i, px));
     if (marks.shape?.kind === 'order') this.order(g, marks.shape, px);
+    if (snapshot) this.bars(g, snapshot, px);
     const squad = selected && snapshot?.squads.find((s) => sameSquad(s.ref, selected));
     if (!squad) return;
     const { centroid, target } = squad;
@@ -57,6 +64,18 @@ export class OverlayLayer implements Layer {
       .lineTo(target.x, target.y)
       .stroke({ width: LINE_PX * px, color: ORDER_LINE, alpha: 0.8 });
     g.circle(target.x, target.y, MARKER_PX * px).fill(ORDER_LINE);
+  }
+
+  /** A small bar over each squad of engineers at work, filling as its cell is dug. */
+  private bars(g: Graphics, snapshot: Snapshot, px: number): void {
+    const [w, h] = [BAR_W_PX * px, BAR_H_PX * px];
+    for (const { at, progress } of buildBars(snapshot, this.map.cellSize)) {
+      const x = at.x - w / 2;
+      const y = at.y - BAR_ABOVE_M - BAR_ABOVE_PX * px - h;
+      g.rect(x, y, w, h).fill({ color: BUILD_BAR_BACK, alpha: 0.75 });
+      g.rect(x, y, w * progress, h).fill(BUILD_BAR);
+      g.rect(x, y, w, h).stroke({ width: px, color: BUILD_BAR_BACK });
+    }
   }
 
   private order(g: Graphics, shape: Extract<MarkShape, { kind: 'order' }>, px: number): void {

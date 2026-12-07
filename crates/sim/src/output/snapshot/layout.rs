@@ -129,6 +129,8 @@ pub struct StructureLayout {
     pub span: u32,
     /// How many of its cells stand: all, but fewer on a site engineers are building.
     pub built: u32,
+    /// How far the work on a site's next cell has come, in 65,536ths (0 for the rest).
+    pub progress: u32,
 }
 
 /// Offsets within one sector record.
@@ -264,7 +266,7 @@ impl SnapshotLayout {
             squads: 16,
         },
         structure: StructureLayout {
-            stride: 40,
+            stride: 44,
             index: 0,
             version: 4,
             info: 8,
@@ -275,6 +277,7 @@ impl SnapshotLayout {
             to: 28,
             span: 32,
             built: 36,
+            progress: 40,
         },
         sector: SectorLayout {
             stride: 4,

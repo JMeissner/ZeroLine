@@ -42,6 +42,7 @@ export const SQUAD_STATUSES = [
   'routed',
   'garrisoned',
   'pinned',
+  'building',
 ] as const;
 /** The code of an enemy squad's status: its orders aren't known. */
 export const UNKNOWN_STATUS = 0xff;
@@ -133,6 +134,8 @@ export type StructureView = {
   shape: StructureShapeView;
   /** How many of its cells stand, in order: all, but fewer on a site engineers are building. */
   built: number;
+  /** How far the work on a site's next cell has come, 0–1 (0 for the rest). */
+  progress: number;
 };
 
 export type StructureShapeView = { kind: 'piece' } | { kind: 'line'; from: Cell; to: Cell; first: number; last: number };
@@ -413,6 +416,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       charges: word(at + structure.charges),
       shape: structureShape(word(at + structure.from), word(at + structure.to), word(at + structure.span)),
       built: word(at + structure.built),
+      progress: word(at + structure.progress) / 65_535,
     });
   }
 

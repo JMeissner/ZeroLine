@@ -153,6 +153,18 @@ impl Structure {
         }
     }
 
+    /// How far the work on a site's next cell has come, 0–1 (0 for anything but a site).
+    #[allow(clippy::cast_precision_loss)] // work per cell is far below 2^24 ticks
+    pub fn cell_progress(&self, kind: &StructureKind) -> Scalar {
+        match (self.state, kind.work) {
+            (StructureState::Site { work, .. }, Some(per_cell)) => {
+                let per_cell = per_cell.0.max(1);
+                (work.0 % per_cell) as Scalar / per_cell as Scalar
+            }
+            _ => 0.0,
+        }
+    }
+
     /// The cells that stand: all but a site's cells not built yet.
     pub fn built_cells(&self, kind: &StructureKind) -> Vec<Cell> {
         let mut cells = self.footprint.cells();

@@ -14,6 +14,7 @@ const STATUS_TEXT: Record<SquadStatus, string> = {
   routed: 'routed',
   garrisoned: 'garrisoned',
   pinned: 'pinned',
+  building: 'building',
   unknown: 'unknown',
 };
 

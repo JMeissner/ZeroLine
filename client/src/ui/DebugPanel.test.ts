@@ -44,6 +44,7 @@ describe('the selection line', () => {
       'routed',
       'garrisoned',
       'pinned',
+      'building',
       'unknown',
     ]);
   });

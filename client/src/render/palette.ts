@@ -87,6 +87,9 @@ export const TRENCH = 0x3b2f22;
 export const TRENCH_RIM = 0xa48b62;
 /** Where engineers are still building: the outline of what's to come. */
 export const SITE = 0xe8dcc0;
+/** Engineers at work: how far the cell they dig has come, on a dark track. */
+export const BUILD_BAR = 0xe8b440;
+export const BUILD_BAR_BACK = 0x22201c;
 /** A tool's shape: where it would go, and where it can't. */
 export const PREVIEW_OK = 0x2a7a3a;
 export const PREVIEW_BLOCKED = 0xd0241a;

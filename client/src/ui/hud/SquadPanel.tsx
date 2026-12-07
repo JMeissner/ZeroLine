@@ -22,6 +22,7 @@ const STATUS: Record<SquadStatus, StatusTag> = {
   routed: { text: 'Routed', tone: 'bad', why: 'Broken. Runs to the rear until it rallies.' },
   garrisoned: { text: 'Garrisoned', tone: 'plain', why: 'In a building. Takes fire and losses better.' },
   pinned: { text: 'Pinned', tone: 'warn', why: 'Under heavy fire. Can’t move until it eases.' },
+  building: { text: 'Building', tone: 'plain', why: 'Digging in, cell by cell. Stops when pinned.' },
   unknown: { text: 'Seen', tone: 'plain', why: '' },
 };
 

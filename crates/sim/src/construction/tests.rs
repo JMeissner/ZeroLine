@@ -192,3 +192,33 @@ fn a_site_given_up_in_the_assault_is_gone_and_nothing_comes_back() {
         Ground::Structure { .. }
     ));
 }
+
+#[test]
+fn engineers_at_work_read_building_and_the_cell_shows_how_far_it_is() {
+    let mut w = world("engineers", &engineers());
+    let lay = trench(&w, c(10, 10), c(13, 10));
+    step(&mut w, &[lay]);
+    // Half a cell: 100 of the 200 ticks 6 engineers take.
+    for _ in 0..100 {
+        step(&mut w, &[]);
+    }
+    let status = |w: &World| {
+        let (id, _) = w.forces.squads.iter().next().unwrap();
+        crate::testing::summaries(w)[id].status
+    };
+    assert_eq!(status(&w), crate::behavior::SquadStatus::Building);
+    let view = crate::output::snapshot(&w, crate::output::View::of(Side::Defender));
+    let site = view.structures().next().unwrap();
+    assert_eq!(site.built, 0);
+    assert!(
+        (20_000..45_000).contains(&site.progress),
+        "{}",
+        site.progress
+    );
+    // Pinned, they don't build.
+    let ids: Vec<_> = w.forces.agents.iter().map(|(id, _)| id).collect();
+    for id in ids {
+        w.forces.agents.get_mut(id).unwrap().suppression = 1.0;
+    }
+    assert_ne!(status(&w), crate::behavior::SquadStatus::Building);
+}

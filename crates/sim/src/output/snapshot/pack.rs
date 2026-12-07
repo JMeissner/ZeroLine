@@ -216,6 +216,7 @@ fn zone_records(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> u32 {
 
 /// The structures the viewer may see: its own; an enemy's with a cell in sight, unless
 /// it's a minefield.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // progress is 0–1, scaled
 fn structure_records(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> u32 {
     let mut count = 0;
     for (id, s) in src.map.structures().iter() {
@@ -263,8 +264,13 @@ fn structure_records(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> u32 
         word(bytes, from);
         word(bytes, to);
         word(bytes, span);
-        let built = s.built(src.content.structure(s.def));
-        word(bytes, u32::try_from(built).expect("structures are small"));
+        let kind = src.content.structure(s.def);
+        word(
+            bytes,
+            u32::try_from(s.built(kind)).expect("structures are small"),
+        );
+        // At most 65,535: a cell done is the next one's 0.
+        word(bytes, (s.cell_progress(kind) * 65_535.0) as u32);
         count += 1;
     }
     count

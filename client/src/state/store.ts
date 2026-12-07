@@ -368,6 +368,7 @@ export const NO_SQUADS: SquadCounts = {
   routed: 0,
   garrisoned: 0,
   pinned: 0,
+  building: 0,
   unknown: 0,
 };
 export const NO_BATTLE: BattleView = { seen: [0, 0], killed: [0, 0], shotsPerSecond: 0 };

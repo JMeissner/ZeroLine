@@ -1,7 +1,8 @@
 //! A squad's status, as the client shows it: derived from its state, its order, its
 //! soldiers (pinned, seated) and the flow field, never stored.
 //!
-//! Precedence: routed, falling back, pinned, garrisoned, then the state's own status.
+//! Precedence: routed, falling back, pinned, garrisoned, building, then the state's own
+//! status.
 
 use slotmap::SecondaryMap;
 
@@ -32,13 +33,15 @@ pub enum SquadStatus {
     Garrisoned = 8,
     /// At least half its soldiers are pinned.
     Pinned = 9,
+    /// Engineers at work on a site: some of them dig at its next cell.
+    Building = 10,
     /// An enemy squad in a fog-filtered snapshot that isn't visibly routed or pinned: its
     /// orders aren't known.
     Unknown = 0xff,
 }
 
 impl SquadStatus {
-    pub const ALL: [SquadStatus; 11] = [
+    pub const ALL: [SquadStatus; 12] = [
         SquadStatus::Holding,
         SquadStatus::Moving,
         SquadStatus::Arrived,
@@ -49,6 +52,7 @@ impl SquadStatus {
         SquadStatus::Routed,
         SquadStatus::Garrisoned,
         SquadStatus::Pinned,
+        SquadStatus::Building,
         SquadStatus::Unknown,
     ];
 
@@ -75,6 +79,8 @@ struct Tally {
     on_route: u32,
     pinned: u32,
     seated: u32,
+    /// Agents at work on their squad's site (`construction::at_work`).
+    building: u32,
 }
 
 /// What `summarize` reads.
@@ -94,8 +100,13 @@ pub struct Picture<'a> {
 pub fn summarize(p: &Picture<'_>) -> SecondaryMap<SquadId, SquadSummary> {
     let rules = p.content.combat();
     let mut tallies: SecondaryMap<SquadId, Tally> = SecondaryMap::new();
-    for (id, _) in p.squads.iter() {
+    // Where each squad of engineers builds now: the same rule as `construction::work`.
+    let mut sites: SecondaryMap<SquadId, Vec2> = SecondaryMap::new();
+    for (id, squad) in p.squads.iter() {
         tallies.insert(id, Tally::default());
+        if let Some((_, at)) = crate::construction::work_site(squad, p.map, p.content) {
+            sites.insert(id, at);
+        }
     }
     for (id, agent) in p.agents.iter() {
         let Some(squad) = p.squads.get(agent.squad) else {
@@ -109,6 +120,12 @@ pub fn summarize(p: &Picture<'_>) -> SecondaryMap<SquadId, SquadSummary> {
         }
         if matches!(p.stances.get(id), Stance::Seated { .. }) {
             tally.seated += 1;
+        }
+        if sites
+            .get(agent.squad)
+            .is_some_and(|&at| crate::construction::at_work(agent, at, rules))
+        {
+            tally.building += 1;
         }
         if matches!(squad.state, SquadState::Advancing | SquadState::Assaulting) {
             let field =
@@ -134,6 +151,7 @@ pub fn summarize(p: &Picture<'_>) -> SecondaryMap<SquadId, SquadSummary> {
             SquadState::FallingBack { .. } => SquadStatus::FallingBack,
             _ if pinned => SquadStatus::Pinned,
             _ if t.seated > 0 => SquadStatus::Garrisoned,
+            _ if t.building > 0 => SquadStatus::Building,
             SquadState::Holding => match squad.order {
                 SquadOrder::MoveTo { .. }
                 | SquadOrder::Assault { .. }
