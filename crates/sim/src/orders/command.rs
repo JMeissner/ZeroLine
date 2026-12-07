@@ -65,18 +65,24 @@ pub enum Order {
     /// Erase an own zone. In prep its squads are sold back; in the assault they hold where
     /// they stand.
     EraseZone { zone: ZoneRef },
-    /// Buy a structure and place it with its top-left cell at `at`, turned 90° if `turned`;
-    /// a line `length` cells long (its default without one), paid per cell, standing as
-    /// pieces. Prep only.
+    /// Buy a structure and lay it out: a fixed shape as a piece, a line between two cells,
+    /// paid per cell of length and standing as pieces. Prep only.
     Build {
         structure: StructureDefId,
-        at: Cell,
-        turned: bool,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        length: Option<u32>,
+        layout: Layout,
     },
-    /// Sell an own structure back (one piece of a line), for what it cost. Prep only.
+    /// Sell an own structure back (one piece of a line), for what it cost, in prep; in the
+    /// assault, give up an own site not yet built (nothing comes back).
     RemoveStructure { structure: StructureRef },
+    /// Lay out a line of a structure for an own squad of engineers to build, and send them to
+    /// it. In the assault only; free, but it takes them time.
+    Construct {
+        squad: SquadRef,
+        structure: StructureDefId,
+        layout: Layout,
+    },
+    /// Send an own squad of engineers to build on at an own site. In the assault only.
+    Work { squad: SquadRef, site: StructureRef },
     /// End prep: the attack comes.
     StartAssault,
     /// Call in an ability at `target`, for its command points. In the assault only.
@@ -91,6 +97,17 @@ pub enum Order {
     },
     /// Blow a bridge the side has wired. In the assault only.
     Blow { bridge: DestructibleId },
+}
+
+/// How a structure is laid out on the map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum Layout {
+    /// A fixed shape with its top-left cell at `at`, turned 90° if `turned`.
+    Piece { at: Cell, turned: bool },
+    /// A line from the cell `from` to the cell `to`, at any angle.
+    Line { from: Cell, to: Cell },
 }
 
 /// Where an ability is aimed: a point (an area ability) or a line (a start and a point it
@@ -210,16 +227,17 @@ mod tests {
             }
         );
         let build: Order = serde_json::from_str(
-            r#"{ "kind": "build", "structure": 0, "at": { "x": 3, "y": 4 }, "turned": true }"#,
+            r#"{ "kind": "build", "structure": 0, "layout": { "kind": "line", "from": { "x": 3, "y": 4 }, "to": { "x": 9, "y": 1 } } }"#,
         )
         .unwrap();
         assert_eq!(
             build,
             Order::Build {
                 structure: StructureDefId(0),
-                at: Cell { x: 3, y: 4 },
-                turned: true,
-                length: None
+                layout: Layout::Line {
+                    from: Cell { x: 3, y: 4 },
+                    to: Cell { x: 9, y: 1 }
+                }
             }
         );
         let barrage: Order = serde_json::from_str(

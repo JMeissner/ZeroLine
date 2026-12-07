@@ -12,7 +12,7 @@
 // The command points, the abilities and the effects (reveals) are the viewer's own, and so
 // is the wiring of each bridge. The objective's clock and outcome are public.
 import { type AbilityView, type CommandView, decodeAbilitySections, type EffectView, type IncomingView, type StrikeView } from './abilitySections';
-import type { CellArea, SnapshotLayout, SquadRef, StructureRef, Vec2, ZoneRef } from './protocol';
+import type { Cell, CellArea, SnapshotLayout, SquadRef, StructureRef, Vec2, ZoneRef } from './protocol';
 import { Side } from './side';
 
 export { Side } from './side';
@@ -124,11 +124,18 @@ export type StructureView = {
   /** Index into the catalog's structures. */
   def: number;
   side: Side;
-  /** In cells. */
+  /** The smallest rectangle around its cells. */
   area: CellArea;
   /** Mines left (0 for anything but a minefield). */
   charges: number;
+  /** A fixed shape's piece (all of `area`), or a piece of a line: the run `first..=last` of
+   * the cells of the whole line from `from` to `to` (`lineCells`). */
+  shape: StructureShapeView;
+  /** How many of its cells stand, in order: all, but fewer on a site engineers are building. */
+  built: number;
 };
+
+export type StructureShapeView = { kind: 'piece' } | { kind: 'line'; from: Cell; to: Cell; first: number; last: number };
 
 /** A sector, as every view sees it (territory is public). */
 export type SectorView = {
@@ -404,6 +411,8 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       side: ((info >>> 16) & 0xff) as Side,
       area: area(at, structure.origin, structure.size),
       charges: word(at + structure.charges),
+      shape: structureShape(word(at + structure.from), word(at + structure.to), word(at + structure.span)),
+      built: word(at + structure.built),
     });
   }
 
@@ -477,4 +486,12 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
     incoming,
     fog: new Uint32Array(buffer, fogAt, fogWords),
   };
+}
+
+/** A structure record's line words (`x | y << 16` ends, `first | last << 16` run). A line is
+ * at least 2 cells long, so a fixed shape's zeros never read as one. */
+function structureShape(from: number, to: number, span: number): StructureShapeView {
+  if (from === to) return { kind: 'piece' };
+  const cell = (w: number): Cell => ({ x: w & 0xffff, y: w >>> 16 });
+  return { kind: 'line', from: cell(from), to: cell(to), first: span & 0xffff, last: span >>> 16 };
 }

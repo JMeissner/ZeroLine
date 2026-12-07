@@ -29,15 +29,15 @@ const MAP: MapDef = {
 };
 const CATALOG: Catalog = {
   units: [
-    { id: 'apc', name: 'APC', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false, wires: false, cost: 250, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
-    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, cost: 100, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'apc', name: 'APC', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false, wires: false, builds: false, cost: 250, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, builds: false, cost: 100, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
   ],
-  weapons: [{ id: 'autocannon', name: 'Autocannon', range: 140, look: 'shell', damage: 60, interval: 1, penetration: 1, suppression: 0.15 }],
+  weapons: [{ id: 'autocannon', name: 'Autocannon', range: 140, look: 'shell', damage: 60, interval: 1, penetration: 1, calibre: 'explosive', suppression: 0.15 }],
   movementClasses: [
     { id: 'foot', name: 'On foot' },
     { id: 'vehicle', name: 'Vehicle' },
   ],
-  structures: [{ id: 'sandbags', name: 'Sandbag position', cost: 5, shape: { kind: 'line', thickness: 1, length: { min: 2, default: 4, max: 30 } }, effect: { kind: 'ground', hp: 100 }, on: ['open'], role: '' }],
+  structures: [{ id: 'sandbags', name: 'Sandbag position', cost: 5, shape: { kind: 'line', length: { min: 2, default: 4, max: 30 } }, effect: { kind: 'ground', hp: 100 }, on: ['open'], role: '' }],
   abilities: [
     { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0 },
     { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6, impacts: 16, revealSeconds: 0 },

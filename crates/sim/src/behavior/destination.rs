@@ -52,6 +52,10 @@ pub fn objective(
         }
         SquadOrder::MoveTo { to } | SquadOrder::Assault { to } => to_point(to, map),
         SquadOrder::Wire { bridge } => to_point(map.bridge_end(bridge, home.get(squad.side)), map),
+        SquadOrder::Construct { from, to } => {
+            let (_, cell) = map.next_to_build(from, to, squad.side)?;
+            to_point(map.cell_center(cell), map)
+        }
         SquadOrder::Garrison { building } => {
             let area = map.intact_building(building)?.area;
             #[allow(clippy::cast_precision_loss)] // map sides are at most 1,536 cells

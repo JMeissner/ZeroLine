@@ -8,7 +8,7 @@ use crate::core::grid::Cell;
 use crate::core::ids::{StructureDefId, UnitDefId};
 use crate::forces::{Side, SquadRef};
 use crate::map::StructureRef;
-use crate::orders::{Command, Order, Place};
+use crate::orders::{Command, Layout, Order, Place};
 use crate::testing::{rect, step};
 use crate::world::World;
 use crate::zones::ZoneRef;
@@ -64,12 +64,32 @@ fn command(world: &World, planned: &Step) -> Option<Command> {
         Step::Withdraw(i) => Order::Withdraw {
             squad: *own.get(i % own.len().max(1))?,
         },
-        Step::Build(def, x, y, turned, length) => Order::Build {
-            structure: StructureDefId(def),
-            at: Cell { x, y },
-            turned,
-            length,
-        },
+        Step::Build(def, x, y, turned, length) => {
+            let structure = StructureDefId(def);
+            let at = Cell { x, y };
+            let shape = world
+                .content
+                .structures()
+                .nth(usize::from(def))
+                .map(|(_, s)| s.shape);
+            let layout = match (shape, length) {
+                (Some(crate::content::StructureShape::Line { length: bounds }), _) => {
+                    let along = length.unwrap_or(bounds.default).max(1) - 1;
+                    let to = if turned {
+                        Cell { x, y: y + along }
+                    } else {
+                        Cell { x: x + along, y }
+                    };
+                    Layout::Line { from: at, to }
+                }
+                (_, None) => Layout::Piece { at, turned },
+                (_, Some(l)) => Layout::Line {
+                    from: at,
+                    to: Cell { x: x + l, y },
+                },
+            };
+            Order::Build { structure, layout }
+        }
         Step::Remove(i) => Order::RemoveStructure {
             structure: *structures.get(i % structures.len().max(1))?,
         },
@@ -100,7 +120,7 @@ fn worth(w: &World) -> u32 {
         .structures()
         .iter()
         .filter(|(_, s)| s.side == Side::Defender)
-        .map(|(_, s)| w.content.structure(s.def).cost_of(s.area))
+        .map(|(_, s)| w.content.structure(s.def).cost_of(&s.footprint))
         .sum();
     w.economy.budget() + squads + structures
 }

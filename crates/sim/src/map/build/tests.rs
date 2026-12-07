@@ -42,6 +42,7 @@ fn run(map: &mut Map, builds: &[Build], clears: &[Clear], spent: &[MineSpent]) -
         &shipped_content(),
         &queue(builds),
         &queue(clears),
+        &EventQueue::default(),
         &queue(spent),
         &mut changes,
     );
@@ -54,7 +55,8 @@ fn place(map: &mut Map, id: &str, at: CellRect) -> (StructureId, Vec<MapChanged>
         &[Build {
             def: def(id),
             side: Side::Defender,
-            area: at,
+            footprint: crate::testing::footprint(&shipped_content(), def(id), at),
+            start: crate::core::events::StructureStart::Placed,
         }],
         &[],
         &[],

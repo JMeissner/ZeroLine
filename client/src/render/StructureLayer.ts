@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
-import type { Catalog, CellArea, MapDef } from '../bridge/protocol';
+import { lineCells } from '../bridge/lines';
+import type { Catalog, Cell, CellArea, MapDef, Vec2 } from '../bridge/protocol';
 import { sameRef, type StructureView } from '../bridge/snapshot';
 import type { Frame, Layer } from './Layer';
 import {
@@ -11,6 +12,9 @@ import {
   SANDBAGS,
   SANDBAGS_EDGE,
   SELECTION,
+  SITE,
+  TRENCH,
+  TRENCH_RIM,
 } from './palette';
 
 const SELECTED_PX = 2;
@@ -19,10 +23,19 @@ const MINE_EVERY = 2;
 const MINE_RADIUS = 0.45;
 
 /** How a structure is drawn, by its catalog id. */
-export type StructureLook = 'sandbags' | 'roadblock' | 'mines';
+export type StructureLook = 'sandbags' | 'roadblock' | 'trench' | 'mines';
 
 export function lookOf(id: string | undefined): StructureLook {
-  return id === 'roadblock' ? 'roadblock' : id === 'minefield' ? 'mines' : 'sandbags';
+  switch (id) {
+    case 'roadblock':
+      return 'roadblock';
+    case 'trench':
+      return 'trench';
+    case 'minefield':
+      return 'mines';
+    default:
+      return 'sandbags';
+  }
 }
 
 /** The centers (in cells) of a minefield's dots. */
@@ -36,10 +49,19 @@ export function mineDots(area: CellArea): { x: number; y: number }[] {
   return dots;
 }
 
+/** The cells (in order) a structure's piece stands on: a line piece's run of its line, or
+ * none for a fixed shape (it fills its area). */
+export function pieceCells(s: StructureView): Cell[] {
+  if (s.shape.kind !== 'line') return [];
+  return lineCells(s.shape.from, s.shape.to).slice(s.shape.first, s.shape.last + 1);
+}
+
 /**
- * Structures: sandbags as a brown strip, a roadblock as a dark bar with stripes, a
- * minefield as a dotted area (the viewer's own only: the sim never sends the enemy's). The
- * selected one is outlined; a build tool's footprint is drawn on top (red where it can't go).
+ * Structures: sandbags as a brown strip, a roadblock as a dark bar with stripes, a trench as
+ * dug earth between rims, each along its line at any angle; a minefield as a dotted area (the
+ * viewer's own only: the sim never sends the enemy's). A site engineers are building shows
+ * what's built and a faint outline of the rest. The selected one is outlined; a build tool's
+ * footprint or line is drawn on top (red where it can't go).
  */
 export class StructureLayer implements Layer {
   readonly container = new Container();
@@ -57,38 +79,123 @@ export class StructureLayer implements Layer {
     const px = 1 / camera.zoom;
     for (const s of snapshot?.structures ?? []) {
       this.draw(g, s);
-      if (sameRef(s.ref, marks.structure)) this.rect(g, s.area).stroke({ width: SELECTED_PX * px, color: SELECTION });
+      if (!sameRef(s.ref, marks.structure)) continue;
+      const cells = pieceCells(s);
+      const [a, b] = [cells[0], cells[cells.length - 1]];
+      if (a && b) this.outline(g, a, b).stroke({ width: SELECTED_PX * px, color: SELECTION });
+      else this.rect(g, s.area).stroke({ width: SELECTED_PX * px, color: SELECTION });
     }
     const shape = marks.shape;
     if (shape?.kind === 'footprint') {
       const color = shape.blocked ? PREVIEW_BLOCKED : PREVIEW_OK;
       this.rect(g, shape.area).fill({ color, alpha: 0.35 }).stroke({ width: SELECTED_PX * px, color });
+    } else if (shape?.kind === 'line') {
+      const color = shape.blocked ? PREVIEW_BLOCKED : PREVIEW_OK;
+      this.outline(g, shape.from, shape.to).fill({ color, alpha: 0.35 }).stroke({ width: SELECTED_PX * px, color });
     }
   }
 
   private draw(g: Graphics, s: StructureView): void {
+    const look = lookOf(this.catalog.structures[s.def]?.id);
+    if (look === 'mines') {
+      const cs = this.map.cellSize;
+      for (const d of mineDots(s.area)) g.circle(d.x * cs, d.y * cs, MINE_RADIUS).fill(MINES);
+      this.rect(g, s.area).stroke({ width: 0.3, color: MINES, alpha: 0.6 });
+      return;
+    }
+    const cells = pieceCells(s);
+    const first = cells[0];
+    const last = cells[cells.length - 1];
+    if (!first || !last || s.shape.kind !== 'line') {
+      const { x, y, width, height } = s.area;
+      this.drawLine(g, look, this.centre({ x, y }), this.centre({ x: x + width - 1, y: y + height - 1 }), [true, true]);
+      return;
+    }
+    // Along the whole line, so its pieces meet straight; round ends only where the line ends.
+    const ends: [boolean, boolean] = [s.shape.first === 0, s.shape.last === lineCells(s.shape.from, s.shape.to).length - 1];
+    const a = this.onLine(s, first);
+    const b = this.onLine(s, last);
+    if (s.built >= cells.length) {
+      this.drawLine(g, look, a, b, ends);
+      return;
+    }
+    // A site: what's built in its look, the rest a faint outline of where it goes.
+    const next = cells[s.built];
+    if (next) this.strip(g, this.onLine(s, next), b).fill({ color: SITE, alpha: 0.18 }).stroke({ width: 0.3, color: SITE, alpha: 0.7 });
+    const done = cells[s.built - 1];
+    if (done) this.drawLine(g, look, a, this.onLine(s, done), [ends[0], false]);
+  }
+
+  /** A line structure in its look, from `a` to `b` (cell centres on its line, m); `caps`:
+   * whether each end is the end of the whole line (a trench rounds it off). */
+  private drawLine(g: Graphics, look: Exclude<StructureLook, 'mines'>, a: Vec2, b: Vec2, caps: [boolean, boolean]): void {
     const cs = this.map.cellSize;
-    switch (lookOf(this.catalog.structures[s.def]?.id)) {
+    switch (look) {
       case 'sandbags':
-        this.rect(g, s.area).fill(SANDBAGS).stroke({ width: 0.3, color: SANDBAGS_EDGE });
+        this.strip(g, a, b).fill(SANDBAGS).stroke({ width: 0.3, color: SANDBAGS_EDGE });
+        break;
+      case 'trench':
+        // Dug earth between light rims; a line's ends rounded, so joints read as one trench.
+        this.strip(g, a, b).fill(TRENCH).stroke({ width: 0.4, color: TRENCH_RIM });
+        if (caps[0]) g.circle(a.x, a.y, cs * 0.5).fill(TRENCH);
+        if (caps[1]) g.circle(b.x, b.y, cs * 0.5).fill(TRENCH);
         break;
       case 'roadblock': {
-        this.rect(g, s.area).fill(ROADBLOCK);
-        const { x, y, width, height } = s.area;
-        const long = width >= height;
-        const cells = long ? width : height;
-        for (let i = 0; i < cells; i += 2) {
-          const sx = long ? x + i : x;
-          const sy = long ? y : y + i;
-          g.rect(sx * cs, sy * cs, (long ? 1 : width) * cs, (long ? height : 1) * cs).fill({ color: ROADBLOCK_STRIPE, alpha: 0.8 });
+        this.strip(g, a, b).fill(ROADBLOCK);
+        // A stripe across every other cell of length.
+        const length = Math.hypot(b.x - a.x, b.y - a.y);
+        const [ux, uy] = length > 0 ? [(b.x - a.x) / length, (b.y - a.y) / length] : [1, 0];
+        for (let d = 0; d <= length + 1e-6; d += 2 * cs) {
+          const c = { x: a.x + ux * d, y: a.y + uy * d };
+          const h = cs / 2;
+          g.poly([
+            c.x - ux * h - uy * h, c.y - uy * h + ux * h,
+            c.x + ux * h - uy * h, c.y + uy * h + ux * h,
+            c.x + ux * h + uy * h, c.y + uy * h - ux * h,
+            c.x - ux * h + uy * h, c.y - uy * h - ux * h,
+          ]).fill({ color: ROADBLOCK_STRIPE, alpha: 0.8 });
         }
         break;
       }
-      case 'mines':
-        for (const d of mineDots(s.area)) g.circle(d.x * cs, d.y * cs, MINE_RADIUS).fill(MINES);
-        this.rect(g, s.area).stroke({ width: 0.3, color: MINES, alpha: 0.6 });
-        break;
     }
+  }
+
+  /** The centre of `cell`, m. */
+  private centre(cell: Cell): Vec2 {
+    const cs = this.map.cellSize;
+    return { x: (cell.x + 0.5) * cs, y: (cell.y + 0.5) * cs };
+  }
+
+  /** Where `cell` of a line piece falls on its whole line (m): its centre, put onto the
+   * straight line between the line's end cells. */
+  private onLine(s: StructureView, cell: Cell): Vec2 {
+    const c = this.centre(cell);
+    if (s.shape.kind !== 'line') return c;
+    const p = this.centre(s.shape.from);
+    const q = this.centre(s.shape.to);
+    const [dx, dy] = [q.x - p.x, q.y - p.y];
+    const length2 = dx * dx + dy * dy;
+    if (length2 === 0) return c;
+    const t = ((c.x - p.x) * dx + (c.y - p.y) * dy) / length2;
+    return { x: p.x + dx * t, y: p.y + dy * t };
+  }
+
+  /** The strip one cell wide from the cell `a` to the cell `b`, both whole. */
+  private outline(g: Graphics, a: Cell, b: Cell): Graphics {
+    return this.strip(g, this.centre(a), this.centre(b));
+  }
+
+  /** The strip one cell wide from `a` to `b` (m), out past each by half a cell. */
+  private strip(g: Graphics, a: Vec2, b: Vec2): Graphics {
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const [ux, uy] = length > 0 ? [(b.x - a.x) / length, (b.y - a.y) / length] : [1, 0];
+    const h = this.map.cellSize / 2;
+    return g.poly([
+      a.x - ux * h - uy * h, a.y - uy * h + ux * h,
+      b.x + ux * h - uy * h, b.y + uy * h + ux * h,
+      b.x + ux * h + uy * h, b.y + uy * h - ux * h,
+      a.x - ux * h + uy * h, a.y - uy * h - ux * h,
+    ]);
   }
 
   private rect(g: Graphics, a: CellArea): Graphics {

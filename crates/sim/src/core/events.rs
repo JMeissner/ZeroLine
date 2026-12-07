@@ -13,6 +13,7 @@ use crate::core::ids::{
 };
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{Side, SquadOrder};
+use crate::map::Footprint;
 use crate::orders::Target;
 
 /// The player started the assault. Applied by `mission::start_assault`, the only writer of
@@ -43,12 +44,31 @@ pub struct Withdraw {
     pub squad: SquadId,
 }
 
-/// A structure was bought. `map::build` places it.
+/// A structure was bought in prep, or laid out for engineers during the assault.
+/// `map::build` places it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Build {
     pub def: StructureDefId,
     pub side: Side,
-    pub area: CellRect,
+    pub footprint: Footprint,
+    pub start: StructureStart,
+}
+
+/// How a structure starts out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StructureStart {
+    /// Standing at once (bought in prep).
+    Placed,
+    /// A site with nothing built yet, for engineers to build.
+    Site,
+}
+
+/// Engineers put `ticks` soldier-ticks of work into a site this tick (`construction::work`).
+/// `map::build` adds it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Work {
+    pub site: StructureId,
+    pub ticks: u32,
 }
 
 /// A structure was sold back. `map::build` removes it.

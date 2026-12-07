@@ -245,13 +245,16 @@ impl<'a> CommanderView<'a> {
         map.structures().iter().filter_map(move |(_, s)| {
             let seen = s.side != side
                 && self.src.content.structure(s.def).mines().is_none()
-                && crate::map::structures::cells(s.area)
+                && s.footprint
+                    .cells()
+                    .into_iter()
                     .any(|c| vision.sees(side, map.cell_center(c)));
-            seen.then(|| CellArea {
-                x: s.area.min.x,
-                y: s.area.min.y,
-                width: s.area.max.x - s.area.min.x + 1,
-                height: s.area.max.y - s.area.min.y + 1,
+            let b = s.footprint.bounds();
+            seen.then_some(CellArea {
+                x: b.min.x,
+                y: b.min.y,
+                width: b.max.x - b.min.x + 1,
+                height: b.max.y - b.min.y + 1,
             })
         })
     }

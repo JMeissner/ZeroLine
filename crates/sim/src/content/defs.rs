@@ -19,7 +19,8 @@ pub use doctrines::{
     AttackDef, BombardDef, CommitDef, DoctrineDef, PlanDef, ResistanceDef, StagingDef, WeightsDef,
 };
 pub use structures::{
-    BlastDef, LineLength, OrdersDef, StructureDef, StructureEffectDef, StructureShapeDef, ZoneDef,
+    BlastDef, ChannelDef, LineLength, OrdersDef, StructureDef, StructureEffectDef,
+    StructureShapeDef, ZoneDef,
 };
 pub use territory::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 
@@ -81,6 +82,9 @@ pub struct UnitDef {
     /// Whether the squad can wire a bridge for demolition (engineers).
     #[serde(default)]
     pub wires: bool,
+    /// Whether the squad can build structures during the assault (engineers).
+    #[serde(default)]
+    pub builds: bool,
     /// What one squad costs in prep (and, later, to the enemy and as reinforcements).
     pub cost: u32,
     /// What it's for, in one short sentence (the prep card). The simulation doesn't read it.
@@ -133,6 +137,7 @@ pub struct PerGround<T> {
     pub building: T,
     pub sandbags: T,
     pub roadblock: T,
+    pub trench: T,
 }
 
 /// A movement cost per kind of ground.
@@ -153,6 +158,7 @@ impl<T: Copy> PerGround<T> {
             GroundKind::Building => self.building,
             GroundKind::Sandbags => self.sandbags,
             GroundKind::Roadblock => self.roadblock,
+            GroundKind::Trench => self.trench,
         }
     }
 }
@@ -227,6 +233,8 @@ pub struct WeaponDef {
     pub suppression: Scalar,
     /// What it picks first when it has a choice.
     pub prefers: Prefers,
+    /// What its rounds are, which sets the cover its target gets (`combat.json`'s `cover`).
+    pub calibre: Calibre,
     /// How the client draws its shots. The simulation doesn't read it.
     pub look: Look,
 }
@@ -263,6 +271,56 @@ pub enum Prefers {
     Armor,
 }
 
+/// What a weapon fires. Cover stops each differently: a trench stops rifle rounds, not shells.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum Calibre {
+    /// Rifles, carbines, submachine guns, machine guns.
+    Small,
+    /// Heavy machine guns, sniper rifles.
+    Heavy,
+    /// Cannon shells and rockets.
+    Explosive,
+}
+
+impl Calibre {
+    pub const COUNT: usize = 3;
+    pub const ALL: [Calibre; Calibre::COUNT] = [Calibre::Small, Calibre::Heavy, Calibre::Explosive];
+
+    pub fn index(self) -> usize {
+        self as usize
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Calibre::Small => "small",
+            Calibre::Heavy => "heavy",
+            Calibre::Explosive => "explosive",
+        }
+    }
+}
+
+/// One value per calibre.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct PerCalibre<T> {
+    pub small: T,
+    pub heavy: T,
+    pub explosive: T,
+}
+
+impl<T: Copy> PerCalibre<T> {
+    pub fn get(&self, calibre: Calibre) -> T {
+        match calibre {
+            Calibre::Small => self.small,
+            Calibre::Heavy => self.heavy,
+            Calibre::Explosive => self.explosive,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
@@ -288,9 +346,9 @@ pub struct CombatDef {
     pub see_out: Scalar,
     /// Seconds the enemy sees a soldier's spot after he fires.
     pub muzzle_flash: Scalar,
-    /// How much a soldier standing on it is harder to hit: 0.35 = 35 % fewer hits.
-    /// Negative is exposed (a ford).
-    pub cover: PerGround<Scalar>,
+    /// How much a soldier standing on it is harder to hit, by the calibre fired at him:
+    /// 0.35 = 35 % fewer hits. Negative is exposed (a ford).
+    pub cover: PerCalibre<PerGround<Scalar>>,
     /// How much less a blast does to a soldier standing on it (damage and suppression):
     /// 0.7 = 70 % less. The walls of a building shield its garrison.
     pub blast_cover: PerGround<Scalar>,
@@ -302,6 +360,7 @@ pub struct CombatDef {
     pub scan_interval: Scalar,
     pub demolition: DemolitionDef,
     pub wire: WireDef,
+    pub build: BuildDef,
 }
 
 /// How engineers wire a bridge: the work it takes, and how close a soldier must stand.
@@ -312,6 +371,15 @@ pub struct WireDef {
     /// Engineer-seconds: one soldier working for one second adds 1.
     pub work: Scalar,
     /// How close to the bridge a soldier must stand to work on it, m.
+    pub reach: Scalar,
+}
+
+/// How engineers build during the assault.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct BuildDef {
+    /// How close to the cell being built a soldier must stand to work on it, m.
     pub reach: Scalar,
 }
 

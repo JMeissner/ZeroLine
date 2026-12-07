@@ -99,6 +99,7 @@ pub fn collect(events: &mut Events, vision: &Vision, map: &Map, mission: &Missio
     events.build.clear();
     events.clear.clear();
     events.mine_spent.clear();
+    events.work.clear();
     events.demolish.clear();
     events.cast.clear();
     events.map_changed.clear();

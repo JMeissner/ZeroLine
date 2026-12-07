@@ -1,5 +1,5 @@
-import { type CellArea, type Command, PLAYER, type Place, type Vec2 } from '../bridge/protocol';
-import { sameRef, type ZoneView } from '../bridge/snapshot';
+import { type CellArea, type Command, PLAYER, type Place, type SquadRef, type StructureRef, type Vec2 } from '../bridge/protocol';
+import { sameRef, type StructureView, type ZoneView } from '../bridge/snapshot';
 import { cellOf, dragArea, everyCell, isDrag, relocatedArea } from './geometry';
 import { destructibleAt, nearestSquad, structureAt, zoneAt } from './hitTest';
 import type { Modifiers, OrderKind, Selection, Shape, Tool, ToolContext, ToolPreview } from './Tool';
@@ -8,6 +8,8 @@ import type { Modifiers, OrderKind, Selection, Shape, Tool, ToolContext, ToolPre
 type Click =
   | { kind: 'send'; to: Place }
   | { kind: 'wire'; bridge: number }
+  /** An own site, for engineers in the assault: they go and build on at it. */
+  | { kind: 'work'; site: StructureRef }
   | { kind: 'point'; order: 'advance' | 'assault'; to: Vec2 }
   /** Open ground, for a squad that holds a zone: the zone goes with it. */
   | { kind: 'relocate'; approach: 'advance' | 'assault'; to: Vec2; zone: ZoneView };
@@ -46,6 +48,12 @@ export class SelectTool implements Tool {
   /** The selected squad, if one is. */
   selectedSquad(): Selection | undefined {
     return this.selection?.kind === 'squad' ? this.selection : undefined;
+  }
+
+  /** Selects a squad (the engineers a line was just laid out for). */
+  selectSquad(ref: SquadRef): void {
+    this.selection = { kind: 'squad', ref };
+    this.shape = undefined;
   }
 
   onPointerDown(at: Vec2, context: ToolContext, modifiers: Modifiers = { shift: false }): Command[] {
@@ -113,6 +121,8 @@ export class SelectTool implements Tool {
         return [{ player: PLAYER, order: { kind: 'send', squad, to: click.to } }];
       case 'wire':
         return [{ player: PLAYER, order: { kind: 'wire', squad, bridge: click.bridge } }];
+      case 'work':
+        return [{ player: PLAYER, order: { kind: 'work', squad, site: click.site } }];
       case 'point':
         this.next = 'advance';
         return [{ player: PLAYER, order: { kind: click.order, squad, to: click.to } }];
@@ -166,7 +176,7 @@ export class SelectTool implements Tool {
     if (!squad) return undefined;
     const click = this.click(at, at, shift, context);
     const order: OrderKind =
-      click.kind === 'point' ? click.order : click.kind === 'relocate' ? click.approach : click.kind === 'wire' ? 'wire' : 'send';
+      click.kind === 'point' ? click.order : click.kind === 'relocate' ? click.approach : click.kind === 'wire' ? 'wire' : click.kind === 'work' ? 'build' : 'send';
     // A shared zone's new size depends on squad sizes the tool doesn't track: arrow only.
     const zone: CellArea | undefined =
       click.kind === 'relocate' && click.zone.squads === 1
@@ -203,6 +213,15 @@ export class SelectTool implements Tool {
     const squad = selected?.kind === 'squad' ? context.squads.find((s) => sameRef(s.ref, selected.ref)) : undefined;
     const wires = squad !== undefined && context.catalog.units[squad.unit]?.wires === true;
     if (hit !== undefined && standing && def?.kind === 'bridge' && wires) return { kind: 'wire', bridge: hit };
+    const builds = squad !== undefined && context.catalog.units[squad.unit]?.builds === true;
+    if (builds && context.phase === 'assault') {
+      const site = structureAt(
+        context.structures.filter((s) => s.side === context.player && isSite(s)),
+        cellSize,
+        to,
+      );
+      if (site) return { kind: 'work', site: site.ref };
+    }
     const zone = zoneAt(context.zones, cellSize, to);
     if (zone) return { kind: 'send', to: { kind: 'zone', zone: zone.ref } };
     const order = shift || this.next === 'assault' ? 'assault' : 'advance';
@@ -212,4 +231,10 @@ export class SelectTool implements Tool {
     if (held) return { kind: 'relocate', approach: order, to: point, zone: held };
     return { kind: 'point', order, to: point };
   }
+}
+
+/** Whether a structure is a site still being built: fewer of its cells stand than it has. */
+export function isSite(s: StructureView): boolean {
+  if (s.shape.kind !== 'line') return false;
+  return s.built < s.shape.last - s.shape.first + 1;
 }

@@ -1,13 +1,15 @@
 //! The defense standing when the assault starts, in the setup's format (plan M10,
 //! Decision 12): the client keeps the last one, and a retry places it again.
 
-use crate::content::{Content, StructureShape};
+use crate::content::Content;
 use crate::core::events::{Deploy, EventQueue};
 use crate::core::ids::ZoneId;
 use crate::core::math::Vec2;
 use crate::forces::{Rosters, Side, SquadOrder, Squads};
-use crate::map::Map;
-use crate::setup::{Defense, DefensePlace, DefenseSquad, DefenseStructure, DefenseZone};
+use crate::map::{Footprint, Map, Structure};
+use crate::setup::{
+    Defense, DefenseLine, DefensePiece, DefensePlace, DefenseSquad, DefenseStructure, DefenseZone,
+};
 use crate::zones::Zones;
 
 /// What the report is built from.
@@ -59,7 +61,7 @@ pub fn report_defense(r: &DefenseReads<'_>) -> Defense {
             SquadOrder::Wire { bridge } => DefensePlace::Wire {
                 bridge: r.map.destructible(bridge).name.clone(),
             },
-            SquadOrder::Hold => DefensePlace::Point { at: centroid },
+            SquadOrder::Hold | SquadOrder::Construct { .. } => DefensePlace::Point { at: centroid },
         }
     };
     let mut squads: Vec<DefenseSquad> = r
@@ -83,33 +85,64 @@ pub fn report_defense(r: &DefenseReads<'_>) -> Defense {
                 to: place(d.order, Vec2::ZERO),
             }),
     );
-    let structures = r
-        .map
-        .structures()
-        .iter()
-        .filter(|(_, s)| s.side == r.side)
-        .map(|(_, s)| {
-            let kind = r.content.structure(s.def);
-            let width = s.area.max.x - s.area.min.x + 1;
-            let height = s.area.max.y - s.area.min.y + 1;
-            let (turned, length) = match kind.shape {
-                StructureShape::Fixed { .. } => ((width, height) != kind.size(false), None),
-                StructureShape::Line { length, .. } => {
-                    let long = width.max(height);
-                    (height > width, (long != length.default).then_some(long))
-                }
-            };
-            DefenseStructure {
-                structure: kind.id.clone(),
-                at: s.area.min,
-                turned,
-                length,
-            }
-        })
-        .collect();
+    let structures = structures(r);
     Defense {
         zones,
         squads,
         structures,
     }
+}
+/// `side`'s structures in store order: a fixed shape as its piece; a line once, at its first
+/// piece, when all its pieces stand, and otherwise each piece left as a line of its own.
+fn structures(r: &DefenseReads<'_>) -> Vec<DefenseStructure> {
+    let own: Vec<&Structure> = r
+        .map
+        .structures()
+        .iter()
+        .filter(|(_, s)| s.side == r.side)
+        .map(|(_, s)| s)
+        .collect();
+    let mut out = Vec::new();
+    for s in &own {
+        let kind = r.content.structure(s.def);
+        let structure = kind.id.clone();
+        match s.footprint {
+            Footprint::Rect(area) => {
+                let size = (area.max.x - area.min.x + 1, area.max.y - area.min.y + 1);
+                out.push(DefenseStructure::Piece(DefensePiece {
+                    structure,
+                    at: area.min,
+                    turned: size != kind.size(false),
+                    length: None,
+                }));
+            }
+            Footprint::Line {
+                from, to, first, ..
+            } => {
+                let pieces = kind.pieces(Footprint::line(from, to));
+                let standing =
+                    |p: &Footprint| own.iter().any(|o| o.def == s.def && o.footprint == *p);
+                if pieces.iter().all(|(p, _)| standing(p)) {
+                    if first == 0 {
+                        out.push(DefenseStructure::Line(DefenseLine {
+                            structure,
+                            from,
+                            to,
+                        }));
+                    }
+                } else {
+                    let cells = s.footprint.cells();
+                    let (Some(&a), Some(&b)) = (cells.first(), cells.last()) else {
+                        continue;
+                    };
+                    out.push(DefenseStructure::Line(DefenseLine {
+                        structure,
+                        from: a,
+                        to: b,
+                    }));
+                }
+            }
+        }
+    }
+    out
 }

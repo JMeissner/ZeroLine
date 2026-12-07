@@ -5,7 +5,7 @@
   },
   "budget": 2000,
   "units": ["rifle_squad", "mg_team", "at_team", "engineers"],
-  "structures": ["sandbags", "roadblock", "minefield"],
+  "structures": ["sandbags", "roadblock", "minefield", "trench"],
   "doctrine": "steamroller",
   "interval": 90,
   "waves": [

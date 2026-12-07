@@ -418,6 +418,19 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     crate::pipeline::step(w, commands)
 }
 
+/// Where a structure of `def` stands over `area`: a fixed shape on the rectangle, a line along
+/// its row or column (one cell thick).
+pub fn footprint(
+    content: &Content,
+    def: crate::core::ids::StructureDefId,
+    area: crate::core::grid::CellRect,
+) -> crate::map::Footprint {
+    match content.structure(def).shape {
+        crate::content::StructureShape::Fixed { .. } => crate::map::Footprint::Rect(area),
+        crate::content::StructureShape::Line { .. } => crate::map::Footprint::along(area),
+    }
+}
+
 /// Places a structure of `id` for `side` with its top-left cell at `(x, y)`, unturned,
 /// as `map::build` does.
 pub fn place(w: &mut World, id: &str, side: Side, x: u32, y: u32) {
@@ -426,21 +439,24 @@ pub fn place(w: &mut World, id: &str, side: Side, x: u32, y: u32) {
     let def = w.content.structure_id(id).unwrap();
     let (width, height) = w.content.structure(def).size(false);
     let mut builds = EventQueue::default();
+    let area = CellRect {
+        min: Cell { x, y },
+        max: Cell {
+            x: x + width - 1,
+            y: y + height - 1,
+        },
+    };
     builds.push(Build {
         def,
         side,
-        area: CellRect {
-            min: Cell { x, y },
-            max: Cell {
-                x: x + width - 1,
-                y: y + height - 1,
-            },
-        },
+        footprint: footprint(&w.content, def, area),
+        start: crate::core::events::StructureStart::Placed,
     });
     crate::map::build(
         &mut w.map,
         &w.content,
         &builds,
+        &EventQueue::default(),
         &EventQueue::default(),
         &EventQueue::default(),
         &mut EventQueue::default(),

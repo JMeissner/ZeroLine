@@ -1,12 +1,18 @@
 //! Structures: what the player builds in prep (sandbags, roadblocks, minefields). They
 //! belong to the map, beside the destructibles. Written only by `map::build` (and by
 //! `map::demolish`, which takes a structure down with the bridge it stands on).
+//!
+//! A fixed shape stands on a rectangle; a line on the cells of a straight line between two
+//! cells, at any angle (`core::line`), as pieces that each hold a run of those cells.
 
 use serde::{Deserialize, Serialize};
 use slotmap::SlotMap;
 
+use crate::content::StructureKind;
+use crate::core::clock::Duration;
 use crate::core::grid::{Cell, CellRect};
 use crate::core::ids::{StructureDefId, StructureId, key_from_parts, key_parts};
+use crate::core::line::line_cells;
 use crate::core::math::Scalar;
 use crate::forces::Side;
 
@@ -14,14 +20,113 @@ use crate::forces::Side;
 pub struct Structure {
     pub def: StructureDefId,
     pub side: Side,
-    pub area: CellRect,
+    pub footprint: Footprint,
     pub state: StructureState,
+}
+
+/// The cells a structure stands on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Footprint {
+    /// A fixed shape (a minefield): the whole rectangle.
+    Rect(CellRect),
+    /// A piece of a line drawn from `from` to `to`: the cells `first..=last` of that line
+    /// (`line_cells`), so the pieces of one line meet without a gap and keep its direction.
+    Line {
+        from: Cell,
+        to: Cell,
+        first: u16,
+        last: u16,
+    },
+}
+
+impl Footprint {
+    /// A whole line from `from` to `to`, as one piece.
+    pub fn line(from: Cell, to: Cell) -> Footprint {
+        let n = line_cells(from, to).len();
+        Footprint::Line {
+            from,
+            to,
+            first: 0,
+            last: u16::try_from(n - 1).expect("lines are short"),
+        }
+    }
+
+    /// The line along a row or a column of cells, one cell thick: from its top-left to its
+    /// bottom-right cell.
+    pub fn along(area: CellRect) -> Footprint {
+        Footprint::line(area.min, area.max)
+    }
+
+    /// Its cells: a rectangle's row by row, a line's in order from its `from` end.
+    pub fn cells(&self) -> Vec<Cell> {
+        match *self {
+            Footprint::Rect(area) => cells(area).collect(),
+            Footprint::Line {
+                from,
+                to,
+                first,
+                last,
+            } => {
+                let all = line_cells(from, to);
+                let (first, last) = (usize::from(first), usize::from(last).min(all.len() - 1));
+                all[first.min(last)..=last].to_vec()
+            }
+        }
+    }
+
+    /// The smallest rectangle holding all its cells.
+    pub fn bounds(&self) -> CellRect {
+        match *self {
+            Footprint::Rect(area) => area,
+            Footprint::Line { .. } => {
+                let cells = self.cells();
+                let first = cells.first().copied().expect("a line has cells");
+                cells.iter().fold(
+                    CellRect {
+                        min: first,
+                        max: first,
+                    },
+                    |r, &c| union(r, CellRect { min: c, max: c }),
+                )
+            }
+        }
+    }
+
+    pub fn contains(&self, cell: Cell) -> bool {
+        match *self {
+            Footprint::Rect(area) => contains(area, cell),
+            Footprint::Line { .. } => self.cells().contains(&cell),
+        }
+    }
+
+    /// The cells it shares with `other`.
+    pub fn shared(&self, other: &Footprint) -> Vec<Cell> {
+        if !overlap(self.bounds(), other.bounds()) {
+            return Vec::new();
+        }
+        let theirs = other.cells();
+        self.cells()
+            .into_iter()
+            .filter(|c| theirs.contains(c))
+            .collect()
+    }
+
+    /// The ends of the whole line it's a piece of; none for a rectangle.
+    pub fn line_ends(&self) -> Option<(Cell, Cell)> {
+        match *self {
+            Footprint::Rect(_) => None,
+            Footprint::Line { from, to, .. } => Some((from, to)),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StructureState {
-    /// Sandbags, a roadblock: it's there, with `hp` hit points left.
+    /// Sandbags, a roadblock, a trench: it's there, with `hp` hit points left.
     Standing { hp: Scalar },
+    /// Being built by engineers during the assault: `work` soldier-ticks have gone into it,
+    /// its cells done in order from the first; `hp` hit points left.
+    Site { work: Duration, hp: Scalar },
     /// A minefield with `charges` mines left.
     Armed { charges: u32 },
 }
@@ -30,9 +135,35 @@ impl Structure {
     /// Mines left (0 for anything but a minefield).
     pub fn charges(&self) -> u32 {
         match self.state {
-            StructureState::Standing { .. } => 0,
+            StructureState::Standing { .. } | StructureState::Site { .. } => 0,
             StructureState::Armed { charges } => charges,
         }
+    }
+
+    /// How many of its cells stand (in `Footprint::cells` order): all, or as many as the
+    /// work on a site has built, at `kind`'s work per cell.
+    pub fn built(&self, kind: &StructureKind) -> usize {
+        let cells = self.footprint.cells().len();
+        match (self.state, kind.work) {
+            (StructureState::Site { work, .. }, Some(per_cell)) => {
+                usize::try_from(work.0 / per_cell.0.max(1)).map_or(cells, |n| n.min(cells))
+            }
+            (StructureState::Site { .. }, None) => 0,
+            (StructureState::Standing { .. } | StructureState::Armed { .. }, _) => cells,
+        }
+    }
+
+    /// The cells that stand: all but a site's cells not built yet.
+    pub fn built_cells(&self, kind: &StructureKind) -> Vec<Cell> {
+        let mut cells = self.footprint.cells();
+        cells.truncate(self.built(kind));
+        cells
+    }
+
+    /// The work it takes to build all of it, at `kind`'s work per cell; none if it can't be.
+    pub fn work_needed(&self, kind: &StructureKind) -> Option<Duration> {
+        let cells = u32::try_from(self.footprint.cells().len()).expect("structures are small");
+        kind.work.map(|w| Duration(w.0.saturating_mul(cells)))
     }
 }
 
@@ -94,7 +225,9 @@ impl Structures {
 
     /// The first structure (in store order) with a cell in `area`.
     pub fn overlapping(&self, area: CellRect) -> Option<(StructureId, &Structure)> {
-        self.store.iter().find(|(_, s)| overlap(s.area, area))
+        self.store
+            .iter()
+            .find(|(_, s)| !s.footprint.shared(&Footprint::Rect(area)).is_empty())
     }
 }
 
@@ -149,12 +282,40 @@ mod tests {
     }
 
     #[test]
+    fn a_line_piece_holds_its_run_of_the_line() {
+        let line = Footprint::Line {
+            from: Cell { x: 0, y: 0 },
+            to: Cell { x: 4, y: 2 },
+            first: 2,
+            last: 4,
+        };
+        let all = line_cells(Cell { x: 0, y: 0 }, Cell { x: 4, y: 2 });
+        assert_eq!(line.cells(), all[2..=4]);
+        assert!(line.contains(all[3]) && !line.contains(all[1]));
+        let b = line.bounds();
+        assert!(line.cells().iter().all(|&c| contains(b, c)));
+        assert_eq!(
+            Footprint::along(rect(3, 5, 6, 5)).cells(),
+            cells(rect(3, 5, 6, 5)).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            Footprint::along(rect(3, 5, 3, 8)).bounds(),
+            rect(3, 5, 3, 8)
+        );
+        let crossing = Footprint::line(Cell { x: 2, y: 0 }, Cell { x: 2, y: 4 });
+        assert_eq!(
+            Footprint::along(rect(0, 2, 4, 2)).shared(&crossing),
+            [Cell { x: 2, y: 2 }]
+        );
+    }
+
+    #[test]
     fn refs_name_live_structures_only() {
         let mut s = Structures::default();
         let a = s.insert(Structure {
             def: StructureDefId(0),
             side: Side::Defender,
-            area: rect(0, 0, 0, 0),
+            footprint: Footprint::Rect(rect(0, 0, 0, 0)),
             state: StructureState::Standing { hp: 100.0 },
         });
         let r = StructureRef::of(a);

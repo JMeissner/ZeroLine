@@ -15,7 +15,9 @@ mod territory;
 
 pub use abilities::{AbilitiesDef, CommandPointsDef, MAX_ABILITIES, SideAbilitiesDef};
 pub use attack::{Attack, FrontDef, MAX_WAVES, OpensDef, WAVE_SIDE, WaveDef, WaveGroupDef};
-pub use defense::{Defense, DefensePlace, DefenseSquad, DefenseStructure, DefenseZone};
+pub use defense::{
+    Defense, DefenseLine, DefensePiece, DefensePlace, DefenseSquad, DefenseStructure, DefenseZone,
+};
 pub use objective::{Briefing, ObjectiveDef, ScoreDef};
 pub use starter::{StarterGroup, StarterTemplate, starter};
 
@@ -464,6 +466,12 @@ fn groups(
                 return Err(FieldError::new(
                     field("order"),
                     "a setup has no zones to hold",
+                ));
+            }
+            SquadOrder::Construct { .. } => {
+                return Err(FieldError::new(
+                    field("order"),
+                    "a setup has nothing laid out to build",
                 ));
             }
             SquadOrder::Wire { bridge } => {

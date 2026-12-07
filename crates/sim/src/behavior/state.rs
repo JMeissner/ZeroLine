@@ -43,7 +43,8 @@ impl SquadState {
                 approach: ZoneApproach::Advance,
                 ..
             }
-            | SquadOrder::Wire { .. } => SquadState::Advancing,
+            | SquadOrder::Wire { .. }
+            | SquadOrder::Construct { .. } => SquadState::Advancing,
             SquadOrder::Assault { .. }
             | SquadOrder::HoldZone {
                 approach: ZoneApproach::Assault,
@@ -139,6 +140,7 @@ fn ordered(state: SquadState, c: &SquadContext, rules: &BehaviorRules) -> SquadS
         | SquadOrder::Assault { .. }
         | SquadOrder::HoldZone { .. }
         | SquadOrder::Wire { .. }
+        | SquadOrder::Construct { .. }
             if c.arrived =>
         {
             SquadState::Holding
@@ -148,19 +150,23 @@ fn ordered(state: SquadState, c: &SquadContext, rules: &BehaviorRules) -> SquadS
             approach: ZoneApproach::Assault,
             ..
         } => SquadState::Assaulting,
-        SquadOrder::MoveTo { .. } | SquadOrder::HoldZone { .. } | SquadOrder::Wire { .. }
+        SquadOrder::MoveTo { .. }
+        | SquadOrder::HoldZone { .. }
+        | SquadOrder::Wire { .. }
+        | SquadOrder::Construct { .. }
             if c.engaged || c.suppression >= rules.contact_suppression =>
         {
             SquadState::InContact {
                 until: c.now + rules.contact_memory,
             }
         }
-        SquadOrder::MoveTo { .. } | SquadOrder::HoldZone { .. } | SquadOrder::Wire { .. } => {
-            match state {
-                SquadState::InContact { until } if c.now < until => state,
-                _ => SquadState::Advancing,
-            }
-        }
+        SquadOrder::MoveTo { .. }
+        | SquadOrder::HoldZone { .. }
+        | SquadOrder::Wire { .. }
+        | SquadOrder::Construct { .. } => match state {
+            SquadState::InContact { until } if c.now < until => state,
+            _ => SquadState::Advancing,
+        },
         SquadOrder::Garrison { .. } if c.seated >= c.soldiers || c.seats_left == 0 => {
             SquadState::Holding
         }

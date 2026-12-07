@@ -880,7 +880,8 @@
     "structures": [
       "sandbags",
       "roadblock",
-      "minefield"
+      "minefield",
+      "trench"
     ]
   }
 }

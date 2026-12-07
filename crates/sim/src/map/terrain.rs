@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::grid::{Cell, CellRect, Grid};
+use crate::core::grid::{Cell, Grid};
 use crate::core::ids::{DestructibleId, StructureId};
 use crate::map::destructibles::{Destructible, DestructibleKind, DestructibleState};
 
@@ -103,10 +103,11 @@ pub enum GroundKind {
     Building = 8,
     Sandbags = 9,
     Roadblock = 10,
+    Trench = 11,
 }
 
 impl GroundKind {
-    pub const COUNT: usize = 11;
+    pub const COUNT: usize = 12;
     pub const ALL: [GroundKind; GroundKind::COUNT] = [
         GroundKind::Open,
         GroundKind::Road,
@@ -119,6 +120,7 @@ impl GroundKind {
         GroundKind::Building,
         GroundKind::Sandbags,
         GroundKind::Roadblock,
+        GroundKind::Trench,
     ];
 
     /// The name used in content files and messages (`"ford"`, `"bridge"`, …).
@@ -135,6 +137,7 @@ impl GroundKind {
             GroundKind::Building => "building",
             GroundKind::Sandbags => "sandbags",
             GroundKind::Roadblock => "roadblock",
+            GroundKind::Trench => "trench",
         }
     }
 
@@ -147,11 +150,11 @@ impl GroundKind {
     }
 }
 
-/// A structure's mark on the ground: its area and the kind of ground it makes there.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A structure's mark on the ground: its cells and the kind of ground it makes there.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stamp {
     pub id: StructureId,
-    pub area: CellRect,
+    pub cells: Vec<Cell>,
     pub kind: GroundKind,
 }
 
@@ -189,13 +192,11 @@ pub fn derive_ground(
         }
     }
     for s in stamps {
-        for y in s.area.min.y..=s.area.max.y {
-            for x in s.area.min.x..=s.area.max.x {
-                *ground.get_mut(Cell { x, y }) = Ground::Structure {
-                    id: s.id,
-                    kind: s.kind,
-                };
-            }
+        for &cell in &s.cells {
+            *ground.get_mut(cell) = Ground::Structure {
+                id: s.id,
+                kind: s.kind,
+            };
         }
     }
     ground

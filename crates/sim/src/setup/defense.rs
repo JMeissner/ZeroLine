@@ -66,13 +66,46 @@ pub enum DefensePlace {
     Wire { bridge: String },
 }
 
-/// A structure (an id from `structures.json`) with its top-left cell at `at`; a line
-/// `length` cells long (its default without one).
+/// A structure (an id from `structures.json`): a line between two cells, or a piece with
+/// its top-left cell at `at`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum DefenseStructure {
+    Line(DefenseLine),
+    Piece(DefensePiece),
+}
+
+impl DefenseStructure {
+    /// The id of the structure.
+    pub fn structure(&self) -> &str {
+        match self {
+            DefenseStructure::Line(l) => &l.structure,
+            DefenseStructure::Piece(p) => &p.structure,
+        }
+    }
+}
+
+/// A line (sandbags, a roadblock) from the cell `from` to the cell `to`, at any angle.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub struct DefenseStructure {
+pub struct DefenseLine {
+    pub structure: String,
+    pub from: Cell,
+    pub to: Cell,
+}
+
+/// A fixed shape (a minefield) with its top-left cell at `at`, turned 90° or not. Older
+/// defenses wrote lines this way too: along x from `at` (along y when `turned`), `length`
+/// cells long (the default without one).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct DefensePiece {
     pub structure: String,
     pub at: Cell,
     #[serde(default)]

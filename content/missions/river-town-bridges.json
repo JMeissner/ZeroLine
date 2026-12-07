@@ -58,6 +58,6 @@
     "budget": 2000,
     "deploy": ["West road", "Church hill", "North crossing", "Old town", "Mill quarter"],
     "units": ["rifle_squad", "mg_team", "at_team", "engineers"],
-    "structures": ["sandbags", "roadblock", "minefield"]
+    "structures": ["sandbags", "roadblock", "minefield", "trench"]
   }
 }

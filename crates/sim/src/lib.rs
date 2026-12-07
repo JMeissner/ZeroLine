@@ -9,6 +9,7 @@ pub mod abilities;
 pub mod ai;
 pub mod behavior;
 pub mod combat;
+pub mod construction;
 pub mod content;
 pub mod core;
 pub mod demolition;
@@ -294,6 +295,7 @@ fn place_defense(w: &mut World, defense: &setup::Defense) -> Result<(), setup::F
         momentum: w.territory.momentum(),
         charges: &w.charges,
         clock: w.clock,
+        territory: &w.territory,
     };
     let mut writes = orders::Writes {
         squads: &mut w.forces.squads,
@@ -316,6 +318,7 @@ fn place_defense(w: &mut World, defense: &setup::Defense) -> Result<(), setup::F
         &w.content,
         &w.events.build,
         &w.events.clear,
+        &EventQueue::default(),
         &w.events.mine_spent,
         &mut w.events.map_changed,
     );

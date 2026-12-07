@@ -1,9 +1,10 @@
 //! Reading a packed snapshot back: for tests, the harness and the bench. The client reads
 //! it in TypeScript (`client/src/bridge/snapshot.ts`), from the same layout.
 
+use crate::core::grid::Cell;
 use crate::core::math::vec2;
 use crate::forces::Side;
-use crate::map::{CellArea, StructureRef};
+use crate::map::{CellArea, Footprint, StructureRef};
 use crate::mission::Phase;
 use crate::objectives::{LossReason, Outcome, WinReason};
 use crate::output::snapshot::{LAYOUT, Snapshot, View, side_of};
@@ -54,8 +55,13 @@ pub struct StructureRecord {
     /// Index into the catalog's structures.
     pub def: u16,
     pub side: Option<Side>,
+    /// The smallest rectangle around its cells.
     pub area: CellArea,
     pub charges: u32,
+    /// The cells it stands on, as the sim has them.
+    pub footprint: Footprint,
+    /// How many of them stand (fewer on a site).
+    pub built: u32,
 }
 
 impl Snapshot {
@@ -283,6 +289,30 @@ impl Snapshot {
                 side: side_of((info >> 16) as u8),
                 area: self.area(at + s.origin as usize, at + s.size as usize),
                 charges: self.word(at + s.charges as usize),
+                built: self.word(at + s.built as usize),
+                footprint: {
+                    let cell = |w: u32| Cell {
+                        x: w & 0xffff,
+                        y: w >> 16,
+                    };
+                    let (from, to) = (
+                        cell(self.word(at + s.from as usize)),
+                        cell(self.word(at + s.to as usize)),
+                    );
+                    let span = self.word(at + s.span as usize);
+                    // A line is at least 2 cells long, so its ends never both sit at 0.
+                    if from == to {
+                        let a = self.area(at + s.origin as usize, at + s.size as usize);
+                        Footprint::Rect(crate::map::cell_rect(a))
+                    } else {
+                        Footprint::Line {
+                            from,
+                            to,
+                            first: (span & 0xffff) as u16,
+                            last: (span >> 16) as u16,
+                        }
+                    }
+                },
             }
         })
     }

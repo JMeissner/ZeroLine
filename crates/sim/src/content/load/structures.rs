@@ -4,9 +4,9 @@ use crate::content::defs::{
     LineLength, OrdersDef, StructureDef, StructureEffectDef, StructureShapeDef,
 };
 use crate::content::load::{ContentProblem, ContentSubject, Report};
-use crate::content::{Mines, StructureEffect, StructureKind, StructureShape};
-use crate::core::clock::TICK_SECONDS;
-use crate::core::math::Scalar;
+use crate::content::{Channel, Mines, StructureEffect, StructureKind, StructureShape};
+use crate::core::clock::{Duration, TICK_SECONDS};
+use crate::core::math::{Scalar, cos};
 use crate::map::GroundKind;
 
 const PRICE: (u32, u32) = (0, 100_000);
@@ -18,17 +18,26 @@ const CHANCE: (Scalar, Scalar) = (0.0, 10.0);
 const BLAST_RADIUS: (Scalar, Scalar) = (0.5, 20.0);
 const UNIT: (Scalar, Scalar) = (0.0, 1.0);
 const HP: (Scalar, Scalar) = (1.0, 10_000.0);
+/// Soldier-seconds per cell.
+const WORK: (Scalar, Scalar) = (1.0, 10_000.0);
+const CHANNEL_REACH: (Scalar, Scalar) = (1.0, 200.0);
+const TURN: (Scalar, Scalar) = (0.0, 180.0);
 /// The longest side a zone may be allowed to have, m.
 const ZONE_SIDE: Scalar = 400.0;
 
 /// The ground kinds a structure may turn its cells into.
-const STRUCTURE_GROUND: [GroundKind; 2] = [GroundKind::Sandbags, GroundKind::Roadblock];
+const STRUCTURE_GROUND: [GroundKind; 3] = [
+    GroundKind::Sandbags,
+    GroundKind::Roadblock,
+    GroundKind::Trench,
+];
 /// The ground no structure may stand on.
-const NEVER_ON: [GroundKind; 4] = [
+const NEVER_ON: [GroundKind; 5] = [
     GroundKind::Building,
     GroundKind::Water,
     GroundKind::Sandbags,
     GroundKind::Roadblock,
+    GroundKind::Trench,
 ];
 
 pub(super) fn structures(
@@ -60,15 +69,34 @@ pub(super) fn structures(
             }
         }
         let effect = match &s.effect {
-            StructureEffectDef::Ground { ground, hp } => {
+            StructureEffectDef::Ground {
+                ground,
+                hp,
+                channel,
+            } => {
                 r.between("hp", *hp, HP);
                 let kind = GroundKind::from_name(ground).filter(|k| STRUCTURE_GROUND.contains(k));
                 if kind.is_none() {
                     r.push(format!("unknown ground \"{ground}\""));
                 }
+                let channel = channel.map(|c| {
+                    r.between("channel reach", c.reach, CHANNEL_REACH);
+                    r.between("channel carry", c.carry, UNIT);
+                    r.between("channel turn", c.turn, TURN);
+                    Channel {
+                        reach: c.reach,
+                        carry: c.carry,
+                        turn: c.turn,
+                        min_cos: cos(c.turn.to_radians()),
+                    }
+                });
+                if channel.is_some() && !matches!(shape, StructureShape::Line { .. }) {
+                    r.push("only a line carries a blast along it (channel)".into());
+                }
                 StructureEffect::Ground {
                     ground: kind.unwrap_or(GroundKind::Sandbags),
                     hp: *hp,
+                    channel,
                 }
             }
             StructureEffectDef::Mines {
@@ -97,13 +125,17 @@ pub(super) fn structures(
             on,
             effect,
             role: s.role.clone(),
+            work: s.work.map(|w| {
+                r.between("work", w, WORK);
+                Duration(Duration::from_seconds(w).0.max(1))
+            }),
         });
     }
     out
 }
 
-/// A fixed shape's sides, or a line's thickness and lengths, within bounds; a line at
-/// least as long as it's thick, its default length between its shortest and longest.
+/// A fixed shape's sides, or a line's lengths, within bounds; a line at least 1 cell long,
+/// its default length between its shortest and longest.
 fn shape(def: StructureShapeDef, r: &mut Report<'_>) -> StructureShape {
     let side = SIZE.0..=SIZE.1;
     match def {
@@ -116,13 +148,7 @@ fn shape(def: StructureShapeDef, r: &mut Report<'_>) -> StructureShape {
             }
             StructureShape::Fixed { width, height }
         }
-        StructureShapeDef::Line { thickness, length } => {
-            if !side.contains(&thickness) {
-                r.push(format!(
-                    "thickness must be {}–{} cells, got {thickness}",
-                    SIZE.0, SIZE.1
-                ));
-            }
+        StructureShapeDef::Line { length } => {
             let LineLength { min, default, max } = length;
             if !(LINE.0..=LINE.1).contains(&max) {
                 r.push(format!(
@@ -135,12 +161,10 @@ fn shape(def: StructureShapeDef, r: &mut Report<'_>) -> StructureShape {
                     "length must be min ≤ default ≤ max, got {min}, {default}, {max}"
                 ));
             }
-            if min < thickness.max(1) {
-                r.push(format!(
-                    "length min must be at least the thickness ({thickness}), got {min}"
-                ));
+            if min < 1 {
+                r.push(format!("length min must be at least 1, got {min}"));
             }
-            StructureShape::Line { thickness, length }
+            StructureShape::Line { length }
         }
     }
 }

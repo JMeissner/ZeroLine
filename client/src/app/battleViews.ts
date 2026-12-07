@@ -105,7 +105,7 @@ export class MissionTracker {
       structures: structures.length,
       structureCost: structures.reduce((sum, s) => {
         const def = this.catalog?.structures[s.def];
-        return sum + (def ? structureCost(def, s.area) : 0);
+        return sum + (def ? structureCost(def, s) : 0);
       }, 0),
     };
   }

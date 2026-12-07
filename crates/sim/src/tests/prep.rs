@@ -24,21 +24,24 @@ pub(crate) fn place(w: &mut World, id: &str, side: Side, x: u32, y: u32, turned:
     let def = w.content.structure_id(id).unwrap();
     let (width, height) = w.content.structure(def).size(turned);
     let mut builds = EventQueue::default();
+    let area = CellRect {
+        min: Cell { x, y },
+        max: Cell {
+            x: x + width - 1,
+            y: y + height - 1,
+        },
+    };
     builds.push(Build {
         def,
         side,
-        area: CellRect {
-            min: Cell { x, y },
-            max: Cell {
-                x: x + width - 1,
-                y: y + height - 1,
-            },
-        },
+        footprint: crate::testing::footprint(&w.content, def, area),
+        start: crate::core::events::StructureStart::Placed,
     });
     crate::map::build(
         &mut w.map,
         &w.content,
         &builds,
+        &EventQueue::default(),
         &EventQueue::default(),
         &EventQueue::default(),
         &mut w.events.map_changed,

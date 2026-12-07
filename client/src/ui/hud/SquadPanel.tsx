@@ -1,6 +1,6 @@
 import type { SquadStatus } from '../../bridge/snapshot';
 import { KEYS } from '../../state/keys';
-import { type SquadSelection, useViewModel } from '../../state/store';
+import { type SquadSelection, type ToolChoice, useViewModel } from '../../state/store';
 import { Button } from '../kit/Button';
 import { Meter } from '../kit/Meter';
 import { Panel } from '../kit/Panel';
@@ -33,10 +33,13 @@ export type SquadPanelProps = {
   onHold: () => void;
   /** What the next click on open ground orders. */
   onArm: (order: 'advance' | 'assault') => void;
+  /** Engineers: lay out a line to build. */
+  onTool: (tool: ToolChoice) => void;
 };
 
-function Squad({ s, onHold, onArm }: { s: SquadSelection } & SquadPanelProps) {
+function Squad({ s, onHold, onArm, onTool }: { s: SquadSelection } & SquadPanelProps) {
   const tag = statusTag(s.status);
+  const tool = useViewModel((vm) => vm.tool);
   return (
     <>
       <div className="squad-head">
@@ -82,21 +85,37 @@ function Squad({ s, onHold, onArm }: { s: SquadSelection } & SquadPanelProps) {
           </Button>
         </div>
       )}
+      {s.builds.length > 0 && (
+        <div className="orders builds" role="group" aria-label="Build">
+          {s.builds.map((b) => (
+            <Button
+              key={b.structure}
+              aria-pressed={tool.kind === 'construct' && tool.structure === b.structure}
+              title={`Drag on the map to lay it out; they dig ${Math.round(b.secondsPerCell)} s a cell. Click a site to build on.`}
+              onClick={() => onTool({ kind: 'construct', structure: b.structure })}
+            >
+              <span>{b.name}</span>
+              <span className="build-time tabular">{Math.round(b.secondsPerCell)} s a cell</span>
+            </Button>
+          ))}
+        </div>
+      )}
     </>
   );
 }
 
 /** In the assault, bottom left: the selected squad (its unit, number, sector and status, its
  * soldiers, suppression and morale) and its orders: Hold, and whether the next click
- * advances or assaults (Shift-click assaults either way). A zone or structure in one line. */
-export function SquadPanel({ onHold, onArm }: SquadPanelProps) {
+ * advances or assaults (Shift-click assaults either way); engineers also get what they can
+ * build, with how long a cell takes them. A zone or structure in one line. */
+export function SquadPanel({ onHold, onArm, onTool }: SquadPanelProps) {
   const selection = useViewModel((vm) => vm.selection);
   const phase = useViewModel((vm) => vm.mission?.phase);
   if (phase !== 'assault') return null;
   return (
     <Panel label="Selected" className="squad-panel" data-testid="squad-panel" data-tutorial="squad">
       {selection?.kind === 'squad' ? (
-        <Squad s={selection} onHold={onHold} onArm={onArm} />
+        <Squad s={selection} onHold={onHold} onArm={onArm} onTool={onTool} />
       ) : selection?.kind === 'zone' ? (
         <span>Zone · {selection.squads === 1 ? '1 squad' : `${selection.squads} squads`}</span>
       ) : selection?.kind === 'structure' ? (

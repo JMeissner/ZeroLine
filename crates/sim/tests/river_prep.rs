@@ -10,7 +10,7 @@ use sim::core::ids::{StructureDefId, UnitDefId};
 use sim::core::math::{Vec2, vec2};
 use sim::forces::Side;
 use sim::map::CellArea;
-use sim::orders::due;
+use sim::orders::{Layout, due};
 use sim::{
     Command, ContentDef, MapDef, MissionSetup, Order, Phase, Place, PresentationEvent,
     ScheduledCommand, Sim, View,
@@ -220,12 +220,18 @@ fn invalid_placements_are_rejected_with_a_reason() {
             height: 2,
         },
     };
+    // Sandbags (0) and a roadblock (1) at their default length, along x.
     let build = |structure: u16, x, y| {
+        let length = [4, 5][usize::from(structure)];
         Command::new(Order::Build {
             structure: StructureDefId(structure),
-            at: Cell { x, y },
-            turned: false,
-            length: None,
+            layout: Layout::Line {
+                from: Cell { x, y },
+                to: Cell {
+                    x: x + length - 1,
+                    y,
+                },
+            },
         })
     };
     let out = s.step(&[

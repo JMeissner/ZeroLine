@@ -262,6 +262,56 @@
       },
       "additionalProperties": false
     },
+    "DefenseLine": {
+      "description": "A line (sandbags, a roadblock) from the cell `from` to the cell `to`, at any angle.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Cell"
+        },
+        "structure": {
+          "type": "string"
+        },
+        "to": {
+          "$ref": "#/$defs/Cell"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "structure",
+        "from",
+        "to"
+      ]
+    },
+    "DefensePiece": {
+      "description": "A fixed shape (a minefield) with its top-left cell at `at`, turned 90° or not. Older\ndefenses wrote lines this way too: along x from `at` (along y when `turned`), `length`\ncells long (the default without one).",
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/Cell"
+        },
+        "length": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "structure": {
+          "type": "string"
+        },
+        "turned": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "structure",
+        "at"
+      ]
+    },
     "DefensePlace": {
       "description": "Where a defense squad goes: its order, with names for what the map names.",
       "oneOf": [
@@ -377,32 +427,14 @@
       ]
     },
     "DefenseStructure": {
-      "description": "A structure (an id from `structures.json`) with its top-left cell at `at`; a line\n`length` cells long (its default without one).",
-      "type": "object",
-      "properties": {
-        "at": {
-          "$ref": "#/$defs/Cell"
+      "description": "A structure (an id from `structures.json`): a line between two cells, or a piece with\nits top-left cell at `at`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DefenseLine"
         },
-        "length": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint32",
-          "minimum": 0
-        },
-        "structure": {
-          "type": "string"
-        },
-        "turned": {
-          "type": "boolean",
-          "default": false
+        {
+          "$ref": "#/$defs/DefensePiece"
         }
-      },
-      "additionalProperties": false,
-      "required": [
-        "structure",
-        "at"
       ]
     },
     "DefenseZone": {
@@ -804,6 +836,28 @@
           "required": [
             "kind",
             "bridge"
+          ]
+        },
+        {
+          "description": "Build the line laid out from the cell `from` to the cell `to` during the assault, piece\nby piece, each cell in order (engineers; `construction::work` counts the work). Done,\nhold where it stands.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/Cell"
+            },
+            "kind": {
+              "type": "string",
+              "const": "construct"
+            },
+            "to": {
+              "$ref": "#/$defs/Cell"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "from",
+            "to"
           ]
         }
       ]

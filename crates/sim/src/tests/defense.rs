@@ -10,8 +10,8 @@ use crate::map::MapDef;
 use crate::orders::{Command, Order};
 use crate::output::PresentationEvent;
 use crate::setup::{
-    Defense, DefensePlace, DefenseSquad, DefenseStructure, DefenseZone, MissionSetup, Prep,
-    SetupError, Start,
+    Defense, DefenseLine, DefensePiece, DefensePlace, DefenseSquad, DefenseStructure, DefenseZone,
+    MissionSetup, Prep, SetupError, Start,
 };
 use crate::testing::{TestMap, rect, shipped_content_def};
 use crate::{Sim, View};
@@ -60,12 +60,13 @@ fn defense() -> Defense {
                 },
             ),
         ],
-        structures: vec![DefenseStructure {
+        // Written the older way, as a piece turned down a column.
+        structures: vec![DefenseStructure::Piece(DefensePiece {
             structure: "sandbags".into(),
             at: Cell { x: 14, y: 6 },
             turned: true,
             length: None,
-        }],
+        })],
     }
 }
 
@@ -124,8 +125,14 @@ fn the_defense_is_placed_and_paid_for_before_the_first_tick() {
         }
     );
     assert_eq!(sim.agent_count(), 10 + 4 + 10 + 6);
-    // It's what the sim reports as standing.
-    assert_eq!(sim.defense(), defense());
+    // It's what the sim reports as standing, the older sandbags now as a line.
+    let mut standing = defense();
+    standing.structures = vec![DefenseStructure::Line(DefenseLine {
+        structure: "sandbags".into(),
+        from: Cell { x: 14, y: 6 },
+        to: Cell { x: 14, y: 9 },
+    })];
+    assert_eq!(sim.defense(), standing);
 }
 
 #[test]
@@ -152,7 +159,11 @@ fn a_defense_that_couldnt_be_bought_names_the_entry() {
         "setup.start.defense.squads[2]: Outside your deployment area"
     );
     let mut wet = defense();
-    wet.structures[0].at = Cell { x: 28, y: 2 };
+    wet.structures[0] = DefenseStructure::Line(DefenseLine {
+        structure: "sandbags".into(),
+        from: Cell { x: 28, y: 2 },
+        to: Cell { x: 28, y: 5 },
+    });
     assert_eq!(
         error(wet),
         "setup.start.defense.structures[0]: Sandbag position can't go on water"
@@ -227,7 +238,13 @@ fn engineers_walk_to_the_bridge_in_prep_and_wire_only_in_the_assault() {
         PresentationEvent::Defense { defense } => Some(defense.clone()),
         _ => None,
     });
-    assert_eq!(reported, Some(defense()));
+    let mut standing = defense();
+    standing.structures = vec![DefenseStructure::Line(DefenseLine {
+        structure: "sandbags".into(),
+        from: Cell { x: 14, y: 6 },
+        to: Cell { x: 14, y: 9 },
+    })];
+    assert_eq!(reported, Some(standing));
     assert_eq!(
         out.events_for(View::of(Side::Attacker))
             .events
@@ -264,4 +281,42 @@ fn a_reported_defense_places_the_same_defense_again() {
         super::Sim::new(&shipped_content_def(), &map(), &setup(reported.clone()), 1).unwrap();
     assert_eq!(retry.defense(), reported);
     assert_eq!(retry.budget(), sim.budget());
+}
+
+#[test]
+fn a_slanted_line_reports_as_drawn_and_what_is_left_of_a_sold_one_as_its_runs() {
+    let line = |from: (u32, u32), to: (u32, u32)| {
+        DefenseStructure::Line(DefenseLine {
+            structure: "sandbags".into(),
+            from: Cell {
+                x: from.0,
+                y: from.1,
+            },
+            to: Cell { x: to.0, y: to.1 },
+        })
+    };
+    let mut d = defense();
+    // 6 across, 8 down (11 long: pieces of 4, 4 and 3), then on from its end (5 long: one
+    // piece, its rest of 1 joining it).
+    d.structures = vec![line((2, 2), (8, 10)), line((8, 10), (12, 12))];
+    let mut sim = sim(d.clone()).unwrap();
+    assert_eq!(sim.map().structures().iter().count(), 3 + 1);
+    assert_eq!(sim.defense(), d);
+    // Sell the middle piece of the slanted line: its two ends stay, each a line of its own
+    // from its first cell to its last.
+    let runs: Vec<Vec<Cell>> = sim
+        .map()
+        .structures()
+        .iter()
+        .map(|(_, s)| s.footprint.cells())
+        .collect();
+    let middle = sim.map().structures().iter().nth(1).unwrap().0;
+    sim.step(&[Command::new(Order::RemoveStructure {
+        structure: crate::map::StructureRef::of(middle),
+    })]);
+    let run = |r: &[Cell]| line((r[0].x, r[0].y), (r[r.len() - 1].x, r[r.len() - 1].y));
+    assert_eq!(
+        sim.defense().structures,
+        [run(&runs[0]), run(&runs[2]), line((8, 10), (12, 12))]
+    );
 }

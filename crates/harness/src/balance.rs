@@ -211,7 +211,10 @@ fn single(defense: &Defense, unit: &str, budget: u32) -> Defense {
     }
     let total = |d: &Defense| -> u32 {
         d.squads.iter().map(|s| cost(&s.unit)).sum::<u32>()
-            + d.structures.iter().map(|s| cost(&s.structure)).sum::<u32>()
+            + d.structures
+                .iter()
+                .map(|s| cost(s.structure()))
+                .sum::<u32>()
     };
     while total(&d) > budget && d.structures.pop().is_some() {}
     while total(&d) + cost(unit) <= budget {

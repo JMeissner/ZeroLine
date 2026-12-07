@@ -185,7 +185,10 @@ fn shoot(f: &Field<'_>, out: &mut Out<'_>, me: &Agent, target: AgentId, distance
     let weapon = f.content.weapon(weapon_id);
     let rules = f.content.combat();
     let t = f.forces.agents.get(target).expect("validated target");
-    let mut cover = f.map.ground_kind_at(t.pos).map_or(0.0, |k| rules.cover(k));
+    let mut cover = f
+        .map
+        .ground_kind_at(t.pos)
+        .map_or(0.0, |k| rules.cover(k, weapon.calibre));
     if rules.pinned(t.suppression) {
         cover += rules.suppression.prone_cover;
     }

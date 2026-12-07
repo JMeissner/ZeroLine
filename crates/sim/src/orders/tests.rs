@@ -79,6 +79,7 @@ fn rejections_as(w: &mut World, side: Side, commands: &[Command]) -> Vec<String>
             momentum: w.territory.momentum(),
             charges: &w.charges,
             clock: w.clock,
+            territory: &w.territory,
         },
         &mut Writes {
             squads: &mut w.forces.squads,
@@ -139,13 +140,23 @@ fn deploy(w: &World, id: &str, to: Place) -> Order {
     }
 }
 
+/// `id` at its default size with its top-left cell at `(x, y)`: a line along x.
 fn build(w: &World, id: &str, x: u32, y: u32) -> Order {
-    Order::Build {
-        structure: structure(w, id),
-        at: Cell { x, y },
-        turned: false,
-        length: None,
-    }
+    let structure = structure(w, id);
+    let at = Cell { x, y };
+    let layout = match w.content.structure(structure).shape {
+        crate::content::StructureShape::Fixed { .. } => {
+            crate::orders::Layout::Piece { at, turned: false }
+        }
+        crate::content::StructureShape::Line { length } => crate::orders::Layout::Line {
+            from: at,
+            to: Cell {
+                x: x + length.default - 1,
+                y,
+            },
+        },
+    };
+    Order::Build { structure, layout }
 }
 
 #[test]

@@ -112,6 +112,7 @@ impl TestContent {
             cover: 8.0,
             garrison: true,
             wires: false,
+            builds: false,
             cost: 100,
             role: String::new(),
             strong: Vec::new(),

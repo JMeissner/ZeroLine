@@ -8,6 +8,7 @@
 //! pushes a `Hit` (`damage` 0 on a miss: near misses suppress) and a `Shot` event.
 //! `explode` turns blasts into hits.
 
+mod channel;
 mod fire;
 mod hit_chance;
 mod mines;
@@ -157,7 +158,8 @@ pub fn fire(
 /// Each blast hits every agent in its area once, friend or foe (positions from the start of
 /// the tick, as in the spatial hash), with its damage and suppression × (1 − the
 /// `blastCover` of the ground he stands on), so a building's walls shield its garrison; it
-/// is shown as an `Explosion` (a rectangle as the circle around it). Then each collapse
+/// is shown as an `Explosion` (a rectangle as the circle around it). One that lands in a
+/// trench also runs along it (`channel`). Then each collapse
 /// kills everyone inside the building that came down.
 pub fn explode(
     spatial: &SpatialHash,
@@ -190,6 +192,7 @@ pub fn explode(
             radius,
             from: e.from,
         });
+        channel::channel(e, map, content, spatial, hits, out);
     }
     for c in collapses {
         let inside = BlastArea::Rect {

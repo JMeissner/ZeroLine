@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use slotmap::SlotMap;
 
 use crate::behavior::SquadState;
+use crate::core::grid::Cell;
 use crate::core::ids::{DestructibleId, FrontId, SquadId, UnitDefId, key_from_parts, key_parts};
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{PerSide, Side};
@@ -66,6 +67,10 @@ pub enum SquadOrder {
     /// Advance to the bridge's end nearer the side's home and wire it for demolition
     /// (engineers; `demolition::wire` counts the work).
     Wire { bridge: DestructibleId },
+    /// Build the line laid out from the cell `from` to the cell `to` during the assault, piece
+    /// by piece, each cell in order (engineers; `construction::work` counts the work). Done,
+    /// hold where it stands.
+    Construct { from: Cell, to: Cell },
 }
 
 /// How a squad goes to the zone it's ordered to hold.
@@ -105,7 +110,8 @@ impl SquadOrder {
             SquadOrder::Hold
             | SquadOrder::Garrison { .. }
             | SquadOrder::HoldZone { .. }
-            | SquadOrder::Wire { .. } => None,
+            | SquadOrder::Wire { .. }
+            | SquadOrder::Construct { .. } => None,
         }
     }
 

@@ -75,7 +75,7 @@ export const TEST_LAYOUT: SnapshotLayout = {
   },
   destructible: { stride: 4, state: 0 },
   zone: { stride: 20, index: 0, version: 4, origin: 8, size: 12, squads: 16 },
-  structure: { stride: 24, index: 0, version: 4, info: 8, origin: 12, size: 16, charges: 20 },
+  structure: { stride: 40, index: 0, version: 4, info: 8, origin: 12, size: 16, charges: 20, from: 24, to: 28, span: 32, built: 36 },
   sector: { stride: 4, state: 0 },
   ability: { stride: 8, def: 0, ready: 4 },
   strike: { stride: 28, info: 0, fromX: 4, fromY: 8, toX: 12, toY: 16, first: 20, end: 24 },
@@ -286,6 +286,13 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
     view.setUint32(at + structure.info, (s.def | (s.side << 16)) >>> 0, true);
     area(at, structure.origin, structure.size, s.area);
     view.setUint32(at + structure.charges, s.charges, true);
+    view.setUint32(at + structure.built, s.built, true);
+    if (s.shape.kind === 'line') {
+      const cell = (c: { x: number; y: number }) => (c.x | (c.y << 16)) >>> 0;
+      view.setUint32(at + structure.from, cell(s.shape.from), true);
+      view.setUint32(at + structure.to, cell(s.shape.to), true);
+      view.setUint32(at + structure.span, (s.shape.first | (s.shape.last << 16)) >>> 0, true);
+    }
   });
   sectors.forEach((s, i) => {
     const state =

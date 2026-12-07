@@ -21,6 +21,7 @@ const EVENT_KINDS: Record<PresentationEvent['kind'], true> = {
   shot: true,
   killed: true,
   explosion: true,
+  channel: true,
   squadDestroyed: true,
   squadBroke: true,
   squadRallied: true,

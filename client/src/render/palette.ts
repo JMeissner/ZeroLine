@@ -76,12 +76,17 @@ export const ZONE_TINT = SIDE_TINT;
 export const ZONE_FILL_ALPHA = 0.12;
 export const ZONE_SELECTED_ALPHA = 0.28;
 export const ZONE_LABEL = INK;
-/** Structures: sandbags, a roadblock (with stripes), a minefield's dots. */
+/** Structures: sandbags, a roadblock (with stripes), a trench (dug earth, its rims), a
+ * minefield's dots. */
 export const SANDBAGS = 0x9a7b4f;
 export const SANDBAGS_EDGE = 0x5e4a2c;
 export const ROADBLOCK = 0x2c2c2a;
 export const ROADBLOCK_STRIPE = 0xd8c040;
 export const MINES = 0xd05a44;
+export const TRENCH = 0x3b2f22;
+export const TRENCH_RIM = 0xa48b62;
+/** Where engineers are still building: the outline of what's to come. */
+export const SITE = 0xe8dcc0;
 /** A tool's shape: where it would go, and where it can't. */
 export const PREVIEW_OK = 0x2a7a3a;
 export const PREVIEW_BLOCKED = 0xd0241a;

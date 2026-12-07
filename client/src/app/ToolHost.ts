@@ -1,9 +1,9 @@
 import { decodeSectors, type Grid } from '../bridge/mapGrid';
-import { type Catalog, type Command, type MapDef, PLAYER, type Vec2 } from '../bridge/protocol';
+import { type Catalog, type Command, type MapDef, PLAYER, type SquadRef, type Vec2 } from '../bridge/protocol';
 import { sameRef, Side, type Snapshot, zonesShown } from '../bridge/snapshot';
 import type { Marks, MarkShape } from '../render/Layer';
 import { symbolStacks, symbolsOn } from '../render/symbols';
-import type { SelectionView, ToolChoice, ToolState, ViewModel } from '../state/store';
+import type { BuildOption, SelectionView, ToolChoice, ToolState, ViewModel } from '../state/store';
 import { BuildTool } from '../tools/BuildTool';
 import { DemolishTool } from '../tools/DemolishTool';
 import { DeployTool } from '../tools/DeployTool';
@@ -21,7 +21,7 @@ export type ToolSink = Pick<ViewModel, 'setTool' | 'setSelection'>;
 export type MarksTarget = { setMarks(marks: Marks): void; zoom(): number | undefined };
 
 /** The tools Escape and a right click put away. */
-const PUT_AWAY = new Set(['deploy', 'build', 'ability']);
+const PUT_AWAY = new Set(['deploy', 'build', 'construct', 'ability']);
 /** The tools only prep has. */
 const PREP_TOOLS = new Set(['deploy', 'build']);
 
@@ -57,7 +57,33 @@ export class ToolHost {
   }
 
   choose(choice: ToolChoice): void {
+    if (choice.kind === 'construct') {
+      this.construct(choice.structure);
+      return;
+    }
     this.active = sameChoice(this.active, choice) ? new SelectTool() : makeTool(choice);
+    this.refresh();
+  }
+
+  /** Lays a line of `structure` out for the selected engineers; again puts it away, with
+   * them still selected. */
+  private construct(structure: number): void {
+    const tool = this.active;
+    if (tool instanceof BuildTool && tool.by.kind === 'engineers') {
+      this.backTo(tool.by.squad);
+      return;
+    }
+    const squad = tool instanceof SelectTool ? tool.selectedSquad() : undefined;
+    if (squad?.kind !== 'squad') return;
+    this.active = new BuildTool(structure, { kind: 'engineers', squad: squad.ref });
+    this.refresh();
+  }
+
+  /** Back to selecting, with `squad` selected. */
+  private backTo(squad: SquadRef): void {
+    const select = new SelectTool();
+    select.selectSquad(squad);
+    this.active = select;
     this.refresh();
   }
 
@@ -151,6 +177,12 @@ export class ToolHost {
   private send(commands: Command[]): void {
     if (commands.length > 0) this.sim.send(commands);
     if (commands.length > 0 && this.active.kind === 'ability') this.active = new SelectTool();
+    // A line laid out: the engineers stay selected, to lay out the next.
+    const tool = this.active;
+    if (commands.length > 0 && tool instanceof BuildTool && tool.by.kind === 'engineers') {
+      this.backTo(tool.by.squad);
+      return;
+    }
     this.refresh();
   }
 
@@ -229,6 +261,7 @@ export class ToolHost {
         const unit = catalog.units[squad.unit];
         const unitName = unit?.name ?? `unit ${squad.unit}`;
         const sector = sectorAt(this.sectors, this.map.cellSize, squad.centroid);
+        const own = snapshot.viewer === 'all' || snapshot.viewer === squad.side;
         return {
           kind: 'squad',
           unit: unitName,
@@ -240,14 +273,25 @@ export class ToolHost {
           status: squad.status,
           alive: squad.alive,
           size: unit?.squadSize ?? squad.alive,
-          own: snapshot.viewer === 'all' || snapshot.viewer === squad.side,
+          own,
           // Hundredths: the panel shows two decimals, and the store changes only when they do.
           morale: Math.round(squad.morale * 100) / 100,
           suppression: Math.round(squad.suppression * 100) / 100,
+          builds: own && snapshot.phase === 'assault' && unit?.builds ? buildOptions(catalog, squad.alive) : [],
         };
       }
     }
   }
+}
+
+/** What a squad of engineers with `alive` soldiers can build in the assault: the mission's
+ * line structures that can be built then, and how long the squad takes per cell. */
+function buildOptions(catalog: Catalog, alive: number): BuildOption[] {
+  return catalog.mission.structures.flatMap((i) => {
+    const def = catalog.structures[i];
+    if (!def || def.shape.kind !== 'line' || def.work === undefined) return [];
+    return [{ structure: i, name: def.name, secondsPerCell: def.work / Math.max(alive, 1) }];
+  });
 }
 
 function makeTool(choice: ToolChoice): Tool {
@@ -256,6 +300,8 @@ function makeTool(choice: ToolChoice): Tool {
       return new DeployTool(choice.unit);
     case 'build':
       return new BuildTool(choice.structure);
+    case 'construct':
+      return new SelectTool();
     case 'demolish':
       return new DemolishTool();
     case 'ability':
@@ -265,7 +311,7 @@ function makeTool(choice: ToolChoice): Tool {
 
 function sameChoice(tool: Tool, choice: ToolChoice): boolean {
   if (tool instanceof DeployTool) return choice.kind === 'deploy' && choice.unit === tool.unit;
-  if (tool instanceof BuildTool) return choice.kind === 'build' && choice.structure === tool.structure;
+  if (tool instanceof BuildTool) return (choice.kind === 'build' || choice.kind === 'construct') && choice.kind === tool.kind && choice.structure === tool.structure;
   if (tool instanceof TargetAbilityTool) return choice.kind === 'ability' && choice.ability === tool.ability;
   return tool.kind === choice.kind;
 }
@@ -273,6 +319,7 @@ function sameChoice(tool: Tool, choice: ToolChoice): boolean {
 /** The active tool for the store; a line being dragged measured in meters (`cellSize`). */
 function toolState(tool: Tool, cellSize: number): ToolState {
   if (tool instanceof DeployTool) return { kind: 'deploy', unit: tool.unit };
+  if (tool instanceof BuildTool && tool.by.kind === 'engineers') return { kind: 'construct', structure: tool.structure };
   if (tool instanceof BuildTool) {
     const line = tool.line();
     return { kind: 'build', structure: tool.structure, turned: tool.isTurned(), line: line && { meters: line.cells * cellSize, cost: line.cost } };
@@ -296,6 +343,8 @@ function markShape(shape: Shape): MarkShape {
     case 'zone':
     case 'footprint':
       return { kind: shape.kind, area: shape.area, blocked };
+    case 'line':
+      return { kind: 'line', from: shape.from, to: shape.to, blocked };
     case 'circle':
       return { kind: 'circle', center: shape.center, radius: shape.radius, blocked };
     case 'corridor':
@@ -319,6 +368,8 @@ function sameTool(a: ToolState, b: ToolState | undefined): boolean {
       return b.kind === 'deploy' && a.unit === b.unit;
     case 'build':
       return b.kind === 'build' && a.structure === b.structure && a.turned === b.turned && a.line?.meters === b.line?.meters && a.line?.cost === b.line?.cost;
+    case 'construct':
+      return b.kind === 'construct' && a.structure === b.structure;
     case 'ability':
       return b.kind === 'ability' && a.ability === b.ability;
     case 'select':

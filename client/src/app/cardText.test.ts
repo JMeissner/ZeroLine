@@ -14,6 +14,7 @@ const MG: CatalogUnit = {
   weapon: 0,
   garrison: true,
   wires: false,
+  builds: false,
   cost: 120,
   speed: 1.2,
   nerve: 1,
@@ -21,12 +22,12 @@ const MG: CatalogUnit = {
   strong: ['Infantry', 'Long range'],
   weak: ['Armor', 'Assault squads'],
 };
-const GUN: CatalogWeapon = { id: 'mg', name: 'Machine gun', range: 150, look: 'bullet', damage: 50, interval: 0.25, penetration: 0, suppression: 0.2 };
+const GUN: CatalogWeapon = { id: 'mg', name: 'Machine gun', range: 150, look: 'bullet', damage: 50, interval: 0.25, penetration: 0, calibre: 'small', suppression: 0.2 };
 const SANDBAGS: CatalogStructure = {
   id: 'sandbags',
   name: 'Sandbag position',
   cost: 5,
-  shape: { kind: 'line', thickness: 1, length: { min: 2, default: 4, max: 30 } },
+  shape: { kind: 'line', length: { min: 2, default: 4, max: 30 } },
   effect: { kind: 'ground', hp: 100 },
   on: ['open', 'road'],
   role: 'Cover for soldiers behind it.',

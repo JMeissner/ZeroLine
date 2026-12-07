@@ -89,8 +89,11 @@ function commandFor(order: OrderMatch, ground: Ground): Command {
           to: order.building !== undefined ? { kind: 'building', building: order.building } : { kind: 'newZone', area: { ...cellIn(order.in), width: 1, height: 1 } },
         },
       };
-    case 'build':
-      return { player: 0, order: { kind: 'build', structure: order.structure, at: cellIn(order.in), turned: false } };
+    case 'build': {
+      // Sandbags at their default length (4 cells), along x.
+      const from = cellIn(order.in);
+      return { player: 0, order: { kind: 'build', structure: order.structure, layout: { kind: 'line', from, to: { x: from.x + 3, y: from.y } } } };
+    }
     case 'wire':
       return { player: 0, order: { kind: 'wire', squad, bridge: order.bridge } };
     case 'blow':

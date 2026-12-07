@@ -13,7 +13,7 @@
     "role": "Kills armored vehicles.", "strong": ["Armor"], "weak": ["Infantry", "Slow reload"] },
   { "id": "engineers", "name": "Engineers", "squadSize": 6, "speed": 1.3, "movement": "foot", "radius": 0.4,
     "health": 100, "armor": 0, "sight": 120, "weapon": "carbine",
-    "nerve": 0.8, "cover": 8, "garrison": true, "wires": true, "cost": 90,
+    "nerve": 0.8, "cover": 8, "garrison": true, "wires": true, "builds": true, "cost": 90,
     "role": "Wire bridges so you can blow them.", "strong": ["Bridges"], "weak": ["Firefights"] },
   { "id": "assault_squad", "name": "Assault squad", "squadSize": 10, "speed": 1.7, "movement": "foot", "radius": 0.4,
     "health": 100, "armor": 0, "sight": 120, "weapon": "smg",

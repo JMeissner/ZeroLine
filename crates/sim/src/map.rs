@@ -28,7 +28,7 @@ pub use destructibles::{Destructible, DestructibleKind, DestructibleState, cell_
 pub use rows::{symbol_char, write_rows};
 pub use seats::Seats;
 pub use sectors::{Border, Sector, Sectors, Touch};
-pub use structures::{Structure, StructureRef, StructureState, Structures};
+pub use structures::{Footprint, Structure, StructureRef, StructureState, Structures};
 pub use terrain::{Ground, GroundKind, Stamp, Terrain, derive_ground};
 pub use validate::{MAX_SIDE, MapProblem, MapSubject, validate};
 
@@ -36,6 +36,7 @@ use crate::content::Content;
 use crate::core::grid::{Cell, Grid};
 use crate::core::ids::{DestructibleId, SectorId, StructureId};
 use crate::core::math::{Bounds, Scalar, Vec2};
+use crate::forces::Side;
 
 #[derive(Clone, Debug)]
 pub struct Map {
@@ -246,6 +247,59 @@ impl Map {
         self.ground.try_cell_of(pos)
     }
 
+    /// The site `side` builds next on the line it laid out from `from` to `to`, and the cell
+    /// of it to build next: the piece nearest `from` that's still a site, at its first cell
+    /// with nothing standing on it yet. None once the whole line stands.
+    pub fn next_to_build(&self, from: Cell, to: Cell, side: Side) -> Option<(StructureId, Cell)> {
+        let (id, piece) = self
+            .structures
+            .iter()
+            .filter(|(_, s)| {
+                s.side == side
+                    && matches!(s.state, StructureState::Site { .. })
+                    && s.footprint.line_ends() == Some((from, to))
+            })
+            .min_by_key(|(_, s)| match s.footprint {
+                Footprint::Line { first, .. } => first,
+                Footprint::Rect(_) => 0,
+            })?;
+        let cells = piece.footprint.cells();
+        let next = cells
+            .iter()
+            .copied()
+            .find(|&c| !matches!(self.ground.get(c), Ground::Structure { .. }))
+            .or_else(|| cells.last().copied())?;
+        Some((id, next))
+    }
+
+    /// The kind of ground at `cell` without the structure standing there: what a structure
+    /// built on it stands on (as `derive_ground` stamps the destructibles).
+    pub fn bare_ground(&self, cell: Cell) -> GroundKind {
+        let ground = *self.ground.get(cell);
+        if !matches!(ground, Ground::Structure { .. }) {
+            return ground.kind();
+        }
+        let under = self
+            .destructibles
+            .iter()
+            .rev()
+            .find(|d| structures::contains(d.area, cell));
+        match under.map(|d| (d.kind, d.state)) {
+            Some((DestructibleKind::Bridge, DestructibleState::Intact { .. })) => {
+                GroundKind::Bridge
+            }
+            Some((DestructibleKind::Building { .. }, DestructibleState::Intact { .. })) => {
+                GroundKind::Building
+            }
+            Some((DestructibleKind::Building { .. }, DestructibleState::Destroyed)) => {
+                GroundKind::Rubble
+            }
+            Some((DestructibleKind::Bridge, DestructibleState::Destroyed)) | None => {
+                Ground::Terrain(*self.terrain.get(cell)).kind()
+            }
+        }
+    }
+
     /// The kind of ground at `pos`, or `None` outside the map.
     pub fn ground_kind_at(&self, pos: Vec2) -> Option<GroundKind> {
         self.cell_at(pos).map(|c| self.ground.get(c).kind())
@@ -270,7 +324,7 @@ impl Map {
         let on: Vec<StructureId> = self
             .structures
             .iter()
-            .filter(|(_, s)| structures::overlap(s.area, area))
+            .filter(|(_, s)| !s.footprint.shared(&Footprint::Rect(area)).is_empty())
             .map(|(id, _)| id)
             .collect();
         let gone = on
@@ -287,9 +341,10 @@ impl Map {
             .structures
             .iter()
             .filter_map(|(id, s)| {
-                content.structure(s.def).ground().map(|kind| Stamp {
+                let def = content.structure(s.def);
+                def.ground().map(|kind| Stamp {
                     id,
-                    area: s.area,
+                    cells: s.built_cells(def),
                     kind,
                 })
             })

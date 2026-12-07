@@ -1,0 +1,194 @@
+//! Engineers build lines during the assault, cell by cell, in reach and unpinned only.
+
+use super::*;
+use crate::core::grid::Cell;
+use crate::core::math::Vec2;
+use crate::forces::{Side, SquadRef};
+use crate::map::{Ground, GroundKind, StructureState};
+use crate::orders::{Command, Layout, Order};
+use crate::output::PresentationEvent;
+use crate::testing::{TestMap, TestWorld, at, step};
+use crate::world::World;
+
+/// 80 × 40 m: sector W (the defender's) west of x = 40 m, E (the attacker's) east of it.
+fn map() -> TestMap {
+    let sectors = format!("{}{}", "W".repeat(20), "E".repeat(20));
+    TestMap::open(40, 20).sectors(&vec![sectors.as_str(); 20])
+}
+
+/// A squad of `unit` for the defender, standing at `soldiers`, in the assault.
+fn world(unit: &str, soldiers: &[Vec2]) -> World {
+    TestWorld::shipped()
+        .map(map())
+        .attacker_holds(&['E'])
+        .squad(unit, Side::Defender, SquadOrder::Hold, soldiers)
+        .build()
+}
+
+/// Six engineers around (21, 21) m, by the cell (10, 10).
+fn engineers() -> Vec<Vec2> {
+    (0..6u8)
+        .map(|i| at(20.0 + f32::from(i % 3), 20.0 + f32::from(i / 3)))
+        .collect()
+}
+
+fn squad(w: &World) -> SquadRef {
+    w.forces
+        .squads
+        .iter()
+        .map(|(id, _)| SquadRef::of(id))
+        .next()
+        .unwrap()
+}
+
+fn trench(w: &World, from: Cell, to: Cell) -> Command {
+    Command::new(Order::Construct {
+        squad: squad(w),
+        structure: w.content.structure_id("trench").unwrap(),
+        layout: Layout::Line { from, to },
+    })
+}
+
+fn rejected(w: &mut World, command: Command) -> Vec<String> {
+    step(w, &[command])
+        .events
+        .into_iter()
+        .filter_map(|e| match e {
+            PresentationEvent::CommandRejected { reason, .. } => Some(reason),
+            _ => None,
+        })
+        .collect()
+}
+
+fn dug(w: &World, cell: Cell) -> bool {
+    w.map.ground().get(cell).kind() == GroundKind::Trench
+}
+
+fn c(x: u32, y: u32) -> Cell {
+    Cell { x, y }
+}
+
+#[test]
+fn engineers_dig_a_trench_cell_by_cell_and_it_stands_when_done() {
+    let mut w = world("engineers", &engineers());
+    let lay = trench(&w, c(10, 10), c(13, 10));
+    assert_eq!(rejected(&mut w, lay), [""; 0]);
+    // A site of 4 cells; nothing dug yet, and it cost nothing.
+    assert!(matches!(
+        w.map.structures().iter().next().unwrap().1.state,
+        StructureState::Site { .. }
+    ));
+    assert!(!dug(&w, c(10, 10)));
+    // 60 soldier-seconds a cell: 6 engineers dig one in 10 s (200 ticks), walking along.
+    for _ in 0..220 {
+        step(&mut w, &[]);
+    }
+    assert!(
+        dug(&w, c(10, 10)) && !dug(&w, c(12, 10)),
+        "first cell first"
+    );
+    for _ in 0..800 {
+        step(&mut w, &[]);
+    }
+    assert!((10..=13).all(|x| dug(&w, c(x, 10))));
+    assert!(matches!(
+        w.map.structures().iter().next().unwrap().1.state,
+        StructureState::Standing { .. }
+    ));
+    // Done: they hold.
+    assert!(matches!(
+        w.forces.squads.iter().next().unwrap().1.order,
+        SquadOrder::Construct { .. }
+    ));
+    assert_eq!(
+        w.map.next_to_build(c(10, 10), c(13, 10), Side::Defender),
+        None
+    );
+}
+
+#[test]
+fn only_engineers_in_reach_and_not_pinned_work_and_only_in_the_assault() {
+    let mut w = world("engineers", &engineers());
+    let lay = trench(&w, c(10, 10), c(13, 10));
+    step(&mut w, &[lay]);
+    let reads = |w: &World, phase| {
+        let mut out = EventQueue::default();
+        work(
+            &Reads {
+                squads: &w.forces.squads,
+                rosters: &w.rosters,
+                agents: &w.forces.agents,
+                map: &w.map,
+                content: &w.content,
+                phase,
+            },
+            &mut out,
+        );
+        out.iter().map(|q| q.ticks).sum::<u32>()
+    };
+    assert_eq!(reads(&w, w.phase), 6);
+    assert_eq!(reads(&w, crate::mission::Phase::Prep), 0);
+    let ids: Vec<_> = w.forces.agents.iter().map(|(id, _)| id).collect();
+    w.forces.agents.get_mut(ids[0]).unwrap().suppression = 1.0;
+    w.forces.agents.get_mut(ids[1]).unwrap().pos = at(60.0, 20.0);
+    assert_eq!(reads(&w, w.phase), 4);
+}
+
+#[test]
+fn building_is_refused_in_prep_to_others_than_engineers_and_on_enemy_ground() {
+    let mut w = world("rifle_squad", &engineers());
+    let lay = trench(&w, c(10, 10), c(13, 10));
+    assert_eq!(rejected(&mut w, lay), ["Rifle squad can't build"]);
+    let mut w = world("engineers", &engineers());
+    let lay = trench(&w, c(18, 10), c(23, 10));
+    assert_eq!(rejected(&mut w, lay), ["The enemy holds that ground"]);
+    let minefield = Command::new(Order::Construct {
+        squad: squad(&w),
+        structure: w.content.structure_id("minefield").unwrap(),
+        layout: Layout::Piece {
+            at: c(4, 4),
+            turned: false,
+        },
+    });
+    assert_eq!(
+        rejected(&mut w, minefield),
+        ["Minefield can't be built now"]
+    );
+    let mut prep = TestWorld::shipped()
+        .map(map())
+        .prep(
+            300,
+            crate::map::CellArea {
+                x: 0,
+                y: 0,
+                width: 20,
+                height: 20,
+            },
+        )
+        .squad("engineers", Side::Defender, SquadOrder::Hold, &engineers())
+        .build();
+    let command = trench(&prep, c(10, 10), c(13, 10));
+    assert_eq!(
+        rejected(&mut prep, command),
+        ["Build in prep with the budget; engineers build in the assault"]
+    );
+}
+
+#[test]
+fn a_site_given_up_in_the_assault_is_gone_and_nothing_comes_back() {
+    let mut w = world("engineers", &engineers());
+    let lay = trench(&w, c(10, 10), c(13, 10));
+    step(&mut w, &[lay]);
+    let budget = w.economy.budget();
+    let site = w.map.structures().iter().next().unwrap().0;
+    let give_up = Command::new(Order::RemoveStructure {
+        structure: crate::map::StructureRef::of(site),
+    });
+    assert_eq!(rejected(&mut w, give_up), [""; 0]);
+    assert!(w.map.structures().is_empty());
+    assert_eq!(w.economy.budget(), budget);
+    assert!(!matches!(
+        *w.map.ground().get(c(10, 10)),
+        Ground::Structure { .. }
+    ));
+}

@@ -7,11 +7,15 @@ export const FLIGHT_MS: Record<Look, number> = { bullet: 150, shell: 220, rocket
 /** How long a hit's flash or a miss's puff shows after the tracer lands, ms. */
 export const IMPACT_MS = 250;
 export const BLAST_MS = 600;
+/** How long a blast running along a trench shows: it runs for the first part of it. */
+export const CHANNEL_MS = 700;
+export const CHANNEL_RUN = 0.5;
 export const MARK_MS = 30_000;
 /** At most this many tracers and marks live at once; the oldest go first. */
 export const MAX_TRACERS = 800;
 export const MAX_MARKS = 500;
 export const MAX_BLASTS = 32;
+export const MAX_CHANNELS = 64;
 
 export type Tracer = {
   from: Vec2;
@@ -25,6 +29,8 @@ export type Tracer = {
 };
 
 export type Blast = { at: Vec2; radius: number; startMs: number };
+/** A blast running along a stretch of trench, from where it entered to where it stopped. */
+export type Channel = { from: Vec2; to: Vec2; startMs: number };
 export type Mark = { at: Vec2; startMs: number };
 
 /** Random numbers in [0, 1): the client's own, not the simulation's. */
@@ -33,6 +39,7 @@ export type Random = () => number;
 export class Effects {
   readonly tracers: Tracer[] = [];
   readonly blasts: Blast[] = [];
+  readonly channels: Channel[] = [];
   readonly marks: Mark[] = [];
 
   /** `wrecked(unit)`: whether a dead soldier of that unit leaves a wreck (drawn by
@@ -67,6 +74,9 @@ export class Effects {
           case 'explosion':
             this.blasts.push({ at: e.at, radius: e.radius, startMs });
             break;
+          case 'channel':
+            this.channels.push({ from: e.from, to: e.to, startMs });
+            break;
           case 'killed':
             if (!this.wrecked(e.unit)) this.marks.push({ at: e.at, startMs });
             break;
@@ -77,6 +87,7 @@ export class Effects {
     }
     trim(this.tracers, MAX_TRACERS);
     trim(this.blasts, MAX_BLASTS);
+    trim(this.channels, MAX_CHANNELS);
     trim(this.marks, MAX_MARKS);
   }
 
@@ -84,6 +95,7 @@ export class Effects {
   expire(nowMs: number): void {
     drop(this.tracers, (t) => nowMs - t.startMs > FLIGHT_MS[t.look] + IMPACT_MS);
     drop(this.blasts, (b) => nowMs - b.startMs > BLAST_MS);
+    drop(this.channels, (c) => nowMs - c.startMs > CHANNEL_MS);
     drop(this.marks, (m) => nowMs - m.startMs > MARK_MS);
   }
 
@@ -116,4 +128,12 @@ export function tracerSegment(t: Tracer, nowMs: number, lengthM: number): { head
   const head = { x: t.from.x + dx * progress, y: t.from.y + dy * progress };
   const back = Math.min(lengthM, distance * progress) / distance;
   return { head, tail: { x: head.x - dx * back, y: head.y - dy * back } };
+}
+
+/** How far a blast has run along its stretch of trench at `nowMs` (its head), and how faded it
+ * is (0 fresh, 1 gone). */
+export function channelRun(c: Channel, nowMs: number): { head: Vec2; fade: number } {
+  const t = Math.min(1, Math.max(0, (nowMs - c.startMs) / CHANNEL_MS));
+  const run = Math.min(1, t / CHANNEL_RUN);
+  return { head: { x: c.from.x + (c.to.x - c.from.x) * run, y: c.from.y + (c.to.y - c.from.y) * run }, fade: t };
 }

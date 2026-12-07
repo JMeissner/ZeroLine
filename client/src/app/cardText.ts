@@ -70,6 +70,7 @@ export function structureCard(def: CatalogStructure, cellSize: number): CardView
   if (effect.kind === 'ground') {
     const piece = shape.kind === 'line' ? ` per ${meters(shape.length.default * cellSize)}` : '';
     stats.push({ label: 'Toughness', value: `${Math.round(effect.hp)} hp${piece}` });
+    if (effect.channel) stats.push({ label: 'Shell in it', value: `runs ${meters(effect.channel.reach)}, a turn of ${Math.round(effect.channel.turn)}° stops it` });
   } else {
     stats.push({ label: 'Mines', value: String(effect.charges) });
   }

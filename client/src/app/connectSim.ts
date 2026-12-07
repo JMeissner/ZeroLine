@@ -300,6 +300,7 @@ export function eventText(
     case 'shot':
     case 'killed':
     case 'explosion':
+    case 'channel':
     case 'sectorTaken': // news of the front (`newsText`)
     case 'waveArrived':
     case 'intel': // on the radio

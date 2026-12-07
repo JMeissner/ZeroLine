@@ -18,11 +18,12 @@ use crate::ai::{Intel, Reserve};
 use crate::behavior::{SquadStatus, SquadSummary, Stances, objective};
 use crate::content::Content;
 use crate::core::clock::Tick;
+use crate::core::grid::Cell;
 use crate::core::ids::SquadId;
 use crate::core::math::{Scalar, Vec2};
 use crate::economy::Economy;
 use crate::forces::{Forces, PerSide, Side, SquadOrder, SquadRef};
-use crate::map::{CellArea, Map, StructureRef};
+use crate::map::{CellArea, Footprint, Map, StructureRef};
 use crate::mission::{Mission, Phase, Waves};
 use crate::output::snapshot::{LAYOUT, NO_WAVE, Snapshot, View};
 use crate::territory::{self, Territory};
@@ -223,7 +224,9 @@ fn structure_records(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> u32 
             View::Side { side } if side == s.side => true,
             View::Side { side } => {
                 src.content.structure(s.def).mines().is_none()
-                    && crate::map::structures::cells(s.area)
+                    && s.footprint
+                        .cells()
+                        .into_iter()
                         .any(|c| src.vision.sees(side, src.map.cell_center(c)))
             }
         };
@@ -234,14 +237,34 @@ fn structure_records(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> u32 
         word(bytes, r.index);
         word(bytes, r.version);
         word(bytes, u32::from(s.def.0) | (u32::from(s.side as u8) << 16));
+        let b = s.footprint.bounds();
         let area = CellArea {
-            x: s.area.min.x,
-            y: s.area.min.y,
-            width: s.area.max.x - s.area.min.x + 1,
-            height: s.area.max.y - s.area.min.y + 1,
+            x: b.min.x,
+            y: b.min.y,
+            width: b.max.x - b.min.x + 1,
+            height: b.max.y - b.min.y + 1,
         };
         area_words(bytes, area);
         word(bytes, s.charges());
+        let cell = |c: Cell| (c.x & 0xffff) | (c.y << 16);
+        let (from, to, span) = match s.footprint {
+            Footprint::Rect(_) => (0, 0, 0),
+            Footprint::Line {
+                from,
+                to,
+                first,
+                last,
+            } => (
+                cell(from),
+                cell(to),
+                u32::from(first) | (u32::from(last) << 16),
+            ),
+        };
+        word(bytes, from);
+        word(bytes, to);
+        word(bytes, span);
+        let built = s.built(src.content.structure(s.def));
+        word(bytes, u32::try_from(built).expect("structures are small"));
         count += 1;
     }
     count
@@ -321,6 +344,7 @@ fn post_word(order: SquadOrder) -> u32 {
         SquadOrder::Hold
         | SquadOrder::MoveTo { .. }
         | SquadOrder::Assault { .. }
-        | SquadOrder::Wire { .. } => 0,
+        | SquadOrder::Wire { .. }
+        | SquadOrder::Construct { .. } => 0,
     }
 }

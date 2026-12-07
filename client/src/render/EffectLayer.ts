@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Catalog, TickEvents } from '../bridge/protocol';
-import { BLAST_MS, Effects, FLIGHT_MS, IMPACT_MS, MARK_MS, tracerSegment } from './effects';
+import { BLAST_MS, channelRun, Effects, FLIGHT_MS, IMPACT_MS, MARK_MS, tracerSegment } from './effects';
 import type { Frame, Layer } from './Layer';
 import { BLAST, DEATH_MARK, HIT_FLASH, MISS_PUFF, TRACER } from './palette';
 import { leavesWreck } from './wrecks';
@@ -15,11 +15,13 @@ const BLAST_PX = 2;
 const FLASH_M = 0.9;
 const PUFF_M = 0.7;
 const MARK_M = 0.7;
+/** How wide a blast running along a trench is drawn, m. */
+const CHANNEL_M = 1.6;
 /** How often the (slowly fading) death marks are redrawn, ms. */
 const MARK_REDRAW_MS = 500;
 
-/** Shots, blasts and deaths: tracers flying to their targets, flashes, puffs, rings, marks
- * (a vehicle leaves a wreck instead: WreckLayer). */
+/** Shots, blasts and deaths: tracers flying to their targets, flashes, puffs, rings, blasts
+ * running along trenches, marks (a vehicle leaves a wreck instead: WreckLayer). */
 export class EffectLayer implements Layer {
   readonly container = new Container();
   private readonly marks = new Graphics();
@@ -73,6 +75,12 @@ export class EffectLayer implements Layer {
       const t = Math.min(1, Math.max(0, (now - b.startMs) / BLAST_MS));
       g.circle(b.at.x, b.at.y, b.radius * (0.3 + 0.7 * t)).stroke({ width: BLAST_PX * px, color: BLAST, alpha: 1 - t });
       g.circle(b.at.x, b.at.y, b.radius * 0.5 * t).fill({ color: BLAST, alpha: 0.25 * (1 - t) });
+    }
+    // A blast running along a trench: a flash down the trench, its head bright.
+    for (const c of this.effects.channels) {
+      const { head, fade } = channelRun(c, now);
+      g.moveTo(c.from.x, c.from.y).lineTo(head.x, head.y).stroke({ width: CHANNEL_M, color: BLAST, alpha: 0.55 * (1 - fade), cap: 'round' });
+      g.circle(head.x, head.y, CHANNEL_M).fill({ color: HIT_FLASH, alpha: 1 - fade });
     }
   }
 

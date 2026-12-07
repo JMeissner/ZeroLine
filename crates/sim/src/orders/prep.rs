@@ -1,14 +1,14 @@
 //! Prep orders: buying and selling back squads and structures. Prep only; everything sold
 //! back is refunded in full.
 
+use crate::content::StructureKind;
 use crate::core::events::{Build, Clear, Deploy, Withdraw};
 use crate::core::grid::{Cell, CellRect};
 use crate::core::ids::{StructureDefId, UnitDefId};
 use crate::forces::{Side, SquadOrder, SquadRef};
-use crate::map::structures::{cells, overlap};
-use crate::map::{Ground, StructureRef};
+use crate::map::{Footprint, Ground, StructureRef, StructureState};
 use crate::orders::squads::{check, check_point, settle};
-use crate::orders::{Place, Reads, Writes, in_prep, own};
+use crate::orders::{Layout, Place, Reads, Writes, in_prep, own};
 
 /// Buys a squad of `unit` and sends it to `to`.
 pub(super) fn deploy(
@@ -81,19 +81,44 @@ pub(super) fn withdraw(
     Ok(())
 }
 
-/// Buys a structure and places it with its top-left cell at `at`: a line `length` cells
-/// long (its default without one) stands as pieces, each paid for what its cells cost.
-/// All or nothing.
+/// Buys a structure and lays it out: a fixed shape as one piece, a line standing as pieces.
+/// Paid for what its cells of length cost. All or nothing.
 pub(super) fn build(
     structure: StructureDefId,
-    at: Cell,
-    turned: bool,
-    length: Option<u32>,
+    layout: Layout,
     side: Side,
     r: &Reads<'_>,
     w: &mut Writes<'_>,
 ) -> Result<(), String> {
     in_prep(r, w)?;
+    let (kind, footprint) = site(structure, layout, r)?;
+    if !footprint
+        .cells()
+        .iter()
+        .all(|&c| r.mission.can_deploy(cell_rect(c)))
+    {
+        return Err("Outside your deployment area".into());
+    }
+    clear_of(structure, &footprint, r, w)?;
+    w.economy.spend(kind.cost_of(&footprint))?;
+    for (piece, _) in kind.pieces(footprint) {
+        w.events.build.push(Build {
+            def: structure,
+            side,
+            footprint: piece,
+            start: crate::core::events::StructureStart::Placed,
+        });
+    }
+    Ok(())
+}
+
+/// The structure a request names and where it would stand, if the mission sells it and
+/// every cell is on the map, clear of buildings and on ground it may stand on.
+pub(super) fn site<'a>(
+    structure: StructureDefId,
+    layout: Layout,
+    r: &Reads<'a>,
+) -> Result<(&'a StructureKind, Footprint), String> {
     if structure.index() >= r.content.structures().count() {
         return Err(format!("no such structure: {}", structure.0));
     }
@@ -101,58 +126,88 @@ pub(super) fn build(
     if !r.mission.sells_structure(structure) {
         return Err(format!("{} isn't available here", kind.name));
     }
-    let (width, height) = kind.footprint(turned, length)?;
+    let footprint = match layout {
+        Layout::Piece { at, turned } => kind.piece_at(at, turned)?,
+        Layout::Line { from, to } => kind.line(from, to)?,
+    };
     let (mw, mh) = (r.map.terrain.width(), r.map.terrain.height());
-    if at.x + width > mw || at.y + height > mh {
+    let bounds = footprint.bounds();
+    if bounds.max.x >= mw || bounds.max.y >= mh {
         return Err("Outside the map".into());
     }
-    let area = CellRect {
-        min: at,
-        max: Cell {
-            x: at.x + width - 1,
-            y: at.y + height - 1,
-        },
-    };
-    if !r.mission.can_deploy(area) {
-        return Err("Outside your deployment area".into());
+    let ground = r.map.ground();
+    let cells = footprint.cells();
+    for &cell in &cells {
+        if let Ground::Building(b) = *ground.get(cell) {
+            return Err(format!("Overlaps {}", r.map.destructible(b).name));
+        }
     }
+    for &cell in &cells {
+        // A structure there is the overlap check's to judge (`clear_of`).
+        let under = r.map.bare_ground(cell);
+        if !kind.allows(under) {
+            return Err(format!("{} can't go on {}", kind.name, under.name()));
+        }
+    }
+    Ok((kind, footprint))
+}
+
+/// Whether `footprint` overlaps nothing standing (but what's sold back this tick) or bought
+/// this tick. A line may share an end cell with a line of the same kind it continues.
+pub(super) fn clear_of(
+    structure: StructureDefId,
+    footprint: &Footprint,
+    r: &Reads<'_>,
+    w: &Writes<'_>,
+) -> Result<(), String> {
     let clearing = |id| w.events.clear.iter().any(|c: &Clear| c.structure == id);
+    let blocks = |def: StructureDefId, other: &Footprint| {
+        let shared = footprint.shared(other);
+        let joined = def == structure && joins(footprint, other, &shared);
+        !shared.is_empty() && !joined
+    };
     let standing = r
         .map
         .structures()
         .iter()
-        .find(|(id, s)| overlap(s.area, area) && !clearing(*id))
+        .find(|(id, s)| !clearing(*id) && blocks(s.def, &s.footprint))
         .map(|(_, s)| s.def);
     let bought = w
         .events
         .build
         .iter()
-        .find(|b| overlap(b.area, area))
+        .find(|b| blocks(b.def, &b.footprint))
         .map(|b| b.def);
-    if let Some(def) = standing.or(bought) {
-        return Err(format!("Overlaps {}", r.content.structure(def).name));
+    match standing.or(bought) {
+        Some(def) => Err(format!("Overlaps {}", r.content.structure(def).name)),
+        None => Ok(()),
     }
-    let ground = r.map.ground();
-    for cell in cells(area) {
-        if let Ground::Building(b) = *ground.get(cell) {
-            return Err(format!("Overlaps {}", r.map.destructible(b).name));
-        }
-    }
-    for cell in cells(area) {
-        let under = ground.get(cell).kind();
-        if !kind.allows(under) {
-            return Err(format!("{} can't go on {}", kind.name, under.name()));
-        }
-    }
-    w.economy.spend(kind.cost_of(area))?;
-    for piece in kind.pieces(area) {
-        w.events.build.push(Build {
-            def: structure,
-            side,
-            area: piece,
-        });
-    }
-    Ok(())
+}
+
+/// Whether two lines that share `shared` only meet at a joint: an end of each on or next to
+/// the other's, the cells they share all there (two lines leaving one cell at a slant may
+/// both cross the cell beside it, and a drag may start a cell off the end it goes on from).
+fn joins(new: &Footprint, other: &Footprint, shared: &[Cell]) -> bool {
+    let (Some((a, b)), Some(_)) = (new.line_ends(), other.line_ends()) else {
+        return false;
+    };
+    let theirs = other.cells();
+    let (Some(&c), Some(&d)) = (theirs.first(), theirs.last()) else {
+        return false;
+    };
+    let near = |p: Cell, q: Cell| p.x.abs_diff(q.x) <= 1 && p.y.abs_diff(q.y) <= 1;
+    // Only the ends of the whole line count (a piece's inner end is the middle of a line).
+    let line_end = |e: Cell| other.line_ends().is_some_and(|(f, t)| e == f || e == t);
+    [a, b].into_iter().any(|mine| {
+        [c, d]
+            .into_iter()
+            .filter(|&e| line_end(e) && near(mine, e))
+            .any(|e| shared.iter().all(|&s| near(s, mine) || near(s, e)))
+    })
+}
+
+fn cell_rect(c: Cell) -> CellRect {
+    CellRect { min: c, max: c }
 }
 
 /// Sells an own structure back.
@@ -162,7 +217,6 @@ pub(super) fn remove_structure(
     r: &Reads<'_>,
     w: &mut Writes<'_>,
 ) -> Result<(), String> {
-    in_prep(r, w)?;
     let id = r
         .map
         .structures()
@@ -172,8 +226,16 @@ pub(super) fn remove_structure(
         return Err("no such structure".into());
     }
     let s = r.map.structure(id).expect("found above");
+    // In the assault, a site not built yet may be given up, for nothing back.
+    if !crate::orders::prep_now(r, w) && matches!(s.state, StructureState::Site { .. }) {
+        own(s.side, side, "structure")?;
+        w.events.clear.push(Clear { structure: id });
+        return Ok(());
+    }
+    in_prep(r, w)?;
     own(s.side, side, "structure")?;
-    w.economy.refund(r.content.structure(s.def).cost_of(s.area));
+    w.economy
+        .refund(r.content.structure(s.def).cost_of(&s.footprint));
     w.events.clear.push(Clear { structure: id });
     Ok(())
 }

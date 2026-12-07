@@ -3,9 +3,11 @@
 //! first, then squads, then structures), and are paid for from the budget. A rejected entry
 //! is a setup error that names it.
 
+use crate::content::{StructureKind, StructureShape};
+use crate::core::grid::Cell;
 use crate::forces::{Side, SquadOrder};
-use crate::orders::{Place, Reads, Writes, prep, squads};
-use crate::setup::{Defense, DefensePlace, FieldError};
+use crate::orders::{Layout, Place, Reads, Writes, prep, squads};
+use crate::setup::{Defense, DefensePlace, DefenseStructure, FieldError};
 use crate::zones::{Zone, ZoneRef};
 
 /// Places `defense` for `side`: draws its zones and requests its squads (`Deploy`) and
@@ -73,11 +75,44 @@ pub fn place_defense(
     }
     for (i, s) in defense.structures.iter().enumerate() {
         let field = format!("{path}.structures[{i}]");
-        let def = r.content.structure_id(&s.structure).ok_or_else(|| {
-            FieldError::new(&field, format!("unknown structure \"{}\"", s.structure))
+        let def = r.content.structure_id(s.structure()).ok_or_else(|| {
+            FieldError::new(&field, format!("unknown structure \"{}\"", s.structure()))
         })?;
-        prep::build(def, s.at, s.turned, s.length, side, r, w)
-            .map_err(|p| FieldError::new(&field, p))?;
+        let layout = layout(r.content.structure(def), s).map_err(|p| FieldError::new(&field, p))?;
+        prep::build(def, layout, side, r, w).map_err(|p| FieldError::new(&field, p))?;
     }
     Ok(())
+}
+
+/// How a defense entry lays its structure out. An older line written as a piece runs along
+/// x from `at` (along y when turned), `length` cells long (its default without one).
+fn layout(kind: &StructureKind, s: &DefenseStructure) -> Result<Layout, String> {
+    match (s, kind.shape) {
+        (DefenseStructure::Line(l), _) => Ok(Layout::Line {
+            from: l.from,
+            to: l.to,
+        }),
+        (DefenseStructure::Piece(p), StructureShape::Fixed { .. }) => match p.length {
+            Some(_) => Err(format!("{} has a fixed size", kind.name)),
+            None => Ok(Layout::Piece {
+                at: p.at,
+                turned: p.turned,
+            }),
+        },
+        (DefenseStructure::Piece(p), StructureShape::Line { length }) => {
+            let along = p.length.unwrap_or(length.default).max(1) - 1;
+            let to = if p.turned {
+                Cell {
+                    x: p.at.x,
+                    y: p.at.y + along,
+                }
+            } else {
+                Cell {
+                    x: p.at.x + along,
+                    y: p.at.y,
+                }
+            };
+            Ok(Layout::Line { from: p.at, to })
+        }
+    }
 }

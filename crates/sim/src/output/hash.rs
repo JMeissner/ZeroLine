@@ -2,11 +2,11 @@
 
 use crate::behavior::{SquadState, Stance};
 use crate::combat::Aim;
-use crate::content::{Content, Look, Prefers, StructureEffect, StructureShape};
+use crate::content::{Calibre, Content, Look, Prefers, StructureEffect, StructureShape};
 use crate::core::hash::Fnv1a;
 use crate::core::ids::FrontId;
 use crate::forces::{Side, SquadOrder, SquadRef};
-use crate::map::{DestructibleKind, DestructibleState, GroundKind, Map, StructureState};
+use crate::map::{DestructibleKind, DestructibleState, Footprint, GroundKind, Map, StructureState};
 use crate::mission::{CommanderKind, FrontState, Mission, Phase, WaveGroup, Waves};
 use crate::objectives::{LossReason, Outcome};
 use crate::territory::Rally;
@@ -124,15 +124,17 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
             .f32(u.cover_search)
             .u8(u8::from(u.garrison))
             .u8(u8::from(u.wires))
+            .u8(u8::from(u.builds))
             .u32(u.cost);
     }
     hash_structure_defs(h, content);
     let c = content.combat();
     h.f32(c.sight.short);
     for kind in GroundKind::ALL {
-        h.u8(c.sight.of(kind) as u8)
-            .f32(c.cover(kind))
-            .f32(c.blast_cover(kind));
+        h.u8(c.sight.of(kind) as u8).f32(c.blast_cover(kind));
+        for calibre in Calibre::ALL {
+            h.f32(c.cover(kind, calibre));
+        }
     }
     h.f32(c.hill.sight)
         .f32(c.hill.range)
@@ -149,7 +151,8 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
         .f32(c.demolition.suppression)
         .f32(c.demolition.margin)
         .u32(c.wire.work.0)
-        .f32(c.wire.reach);
+        .f32(c.wire.reach)
+        .f32(c.build.reach);
     for (_, c) in content.classes() {
         h.bytes(c.id.as_bytes()).f32(c.turn_rate).f32(c.hold_speed);
         for kind in GroundKind::ALL {
@@ -294,6 +297,7 @@ fn hash_order(h: &mut Fnv1a, order: SquadOrder) {
             h.u8(4).u32(zone.index).u32(zone.version).u8(approach as u8)
         }
         SquadOrder::Wire { bridge } => h.u8(5).u16(bridge.0),
+        SquadOrder::Construct { from, to } => h.u8(6).u32(from.x).u32(from.y).u32(to.x).u32(to.y),
     };
 }
 
@@ -346,16 +350,26 @@ fn hash_prep(h: &mut Fnv1a, w: &World) {
     }
     for (id, s) in w.map.structures().iter() {
         let r = crate::map::StructureRef::of(id);
-        h.u32(r.index)
-            .u32(r.version)
-            .u16(s.def.0)
-            .u8(s.side as u8)
-            .u32(s.area.min.x)
-            .u32(s.area.min.y)
-            .u32(s.area.max.x)
-            .u32(s.area.max.y);
+        h.u32(r.index).u32(r.version).u16(s.def.0).u8(s.side as u8);
+        match s.footprint {
+            Footprint::Rect(a) => h.u8(0).u32(a.min.x).u32(a.min.y).u32(a.max.x).u32(a.max.y),
+            Footprint::Line {
+                from,
+                to,
+                first,
+                last,
+            } => h
+                .u8(1)
+                .u32(from.x)
+                .u32(from.y)
+                .u32(to.x)
+                .u32(to.y)
+                .u16(first)
+                .u16(last),
+        };
         match s.state {
             StructureState::Standing { hp } => h.u8(0).f32(hp),
+            StructureState::Site { work, hp } => h.u8(2).u32(work.0).f32(hp),
             StructureState::Armed { charges } => h.u8(1).u32(charges),
         };
     }
@@ -406,21 +420,30 @@ fn hash_squads(h: &mut Fnv1a, w: &World) {
 
 fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
     for (_, s) in content.structures() {
-        h.bytes(s.id.as_bytes()).u32(s.cost);
+        h.bytes(s.id.as_bytes())
+            .u32(s.cost)
+            .u32(s.work.map_or(0, |w| w.0));
         match s.shape {
             StructureShape::Fixed { width, height } => h.u8(0).u32(width).u32(height),
-            StructureShape::Line { thickness, length } => h
-                .u8(1)
-                .u32(thickness)
-                .u32(length.min)
-                .u32(length.default)
-                .u32(length.max),
+            StructureShape::Line { length } => {
+                h.u8(1).u32(length.min).u32(length.default).u32(length.max)
+            }
         };
         for kind in s.allowed() {
             h.u8(kind as u8);
         }
         match s.effect {
-            StructureEffect::Ground { ground, hp } => h.u8(0).u8(ground as u8).f32(hp),
+            StructureEffect::Ground {
+                ground,
+                hp,
+                channel,
+            } => {
+                h.u8(0).u8(ground as u8).f32(hp);
+                match channel {
+                    Some(c) => h.u8(1).f32(c.reach).f32(c.carry).f32(c.min_cos),
+                    None => h.u8(0),
+                }
+            }
             StructureEffect::Mines(m) => h
                 .u8(1)
                 .u32(m.charges)
@@ -442,6 +465,7 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
             .f32(wp.damage)
             .u8(wp.penetration)
             .f32(wp.suppression)
+            .u8(wp.calibre as u8)
             .u8(match wp.prefers {
                 Prefers::Infantry => 0,
                 Prefers::Armor => 1,

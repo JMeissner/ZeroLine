@@ -15,7 +15,7 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 | `movement.json` | Movement classes (a cost per kind of ground) and steering tuning |
 | `combat.json` | How seeing and fighting work: what blocks sight, cover per ground, hills, suppression, blasts |
 | `behavior.json` | How squads react to fire: morale, breaking and rallying, contact, the cover search |
-| `structures.json` | What the player can build in prep: sandbags, roadblocks, minefields |
+| `structures.json` | What the player can build: sandbags, roadblocks, trenches, minefields |
 | `orders.json` | The limits of the player's orders: how big a zone may be |
 | `territory.json` | How sectors are taken, what supply does, and the attacker's momentum |
 | `doctrines.json` | How the enemy commander plays (*Steamroller*): gathering, launching, the reserve, scoring targets, shelling |
@@ -36,7 +36,7 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 | `debug/river-crossing.commands.json` | Its command log: defenders into the Town hall at tick 100, a move at 200, an assault at 300, Town bridge blown at 400, Mill bridge at 800 |
 | `debug/river-breach.json` | A breach (starts in the assault): one rifle squad holds North crossing, `river-battle`'s defense holds Town bridge, and eight waves of rifle squads come over North bridge every 60 s. North crossing falls; later waves come out of it, and faster. For tests, the determinism check and `?mission=river-breach` |
 | `menu.json` | The menu's hand-written copy, read by the client only (the sim never sees it): the title's tagline and backdrop, and which missions the list shows, in order, with their question, length and enemy. See *The menu* below |
-| `missions/<id>.example.json` | A mission's example defense (a `Defense`: zones, squads, structures), loaded by prep's **Load example defense**. The button shows only for a mission that has one |
+| `missions/<id>.example.json` | A mission's example defense (a `Defense`: zones, squads, structures), loaded by prep's **Load example defense**. The button shows only for a mission that has one. A line is `{ structure, from, to }` (cells, any angle); a fixed shape `{ structure, at, turned }`. The older `{ structure, at, turned, length }` for a line still loads: along x from `at` (y when turned) |
 | `missions/river-town.example.json` | River town's (M11.2): a line with an MG team behind sandbags at each crossing and at the ford, two AT teams on the Main road behind the Town bridge, a minefield at the Town bridge's west exit, rifle squads in the Town hall, the Mill and the West road village, and a reserve of two rifle squads behind Old town. `harness battle --defense` plays it; it's what the balance suite measures |
 | `missions/river-town.example.respond.json` | The example's reserve and barrage for `harness battle --respond`: the reserve goes to the West road village when the enemy masses on North crossing or West road, and the barrage goes to every gathering |
 | `missions/river-town-tutorial.json` | The tutorial's mission (M12), not in the list: *Hold the line* for 5 minutes with a 1,200 budget and three small pushes (North road, then Main road with an APC, then the Forest track); the player starts with the 10 command points all three abilities cost. At the script's seed the first push masses on North crossing at once and takes it at about 3:20 |
@@ -140,9 +140,10 @@ Units don't have a side; a mission says which side each squad fights on.
 | `penetration` | The heaviest armor it hurts. A weapon never targets what it can't hurt | 0–3 |
 | `suppression` | What one shot adds to its target's suppression, hit or miss | 0–1 |
 | `prefers` | `infantry` or `armor`: what it picks first (a squad of the other kind counts as twice as far) | |
+| `calibre` | `small` (rifles, MGs), `heavy` (heavy MGs, snipers) or `explosive` (cannon, rockets): which of `combat.json`'s `cover` tables its target gets | |
 | `look` | `bullet`, `rocket` or `shell`: how the client draws its shots | |
 
-**Hit chance** = `lerp(near, far, distance / range) × (1 − cover) × (1 − suppression.accuracy × shooter's suppression) × movingAccuracy if the shooter moves`, at most 0.95. `cover` is the target's ground's cover, plus `suppression.proneCover` if the target is pinned. A shot's suppression is `weapon suppression × (1 − cover)`, hit or miss: cover stops near misses too (and a ford, exposed, rattles more). The time between shots grows with the shooter's suppression (`× (1 + suppression.fireRate × s)`) and varies by ±15 %, so volleys don't line up. A pinned soldier, or one whose squad is routed, starts no shot.
+**Hit chance** = `lerp(near, far, distance / range) × (1 − cover) × (1 − suppression.accuracy × shooter's suppression) × movingAccuracy if the shooter moves`, at most 0.95. `cover` is the target's ground's cover against the weapon's calibre, plus `suppression.proneCover` if the target is pinned. A shot's suppression is `weapon suppression × (1 − cover)`, hit or miss: cover stops near misses too (and a ford, exposed, rattles more). The time between shots grows with the shooter's suppression (`× (1 + suppression.fireRate × s)`) and varies by ±15 %, so volleys don't line up. A pinned soldier, or one whose squad is routed, starts no shot.
 
 ## Combat rules (`combat.json`)
 
@@ -152,7 +153,7 @@ Units don't have a side; a mission says which side each squad fights on.
 | `shortSight` | How far soldiers see and shoot through `short` ground, m: two soldiers in a wood fight each other within it. Farther apart, trees hide, but for those within `seeOut` of either soldier. 0–100 |
 | `seeOut` | How far into a wood one sees out from, m: a soldier this near its edge sees and shoots across the open at full range, while the open sees only the tree line (the first 4 m), until he fires. 0 – half the `shortSight` |
 | `muzzleFlash` | Seconds the enemy sees a soldier's spot (its 4 m sight cell) after he fires: a soldier hidden in a wood's fringe gets the first shots, then is fired back at. Positive |
-| `cover` | Per kind of ground: how much harder a soldier standing there is to hit (0.4 = 40 % fewer hits). Negative is exposed: a soldier in a ford is easier to hit. −1–0.9 |
+| `cover` | `{ small, heavy, explosive }`, per kind of ground each: how much harder a soldier standing there is to hit by that calibre (0.4 = 40 % fewer hits). Negative is exposed: a soldier in a ford is easier to hit. A trench stops rifle rounds far better than shells. −1–0.9 |
 | `blastCover` | Per kind of ground: how much less a blast (a shell, a bomb, a mine, a demolition) does to a soldier standing there, damage and suppression alike (0.7 = 70 % less). A garrison sits on `building`: its walls shield it until the building comes down. 0–1 |
 | `hill` | `{ sight, range }`: factors for a squad looking from, or a soldier firing from, a hill. 1–2 |
 | `suppression` | `{ recovery, accuracy, fireRate, speed, suppressed, pinned, proneCover }`: recovery per second; what a suppression of 1 does to hit chance, time between shots and speed; from `suppressed` a soldier is drawn as suppressed (visual only); from `pinned` he keeps his head down (doesn't move or start a shot, unless his squad runs) and gets `proneCover` on top of his ground's. `0 < suppressed < pinned ≤ 1`, prone cover 0–0.9 |
@@ -189,7 +190,7 @@ Suppression is a number per soldier, 0–1. "Suppressed" and "pinned" are derive
 
 ## Movement classes and ground costs (`movement.json`)
 
-A movement class gives a cost for each kind of ground: `open`, `road`, `forest`, `water`, `ford`, `hill`, `bridge`, `rubble` (a destroyed building), `building`, `sandbags`, `roadblock` (the last two are made by structures). Every kind must be listed, here and in `combat.json`'s `sight` and `cover`.
+A movement class gives a cost for each kind of ground: `open`, `road`, `forest`, `water`, `ford`, `hill`, `bridge`, `rubble` (a destroyed building), `building`, `sandbags`, `roadblock`, `trench` (the last three are made by structures). Every kind must be listed, here and in `combat.json`'s `sight`, `cover` (each calibre) and `blastCover`.
 
 A cost is **seconds per meter relative to open ground**: `1` is the unit's own speed, `2` half of it, `0.7` faster (vehicles on roads). `"impassable"` means the class can't go there. Open ground must be passable. Other costs are 0.25–10.
 
@@ -211,10 +212,11 @@ A class also says how it turns:
 | Field | Meaning | Range |
 |---|---|---|
 | `id`, `name` | How content and the UI name it (rejections use the name: `Sandbag position can't go on water`) | non-empty |
-| `cost` | What one costs in prep | 0–100,000 |
-| `size` | `{ width, height }` in cells, unturned (a turned one swaps them) | 1–32 each |
-| `on` | The kinds of ground every one of its cells may stand on | known kinds, not `building`, `water`, `sandbags`, `roadblock` |
-| `effect` | `{ "kind": "ground", "ground": "sandbags" \| "roadblock", "hp" }`: its cells become that ground (movement cost, cover and sight from the tables); each impact that touches it takes its `structureDamage` off `hp` (1–10,000), and at 0 it's gone. Or `{ "kind": "mines", "charges", "chance", "blast": { "radius", "damage", "suppression" } }`: a minefield | charges 1–100, chance 0–10 per second, radius 0.5–20 m |
+| `cost` | What one costs in prep: a piece of a fixed shape, a cell of length of a line | 0–100,000 |
+| `shape` | `{ "kind": "fixed", "width", "height" }` in cells, unturned (a turned one swaps them); or `{ "kind": "line", "length": { "min", "default", "max" } }`: a line one cell thick, drawn between two cells at any angle, standing as pieces of `default` cells | 1–32 each; lines up to 128 cells |
+| `on` | The kinds of ground every one of its cells may stand on | known kinds, not `building`, `water`, `sandbags`, `roadblock`, `trench` |
+| `effect` | `{ "kind": "ground", "ground": "sandbags" \| "roadblock" \| "trench", "hp", "channel"? }`: its cells become that ground (movement cost, cover and sight from the tables); each impact that touches it takes its `structureDamage` off `hp` (1–10,000), and at 0 it's gone. With `channel: { reach, carry, turn }`, a blast that lands on it runs along the line: `reach` m, `carry` of its damage falling to 0 there, on through joints that turn by at most `turn` degrees. Or `{ "kind": "mines", "charges", "chance", "blast": { "radius", "damage", "suppression" } }`: a minefield | charges 1–100, chance 0–10 per second, radius 0.5–20 m; reach 1–200 m, turn 0–180° |
+| `work` | Optional: soldier-seconds per cell for engineers (`"builds": true`) to build a line during the assault, for free. Without it, it can't be built then | 1–10,000 |
 
 **Minefields.** Each tick, each enemy soldier standing in a field sets off one of its mines with `chance` per second, at most one mine per field per tick. A mine is a blast at the soldier (`radius` m, everyone in it, friends too); a field with no charges left is gone. A side's own soldiers never set off its own mines, and the enemy never sees them (only the blasts).
 

@@ -17,6 +17,7 @@ const RIFLES: SquadSelection = {
   own: true,
   morale: 0.62,
   suppression: 0.4,
+  builds: [],
 };
 
 describe('the selection line', () => {

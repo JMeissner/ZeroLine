@@ -6,8 +6,8 @@ use crate::output::TickOutput;
 use crate::profile;
 use crate::world::World;
 use crate::{
-    abilities, ai, behavior, combat, demolition, economy, forces, map, mission, morale, movement,
-    objectives, orders, output, record, territory, vision,
+    abilities, ai, behavior, combat, construction, demolition, economy, forces, map, mission,
+    morale, movement, objectives, orders, output, record, territory, vision,
 };
 
 #[allow(clippy::too_many_lines)] // one call per system, in order: the table of contents
@@ -119,12 +119,28 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &mut w.events.mine_spent,
         );
     });
+    // Before building, so the work is raised this tick; the engineers stand where the last
+    // tick's movement left them.
+    profile::span!("construction::work", {
+        construction::work(
+            &construction::Reads {
+                squads: &w.forces.squads,
+                rosters: &w.rosters,
+                agents: &w.forces.agents,
+                map: &w.map,
+                content: &w.content,
+                phase: w.phase,
+            },
+            &mut w.events.work,
+        );
+    });
     profile::span!("map::build", {
         map::build(
             &mut w.map,
             &w.content,
             &w.events.build,
             &w.events.clear,
+            &w.events.work,
             &w.events.mine_spent,
             &mut w.events.map_changed,
         );
@@ -377,6 +393,7 @@ fn apply_orders(w: &mut World, commands: &[Command], decided: &[Command]) {
         momentum: w.territory.momentum(),
         charges: &w.charges,
         clock: w.clock,
+        territory: &w.territory,
     };
     let mut writes = orders::Writes {
         squads: &mut w.forces.squads,

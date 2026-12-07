@@ -14,7 +14,7 @@ pub struct StructureDef {
     pub name: String,
     /// What it costs in prep: per piece for a fixed shape, per cell of length for a line.
     pub cost: u32,
-    /// Its footprint in cells, unturned (a turned one swaps width and height).
+    /// Its footprint: a fixed size (unturned; a turned one swaps width and height), or a line.
     pub shape: StructureShapeDef,
     /// The kinds of ground every one of its cells may stand on (`"open"`, `"bridge"`, …).
     pub on: Vec<String>,
@@ -22,6 +22,11 @@ pub struct StructureDef {
     /// What it's for, in one short sentence (the prep card). The simulation doesn't read it.
     #[serde(default)]
     pub role: String,
+    /// What engineers put into each of its cells to build it during the assault,
+    /// soldier-seconds (6 engineers build a cell of 30 in 5 s). Without it, it can't be built
+    /// then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<Scalar>,
 }
 
 /// A structure's footprint in cells, unturned (a turned one swaps width and height).
@@ -31,9 +36,9 @@ pub struct StructureDef {
 pub enum StructureShapeDef {
     /// Always this size (a minefield).
     Fixed { width: u32, height: u32 },
-    /// A line `thickness` cells thick, as long as the player drags it (sandbags, a
-    /// roadblock); unturned it runs along x. It stands as pieces of `length.default` cells.
-    Line { thickness: u32, length: LineLength },
+    /// A line one cell thick, drawn between two cells at any angle (sandbags, a roadblock).
+    /// It stands as pieces of `length.default` cells.
+    Line { length: LineLength },
 }
 
 /// How long a line may be, in cells.
@@ -52,10 +57,16 @@ pub struct LineLength {
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub enum StructureEffectDef {
-    /// Its cells become this kind of ground (`"sandbags"`, `"roadblock"`): movement cost,
-    /// cover and sight follow the ground tables. Blasts (an impact's `structureDamage`)
-    /// wear down its `hp`; at 0 it's gone and the ground under it comes back.
-    Ground { ground: String, hp: Scalar },
+    /// Its cells become this kind of ground (`"sandbags"`, `"roadblock"`, `"trench"`):
+    /// movement cost, cover and sight follow the ground tables. Blasts (an impact's
+    /// `structureDamage`) wear down its `hp`; at 0 it's gone and the ground under it comes
+    /// back. With a `channel`, a blast that lands on it runs along it (a trench).
+    Ground {
+        ground: String,
+        hp: Scalar,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        channel: Option<ChannelDef>,
+    },
     /// Mines that go off under enemy soldiers.
     Mines {
         /// How many mines the field holds.
@@ -64,6 +75,22 @@ pub enum StructureEffectDef {
         chance: Scalar,
         blast: BlastDef,
     },
+}
+
+/// How a blast that lands in a line structure runs along it: down the line to both ends and
+/// on into the next line of its kind joined to an end, unless the line turns there by more than
+/// `turn`, weaker the farther it gets.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct ChannelDef {
+    /// How far the blast runs, m.
+    pub reach: Scalar,
+    /// The share of the blast's damage and suppression that enters the line, falling to 0 at
+    /// `reach`.
+    pub carry: Scalar,
+    /// The sharpest turn at a joint it runs on through, degrees. A sharper one stops it.
+    pub turn: Scalar,
 }
 
 /// One mine going off.

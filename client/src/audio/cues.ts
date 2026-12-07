@@ -64,6 +64,8 @@ export function eventCue(event: PresentationEvent, tick: number, ctx: CueContext
   switch (event.kind) {
     case 'shot':
       return undefined;
+    case 'channel': // silent: the explosion it comes from is heard
+      return cue(['channel'], event.from);
     case 'explosion': {
       const from = event.from;
       const id = from.kind === 'ability' ? ctx.abilities[from.ability]?.id : from.kind;

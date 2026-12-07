@@ -47,6 +47,8 @@ pub enum PresentationEvent {
         radius: Scalar,
         from: Blast,
     },
+    /// A blast ran along a trench from `from` to `to` (m): one straight stretch of it.
+    Channel { from: Vec2, to: Vec2 },
     /// A squad's last soldier died, at `at`. `unit` is an index into the catalog's units.
     SquadDestroyed {
         squad: SquadRef,

@@ -31,13 +31,13 @@ const HOUSE: DestructibleDef = { kind: 'building', name: 'House', area: { x: 20,
 
 const CATALOG: Catalog = {
   units: [
-    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, cost: 100, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
-    { id: 'engineers', name: 'Engineers', squadSize: 6, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 120, weapon: 0, garrison: true, wires: true, cost: 90, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, builds: false, cost: 100, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'engineers', name: 'Engineers', squadSize: 6, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 120, weapon: 0, garrison: true, wires: true, builds: true, cost: 90, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
   ],
   weapons: [],
   movementClasses: [],
   structures: [
-    { id: 'sandbags', name: 'Sandbag position', cost: 5, shape: { kind: 'line', thickness: 1, length: { min: 2, default: 4, max: 30 } }, effect: { kind: 'ground', hp: 100 }, on: ['open'], role: '' },
+    { id: 'sandbags', name: 'Sandbag position', cost: 5, shape: { kind: 'line', length: { min: 2, default: 4, max: 30 } }, effect: { kind: 'ground', hp: 100 }, on: ['open'], role: '' },
   ],
   abilities: [
     { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0 },
@@ -106,7 +106,15 @@ describe('DemolishTool', () => {
 });
 
 const ZONE: ZoneView = { ref: { index: 1, version: 1 }, area: { x: 5, y: 30, width: 10, height: 2 }, squads: 1 };
-const SANDBAGS: StructureView = { ref: { index: 1, version: 1 }, def: 0, side: Side.Defender, area: { x: 20, y: 40, width: 4, height: 1 }, charges: 0 };
+const SANDBAGS: StructureView = {
+  ref: { index: 1, version: 1 },
+  def: 0,
+  side: Side.Defender,
+  area: { x: 20, y: 40, width: 4, height: 1 },
+  charges: 0,
+  shape: { kind: 'line', from: { x: 20, y: 40 }, to: { x: 23, y: 40 }, first: 0, last: 3 },
+  built: 4,
+};
 const OWN = { ...squad(7, 60, 120), side: Side.Defender };
 const PREP: ToolContext = { ...CONTEXT, squads: [...CONTEXT.squads, OWN], zones: [ZONE], structures: [SANDBAGS] };
 
@@ -187,14 +195,18 @@ describe('BuildTool', () => {
     return tool.onPointerUp(to, context);
   };
 
-  it('follows the pointer with its footprint; R turns it and the build carries it', () => {
+  const line = (from: { x: number; y: number }, to: { x: number; y: number }) => [
+    { player: 0, order: { kind: 'build', structure: 0, layout: { kind: 'line', from, to } } },
+  ];
+
+  it('lays its default line under a click, along x; R turns it down', () => {
     const tool = new BuildTool(0);
     tool.onPointerMove({ x: 11, y: 11 }, PREP);
-    expect(tool.preview().shape).toEqual({ kind: 'footprint', area: { x: 4, y: 5, width: 4, height: 1 }, hint: 'ok' });
-    expect(click(tool, 11, 11)).toEqual([{ player: 0, order: { kind: 'build', structure: 0, at: { x: 4, y: 5 }, turned: false } }]);
+    expect(tool.preview().shape).toEqual({ kind: 'line', from: { x: 4, y: 5 }, to: { x: 7, y: 5 }, hint: 'ok' });
+    expect(click(tool, 11, 11)).toEqual(line({ x: 4, y: 5 }, { x: 7, y: 5 }));
     tool.onKey('r', PREP);
-    expect(tool.preview().shape).toMatchObject({ area: { x: 5, y: 4, width: 1, height: 4 } });
-    expect(click(tool, 11, 11)).toEqual([{ player: 0, order: { kind: 'build', structure: 0, at: { x: 5, y: 4 }, turned: true } }]);
+    expect(tool.preview().shape).toMatchObject({ from: { x: 5, y: 4 }, to: { x: 5, y: 7 } });
+    expect(click(tool, 11, 11)).toEqual(line({ x: 5, y: 4 }, { x: 5, y: 7 }));
   });
 
   it('places on release, not on press', () => {
@@ -208,36 +220,68 @@ describe('BuildTool', () => {
     // Cell 5 to cell 14 across: 10 cells from the start cell.
     tool.onPointerDown({ x: 11, y: 11 }, PREP);
     tool.onPointerMove({ x: 29, y: 12 }, PREP);
-    expect(tool.preview().shape).toEqual({ kind: 'footprint', area: { x: 5, y: 5, width: 10, height: 1 }, hint: 'ok' });
+    expect(tool.preview().shape).toEqual({ kind: 'line', from: { x: 5, y: 5 }, to: { x: 14, y: 6 }, hint: 'ok' });
     expect(tool.line()).toEqual({ cells: 10, cost: 50 });
-    expect(tool.onPointerUp({ x: 29, y: 12 }, PREP)).toEqual([
-      { player: 0, order: { kind: 'build', structure: 0, at: { x: 5, y: 5 }, turned: false, length: 10 } },
-    ]);
+    expect(tool.onPointerUp({ x: 29, y: 12 }, PREP)).toEqual(line({ x: 5, y: 5 }, { x: 14, y: 6 }));
     expect(tool.line()).toBeUndefined();
   });
 
-  it('turns a line dragged down, and lays one dragged back from the start cell', () => {
+  it('lays a line at any angle, and in steps of 15° with Shift', () => {
     const tool = new BuildTool(0);
-    expect(drag(tool, { x: 11, y: 11 }, { x: 12, y: 21 })).toEqual([
-      { player: 0, order: { kind: 'build', structure: 0, at: { x: 5, y: 5 }, turned: true, length: 6 } },
-    ]);
-    expect(drag(tool, { x: 21, y: 11 }, { x: 11, y: 11 })).toEqual([
-      { player: 0, order: { kind: 'build', structure: 0, at: { x: 5, y: 5 }, turned: false, length: 6 } },
-    ]);
+    // 6 across, 8 down: 11 cells long.
+    expect(drag(tool, { x: 11, y: 11 }, { x: 23, y: 27 })).toEqual(line({ x: 5, y: 5 }, { x: 11, y: 13 }));
+    expect(drag(tool, { x: 21, y: 11 }, { x: 11, y: 11 })).toEqual(line({ x: 10, y: 5 }, { x: 5, y: 5 }));
+    // A little off the diagonal, snapped onto it.
+    tool.onPointerDown({ x: 11, y: 11 }, PREP, { shift: true });
+    tool.onPointerMove({ x: 31, y: 29 }, PREP, { shift: true });
+    expect(tool.onPointerUp({ x: 31, y: 29 }, PREP)).toEqual(line({ x: 5, y: 5 }, { x: 14, y: 14 }));
+  });
+
+  it('goes on from the end of an own line of the same kind', () => {
+    const tool = new BuildTool(0);
+    // Pressed a cell off the sandbags' end (23, 40): the new line starts on it.
+    expect(drag(tool, { x: 49, y: 79 }, { x: 49, y: 95 })).toEqual(line({ x: 23, y: 40 }, { x: 24, y: 47 }));
   });
 
   it('keeps a line within its longest and what the budget pays for', () => {
     const tool = new BuildTool(0);
-    expect(drag(tool, { x: 1, y: 11 }, { x: 99, y: 11 })[0]?.order).toMatchObject({ length: 30 });
-    expect(drag(tool, { x: 1, y: 11 }, { x: 99, y: 11 }, { ...PREP, budget: 42 })[0]?.order).toMatchObject({ length: 8 });
+    expect(drag(tool, { x: 1, y: 11 }, { x: 99, y: 11 })).toEqual(line({ x: 0, y: 5 }, { x: 29, y: 5 }));
+    expect(drag(tool, { x: 1, y: 11 }, { x: 99, y: 11 }, { ...PREP, budget: 42 })).toEqual(line({ x: 0, y: 5 }, { x: 7, y: 5 }));
   });
-
   it('hints blocked outside the deployment area and when the budget is short', () => {
     const tool = new BuildTool(0);
     tool.onPointerMove({ x: 99, y: 11 }, PREP);
     expect(tool.preview().shape?.hint).toBe('blocked');
     tool.onPointerMove({ x: 11, y: 11 }, { ...PREP, budget: 19 });
     expect(tool.preview().shape?.hint).toBe('blocked');
+  });
+});
+
+describe('engineers building in the assault', () => {
+  // Engineers (unit 1) of the player's at (60, 120) m, and a site of sandbags with 1 of its
+  // 4 cells built at cells (20–23, 40).
+  const ENGINEERS = { ...squad(8, 60, 120), side: Side.Defender, unit: 1 };
+  const SITE = { ...SANDBAGS, ref: { index: 2, version: 1 }, built: 1 };
+  const ASSAULT: ToolContext = { ...CONTEXT, phase: 'assault', budget: 0, squads: [ENGINEERS], structures: [SITE] };
+
+  it('lays a line out for them anywhere, for free, and sends construct', () => {
+    const tool = new BuildTool(0, { kind: 'engineers', squad: ENGINEERS.ref });
+    expect(tool.kind).toBe('construct');
+    tool.onPointerDown({ x: 151, y: 11 }, ASSAULT);
+    tool.onPointerMove({ x: 169, y: 11 }, ASSAULT);
+    // Outside the deployment area and with no budget: still fine, the sim judges.
+    expect(tool.preview().shape?.hint).toBe('ok');
+    expect(tool.onPointerUp({ x: 169, y: 11 }, ASSAULT)).toEqual([
+      { player: 0, order: { kind: 'construct', squad: ENGINEERS.ref, structure: 0, layout: { kind: 'line', from: { x: 75, y: 5 }, to: { x: 84, y: 5 } } } },
+    ]);
+  });
+
+  it('sends selected engineers to build on at a site clicked', () => {
+    const tool = new SelectTool();
+    tool.onPointerDown({ x: 61, y: 121 }, ASSAULT);
+    tool.onPointerUp({ x: 61, y: 121 }, ASSAULT);
+    tool.onPointerDown({ x: 45, y: 81 }, ASSAULT);
+    expect(tool.onPointerUp({ x: 45, y: 81 }, ASSAULT)).toEqual([{ player: 0, order: { kind: 'work', squad: ENGINEERS.ref, site: SITE.ref } }]);
   });
 });
 

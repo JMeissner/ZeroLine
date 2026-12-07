@@ -2,7 +2,7 @@
 // snapshot and the events since the last one, for the player's side. `holds` decides a
 // step's facts and `matches` whether a command is the one a step asks for; both pure.
 import type { Grid } from '../../bridge/mapGrid';
-import type { CellArea, Command, MapDef, Order, TickEvents, Vec2, ZoneRef } from '../../bridge/protocol';
+import type { CellArea, Command, Layout, MapDef, Order, TickEvents, Vec2, ZoneRef } from '../../bridge/protocol';
 import { type IntelView, type Phase, Side, type Snapshot, type SquadStatus } from '../../bridge/snapshot';
 import type { SquadRef } from '../../bridge/protocol';
 import { sectorAt } from '../strikeText';
@@ -127,7 +127,8 @@ export function matches(match: OrderMatch, command: Command, facts: TutorialFact
       return inPlace(match.in, placeCenter(order.to, facts, ground.map));
     }
     case 'build':
-      return order.kind === 'build' && order.structure === match.structure && inPlace(match.in, cellCenter(order.at.x, order.at.y, 1, 1, ground.map));
+      if (order.kind !== 'build' || order.structure !== match.structure) return false;
+      return inPlace(match.in, layoutStart(order.layout, ground.map));
     case 'wire':
     case 'blow':
       return order.kind === match.kind && order.bridge === match.bridge;
@@ -159,4 +160,10 @@ function placeCenter(to: Extract<Order, { kind: 'deploy' }>['to'], facts: Tutori
 
 function cellCenter(x: number, y: number, width: number, height: number, map: MapDef): Vec2 {
   return { x: (x + width / 2) * map.cellSize, y: (y + height / 2) * map.cellSize };
+}
+
+/** Where a structure's layout starts (m): a piece's top-left cell, a line's first cell. */
+function layoutStart(layout: Layout, map: MapDef): Vec2 {
+  const at = layout.kind === 'piece' ? layout.at : layout.from;
+  return cellCenter(at.x, at.y, 1, 1, map);
 }

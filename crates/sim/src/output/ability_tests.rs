@@ -56,6 +56,7 @@ fn casts(ticks: u32) -> World {
             momentum: 0.0,
             charges: &w.charges,
             clock: w.clock,
+            territory: &w.territory,
         },
         &mut crate::orders::Writes {
             squads: &mut w.forces.squads,

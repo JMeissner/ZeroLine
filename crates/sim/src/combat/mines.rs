@@ -31,11 +31,12 @@ pub fn mines(
         if field.charges() == 0 {
             continue;
         }
+        let b = field.footprint.bounds();
         let area = crate::map::CellArea {
-            x: field.area.min.x,
-            y: field.area.min.y,
-            width: field.area.max.x - field.area.min.x + 1,
-            height: field.area.max.y - field.area.min.y + 1,
+            x: b.min.x,
+            y: b.min.y,
+            width: b.max.x - b.min.x + 1,
+            height: b.max.y - b.min.y + 1,
         };
         let (min, max) = zones::bounds(area, cs);
         let center = (min + max) * 0.5;
@@ -100,15 +101,17 @@ mod tests {
         builds.push(Build {
             def: w.content.structure_id("minefield").unwrap(),
             side: Side::Defender,
-            area: CellRect {
+            footprint: crate::map::Footprint::Rect(CellRect {
                 min: Cell { x: 10, y: 0 },
                 max: Cell { x: 17, y: 7 },
-            },
+            }),
+            start: crate::core::events::StructureStart::Placed,
         });
         crate::map::build(
             &mut w.map,
             &w.content,
             &builds,
+            &EventQueue::default(),
             &EventQueue::default(),
             &EventQueue::default(),
             &mut EventQueue::default(),
@@ -174,6 +177,7 @@ mod tests {
         crate::map::build(
             &mut w.map,
             &w.content,
+            &EventQueue::default(),
             &EventQueue::default(),
             &EventQueue::default(),
             &spent,

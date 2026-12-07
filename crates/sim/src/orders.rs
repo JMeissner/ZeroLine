@@ -18,6 +18,7 @@
 
 mod abilities;
 mod command;
+mod construct;
 mod defense;
 mod demolition;
 mod prep;
@@ -26,7 +27,7 @@ mod squads;
 mod tests;
 mod zones;
 
-pub use command::{Command, Order, Place, PlayerId, ScheduledCommand, Target, due};
+pub use command::{Command, Layout, Order, Place, PlayerId, ScheduledCommand, Target, due};
 pub use defense::place_defense;
 pub use demolition::can_wire;
 
@@ -42,6 +43,7 @@ use crate::forces::{Side, SquadOrder, SquadRef, Squads};
 use crate::map::{DestructibleKind, DestructibleState, Map};
 use crate::mission::{Mission, Phase};
 use crate::output::PresentationEvent;
+use crate::territory::Territory;
 use crate::world::Events;
 use crate::zones::Zones;
 
@@ -61,6 +63,8 @@ pub struct Reads<'a> {
     /// The work on each bridge (read-only: `demolition::wire` counts it).
     pub charges: &'a Charges,
     pub clock: Tick,
+    /// Who holds each sector: engineers don't build on the enemy's.
+    pub territory: &'a Territory,
 }
 
 /// What `apply` writes: orders, zones, the budget and command points directly; the rest as
@@ -140,13 +144,14 @@ fn apply_one(
             to,
             approach,
         } => zones::relocate(squad, to, approach, side, r, w)?,
-        Order::Build {
-            structure,
-            at,
-            turned,
-            length,
-        } => prep::build(structure, at, turned, length, side, r, w)?,
+        Order::Build { structure, layout } => prep::build(structure, layout, side, r, w)?,
         Order::RemoveStructure { structure } => prep::remove_structure(structure, side, r, w)?,
+        Order::Construct {
+            squad,
+            structure,
+            layout,
+        } => construct::construct(squad, structure, layout, side, r, w)?,
+        Order::Work { squad, site } => construct::work(squad, site, side, r, w)?,
         Order::UseAbility { ability, target } => {
             abilities::use_ability(ability, target, side, r, w)?;
         }

@@ -74,6 +74,8 @@ pub fn update_squads(
                 };
                 in_share(share, roster.centroid, margin, r.map.cell_size())
             }
+            // Engineers with nothing left to build hold where they stand.
+            (SquadOrder::Construct { .. }, None, _) => true,
             (order, Some(slot), _) if order.to().is_some() => {
                 let reach = if holding {
                     slot.radius + slack

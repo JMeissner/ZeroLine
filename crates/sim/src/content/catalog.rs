@@ -4,9 +4,10 @@
 use serde::Serialize;
 
 use crate::content::{
-    AbilityLook, Content, Look, StructureEffect, StructureKind, StructureShape, StructureShapeDef,
-    TargetDef,
+    AbilityLook, Calibre, ChannelDef, Content, Look, StructureEffect, StructureKind,
+    StructureShape, StructureShapeDef, TargetDef,
 };
+use crate::core::clock::Duration;
 use crate::core::math::Scalar;
 use crate::forces::{PerSide, Side};
 use crate::mission::{CommanderKind, Mission};
@@ -46,6 +47,10 @@ pub struct CatalogStructure {
     pub on: Vec<String>,
     /// The prep card's sentence.
     pub role: String,
+    /// What engineers put into each cell of it during the assault, soldier-seconds; none if
+    /// it can't be built then.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub work: Option<Scalar>,
 }
 
 /// What a structure does, for the prep card.
@@ -53,8 +58,13 @@ pub struct CatalogStructure {
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub enum CatalogStructureEffect {
-    /// Sandbags, a roadblock: hit points per piece.
-    Ground { hp: Scalar },
+    /// Sandbags, a roadblock, a trench: hit points per piece, and how a blast runs along it
+    /// (a trench).
+    Ground {
+        hp: Scalar,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        channel: Option<ChannelDef>,
+    },
     /// A minefield: how many mines.
     Mines { charges: u32 },
 }
@@ -183,6 +193,8 @@ pub struct CatalogWeapon {
     pub interval: Scalar,
     /// The heaviest armor it hurts.
     pub penetration: u8,
+    /// What it fires, which sets how much cover helps against it.
+    pub calibre: Calibre,
     /// Suppression one shot adds (0–1).
     pub suppression: Scalar,
 }
@@ -208,6 +220,8 @@ pub struct CatalogUnit {
     pub garrison: bool,
     /// Whether it can wire a bridge.
     pub wires: bool,
+    /// Whether it can build structures during the assault.
+    pub builds: bool,
     pub cost: u32,
     /// m/s on open ground.
     pub speed: Scalar,
@@ -244,6 +258,7 @@ impl Catalog {
                     weapon: u.weapon.0,
                     garrison: u.garrison,
                     wires: u.wires,
+                    builds: u.builds,
                     cost: u.cost,
                     speed: u.speed,
                     nerve: u.nerve,
@@ -262,6 +277,7 @@ impl Catalog {
                     damage: w.damage,
                     interval: w.interval.seconds(),
                     penetration: w.penetration,
+                    calibre: w.calibre,
                     suppression: w.suppression,
                 })
                 .collect(),
@@ -330,16 +346,22 @@ fn catalog_structure(s: &StructureKind) -> CatalogStructure {
         cost: s.cost,
         shape: match s.shape {
             StructureShape::Fixed { width, height } => StructureShapeDef::Fixed { width, height },
-            StructureShape::Line { thickness, length } => {
-                StructureShapeDef::Line { thickness, length }
-            }
+            StructureShape::Line { length } => StructureShapeDef::Line { length },
         },
         effect: match s.effect {
-            StructureEffect::Ground { hp, .. } => CatalogStructureEffect::Ground { hp },
+            StructureEffect::Ground { hp, .. } => CatalogStructureEffect::Ground {
+                hp,
+                channel: s.channel().map(|c| ChannelDef {
+                    reach: c.reach,
+                    carry: c.carry,
+                    turn: c.turn,
+                }),
+            },
             StructureEffect::Mines(m) => CatalogStructureEffect::Mines { charges: m.charges },
         },
         on: s.allowed().map(|k| k.name().to_owned()).collect(),
         role: s.role.clone(),
+        work: s.work.map(Duration::seconds),
     }
 }
 

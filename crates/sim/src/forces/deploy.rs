@@ -37,7 +37,7 @@ pub fn deploy(
             SquadOrder::MoveTo { .. } | SquadOrder::Assault { .. } | SquadOrder::Wire { .. } => {
                 true
             }
-            SquadOrder::Hold => false,
+            SquadOrder::Hold | SquadOrder::Construct { .. } => false,
         };
         if placeable {
             spawned.push((forces.squads.spawn(Squad::new(d.unit, d.side, d.order)), d));
@@ -69,7 +69,7 @@ pub fn deploy(
                 map.cell_at(point)
                     .map_or_else(Vec::new, |cell| around(map, content, d.unit, cell, rng))
             }
-            SquadOrder::Hold => unreachable!("not deployed"),
+            SquadOrder::Hold | SquadOrder::Construct { .. } => unreachable!("not deployed"),
         };
         if points.is_empty() {
             // Nowhere to stand after all (a building with no door its class can use).

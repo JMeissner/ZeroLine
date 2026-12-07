@@ -293,6 +293,7 @@ fn units(def: &ContentDef, problems: &mut Vec<ContentProblem>) -> Vec<Unit> {
             cover_search: unit.cover,
             garrison: unit.garrison,
             wires: unit.wires,
+            builds: unit.builds,
             cost: unit.cost,
             role: unit.role.clone(),
             strong: unit.strong.clone(),

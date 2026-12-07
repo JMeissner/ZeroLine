@@ -1,4 +1,5 @@
 // What's under a click. Pure functions over the latest snapshot and the map.
+import { lineCells } from '../bridge/lines';
 import type { DestructibleDef, Vec2 } from '../bridge/protocol';
 import type { SquadView, StructureView, ZoneView } from '../bridge/snapshot';
 import { areaContains, cellOf } from './geometry';
@@ -40,8 +41,14 @@ export function zoneAt(zones: readonly ZoneView[], cellSize: number, at: Vec2): 
   return undefined;
 }
 
-/** The structure under `at`. */
+/** The structure under `at`: on a cell of a line's piece, or in a fixed shape's area. */
 export function structureAt(structures: readonly StructureView[], cellSize: number, at: Vec2): StructureView | undefined {
   const cell = cellOf(at, cellSize);
-  return structures.find((s) => areaContains(s.area, cell));
+  return structures.find((s) => {
+    if (!areaContains(s.area, cell)) return false;
+    if (s.shape.kind !== 'line') return true;
+    return lineCells(s.shape.from, s.shape.to)
+      .slice(s.shape.first, s.shape.last + 1)
+      .some((c) => c.x === cell.x && c.y === cell.y);
+  });
 }

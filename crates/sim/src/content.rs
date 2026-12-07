@@ -22,11 +22,11 @@ pub use catalog::{
 };
 pub use defs::{AbilityDef, AbilityLook, ImpactPlace, StepDef, TargetDef};
 pub use defs::{
-    Accuracy, BehaviorDef, BlastDef, BreakDef, CascadeDef, CombatDef, ContactDef, ContentDef, Cost,
-    CoverSearchDef, DemolitionDef, FallBackDef, GroundCosts, HillDef, Impassable, LineLength, Look,
-    MoraleDef, MovementClassDef, MovementDef, OrdersDef, PerGround, Prefers, RoutDef, Sight,
-    SteeringDef, StructureDef, StructureEffectDef, StructureShapeDef, SuppressionDef, UnitDef,
-    WeaponDef, WireDef, ZoneDef,
+    Accuracy, BehaviorDef, BlastDef, BreakDef, BuildDef, Calibre, CascadeDef, ChannelDef,
+    CombatDef, ContactDef, ContentDef, Cost, CoverSearchDef, DemolitionDef, FallBackDef,
+    GroundCosts, HillDef, Impassable, LineLength, Look, MoraleDef, MovementClassDef, MovementDef,
+    OrdersDef, PerCalibre, PerGround, Prefers, RoutDef, Sight, SteeringDef, StructureDef,
+    StructureEffectDef, StructureShapeDef, SuppressionDef, UnitDef, WeaponDef, WireDef, ZoneDef,
 };
 pub use defs::{
     AttackDef, BombardDef, CommitDef, DoctrineDef, PlanDef, ResistanceDef, StagingDef, WeightsDef,
@@ -35,7 +35,7 @@ pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 pub use doctrines::{Bombard, DoctrineTuning, Plan, Probing};
 pub use load::{ContentProblem, ContentSubject};
 pub use sight::SightRules;
-pub use structures::{Mines, StructureEffect, StructureKind, StructureShape};
+pub use structures::{Channel, Mines, StructureEffect, StructureKind, StructureShape};
 pub use territory::TerritoryRules;
 
 use crate::core::clock::{Duration, TICK_SECONDS};
@@ -82,6 +82,8 @@ pub struct Unit {
     pub garrison: bool,
     /// Whether the squad can wire a bridge.
     pub wires: bool,
+    /// Whether the squad can build structures during the assault.
+    pub builds: bool,
     pub cost: u32,
     /// The prep card's words: what it's for, good against, beaten by.
     pub role: String,
@@ -109,6 +111,7 @@ pub struct Weapon {
     pub penetration: u8,
     pub suppression: Scalar,
     pub prefers: Prefers,
+    pub calibre: Calibre,
     pub look: Look,
 }
 
@@ -131,7 +134,7 @@ impl Weapon {
 #[derive(Clone, Debug, PartialEq)]
 pub struct CombatRules {
     pub sight: SightRules,
-    cover: [Scalar; GroundKind::COUNT],
+    cover: [[Scalar; GroundKind::COUNT]; Calibre::COUNT],
     blast_cover: [Scalar; GroundKind::COUNT],
     pub hill: HillDef,
     pub suppression: SuppressionDef,
@@ -143,6 +146,7 @@ pub struct CombatRules {
     pub muzzle_flash: Duration,
     pub demolition: DemolitionDef,
     pub wire: WireRules,
+    pub build: BuildDef,
 }
 
 /// The validated wiring rules: the work in soldier-ticks.
@@ -158,7 +162,7 @@ impl CombatRules {
     pub fn new(def: &CombatDef) -> CombatRules {
         CombatRules {
             sight: SightRules::new(def),
-            cover: GroundKind::ALL.map(|k| def.cover.get(k)),
+            cover: Calibre::ALL.map(|c| GroundKind::ALL.map(|k| def.cover.get(c).get(k))),
             blast_cover: GroundKind::ALL.map(|k| def.blast_cover.get(k)),
             hill: def.hill,
             suppression: def.suppression,
@@ -171,11 +175,13 @@ impl CombatRules {
                 work: Duration(Duration::from_seconds(def.wire.work).0.max(1)),
                 reach: def.wire.reach,
             },
+            build: def.build,
         }
     }
 
-    pub fn cover(&self, kind: GroundKind) -> Scalar {
-        self.cover[kind.index()]
+    /// How much harder a soldier on this ground is to hit with this calibre.
+    pub fn cover(&self, kind: GroundKind, calibre: Calibre) -> Scalar {
+        self.cover[calibre.index()][kind.index()]
     }
 
     /// How much less a blast does to a soldier on this ground (0–1).

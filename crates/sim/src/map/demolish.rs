@@ -44,7 +44,9 @@ pub fn demolish(
         let (area, kind) = (d.area, d.kind);
         // Structures standing on a bridge fall with it.
         for s in map.destroy(target, content) {
-            changes.push(MapChanged { area: s.area });
+            changes.push(MapChanged {
+                area: s.footprint.bounds(),
+            });
         }
         changes.push(MapChanged { area });
         let (min, max) = corners(area, map.cell_size());
@@ -98,8 +100,15 @@ fn wear(
             .structures
             .iter()
             .filter(|(_, s)| {
-                let (min, max) = corners(s.area, size);
-                matches!(s.state, StructureState::Standing { .. }) && e.area.touches(min, max)
+                let (min, max) = corners(s.footprint.bounds(), size);
+                matches!(
+                    s.state,
+                    StructureState::Standing { .. } | StructureState::Site { .. }
+                ) && e.area.touches(min, max)
+                    && s.footprint.cells().into_iter().any(|c| {
+                        let (min, max) = corners(CellRect { min: c, max: c }, size);
+                        e.area.touches(min, max)
+                    })
             })
             .map(|(id, _)| id)
             .collect();
@@ -107,14 +116,17 @@ fn wear(
             let Some(s) = map.structures.get_mut(id) else {
                 continue;
             };
-            let StructureState::Standing { hp } = &mut s.state else {
+            let (StructureState::Standing { hp } | StructureState::Site { hp, .. }) = &mut s.state
+            else {
                 continue;
             };
             *hp -= e.structure_damage;
             if *hp <= 0.0
                 && let Some(gone) = map.structures.remove(id)
             {
-                changes.push(MapChanged { area: gone.area });
+                changes.push(MapChanged {
+                    area: gone.footprint.bounds(),
+                });
                 rederive = true;
             }
         }

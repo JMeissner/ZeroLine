@@ -234,16 +234,19 @@ fn blasts_wear_sandbags_down_and_take_them_away_but_not_mines() {
         ("sandbags", rect(8, 6, 4, 1)),
         ("minefield", rect(0, 0, 8, 8)),
     ] {
+        let def = content.structure_id(id).unwrap();
         builds.push(Build {
-            def: content.structure_id(id).unwrap(),
+            def,
             side: Side::Defender,
-            area: crate::map::cell_rect(area),
+            footprint: crate::testing::footprint(&content, def, crate::map::cell_rect(area)),
+            start: crate::core::events::StructureStart::Placed,
         });
     }
     crate::map::build(
         &mut map,
         &content,
         &builds,
+        &EventQueue::default(),
         &EventQueue::default(),
         &EventQueue::default(),
         &mut EventQueue::default(),

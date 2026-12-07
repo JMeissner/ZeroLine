@@ -176,7 +176,7 @@ fn units_need_a_known_weapon_they_can_see_to_the_end_of() {
 #[test]
 fn combat_rules_are_checked() {
     let mut def = TestContent::new().build();
-    def.combat.cover.forest = 1.0;
+    def.combat.cover.small.forest = 1.0;
     def.combat.hill.sight = 0.5;
     def.combat.scan_interval = 0.0;
     def.combat.short_sight = -1.0;
@@ -184,7 +184,7 @@ fn combat_rules_are_checked() {
     assert_eq!(
         messages(&def),
         [
-            "combat: cover of forest must be between -1 and 0.9, got 1",
+            "combat: small cover of forest must be between -1 and 0.9, got 1",
             "combat: shortSight must be between 0 and 100, got -1",
             "combat: seeOut must be between 0 and half the shortSight (-0.5), got 10",
             "combat: hill sight must be between 1 and 2, got 0.5",
@@ -395,4 +395,32 @@ fn loaded_territory_counts_in_ticks() {
     assert!((t.capture_decay - 0.05 / 20.0).abs() < 1e-7);
     assert!((t.momentum_decay - 0.002 / 20.0).abs() < 1e-9);
     assert!((t.supplied - 1.5).abs() < 1e-6);
+}
+
+#[test]
+fn a_trench_stops_small_arms_far_better_than_shells_and_other_ground_stops_all_alike() {
+    use crate::content::Calibre;
+    use crate::map::GroundKind;
+    let content = crate::testing::shipped_content();
+    let rules = content.combat();
+    let trench = |c| rules.cover(GroundKind::Trench, c);
+    assert!(trench(Calibre::Small) > trench(Calibre::Heavy));
+    assert!(trench(Calibre::Heavy) > trench(Calibre::Explosive));
+    assert!(trench(Calibre::Small) > rules.cover(GroundKind::Sandbags, Calibre::Small));
+    for kind in GroundKind::ALL
+        .into_iter()
+        .filter(|&k| k != GroundKind::Trench)
+    {
+        let small = rules.cover(kind, Calibre::Small);
+        for c in Calibre::ALL {
+            assert!(
+                (rules.cover(kind, c) - small).abs() < 1e-6,
+                "{}",
+                kind.name()
+            );
+        }
+    }
+    let trench = content.structure(content.structure_id("trench").unwrap());
+    assert!(trench.channel().is_some());
+    assert!(rules.blast_cover(GroundKind::Trench).abs() < 1e-6);
 }

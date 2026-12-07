@@ -25,6 +25,8 @@ export type ToolState =
   | { kind: 'select' }
   | { kind: 'deploy'; unit: number }
   | { kind: 'build'; structure: number; turned: boolean; line: LineMeasure | undefined }
+  /** Laying a line out for the selected engineers to build (the assault). */
+  | { kind: 'construct'; structure: number }
   | { kind: 'demolish' }
   | { kind: 'ability'; ability: number };
 /** A line of sandbags or a roadblock being dragged: how long (m) and what it costs. */
@@ -34,6 +36,8 @@ export type LineMeasure = { meters: number; cost: number };
 export type ToolChoice =
   | { kind: 'deploy'; unit: number }
   | { kind: 'build'; structure: number }
+  /** For the selected squad of engineers, in the assault. */
+  | { kind: 'construct'; structure: number }
   | { kind: 'demolish' }
   | { kind: 'ability'; ability: number };
 
@@ -189,7 +193,12 @@ export type SquadSelection = {
   suppression: number;
   /** What a click on open ground orders it to do. */
   next: 'advance' | 'assault';
+  /** What it can build now (engineers of the viewer's, in the assault): each line structure
+   * the mission has and how long this squad takes per cell, s. */
+  builds: BuildOption[];
 };
+
+export type BuildOption = { structure: number; name: string; secondsPerCell: number };
 
 /** The viewer's command points, as the top bar shows them. */
 export type CommandInfo = {

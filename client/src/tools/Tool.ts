@@ -1,6 +1,6 @@
 // Tools turn world-space pointer input into Commands. They hold only their own selection
 // and drag, never game state, and never import render/ or ui/ (app/ wires them up).
-import type { Catalog, CellArea, Command, DestructibleDef, SquadRef, StructureRef, Vec2, ZoneRef } from '../bridge/protocol';
+import type { Catalog, Cell, CellArea, Command, DestructibleDef, SquadRef, StructureRef, Vec2, ZoneRef } from '../bridge/protocol';
 import type { AbilityView, CommandView, Phase, Side, SquadView, StructureView, ZoneView } from '../bridge/snapshot';
 
 /** What a tool may look at: the latest picture, from bridge/, and the map's facts. */
@@ -45,7 +45,7 @@ export type Selection =
 export type Hint = 'ok' | 'blocked';
 
 /** What a click with a squad selected orders it to do. */
-export type OrderKind = 'advance' | 'assault' | 'wire' | 'send';
+export type OrderKind = 'advance' | 'assault' | 'wire' | 'send' | 'build';
 
 /** A shape a tool draws while it's used: a zone being dragged, a structure's footprint, an
  * ability's circle under the pointer, its corridor (m), or the order a click would give the
@@ -53,6 +53,7 @@ export type OrderKind = 'advance' | 'assault' | 'wire' | 'send';
  * `zone`: where its zone would go with it). */
 export type Shape =
   | { kind: 'zone' | 'footprint'; area: CellArea; hint: Hint }
+  | { kind: 'line'; from: Cell; to: Cell; hint: Hint }
   | { kind: 'circle'; center: Vec2; radius: number; hint: Hint }
   | { kind: 'corridor'; from: Vec2; to: Vec2; width: number; hint: Hint }
   | { kind: 'order'; from: Vec2; to: Vec2; order: OrderKind; bridge: number | undefined; zone: CellArea | undefined; hint: Hint };
@@ -60,7 +61,7 @@ export type Shape =
 /** What a tool shows while active. */
 export type ToolPreview = { selection: Selection | undefined; shape: Shape | undefined };
 
-export type ToolKind = 'select' | 'deploy' | 'build' | 'demolish' | 'ability';
+export type ToolKind = 'select' | 'deploy' | 'build' | 'construct' | 'demolish' | 'ability';
 
 export const NO_PREVIEW: ToolPreview = { selection: undefined, shape: undefined };
 

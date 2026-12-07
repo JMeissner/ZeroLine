@@ -7,7 +7,7 @@
 //! one wins; ties go to the lower cell index. Cover is the same per-ground table the hit
 //! chance uses, so "taking cover" and "being harder to hit" are one rule.
 
-use crate::content::{CombatRules, MovementClass};
+use crate::content::{Calibre, CombatRules, MovementClass};
 use crate::core::grid::{Cell, CellRect};
 use crate::core::math::{Scalar, Vec2};
 use crate::map::Map;
@@ -55,7 +55,8 @@ pub fn post(s: &Search<'_>, pos: Vec2, taken: &[Cell]) -> Option<Cell> {
             if !s.class.passable(kind) {
                 continue;
             }
-            let score = s.rules.cover(kind) - s.per_meter * distance;
+            // Soldiers pick their spot against small arms, what they meet most.
+            let score = s.rules.cover(kind, Calibre::Small) - s.per_meter * distance;
             // Cells come in index order, so keeping the first of equals keeps the lowest.
             if best.is_none_or(|(b, _)| score > b) {
                 best = Some((score, cell));
@@ -122,15 +123,17 @@ mod tests {
         builds.push(Build {
             def: content.structure_id("sandbags").unwrap(),
             side: crate::forces::Side::Defender,
-            area: CellRect {
+            footprint: crate::map::Footprint::along(CellRect {
                 min: Cell { x: 8, y: 6 },
                 max: Cell { x: 11, y: 6 },
-            },
+            }),
+            start: crate::core::events::StructureStart::Placed,
         });
         crate::map::build(
             &mut map,
             &content,
             &builds,
+            &EventQueue::default(),
             &EventQueue::default(),
             &EventQueue::default(),
             &mut EventQueue::default(),
@@ -140,6 +143,7 @@ mod tests {
         assert_eq!(cell.y, 6, "{cell:?}");
         assert!((8..=11).contains(&cell.x), "{cell:?}");
         let rules = content.combat();
-        assert!(rules.cover(map.ground().get(cell).kind()) > rules.cover(GroundKind::Open));
+        let small = |k| rules.cover(k, Calibre::Small);
+        assert!(small(map.ground().get(cell).kind()) > small(GroundKind::Open));
     }
 }

@@ -2,6 +2,7 @@
 
 > A place to collect and sort ideas for after the playtest (M14 in [implementation-plan.md](implementation-plan.md)).
 > An idea here is not a commitment. When one is picked, it becomes a milestone in the plan and its entry here links to it.
+> When one is built, it moves to [implemented-ideas.md](implemented-ideas.md).
 
 ---
 
@@ -17,7 +18,7 @@ Status: new · Size: S · Source: playtest 2 / own idea / design-research §X
 **Notes:** open questions, links, what it depends on.
 ```
 
-- **Status:** `new` (just written down) → `considered` (thought through) → `picked` (in the plan, with a link) or `parked` (not now, says why).
+- **Status:** `new` (just written down) → `considered` (thought through) → `picked` (in the plan, with a link) or `parked` (not now, says why). A built idea moves to [implemented-ideas.md](implemented-ideas.md).
 - **Size:** `S` (days), `M` (one or two weeks), `L` (a milestone or more).
 - **Source:** where it came from. A playtest finding counts for more than a guess.
 
@@ -27,16 +28,10 @@ The [Next up](#next-up) list at the end holds the few ideas you'd do first, in o
 
 ## Playtest findings
 
-What playtesters said or did, in their words, before it becomes an idea. One line each, with the tester and the map.
+What playtesters said or did, in their words, before it becomes an idea. One line each, with the tester and the map. Fixed findings move to [implemented-ideas.md](implemented-ideas.md#playtest-findings).
 
-First round (December 2026, tester 1, River town). Everything but false intel is fixed in the same round:
-- "Intel would be nicer under the map, so you see it all at a glance." → Intel sits under the minimap.
-- "Stats for the troops, or a short description. What do the Engineers do?" → the card next to the build panel: role, numbers, Effective against, Weaknesses.
-- "Can sandbags be placed by dragging?" → sandbags and roadblocks are lines, dragged and paid per length.
+First round (December 2026, tester 1, River town). Still open:
 - "Should Intel also report false things?" → not yet: see [False intel](#false-intel).
-- "When do troops stop moving?" → the squad panel says why under each status.
-- "The Blow button should be at the bridge, not in the side panel." → Blow sits on the map at the wired bridge.
-- A picked unit put itself away while moving the map: a right-drag pan counted as a right click. Now only a right click or Esc puts it away.
 
 ---
 
@@ -270,11 +265,6 @@ Status: new · Size: M · Source: own idea
 Status: new · Size: M · Source: own idea, design-research §F
 **Idea:** a structure that rifle fire and artillery can't harm. Only tanks and air strikes can destroy it. The squad inside sees less (a narrow firing slit).
 **Notes:** needs a way for weapons to say what they can damage (a per-weapon value against structures, or armor on the structure). Is it a garrison like a building, with squads moving in and out? Sight could be a cone facing a direction set when it's placed.
-
-### Trenches
-Status: new · Size: L · Source: own idea, design-research §B.1, §F
-**Idea:** trenches that steer explosions. When a shell lands in a trench, the blast travels along it. A straight trench carries the blast further along its length. Where a trench turns at an angle to its next part, that turn stops the blast. Zig-zag trenches are safer, but each one takes longer to dig for the same width of front.
-**Notes:** the player draws a trench as a line of segments (engineers dig it in prep?). A blast spreads along its segment to both ends and continues into the next segment only if the angle between them is small, with less damage the further it goes. Cover from direct fire as with sandbags. Angles through `core/math.rs` for determinism. How does it look and read on screen?
 
 ### Dragon's teeth
 Status: new · Size: S · Source: own idea

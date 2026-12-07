@@ -1,9 +1,12 @@
-//! A validated structure: its footprint (a fixed size, or a line as long as it's dragged),
+//! A validated structure: its footprint (a fixed size, or a line drawn between two cells),
 //! its price, the ground it may stand on and what it does.
 
 use super::{BlastDef, LineLength};
+use crate::core::clock::Duration;
 use crate::core::grid::{Cell, CellRect};
+use crate::core::line::{line_cells, line_length};
 use crate::core::math::Scalar;
+use crate::map::Footprint;
 use crate::map::GroundKind;
 
 /// A validated structure definition.
@@ -19,6 +22,8 @@ pub struct StructureKind {
     pub effect: StructureEffect,
     /// The prep card's sentence.
     pub role: String,
+    /// Soldier-ticks of work per cell to build it during the assault; none if it can't be.
+    pub work: Option<Duration>,
 }
 
 /// A structure's footprint in cells, unturned, validated.
@@ -28,9 +33,9 @@ pub enum StructureShape {
         width: u32,
         height: u32,
     },
-    /// Along x unturned; stands as pieces of `length.default` cells.
+    /// One cell thick, drawn between two cells at any angle; stands as pieces of
+    /// `length.default` cells.
     Line {
-        thickness: u32,
         length: LineLength,
     },
 }
@@ -38,12 +43,26 @@ pub enum StructureShape {
 /// What a structure does, validated.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StructureEffect {
-    /// Its cells become this ground (`Sandbags`, `Roadblock`). Blasts wear down its `hp`.
+    /// Its cells become this ground (`Sandbags`, `Roadblock`, `Trench`). Blasts wear down
+    /// its `hp`; with a `channel`, a blast landing on it runs along it.
     Ground {
         ground: GroundKind,
         hp: Scalar,
+        channel: Option<Channel>,
     },
     Mines(Mines),
+}
+
+/// How a blast runs along a line structure, validated.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Channel {
+    /// m.
+    pub reach: Scalar,
+    pub carry: Scalar,
+    /// The sharpest turn it runs on through, degrees.
+    pub turn: Scalar,
+    /// Its cosine: a joint whose directions' dot product is at least this passes the blast.
+    pub min_cos: Scalar,
 }
 
 /// A minefield's mines.
@@ -66,11 +85,12 @@ impl StructureKind {
         GroundKind::ALL.into_iter().filter(|k| self.allows(*k))
     }
 
-    /// Its footprint in cells, `(width, height)`, turned 90° or not, at its default length.
+    /// Its footprint in cells, `(width, height)`, turned 90° or not: a fixed shape's size, a
+    /// line's default length (one cell thick).
     pub fn size(&self, turned: bool) -> (u32, u32) {
         let (width, height) = match self.shape {
             StructureShape::Fixed { width, height } => (width, height),
-            StructureShape::Line { thickness, length } => (length.default, thickness),
+            StructureShape::Line { length } => (length.default, 1),
         };
         if turned {
             (height, width)
@@ -79,108 +99,127 @@ impl StructureKind {
         }
     }
 
-    /// Its footprint in cells, `(width, height)`, turned 90° or not, `length` cells long
-    /// (a line's default without one). A fixed shape takes no length; a line's must be
-    /// within its bounds.
-    pub fn footprint(&self, turned: bool, length: Option<u32>) -> Result<(u32, u32), String> {
-        let (width, height) = match (self.shape, length) {
-            (StructureShape::Fixed { width, height }, None) => (width, height),
-            (StructureShape::Fixed { .. }, Some(_)) => {
-                return Err(format!("{} has a fixed size", self.name));
-            }
-            (
-                StructureShape::Line {
-                    thickness,
-                    length: bounds,
-                },
-                length,
-            ) => {
-                let l = length.unwrap_or(bounds.default);
-                if !(bounds.min..=bounds.max).contains(&l) {
-                    return Err(format!(
-                        "{}: {} to {} cells long",
-                        self.name, bounds.min, bounds.max
-                    ));
-                }
-                (l, thickness)
-            }
+    /// A fixed shape placed with its top-left cell at `at`, turned 90° or not.
+    pub fn piece_at(&self, at: Cell, turned: bool) -> Result<Footprint, String> {
+        let StructureShape::Fixed { .. } = self.shape else {
+            return Err(format!("{} is drawn as a line", self.name));
         };
-        Ok(if turned {
-            (height, width)
-        } else {
-            (width, height)
-        })
+        let (width, height) = self.size(turned);
+        Ok(Footprint::Rect(CellRect {
+            min: at,
+            max: Cell {
+                x: at.x + width - 1,
+                y: at.y + height - 1,
+            },
+        }))
     }
 
-    /// What `area` of it costs: the price of a piece, or of a line that long (its longer
-    /// side).
-    pub fn cost_of(&self, area: CellRect) -> u32 {
+    /// A line drawn from the cell `from` to the cell `to`, within its bounds of length.
+    pub fn line(&self, from: Cell, to: Cell) -> Result<Footprint, String> {
+        let StructureShape::Line { length: bounds } = self.shape else {
+            return Err(format!("{} has a fixed size", self.name));
+        };
+        if !(bounds.min..=bounds.max).contains(&line_length(from, to)) {
+            return Err(format!(
+                "{}: {} to {} cells long",
+                self.name, bounds.min, bounds.max
+            ));
+        }
+        Ok(Footprint::line(from, to))
+    }
+
+    /// What it costs to stand on `footprint`: the price of a piece, or of a line as long as
+    /// that piece of it.
+    pub fn cost_of(&self, footprint: &Footprint) -> u32 {
         match self.shape {
             StructureShape::Fixed { .. } => self.cost,
-            StructureShape::Line { .. } => {
-                let long = (area.max.x - area.min.x + 1).max(area.max.y - area.min.y + 1);
-                self.cost.saturating_mul(long)
-            }
+            StructureShape::Line { .. } => self.cost.saturating_mul(self.length_of(footprint)),
         }
     }
 
-    /// The pieces `area` stands as: itself for a fixed shape; for a line, pieces of the
-    /// default length along its longer side, the last one shorter (a rest under the
-    /// shortest length joins the piece before it).
-    pub fn pieces(&self, area: CellRect) -> Vec<CellRect> {
-        let StructureShape::Line { length, .. } = self.shape else {
-            return vec![area];
+    /// How long a piece is, in cells of length (a slanted line has more cells than length).
+    fn length_of(&self, footprint: &Footprint) -> u32 {
+        let &Footprint::Line { from, to, .. } = footprint else {
+            return 1;
         };
-        let step = length.default.max(1);
-        let rest = |p: &CellRect| (p.max.x - p.min.x).max(p.max.y - p.min.y) + 1;
-        let along_x = area.max.x - area.min.x >= area.max.y - area.min.y;
-        let (start, end) = if along_x {
-            (area.min.x, area.max.x)
-        } else {
-            (area.min.y, area.max.y)
-        };
-        let mut pieces = Vec::new();
-        let mut from = start;
-        while from <= end {
-            let to = (from + step - 1).min(end);
-            pieces.push(if along_x {
-                CellRect {
-                    min: Cell {
-                        x: from,
-                        y: area.min.y,
-                    },
-                    max: Cell {
-                        x: to,
-                        y: area.max.y,
-                    },
-                }
-            } else {
-                CellRect {
-                    min: Cell {
-                        x: area.min.x,
-                        y: from,
-                    },
-                    max: Cell {
-                        x: area.max.x,
-                        y: to,
-                    },
-                }
-            });
-            from = to + 1;
+        if *footprint == Footprint::line(from, to) {
+            return line_length(from, to);
         }
-        if pieces.len() > 1 && pieces.last().is_some_and(|p| rest(p) < length.min) {
-            let last = pieces.pop().expect("more than one");
-            if let Some(before) = pieces.last_mut() {
-                before.max = last.max;
+        self.pieces(Footprint::line(from, to))
+            .into_iter()
+            .find(|(p, _)| p == footprint)
+            .map_or(1, |(_, length)| length)
+    }
+
+    /// The pieces a whole line stands as, each with its length: pieces of the default length,
+    /// the last one shorter (a rest under the shortest length joins the piece before it). A
+    /// fixed shape is its own one piece.
+    pub fn pieces(&self, whole: Footprint) -> Vec<(Footprint, u32)> {
+        let (StructureShape::Line { length }, Footprint::Line { from, to, .. }) =
+            (self.shape, whole)
+        else {
+            return vec![(whole, 1)];
+        };
+        let total = line_length(from, to);
+        let step = length.default.max(1);
+        // Runs of length, as (first, last) in cells of length from `from`.
+        let mut runs: Vec<(u32, u32)> = Vec::new();
+        let mut start = 0;
+        while start < total {
+            let end = (start + step - 1).min(total - 1);
+            runs.push((start, end));
+            start = end + 1;
+        }
+        if runs.len() > 1 && runs.last().is_some_and(|&(a, b)| b - a + 1 < length.min) {
+            let (_, end) = runs.pop().expect("more than one");
+            if let Some(before) = runs.last_mut() {
+                before.1 = end;
             }
         }
-        pieces
+        // A cell of length is one or more cells of the line (a slanted line has more): the
+        // last cell of each run is where its share of the line ends.
+        let n = u32::try_from(line_cells(from, to).len()).expect("lines are short");
+        let cell_of = |l: u32| {
+            if total <= 1 {
+                0
+            } else {
+                u32::try_from(u64::from(l) * u64::from(n - 1) / u64::from(total - 1))
+                    .expect("below n")
+            }
+        };
+        let mut first = 0;
+        runs.iter()
+            .enumerate()
+            .map(|(i, &(a, b))| {
+                let last = if i + 1 == runs.len() {
+                    n - 1
+                } else {
+                    cell_of(b)
+                };
+                let piece = Footprint::Line {
+                    from,
+                    to,
+                    first: u16::try_from(first).expect("lines are short"),
+                    last: u16::try_from(last).expect("lines are short"),
+                };
+                first = last + 1;
+                (piece, b - a + 1)
+            })
+            .collect()
     }
 
     /// The ground it makes, if it changes the ground.
     pub fn ground(&self) -> Option<GroundKind> {
         match self.effect {
             StructureEffect::Ground { ground, .. } => Some(ground),
+            StructureEffect::Mines(_) => None,
+        }
+    }
+
+    /// How a blast runs along it, if it carries one.
+    pub fn channel(&self) -> Option<&Channel> {
+        match &self.effect {
+            StructureEffect::Ground { channel, .. } => channel.as_ref(),
             StructureEffect::Mines(_) => None,
         }
     }

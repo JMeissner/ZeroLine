@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PresentationEvent, TickEvents } from '../bridge/protocol';
-import { BLAST_MS, Effects, FLIGHT_MS, IMPACT_MS, MAX_TRACERS, tracerSegment } from './effects';
+import { BLAST_MS, CHANNEL_MS, CHANNEL_RUN, channelRun, Effects, FLIGHT_MS, IMPACT_MS, MAX_TRACERS, tracerSegment } from './effects';
 
 const shot = (hit: boolean, weapon = 0): PresentationEvent => ({
   kind: 'shot',
@@ -80,5 +80,20 @@ describe('tracerSegment', () => {
     // Just fired: the tail doesn't reach back past the shooter.
     expect(tracerSegment(t, 1, 6)?.tail.x).toBeGreaterThanOrEqual(0);
     expect(tracerSegment(t, FLIGHT_MS.bullet, 6)).toBeUndefined();
+  });
+});
+
+describe('a blast running along a trench', () => {
+  it('runs down its stretch, then fades and goes', () => {
+    const e = effects();
+    e.add([{ tick: 0, events: [{ kind: 'channel', from: { x: 0, y: 0 }, to: { x: 20, y: 0 } }] }], 1, 50, 0);
+    const c = e.channels[0];
+    expect(c).toBeDefined();
+    if (!c) return;
+    expect(channelRun(c, 0).head).toEqual({ x: 0, y: 0 });
+    expect(channelRun(c, (CHANNEL_MS * CHANNEL_RUN) / 2).head.x).toBeCloseTo(10);
+    expect(channelRun(c, CHANNEL_MS * CHANNEL_RUN).head).toEqual({ x: 20, y: 0 });
+    e.expire(CHANNEL_MS + 1);
+    expect(e.channels).toEqual([]);
   });
 });

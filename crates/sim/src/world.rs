@@ -9,7 +9,7 @@ use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::events::{
     Broke, Build, Cast, Clear, Collapse, Death, Demolish, Deploy, EventQueue, Explosion, Fired,
-    Hit, MapChanged, MineSpent, StartAssault, Withdraw,
+    Hit, MapChanged, MineSpent, StartAssault, Withdraw, Work,
 };
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
@@ -88,6 +88,8 @@ pub struct Events {
     pub build: EventQueue<Build>,
     pub clear: EventQueue<Clear>,
     pub mine_spent: EventQueue<MineSpent>,
+    /// Engineers' work on sites this tick (`construction::work`), for `map::build`.
+    pub work: EventQueue<Work>,
     pub demolish: EventQueue<Demolish>,
     pub cast: EventQueue<Cast>,
     pub map_changed: EventQueue<MapChanged>,

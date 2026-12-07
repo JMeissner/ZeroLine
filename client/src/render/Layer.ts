@@ -1,5 +1,5 @@
 import type { Container } from 'pixi.js';
-import type { CellArea, SquadRef, StructureRef, Vec2, ZoneRef } from '../bridge/protocol';
+import type { Cell, CellArea, SquadRef, StructureRef, Vec2, ZoneRef } from '../bridge/protocol';
 import type { Snapshot } from '../bridge/snapshot';
 import type { Camera, Rect } from './camera';
 
@@ -26,6 +26,8 @@ export type FrameTime = { nowMs: number; snapshotMs: number; tickMs: number };
  * circle or corridor (m). `blocked`: where it can't go. */
 export type MarkShape =
   | { kind: 'zone' | 'footprint'; area: CellArea; blocked: boolean }
+  /** A line structure being laid, from cell to cell. */
+  | { kind: 'line'; from: Cell; to: Cell; blocked: boolean }
   | { kind: 'circle'; center: Vec2; radius: number; blocked: boolean }
   | { kind: 'corridor'; from: Vec2; to: Vec2; width: number; blocked: boolean }
   /** The order a click would give the selected squad: an arrow, the bridge it'd wire, and
@@ -34,7 +36,7 @@ export type MarkShape =
       kind: 'order';
       from: Vec2;
       to: Vec2;
-      order: 'advance' | 'assault' | 'wire' | 'send';
+      order: 'advance' | 'assault' | 'wire' | 'send' | 'build';
       bridge: number | undefined;
       zone: CellArea | undefined;
       blocked: boolean;

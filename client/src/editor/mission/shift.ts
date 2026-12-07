@@ -1,7 +1,7 @@
 // A map grown or cropped by `(left, top)` meters at its west and north edges moves
 // everything on it: a mission's homes and squads' points move with it (meters), and its
 // example defense's zones and structures by whole cells.
-import type { CellArea, Defense, MissionSetup, SquadOrder, Vec2 } from '../../bridge/protocol';
+import type { Cell, CellArea, Defense, DefenseStructure, MissionSetup, SquadOrder, Vec2 } from '../../bridge/protocol';
 
 export type Shift = { left: number; top: number; cell: number };
 
@@ -45,11 +45,16 @@ export function shiftDefense(d: Defense, s: Shift): Defense {
   return {
     ...d,
     ...(d.zones ? { zones: d.zones.map((z) => ({ area: area(z.area) })) } : {}),
-    ...(d.structures ? { structures: d.structures.map((t) => ({ ...t, at: { x: t.at.x + dx, y: t.at.y + dy } })) } : {}),
+    ...(d.structures ? { structures: d.structures.map((t) => shiftStructure(t, dx, dy)) } : {}),
     ...(d.squads
       ? {
           squads: d.squads.map((q) => (q.to.kind === 'point' || q.to.kind === 'assault' ? { ...q, to: { ...q.to, at: point(q.to.at, s) } } : q)),
         }
       : {}),
   };
+}
+
+function shiftStructure(t: DefenseStructure, dx: number, dy: number): DefenseStructure {
+  const move = (c: Cell): Cell => ({ x: c.x + dx, y: c.y + dy });
+  return 'at' in t ? { ...t, at: move(t.at) } : { ...t, from: move(t.from), to: move(t.to) };
 }

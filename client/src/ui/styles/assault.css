@@ -128,6 +128,28 @@
   background: var(--ink);
 }
 
+/* Engineers: what they can build, each its name over how long a cell takes. */
+.builds .btn {
+  flex-direction: column;
+  height: auto;
+  min-height: var(--control);
+  gap: 0;
+  padding-block: 3px;
+  line-height: 1.15;
+}
+
+.builds .btn > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.builds .btn .build-time {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
 /* ---- assault: abilities (bottom center) ---- */
 .ability-bar {
   left: 50%;

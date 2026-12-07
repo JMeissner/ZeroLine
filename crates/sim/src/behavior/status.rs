@@ -138,9 +138,10 @@ pub fn summarize(p: &Picture<'_>) -> SecondaryMap<SquadId, SquadSummary> {
                 SquadOrder::MoveTo { .. }
                 | SquadOrder::Assault { .. }
                 | SquadOrder::Wire { .. } => SquadStatus::Arrived,
-                SquadOrder::Hold | SquadOrder::Garrison { .. } | SquadOrder::HoldZone { .. } => {
-                    SquadStatus::Holding
-                }
+                SquadOrder::Hold
+                | SquadOrder::Garrison { .. }
+                | SquadOrder::HoldZone { .. }
+                | SquadOrder::Construct { .. } => SquadStatus::Holding,
             },
             SquadState::InContact { .. } => SquadStatus::InContact,
             SquadState::Advancing | SquadState::Assaulting if lost => SquadStatus::NoRoute,

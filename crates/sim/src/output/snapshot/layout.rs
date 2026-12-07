@@ -118,9 +118,17 @@ pub struct StructureLayout {
     pub index: u32,
     pub version: u32,
     pub info: u32,
+    /// The cells it covers, as the smallest rectangle around them.
     pub origin: u32,
     pub size: u32,
     pub charges: u32,
+    /// A line piece: the whole line's ends (`x | y << 16`) and the run of its cells the
+    /// piece holds (`first | last << 16`). 0 for a fixed shape.
+    pub from: u32,
+    pub to: u32,
+    pub span: u32,
+    /// How many of its cells stand: all, but fewer on a site engineers are building.
+    pub built: u32,
 }
 
 /// Offsets within one sector record.
@@ -256,13 +264,17 @@ impl SnapshotLayout {
             squads: 16,
         },
         structure: StructureLayout {
-            stride: 24,
+            stride: 40,
             index: 0,
             version: 4,
             info: 8,
             origin: 12,
             size: 16,
             charges: 20,
+            from: 24,
+            to: 28,
+            span: 32,
+            built: 36,
         },
         sector: SectorLayout {
             stride: 4,

@@ -89,7 +89,7 @@ function BattleHud({ actions }: { actions: UiActions }) {
         <>
           <BridgeButtons onBlow={actions.onBlow} />
           <ObjectivePanel onLook={actions.onLook} />
-          <SquadPanel onHold={actions.onHold} onArm={actions.onArm} />
+          <SquadPanel onHold={actions.onHold} onArm={actions.onArm} onTool={actions.onTool} />
           <AbilityBar onTool={actions.onTool} />
           <RadioHandset onLog={actions.onRadioLog} />
           <Toast />

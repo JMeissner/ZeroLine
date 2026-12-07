@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SnapshotLayout } from './protocol';
-import { bearingOf, decodeSnapshot, fogVisible, headingOf, postOf, Side, seatedOf, sideOf, squadSlotOf, visualOf, zonesShown } from './snapshot';
+import { type StructureView, bearingOf, decodeSnapshot, fogVisible, headingOf, postOf, Side, seatedOf, sideOf, squadSlotOf, visualOf, zonesShown } from './snapshot';
 import { packSnapshot, TEST_LAYOUT } from './testSnapshots';
 
 describe('decodeSnapshot', () => {
@@ -178,8 +178,16 @@ describe('decodeSnapshot', () => {
 
   it('reads the phase, the budget, zones and structures (v5)', () => {
     const zone = { ref: { index: 1, version: 1 }, area: { x: 185, y: 20, width: 2, height: 14 }, squads: 2 };
-    const sandbags = { ref: { index: 3, version: 1 }, def: 0, side: Side.Defender, area: { x: 186, y: 20, width: 1, height: 4 }, charges: 0 };
-    const minefield = { ref: { index: 4, version: 5 }, def: 2, side: Side.Defender, area: { x: 183, y: 166, width: 8, height: 8 }, charges: 7 };
+    const sandbags: StructureView = {
+      ref: { index: 3, version: 1 },
+      def: 0,
+      side: Side.Defender,
+      area: { x: 186, y: 20, width: 1, height: 4 },
+      charges: 0,
+      shape: { kind: 'line', from: { x: 186, y: 20 }, to: { x: 186, y: 27 }, first: 0, last: 3 },
+      built: 4,
+    };
+    const minefield: StructureView = { ref: { index: 4, version: 5 }, def: 2, side: Side.Defender, area: { x: 183, y: 166, width: 8, height: 8 }, charges: 7, shape: { kind: 'piece' }, built: 64 };
     const buffer = packSnapshot(9, {
       viewer: Side.Defender,
       phase: 'prep',
@@ -215,7 +223,7 @@ describe('decodeSnapshot', () => {
     ];
     const buffer = packSnapshot(5, {
       viewer: Side.Defender,
-      structures: [{ ref: { index: 1, version: 1 }, def: 0, side: Side.Defender, area: { x: 1, y: 2, width: 1, height: 4 }, charges: 0 }],
+      structures: [{ ref: { index: 1, version: 1 }, def: 0, side: Side.Defender, area: { x: 1, y: 2, width: 1, height: 4 }, charges: 0, shape: { kind: 'piece' }, built: 4 }],
       sectors,
       momentum: 0.5,
       waves: { arrived: 2, total: 4, nextInTicks: 960 },

@@ -80,6 +80,7 @@
     "explosion:ability": "shell",
     "explosion:mine": "mine",
     "explosion:demolition": "demolition",
+    "channel": null,
 
     "killed:apc": "vehicle",
     "killed": null,

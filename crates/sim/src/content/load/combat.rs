@@ -1,7 +1,7 @@
 //! Checks of weapons (`weapons.json`) and the combat rules (`combat.json`).
 
 use crate::content::Weapon;
-use crate::content::defs::{CombatDef, WeaponDef};
+use crate::content::defs::{Calibre, CombatDef, WeaponDef};
 use crate::content::load::{ContentProblem, ContentSubject, Report};
 use crate::core::clock::{Duration, TICK_SECONDS};
 use crate::core::math::Scalar;
@@ -62,6 +62,7 @@ pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) ->
             penetration: w.penetration,
             suppression: w.suppression,
             prefers: w.prefers,
+            calibre: w.calibre,
             look: w.look,
         })
         .collect()
@@ -72,12 +73,16 @@ pub(super) fn combat(c: &CombatDef, problems: &mut Vec<ContentProblem>) {
         problems,
         subject: ContentSubject::Combat,
     };
+    for calibre in Calibre::ALL {
+        for kind in GroundKind::ALL {
+            r.between(
+                &format!("{} cover of {}", calibre.name(), kind.name()),
+                c.cover.get(calibre).get(kind),
+                COVER,
+            );
+        }
+    }
     for kind in GroundKind::ALL {
-        r.between(
-            &format!("cover of {}", kind.name()),
-            c.cover.get(kind),
-            COVER,
-        );
         r.between(
             &format!("blastCover of {}", kind.name()),
             c.blast_cover.get(kind),
@@ -115,4 +120,5 @@ pub(super) fn combat(c: &CombatDef, problems: &mut Vec<ContentProblem>) {
     r.between("demolition margin", c.demolition.margin, MARGIN);
     r.between("wire.work", c.wire.work, WIRE_WORK);
     r.between("wire.reach", c.wire.reach, WIRE_REACH);
+    r.between("build.reach", c.build.reach, WIRE_REACH);
 }

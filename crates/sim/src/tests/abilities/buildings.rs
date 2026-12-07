@@ -88,10 +88,12 @@ fn a_house_takes_a_couple_of_barrages() {
 
 /// Builds `id` for the defender over `area` (cells).
 fn build(w: &mut World, id: &str, area: CellRect) -> StructureId {
+    let def = w.content.structure_id(id).unwrap();
     w.events.build.push(Build {
-        def: w.content.structure_id(id).unwrap(),
+        def,
         side: Side::Defender,
-        area,
+        footprint: crate::testing::footprint(&w.content, def, area),
+        start: crate::core::events::StructureStart::Placed,
     });
     step(w, &[]);
     w.map.structures().iter().last().map(|(id, _)| id).unwrap()
