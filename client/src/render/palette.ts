@@ -63,7 +63,9 @@ export const FOG = 0x2c333b;
 export const FOG_ALPHA = 0.38;
 /** Tracers and projectiles, the same white for both sides. */
 export const TRACER = 0xffffff;
-/** A hit's flash, a miss's puff, a blast's ring, a dead soldier's mark. */
+/** A hit's flash, a miss's puff, a blast's ring, a dead soldier's mark. A bullet's hit
+ * flashes pale, so it doesn't read as a burst; a shell's or rocket's flashes orange. */
+export const BULLET_FLASH = 0xfff6d0;
 export const HIT_FLASH = 0xf0a020;
 export const MISS_PUFF = 0x8f887a;
 export const BLAST = 0xf08a1c;

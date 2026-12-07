@@ -22,8 +22,10 @@ export async function clickAt(page: Page, at: { x: number; y: number }, shift = 
   if (shift) await page.keyboard.up('Shift');
 }
 
-/** A rifle squad's zone in West road, m. */
-export const WEST_ROAD = { from: { x: 100, y: 150 }, to: { x: 104, y: 175 } };
+/** A rifle squad's zone in North crossing, m: on open ground west of the farmhouse, right
+ * of the build panel and the unit card that opens beside it (both grow with the palette),
+ * at 1920 × 1080 and in Electron's 1600 × 900. Every mission these tests play deploys there. */
+export const NORTH_CROSSING = { from: { x: 248, y: 80 }, to: { x: 252, y: 104 } };
 /** One just west of Town bridge, clear of the panels at 1280 × 720 too, m. */
 export const TOWN_BRIDGE = { from: { x: 366, y: 190 }, to: { x: 384, y: 197 } };
 
@@ -41,9 +43,9 @@ export async function startAt4x(page: Page): Promise<void> {
   await page.getByRole('button', { name: '4×' }).click();
 }
 
-/** Buys one rifle squad into a zone in West road (an assault with nobody to fight it is
- * lost at once). */
-export async function placeOneSquad(page: Page, zone = WEST_ROAD): Promise<void> {
+/** Buys one rifle squad into a zone in North crossing (an assault with nobody to fight it
+ * is lost at once). */
+export async function placeOneSquad(page: Page, zone = NORTH_CROSSING): Promise<void> {
   const before = await budget(page);
   await page.getByRole('button', { name: /Rifle squad/ }).click();
   await dragZone(page, zone.from, zone.to);
@@ -51,7 +53,7 @@ export async function placeOneSquad(page: Page, zone = WEST_ROAD): Promise<void>
   await page.keyboard.press('Escape');
 }
 
-/** Buys one rifle squad into a zone in West road, starts the assault, and runs at 4x. */
+/** Buys one rifle squad into a zone in North crossing, starts the assault, and runs at 4x. */
 export async function holdWithOneSquad(page: Page): Promise<void> {
   await placeOneSquad(page);
   await startAt4x(page);
@@ -101,10 +103,10 @@ export async function expectWin(page: Page): Promise<void> {
   await expect.poll(async () => Number(await canvas.getAttribute('data-symbols'))).toBeGreaterThan(0);
   // Advance: select the squad by its symbol at its zone, click open ground west of it.
   await page.getByRole('button', { name: '1×' }).click();
-  await clickAt(page, { x: 102, y: 162 });
+  await clickAt(page, { x: 250, y: 92 });
   const panel = page.getByTestId('squad-panel');
   await expect(panel).toContainText('Rifle squad 1');
-  await clickAt(page, { x: 60, y: 162 });
+  await clickAt(page, { x: 220, y: 92 });
   await expect(panel.getByTestId('squad-status')).toHaveText('Moving');
   await expect(canvas).toHaveAttribute('data-zones', '1');
   await page.getByRole('button', { name: '4×' }).click();

@@ -2,7 +2,7 @@ import { Container, Graphics } from 'pixi.js';
 import type { Catalog, TickEvents } from '../bridge/protocol';
 import { BLAST_MS, channelRun, Effects, FLIGHT_MS, IMPACT_MS, MARK_MS, tracerSegment } from './effects';
 import type { Frame, Layer } from './Layer';
-import { BLAST, DEATH_MARK, HIT_FLASH, MISS_PUFF, TRACER } from './palette';
+import { BLAST, BULLET_FLASH, DEATH_MARK, HIT_FLASH, MISS_PUFF, TRACER } from './palette';
 import { leavesWreck } from './wrecks';
 
 /** Tracer lengths by look, m. */
@@ -67,8 +67,10 @@ export class EffectLayer implements Layer {
       const since = now - t.startMs - FLIGHT_MS[t.look];
       if (since < 0 || since > IMPACT_MS) continue;
       const fade = 1 - since / IMPACT_MS;
-      const big = t.look === 'bullet' ? 1 : 2.5;
-      if (t.hit) g.circle(t.impact.x, t.impact.y, FLASH_M * big).fill({ color: HIT_FLASH, alpha: fade });
+      const bullet = t.look === 'bullet';
+      const big = bullet ? 1 : 2.5;
+      const flash = bullet ? BULLET_FLASH : HIT_FLASH;
+      if (t.hit) g.circle(t.impact.x, t.impact.y, FLASH_M * big).fill({ color: flash, alpha: fade });
       else g.circle(t.impact.x, t.impact.y, PUFF_M * big).fill({ color: MISS_PUFF, alpha: 0.6 * fade });
     }
     for (const b of this.effects.blasts) {

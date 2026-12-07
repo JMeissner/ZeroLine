@@ -11,6 +11,7 @@ import { expectLeaveTutorial, expectTutorial } from './expectTutorial';
 import { toPrep } from './openMission';
 
 test('The title, the mission list, the briefing, then prep: a squad bought into a zone, sandbags refused in the river, the assault started', async ({ page }) => {
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 

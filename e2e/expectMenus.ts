@@ -43,14 +43,16 @@ export async function expectSettings(page: Page): Promise<void> {
   const hint = page.getByRole('button', { name: /^Missions/ }).locator('kbd');
   await expect(hint).toBeVisible();
   await page.getByRole('button', { name: /^Settings/ }).click();
-  await page.getByRole('button', { name: 'Hide' }).click();
+  // Settings has more than one Hide (the frame meter too): the key hints' own.
+  const keyHints = page.getByRole('group', { name: 'Key hints' });
+  await keyHints.getByRole('button', { name: 'Hide' }).click();
   await expect(hint).toBeHidden();
   await page.reload();
   await expect(page.getByTestId('title')).toBeVisible();
   await expect(page.locator('#ui')).toHaveAttribute('data-key-hints', 'hide');
   await expect(page.getByRole('button', { name: /^Missions/ }).locator('kbd')).toBeHidden();
   await page.keyboard.press('s');
-  await page.getByRole('button', { name: 'Show' }).click();
+  await keyHints.getByRole('button', { name: 'Show' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Missions/ }).locator('kbd')).toBeVisible();

@@ -8,8 +8,13 @@ import { expectLayout } from './expectLayout';
 import { expectNoDeadEnds, expectPause } from './expectMenus';
 import { expectPrep } from './expectPrep';
 
+/** The desktop app, muted: Chromium's switch goes before the app's folder. */
+function launch() {
+  return electron.launch({ args: ['--mute-audio', 'desktop'] });
+}
+
 test('River town through the menus in Electron; a squad is bought, sandbags refused, the assault started', async () => {
-  const app = await electron.launch({ args: ['desktop'] });
+  const app = await launch();
   try {
     const window = await app.firstWindow();
     await expectPrep(window);
@@ -20,7 +25,7 @@ test('River town through the menus in Electron; a squad is bought, sandbags refu
 
 test('The enemy commander in Electron: the radio says where it masses, then the push goes in there', async () => {
   test.setTimeout(180_000);
-  const app = await electron.launch({ args: ['desktop'] });
+  const app = await launch();
   try {
     const window = await app.firstWindow();
     await expectPrep(window);
@@ -32,7 +37,7 @@ test('The enemy commander in Electron: the radio says where it masses, then the 
 
 test('Abilities in Electron: the barrage costs its points and lands; the enemy shells too', async () => {
   test.setTimeout(240_000);
-  const app = await electron.launch({ args: ['desktop'] });
+  const app = await launch();
   try {
     const window = await app.firstWindow();
     await expectPrep(window, { lines: true });
@@ -45,7 +50,7 @@ test('Abilities in Electron: the barrage costs its points and lands; the enemy s
 
 test('A breach at North crossing in Electron: the sector falls, momentum rises', async () => {
   test.setTimeout(120_000);
-  const app = await electron.launch({ args: ['desktop'] });
+  const app = await launch();
   try {
     const window = await app.firstWindow();
     await window.goto('app://zeroline/index.html?mission=river-breach&seed=42');
@@ -56,7 +61,7 @@ test('A breach at North crossing in Electron: the sector falls, momentum rises',
 });
 
 test('The river-crossing battle runs in Electron; squads move; speed, camera and the blow-up tool work', async () => {
-  const app = await electron.launch({ args: ['desktop'] });
+  const app = await launch();
   try {
     const window = await app.firstWindow();
     await window.goto('app://zeroline/index.html?mission=river-crossing&debug&seed=42');
@@ -68,7 +73,7 @@ test('The river-crossing battle runs in Electron; squads move; speed, camera and
 
 test('Lose and retry in Electron: the debrief explains the loss; Change the defense and Try again', async () => {
   test.setTimeout(120_000);
-  const app = await electron.launch({ args: ['desktop'] });
+  const app = await launch();
   try {
     const window = await app.firstWindow();
     await window.goto('app://zeroline/index.html?mission=river-hold&seed=42');
@@ -80,7 +85,7 @@ test('Lose and retry in Electron: the debrief explains the loss; Change the defe
 
 test('A win and Delay/demolish in Electron', async () => {
   test.setTimeout(240_000);
-  const app = await electron.launch({ args: ['desktop'] });
+  const app = await launch();
   try {
     const window = await app.firstWindow();
     await window.goto('app://zeroline/index.html?mission=river-hold-quiet&seed=42');
@@ -94,7 +99,7 @@ test('A win and Delay/demolish in Electron', async () => {
 
 test('Menus in Electron: pause, Continue, no dead ends, and the HUD tidy at the window’s size', async () => {
   test.setTimeout(150_000);
-  const app = await electron.launch({ args: ['desktop'] });
+  const app = await launch();
   try {
     const window = await app.firstWindow();
     await expectPause(window);

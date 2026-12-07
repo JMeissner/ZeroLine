@@ -1,6 +1,9 @@
 import { defineConfig } from '@playwright/test';
 import { EDITOR_BUILT, EDITOR_MAPS, EDITOR_MISSIONS } from './e2e/editorMaps';
 
+// The browser plays no sound during the tests.
+const muted = { args: ['--mute-audio'] };
+
 // Smoke tests against the built client (`npm run build` first).
 export default defineConfig({
   testDir: 'e2e',
@@ -12,12 +15,12 @@ export default defineConfig({
       name: 'web',
       testMatch: 'web.spec.ts',
       // The HUD's design size: the clicks on the map stay clear of its panels.
-      use: { browserName: 'chromium', baseURL: 'http://localhost:4173', viewport: { width: 1920, height: 1080 } },
+      use: { browserName: 'chromium', baseURL: 'http://localhost:4173', viewport: { width: 1920, height: 1080 }, launchOptions: muted },
     },
     {
       name: 'editor',
       testMatch: 'editor.spec.ts',
-      use: { browserName: 'chromium', baseURL: 'http://localhost:4173', viewport: { width: 1600, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] },
+      use: { browserName: 'chromium', baseURL: 'http://localhost:4173', viewport: { width: 1600, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'], launchOptions: muted },
     },
     {
       name: 'electron',
