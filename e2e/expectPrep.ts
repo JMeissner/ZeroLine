@@ -84,9 +84,13 @@ export async function expectPrep(page: Page, { lines = false }: { lines?: boolea
 
   // Sandbags in the river, on the Mill quarter's side.
   await page.getByRole('button', { name: /Sandbag position/ }).click();
-  const river = await screenAt(page, { x: 395, y: 241 });
+  // A drag over cells 196–199: a click lays nothing.
+  const river = await screenAt(page, { x: 393, y: 241 });
+  const across = await screenAt(page, { x: 399, y: 241 });
   await page.mouse.move(river.x, river.y);
-  await page.mouse.click(river.x, river.y);
+  await page.mouse.down();
+  await page.mouse.move(across.x, across.y);
+  await page.mouse.up();
   await expect(page.getByTestId('notice')).toHaveText("Sandbag position can't go on water");
   expect(await budget(page)).toBe(2000 - RIFLE_SQUAD);
 

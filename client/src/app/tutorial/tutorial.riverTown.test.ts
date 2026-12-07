@@ -90,7 +90,7 @@ function commandFor(order: OrderMatch, ground: Ground): Command {
         },
       };
     case 'build': {
-      // Sandbags at their default length (4 cells), along x.
+      // Sandbags as a drag lays them: a line 4 cells long, along x.
       const from = cellIn(order.in);
       return { player: 0, order: { kind: 'build', structure: order.structure, layout: { kind: 'line', from, to: { x: from.x + 3, y: from.y } } } };
     }

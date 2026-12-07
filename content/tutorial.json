@@ -71,10 +71,10 @@
       },
       {
         "id": "sandbags",
-        "text": "Structures make a line stronger. Sandbags give cover to the squad behind them: put one by the Town bridge. R turns it.",
+        "text": "Structures make a line stronger. Sandbags give cover to the squad behind them: drag a line of them by the Town bridge.",
         "show": [{ "kind": "ui", "anchor": "palette.sandbags" }, { "kind": "point", "at": { "x": 380, "y": 196 } }],
         "act": { "kind": "do", "order": { "kind": "build", "structure": "sandbags", "in": "Old town" },
-                 "hint": "Pick Sandbag position, then click by the Town bridge." }
+                 "hint": "Pick Sandbag position, then drag a line by the Town bridge." }
       },
       {
         "id": "free",

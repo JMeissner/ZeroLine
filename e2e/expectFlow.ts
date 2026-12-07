@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { screenAt } from './expectPrep';
 import { toPrep } from './openMission';
 
-/** Drags a zone for the picked unit from `from` to `to` (m). */
+/** Drags from `from` to `to` (m): a zone for the picked unit, a line for a structure. */
 export async function dragZone(page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> {
   const a = await screenAt(page, from);
   const b = await screenAt(page, to);

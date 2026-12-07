@@ -200,20 +200,30 @@ describe('BuildTool', () => {
     { player: 0, order: { kind: 'build', structure: 0, layout: { kind: 'line', from, to } } },
   ];
 
-  it('lays its default line under a click, along x; R turns it down', () => {
+  it('shows the one cell a drag starts from until it drags', () => {
     const tool = new BuildTool(0);
     tool.onPointerMove({ x: 11, y: 11 }, PREP);
-    expect(tool.preview().shape).toEqual({ kind: 'line', from: { x: 4, y: 5 }, to: { x: 7, y: 5 }, hint: 'ok' });
-    expect(click(tool, 11, 11)).toEqual(line({ x: 4, y: 5 }, { x: 7, y: 5 }));
-    tool.onKey('r', PREP);
-    expect(tool.preview().shape).toMatchObject({ from: { x: 5, y: 4 }, to: { x: 5, y: 7 } });
-    expect(click(tool, 11, 11)).toEqual(line({ x: 5, y: 4 }, { x: 5, y: 7 }));
+    expect(tool.preview().shape).toEqual({ kind: 'footprint', area: { x: 5, y: 5, width: 1, height: 1 }, hint: 'ok' });
+    tool.onPointerDown({ x: 11, y: 11 }, PREP);
+    expect(tool.preview().shape).toEqual({ kind: 'footprint', area: { x: 5, y: 5, width: 1, height: 1 }, hint: 'ok' });
+    tool.onKey('Escape', PREP);
+    // A cell off the sandbags' end (23, 40): the cell shown is the end a drag goes on from.
+    tool.onPointerMove({ x: 49, y: 79 }, PREP);
+    expect(tool.preview().shape).toMatchObject({ area: { x: 23, y: 40, width: 1, height: 1 } });
+  });
+
+  it('lays no line with a click: only a drag does', () => {
+    const tool = new BuildTool(0);
+    expect(click(tool, 11, 11)).toEqual([]);
+    // A press and a release within a cell and a half is a click too.
+    expect(tool.onPointerDown({ x: 11, y: 11 }, PREP)).toEqual([]);
+    expect(tool.onPointerUp({ x: 13, y: 11 }, PREP)).toEqual([]);
   });
 
   it('places on release, not on press', () => {
     const tool = new BuildTool(0);
     expect(tool.onPointerDown({ x: 11, y: 11 }, PREP)).toEqual([]);
-    expect(tool.onPointerUp({ x: 11.5, y: 11 }, PREP)).toHaveLength(1);
+    expect(tool.onPointerUp({ x: 21, y: 11 }, PREP)).toHaveLength(1);
   });
 
   it('lays a line as long as the drag, along it, and measures it while dragging', () => {
@@ -251,10 +261,13 @@ describe('BuildTool', () => {
   });
   it('hints blocked outside the deployment area and when the budget is short', () => {
     const tool = new BuildTool(0);
-    tool.onPointerMove({ x: 99, y: 11 }, PREP);
+    tool.onPointerMove({ x: 101, y: 11 }, PREP);
     expect(tool.preview().shape?.hint).toBe('blocked');
-    tool.onPointerMove({ x: 11, y: 11 }, { ...PREP, budget: 19 });
+    // Short of the shortest line (2 cells at 5).
+    tool.onPointerMove({ x: 11, y: 11 }, { ...PREP, budget: 9 });
     expect(tool.preview().shape?.hint).toBe('blocked');
+    tool.onPointerMove({ x: 11, y: 11 }, { ...PREP, budget: 10 });
+    expect(tool.preview().shape?.hint).toBe('ok');
   });
 });
 

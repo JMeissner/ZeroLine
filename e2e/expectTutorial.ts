@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { clickAt } from './expectFlow';
+import { clickAt, dragZone } from './expectFlow';
 
 type Rect = { x: number; y: number; width: number; height: number };
 
@@ -68,8 +68,8 @@ const ORDERS: Record<string, (page: Page, holes: Rect[]) => Promise<void>> = {
   },
   sandbags: async (page, holes) => {
     await click(page, holes[0]);
-    await page.keyboard.press('r');
-    await click(page, holes[1]);
+    // A short line down the card's point by the Town bridge (cells 97–100), clear of the river.
+    await dragZone(page, { x: 381, y: 195 }, { x: 381, y: 201 });
   },
   free: async (page, holes) => click(page, holes[0]),
   barrage: async (page, holes) => {

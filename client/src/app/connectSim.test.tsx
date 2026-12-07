@@ -412,7 +412,7 @@ describe('the client wiring', () => {
     fireEvent.click(screen.getByRole('button', { name: /Sandbag position/ }));
     expect(screen.getByRole('button', { name: /Sandbag position/ })).toHaveAttribute('aria-pressed', 'true');
     expect(useViewModel.getState().tool).toEqual({ kind: 'build', structure: 0, turned: false, line: undefined });
-    expect(screen.getByTestId('notice')).toHaveTextContent('Sandbag position · click to place · drag for a line · R turns it');
+    expect(screen.getByTestId('notice')).toHaveTextContent('Sandbag position · drag to lay a line');
     fireEvent.click(screen.getByRole('button', { name: /Start the assault/ }));
     expect(sim.sent).toEqual([{ player: 0, order: { kind: 'startAssault' } }]);
     expect(screen.queryByTestId('assault-clock')).toBeNull();

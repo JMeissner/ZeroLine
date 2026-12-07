@@ -60,7 +60,7 @@ export function lineAlong(def: CatalogStructure, from: Vec2, to: Vec2, cellSize:
 
 /** The cell along the heading (`dx`, `dy`) from `start` whose line from `start` is `length`
  * long, or the nearest under it (along x without a heading). Never off the map's top or left. */
-export function lineEndAt(start: Cell, dx: number, dy: number, length: number): Cell {
+function lineEndAt(start: Cell, dx: number, dy: number, length: number): Cell {
   const reach = Math.hypot(dx, dy);
   const [ux, uy] = reach > 0 ? [dx / reach, dy / reach] : [1, 0];
   const at = (r: number): Cell => ({ x: Math.max(0, start.x + Math.round(ux * r)), y: Math.max(0, start.y + Math.round(uy * r)) });
