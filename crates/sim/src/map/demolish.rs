@@ -69,7 +69,8 @@ pub fn demolish(
 }
 
 /// Takes each blast's `structure_damage` off the hit points of every standing building and
-/// standing structure it touches, in blast order. Removes the structures worn to 0 (pushing
+/// standing structure it touches (not a minefield being laid: mines have no hit points), in
+/// blast order. Removes the structures worn to 0 (pushing
 /// `MapChanged`, and re-deriving the ground); returns the buildings worn to 0, in the order
 /// they fell, for `demolish` to bring down.
 fn wear(
@@ -104,7 +105,8 @@ fn wear(
                 matches!(
                     s.state,
                     StructureState::Standing { .. } | StructureState::Site { .. }
-                ) && e.area.touches(min, max)
+                ) && content.structure(s.def).hp().is_some()
+                    && e.area.touches(min, max)
                     && s.footprint.cells().into_iter().any(|c| {
                         let (min, max) = corners(CellRect { min: c, max: c }, size);
                         e.area.touches(min, max)

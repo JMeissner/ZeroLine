@@ -38,6 +38,7 @@ const CATALOG: Catalog = {
   movementClasses: [],
   structures: [
     { id: 'sandbags', name: 'Sandbag position', cost: 5, shape: { kind: 'line', length: { min: 2, default: 4, max: 30 } }, effect: { kind: 'ground', hp: 100 }, on: ['open'], role: '' },
+    { id: 'at_mines', name: 'AT mines', cost: 60, shape: { kind: 'fixed', width: 6, height: 4 }, effect: { kind: 'mines', charges: 3, triggeredBy: [1] }, on: ['open'], role: '', work: 15 },
   ],
   abilities: [
     { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0 },
@@ -274,6 +275,14 @@ describe('engineers building in the assault', () => {
     expect(tool.onPointerUp({ x: 169, y: 11 }, ASSAULT)).toEqual([
       { player: 0, order: { kind: 'construct', squad: ENGINEERS.ref, structure: 0, layout: { kind: 'line', from: { x: 75, y: 5 }, to: { x: 84, y: 5 } } } },
     ]);
+  });
+
+  it('places a field for them with a click, for free, and sends construct', () => {
+    const tool = new BuildTool(1, { kind: 'engineers', squad: ENGINEERS.ref });
+    tool.onPointerDown({ x: 151, y: 31 }, ASSAULT);
+    expect(tool.preview().shape?.hint).toBe('ok');
+    const [command] = tool.onPointerUp({ x: 151, y: 31 }, ASSAULT);
+    expect(command?.order).toMatchObject({ kind: 'construct', squad: ENGINEERS.ref, structure: 1, layout: { kind: 'piece', turned: false } });
   });
 
   it('sends selected engineers to build on at a site clicked', () => {

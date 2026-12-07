@@ -4,8 +4,8 @@
 use serde::Serialize;
 
 use crate::content::{
-    AbilityLook, Calibre, ChannelDef, Content, Look, StructureEffect, StructureKind,
-    StructureShape, StructureShapeDef, TargetDef,
+    AbilityLook, Calibre, ChannelDef, Content, Look, Picks, StructureEffect, StructureKind,
+    StructureShape, StructureShapeDef, TargetDef, WeaponBlastDef,
 };
 use crate::core::clock::Duration;
 use crate::core::math::Scalar;
@@ -65,8 +65,13 @@ pub enum CatalogStructureEffect {
         #[serde(skip_serializing_if = "Option::is_none")]
         channel: Option<ChannelDef>,
     },
-    /// A minefield: how many mines.
-    Mines { charges: u32 },
+    /// A minefield: how many mines, and the movement classes (indices into
+    /// `movementClasses`) that set them off.
+    Mines {
+        charges: u32,
+        #[serde(rename = "triggeredBy")]
+        triggered_by: Vec<u8>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -197,6 +202,11 @@ pub struct CatalogWeapon {
     pub calibre: Calibre,
     /// Suppression one shot adds (0–1).
     pub suppression: Scalar,
+    /// Which squad it fires at first.
+    pub picks: Picks,
+    /// Where its shell bursts, if it does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blast: Option<WeaponBlastDef>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -279,6 +289,8 @@ impl Catalog {
                     penetration: w.penetration,
                     calibre: w.calibre,
                     suppression: w.suppression,
+                    picks: w.picks,
+                    blast: w.blast,
                 })
                 .collect(),
             movement_classes: content
@@ -357,7 +369,10 @@ fn catalog_structure(s: &StructureKind) -> CatalogStructure {
                     turn: c.turn,
                 }),
             },
-            StructureEffect::Mines(m) => CatalogStructureEffect::Mines { charges: m.charges },
+            StructureEffect::Mines(m) => CatalogStructureEffect::Mines {
+                charges: m.charges,
+                triggered_by: m.triggered_by.iter().map(|c| c.0).collect(),
+            },
         },
         on: s.allowed().map(|k| k.name().to_owned()).collect(),
         role: s.role.clone(),
@@ -420,12 +435,15 @@ mod tests {
         );
         assert_eq!(json["units"][2]["strong"][0], "Armor");
         assert_eq!(catalog.units[0].speed, 1.4);
-        assert_eq!(json["weapons"][4]["penetration"], 1);
+        assert_eq!(json["weapons"][4]["penetration"], 2);
+        assert_eq!(json["weapons"][6]["picks"], "valuable");
+        assert_eq!(json["weapons"][7]["blast"]["scatter"], 10.0);
+        assert_eq!(json["structures"][4]["effect"]["triggeredBy"][0], 1);
         assert_eq!(json["weapons"][0]["interval"], 2.5);
         assert_eq!(json["structures"][1]["on"][2], "bridge");
         assert_eq!(json["mission"]["budget"], 1500);
         assert_eq!(json["mission"]["player"], "defender");
-        assert_eq!(json["mission"]["units"].as_array().unwrap().len(), 6);
+        assert_eq!(json["mission"]["units"].as_array().unwrap().len(), 8);
         assert_eq!(json["mission"]["waves"], 0);
         assert_eq!(json["mission"]["waveInterval"], 60.0);
         assert_eq!(json["mission"]["doctrine"], serde_json::Value::Null);

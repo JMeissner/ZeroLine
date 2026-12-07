@@ -41,8 +41,8 @@ describe('Effects', () => {
     const e = effects();
     const events: PresentationEvent[] = [
       shot(true),
-      { kind: 'explosion', at: { x: 1, y: 2 }, radius: 10, from: { kind: 'mine' } },
-      { kind: 'killed', at: { x: 3, y: 4 }, heading: 0, unit: 0, side: 'defender', by: { kind: 'blast', from: { kind: 'mine' } } },
+      { kind: 'explosion', at: { x: 1, y: 2 }, radius: 10, from: { kind: 'mine', structure: 0 } },
+      { kind: 'killed', at: { x: 3, y: 4 }, heading: 0, unit: 0, side: 'defender', by: { kind: 'blast', from: { kind: 'mine', structure: 0 } } },
     ];
     e.add([{ tick: 0, events }], 1, 50, 0);
     expect([e.tracers.length, e.blasts.length, e.marks.length]).toEqual([1, 1, 1]);

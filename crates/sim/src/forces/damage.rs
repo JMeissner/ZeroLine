@@ -142,7 +142,9 @@ mod tests {
     fn hit(target: AgentId, damage: f32, suppression: f32) -> Hit {
         Hit {
             target,
-            source: Cause::Blast { from: Blast::Mine },
+            source: Cause::Blast {
+                from: Blast::Mine { structure: 0 },
+            },
             damage,
             suppression,
         }

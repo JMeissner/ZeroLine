@@ -81,7 +81,7 @@ impl Arrivals {
         // Squads by target cell, in store order.
         let mut groups: BTreeMap<Cell, Vec<(SquadId, Vec2)>> = BTreeMap::new();
         for (id, squad) in squads.iter() {
-            if let Some(d) = objective(squad, home, g.zones, map)
+            if let Some(d) = objective(squad, home, g.zones, map, content)
                 && let Goal::Cell(cell) = d.goal
             {
                 groups.entry(cell).or_default().push((id, d.point));

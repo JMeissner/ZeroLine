@@ -77,7 +77,8 @@ fn wiring_sends_the_engineers_to_the_nearer_end() {
     );
     let squad = w.forces.squads.iter().next().unwrap().1;
     assert_eq!(squad.order, SquadOrder::Wire { bridge: NORTH });
-    let d = crate::behavior::objective(squad, &w.mission.home, &w.zones, &w.map).unwrap();
+    let d =
+        crate::behavior::objective(squad, &w.mission.home, &w.zones, &w.map, &w.content).unwrap();
     // The defender's home is on the west edge: the west end, one free cell past the 2 m
     // the blast reaches beyond the bridge (x = 26 m).
     assert_eq!(d.point, at(21.0, 7.0));

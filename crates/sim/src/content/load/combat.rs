@@ -19,6 +19,9 @@ const PRONE_COVER: (Scalar, Scalar) = (0.0, 0.9);
 const WIRE_WORK: (Scalar, Scalar) = (1.0, 10_000.0);
 const WIRE_REACH: (Scalar, Scalar) = (1.0, 30.0);
 const SHORT_SIGHT: (Scalar, Scalar) = (0.0, 100.0);
+const BLAST_RADIUS: (Scalar, Scalar) = (0.5, 20.0);
+const BLAST_DAMAGE: (Scalar, Scalar) = (0.0, 10_000.0);
+const SCATTER: (Scalar, Scalar) = (0.0, 50.0);
 
 pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) -> Vec<Weapon> {
     let mut seen: Vec<&str> = Vec::new();
@@ -48,6 +51,12 @@ pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) ->
         r.positive("damage", w.damage);
         r.between_u32("penetration", u32::from(w.penetration), PENETRATION);
         r.between("suppression", w.suppression, UNIT);
+        if let Some(b) = w.blast {
+            r.between("blast radius", b.radius, BLAST_RADIUS);
+            r.between("blast damage", b.damage, BLAST_DAMAGE);
+            r.between("blast suppression", b.suppression, UNIT);
+            r.between("blast scatter", b.scatter, SCATTER);
+        }
         seen.push(&w.id);
     }
     defs.iter()
@@ -62,8 +71,10 @@ pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) ->
             penetration: w.penetration,
             suppression: w.suppression,
             prefers: w.prefers,
+            picks: w.picks,
             calibre: w.calibre,
             look: w.look,
+            blast: w.blast,
         })
         .collect()
 }

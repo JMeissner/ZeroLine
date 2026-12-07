@@ -118,6 +118,15 @@ impl Footprint {
             Footprint::Line { from, to, .. } => Some((from, to)),
         }
     }
+
+    /// The ends of what it was laid out as: the whole line it's a piece of, or a rectangle's
+    /// corner cells. Engineers on a `Construct` order find their site by them.
+    pub fn ends(&self) -> (Cell, Cell) {
+        match *self {
+            Footprint::Rect(area) => (area.min, area.max),
+            Footprint::Line { from, to, .. } => (from, to),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -111,11 +111,11 @@ fn the_order_defaults_to_hold() {
 fn errors_name_the_group_and_field() {
     let mut squads = vec![
         group("rifle_squad", vec2(1.0, 1.0), 1),
-        group("tank", vec2(1.0, 1.0), 1),
+        group("hovercraft", vec2(1.0, 1.0), 1),
     ];
     assert_eq!(
         error(&battle(squads.clone())),
-        "setup.start.squads[1].unit: unknown unit \"tank\""
+        "setup.start.squads[1].unit: unknown unit \"hovercraft\""
     );
 
     squads[1] = group("rifle_squad", vec2(1.0, 1.0), 0);
@@ -247,8 +247,8 @@ fn the_attack_is_checked() {
         "setup.attack.waves[0].groups[0].order: a wave needs moveTo or assault"
     );
     assert_eq!(
-        check(&|a| a.waves[0].groups[0].unit = "tank".into()),
-        "setup.attack.waves[0].groups[0].unit: unknown unit \"tank\""
+        check(&|a| a.waves[0].groups[0].unit = "hovercraft".into()),
+        "setup.attack.waves[0].groups[0].unit: unknown unit \"hovercraft\""
     );
     assert_eq!(
         check(&|a| a.waves[0].groups[0].count = 0),
@@ -357,10 +357,10 @@ fn a_prep_mission_is_checked() {
         "setup.start.deploy: name at least one sector"
     );
     let mut p = prep();
-    p.units.push("tank".into());
+    p.units.push("hovercraft".into());
     assert_eq!(
         error(&mission(p)),
-        "setup.start.units[2]: unknown unit \"tank\""
+        "setup.start.units[2]: unknown unit \"hovercraft\""
     );
     let mut p = prep();
     p.structures.push("wall".into());

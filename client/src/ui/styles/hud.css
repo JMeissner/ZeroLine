@@ -286,6 +286,10 @@
   background: radial-gradient(circle, var(--att) 1.3px, transparent 1.6px) 0 0 / 5px 5px;
 }
 
+.swatch-at_mines {
+  background: radial-gradient(circle, #e0a030 2.2px, transparent 2.6px) 0 0 / 8px 8px;
+}
+
 .placed {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

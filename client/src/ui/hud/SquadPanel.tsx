@@ -92,11 +92,15 @@ function Squad({ s, onHold, onArm, onTool }: { s: SquadSelection } & SquadPanelP
             <Button
               key={b.structure}
               aria-pressed={tool.kind === 'construct' && tool.structure === b.structure}
-              title={`Drag on the map to lay it out; they dig ${Math.round(b.secondsPerCell)} s a cell. Click a site to build on.`}
+              title={
+                b.per === 'cell'
+                  ? `Drag on the map to lay it out; they dig ${Math.round(b.seconds)} s a cell. Click a site to build on.`
+                  : `Click on the map to place it; they lay it in ${Math.round(b.seconds)} s. Click a site to build on.`
+              }
               onClick={() => onTool({ kind: 'construct', structure: b.structure })}
             >
               <span>{b.name}</span>
-              <span className="build-time tabular">{Math.round(b.secondsPerCell)} s a cell</span>
+              <span className="build-time tabular">{b.per === 'cell' ? `${Math.round(b.seconds)} s a cell` : `${Math.round(b.seconds)} s`}</span>
             </Button>
           ))}
         </div>

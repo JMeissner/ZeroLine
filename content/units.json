@@ -22,5 +22,13 @@
   { "id": "apc", "name": "APC", "squadSize": 2, "speed": 6.0, "movement": "vehicle", "radius": 1.5,
     "health": 400, "armor": 1, "sight": 150, "weapon": "autocannon",
     "nerve": 2.0, "cover": 0, "garrison": false, "cost": 250,
-    "role": "Armored transport with an autocannon.", "strong": ["Infantry"], "weak": ["AT teams"] }
+    "role": "Armored transport with an autocannon.", "strong": ["Infantry"], "weak": ["AT teams"] },
+  { "id": "sniper_team", "name": "Sniper team", "squadSize": 2, "speed": 1.3, "movement": "foot", "radius": 0.4,
+    "health": 60, "armor": 0, "sight": 140, "weapon": "sniper_rifle",
+    "nerve": 1.2, "cover": 8, "garrison": true, "cost": 100,
+    "role": "Picks off MG and AT teams from far away, where others spot for it.", "strong": ["MG teams", "AT teams", "Long range"], "weak": ["Armor", "Being found"] },
+  { "id": "tank", "name": "Tank", "squadSize": 1, "speed": 4.5, "movement": "vehicle", "radius": 1.5,
+    "health": 1200, "armor": 2, "sight": 150, "weapon": "tank_gun",
+    "nerve": 2.5, "cover": 0, "garrison": false, "cost": 400,
+    "role": "Heavy armor. Its shells burst among infantry.", "strong": ["Infantry", "Vehicles"], "weak": ["AT teams", "AT mines"] }
 ]

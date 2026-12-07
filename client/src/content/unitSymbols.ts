@@ -11,7 +11,8 @@
 // - anti-armour: the inverted V from the bottom corners to the top (`GR.IC.FF.ANTITANK/ANTIARMOUR`);
 // - engineer: the bracket with its stem (`GR.IC.ENGINEER`);
 // - heavy (weapons): sector 2's "H" at the bottom (`GR.M2.HEAVY`), on the infantry cross.
-// APP-6 has no assault infantry: ours keeps the cross with a bar on top.
+// APP-6 has no assault infantry: ours keeps the cross with a bar on top. Its sniper is a
+// text modifier; ours is the cross with a small reticle on top. A tank is plain armour.
 import type { CatalogClass, CatalogUnit } from '../bridge/protocol';
 
 /** The box every symbol is drawn in, in px at size 1. */
@@ -38,6 +39,8 @@ export const UNIT_MARKS: Readonly<Record<string, string>> = {
   at_team: 'M1 15L12 1.3L23 15',
   engineers: 'M6.13 10.52V5.62H16.87V10.52M12 5.62V9.4',
   apc: `M7.6 5.2L16.4 10.8M16.4 5.2L7.6 10.8${ARMOUR}`,
+  sniper_team: `${INFANTRY}M9.5 3.5h5M12 1.5v4`,
+  tank: ARMOUR,
 };
 
 export type Movement = 'foot' | 'vehicle';

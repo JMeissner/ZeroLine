@@ -22,7 +22,7 @@ const MG: CatalogUnit = {
   strong: ['Infantry', 'Long range'],
   weak: ['Armor', 'Assault squads'],
 };
-const GUN: CatalogWeapon = { id: 'mg', name: 'Machine gun', range: 150, look: 'bullet', damage: 50, interval: 0.25, penetration: 0, calibre: 'small', suppression: 0.2 };
+const GUN: CatalogWeapon = { id: 'mg', name: 'Machine gun', range: 150, look: 'bullet', damage: 50, interval: 0.25, penetration: 0, calibre: 'small', suppression: 0.2, picks: 'nearest' };
 const SANDBAGS: CatalogStructure = {
   id: 'sandbags',
   name: 'Sandbag position',
@@ -37,7 +37,7 @@ const MINES: CatalogStructure = {
   name: 'Minefield',
   cost: 80,
   shape: { kind: 'fixed', width: 8, height: 8 },
-  effect: { kind: 'mines', charges: 8 },
+  effect: { kind: 'mines', charges: 8, triggeredBy: [0, 1] },
   on: ['open'],
   role: 'Hidden mines.',
 };
@@ -74,5 +74,31 @@ describe('the prep card', () => {
     const field = structureCard(MINES, 2);
     expect(stat(field, 'Size')).toBe('16 m × 16 m');
     expect(stat(field, 'Mines')).toBe('8');
+  });
+
+  it('says who sets a field off, and whether engineers can lay it in the assault', () => {
+    const classes = [
+      { id: 'foot', name: 'On foot' },
+      { id: 'vehicle', name: 'Vehicle' },
+    ];
+    expect(stat(structureCard(MINES, 2, classes), 'Set off by')).toBe('Anyone');
+    expect(stat(structureCard(MINES, 2, classes), 'Engineers')).toBeUndefined();
+    const at: CatalogStructure = { ...MINES, id: 'at_mines', effect: { kind: 'mines', charges: 3, triggeredBy: [1] }, work: 15 };
+    expect(stat(structureCard(at, 2, classes), 'Set off by')).toBe('Vehicle only');
+    expect(stat(structureCard(at, 2, classes), 'Engineers')).toBe('Can build it in the assault');
+  });
+
+  it('tells a sniper needs spotters, and a tank how heavy it is and that its shells burst', () => {
+    const rifle: CatalogWeapon = { ...GUN, id: 'sniper_rifle', range: 300, picks: 'valuable' };
+    const sniper = unitCard({ ...MG, id: 'sniper_team', sight: 140 }, rifle);
+    expect(stat(sniper, 'Spotters')).toBe('Needs others to see past 140 m');
+    expect(stat(sniper, 'Picks')).toBe('Most valuable squad first');
+    expect(stat(unitCard(MG, GUN), 'Spotters')).toBeUndefined();
+    const gun: CatalogWeapon = { ...GUN, penetration: 2, blast: { radius: 4, damage: 70, suppression: 0.6, scatter: 10 } };
+    const tank = unitCard({ ...MG, armor: 2, squadSize: 1 }, gun);
+    expect(stat(tank, 'Armor')).toBe('Heavy');
+    expect(stat(tank, 'Hurts armor')).toBe('Yes');
+    expect(stat(tank, 'Shells burst')).toBe('4 m around');
+    expect(stat(unitCard({ ...MG, armor: 1 }, { ...GUN, penetration: 1 }), 'Hurts armor')).toBe('Light only');
   });
 });

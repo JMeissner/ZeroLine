@@ -220,7 +220,7 @@ fn tick(c: &mut Criterion) {
         let mut combat = Combat::default();
         let mut rng = Rng::new(1, 1);
         let mut tick = 0;
-        let mut hits = EventQueue::default();
+        let (mut hits, mut explosions) = (EventQueue::default(), EventQueue::default());
         let mut fired = EventQueue::default();
         let mut out = EventQueue::default();
         b.iter(|| {
@@ -235,10 +235,12 @@ fn tick(c: &mut Criterion) {
                 &mut rng,
                 &mut hits,
                 &mut fired,
+                &mut explosions,
                 &mut out,
             );
             tick += 1;
             hits.clear();
+            explosions.clear();
             fired.clear();
             out.clear();
         });

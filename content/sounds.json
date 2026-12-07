@@ -74,15 +74,19 @@
     "shot:mg": "mg",
     "shot:at_launcher": "at-launcher",
     "shot:autocannon": "autocannon",
+    "shot:sniper_rifle": "rifle",
+    "shot:tank_gun": "at-launcher",
 
     "explosion:artillery_barrage": "shell",
     "explosion:air_strike": "bomb",
     "explosion:ability": "shell",
     "explosion:mine": "mine",
     "explosion:demolition": "demolition",
+    "explosion:weapon": "shell",
     "channel": null,
 
     "killed:apc": "vehicle",
+    "killed:tank": "vehicle",
     "killed": null,
 
     "squadBroke:own": "broke",
@@ -144,6 +148,7 @@
     "ambient:wind":       { "category": "ambient", "file": "loops/wind.ogg", "gain": 0.07, "fadeSeconds": 2 },
     "firefight":          { "category": "ambient", "file": "loops/firefight.ogg", "gain": 0.95, "fadeSeconds": 1.5 },
     "unit:apc":           { "category": "ambient", "file": "loops/engine.ogg", "gain": 0.62, "fadeSeconds": 1 },
+    "unit:tank":          { "category": "ambient", "file": "loops/engine.ogg", "gain": 0.8, "fadeSeconds": 1 },
     "strike:recon_drone": { "category": "ambient", "file": "loops/drone.ogg", "gain": 0.41, "fadeSeconds": 1 },
     "effect:reveal":      { "category": "ambient", "file": "loops/drone.ogg", "gain": 0.29, "fadeSeconds": 2 }
   },

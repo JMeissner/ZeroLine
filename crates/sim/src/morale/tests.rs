@@ -83,7 +83,9 @@ fn death(w: &World, squad: SquadId) -> Death {
         agent,
         squad,
         at: Vec2::ZERO,
-        source: Cause::Blast { from: Blast::Mine },
+        source: Cause::Blast {
+            from: Blast::Mine { structure: 0 },
+        },
     }
 }
 

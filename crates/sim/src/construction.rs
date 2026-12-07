@@ -65,7 +65,7 @@ pub fn work_site(squad: &Squad, map: &Map, content: &Content) -> Option<(Structu
     if squad.state.shaken() || !content.unit(squad.unit).builds {
         return None;
     }
-    let (site, cell) = map.next_to_build(from, to, squad.side)?;
+    let (site, cell) = map.next_to_build(from, to, squad.side, content)?;
     Some((site, map.cell_center(cell)))
 }
 

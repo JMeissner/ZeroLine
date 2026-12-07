@@ -25,8 +25,9 @@ pub use defs::{
     Accuracy, BehaviorDef, BlastDef, BreakDef, BuildDef, Calibre, CascadeDef, ChannelDef,
     CombatDef, ContactDef, ContentDef, Cost, CoverSearchDef, DemolitionDef, FallBackDef,
     GroundCosts, HillDef, Impassable, LineLength, Look, MoraleDef, MovementClassDef, MovementDef,
-    OrdersDef, PerCalibre, PerGround, Prefers, RoutDef, Sight, SteeringDef, StructureDef,
-    StructureEffectDef, StructureShapeDef, SuppressionDef, UnitDef, WeaponDef, WireDef, ZoneDef,
+    OrdersDef, PerCalibre, PerGround, Picks, Prefers, RoutDef, Sight, SteeringDef, StructureDef,
+    StructureEffectDef, StructureShapeDef, SuppressionDef, UnitDef, WeaponBlastDef, WeaponDef,
+    WireDef, ZoneDef,
 };
 pub use defs::{
     AttackDef, BombardDef, CommitDef, DoctrineDef, PlanDef, ResistanceDef, StagingDef, WeightsDef,
@@ -35,7 +36,7 @@ pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 pub use doctrines::{Bombard, DoctrineTuning, Plan, Probing};
 pub use load::{ContentProblem, ContentSubject};
 pub use sight::SightRules;
-pub use structures::{Channel, Mines, StructureEffect, StructureKind, StructureShape};
+pub use structures::{Channel, ClassSet, Mines, StructureEffect, StructureKind, StructureShape};
 pub use territory::TerritoryRules;
 
 use crate::core::clock::{Duration, TICK_SECONDS};
@@ -95,6 +96,13 @@ impl Unit {
     pub fn armored(&self) -> bool {
         self.armor > 0
     }
+
+    /// What one of its soldiers is worth: its cost ÷ its squad size (derived, never stored).
+    /// A weapon that `picks` the valuable fires at the squad worth most first.
+    #[allow(clippy::cast_precision_loss)] // costs and squad sizes are small
+    pub fn value(&self) -> Scalar {
+        self.cost as Scalar / self.squad_size.max(1) as Scalar
+    }
 }
 
 /// A validated weapon, with its times in ticks.
@@ -111,8 +119,11 @@ pub struct Weapon {
     pub penetration: u8,
     pub suppression: Scalar,
     pub prefers: Prefers,
+    pub picks: Picks,
     pub calibre: Calibre,
     pub look: Look,
+    /// Where its shell bursts, if it does.
+    pub blast: Option<WeaponBlastDef>,
 }
 
 impl Weapon {

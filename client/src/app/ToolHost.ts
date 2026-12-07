@@ -287,10 +287,13 @@ export class ToolHost {
 /** What a squad of engineers with `alive` soldiers can build in the assault: the mission's
  * line structures that can be built then, and how long the squad takes per cell. */
 function buildOptions(catalog: Catalog, alive: number): BuildOption[] {
-  return catalog.mission.structures.flatMap((i) => {
+  return catalog.mission.structures.flatMap((i): BuildOption[] => {
     const def = catalog.structures[i];
-    if (!def || def.shape.kind !== 'line' || def.work === undefined) return [];
-    return [{ structure: i, name: def.name, secondsPerCell: def.work / Math.max(alive, 1) }];
+    if (!def || def.work === undefined) return [];
+    const perSoldier = def.work / Math.max(alive, 1);
+    if (def.shape.kind === 'line') return [{ structure: i, name: def.name, seconds: perSoldier, per: 'cell' }];
+    const cells = def.shape.width * def.shape.height;
+    return [{ structure: i, name: def.name, seconds: perSoldier * cells, per: 'piece' }];
   });
 }
 

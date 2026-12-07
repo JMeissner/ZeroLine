@@ -198,7 +198,9 @@ export type SquadSelection = {
   builds: BuildOption[];
 };
 
-export type BuildOption = { structure: number; name: string; secondsPerCell: number };
+/** What engineers can build in the assault, and how long it takes them: per cell of a line,
+ * or for a whole fixed shape (an AT field). */
+export type BuildOption = { structure: number; name: string; seconds: number; per: 'cell' | 'piece' };
 
 /** The viewer's command points, as the top bar shows them. */
 export type CommandInfo = {

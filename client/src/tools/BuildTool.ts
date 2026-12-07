@@ -125,7 +125,7 @@ export class BuildTool implements Tool {
     const free = this.by.kind === 'engineers';
     const affordable = free || plan.cost <= context.budget;
     if (plan.kind === 'piece') {
-      const ok = affordable && everyCell(plan.area, context.deployable);
+      const ok = affordable && (free || everyCell(plan.area, context.deployable));
       this.shape = { kind: 'footprint', area: plan.area, hint: ok ? 'ok' : 'blocked' };
       return;
     }

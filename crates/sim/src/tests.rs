@@ -8,6 +8,7 @@ mod defense;
 pub(crate) mod matchups;
 mod objectives;
 pub(crate) mod prep;
+mod tanks;
 mod territory;
 
 use super::*;
@@ -94,7 +95,7 @@ fn invalid_content_is_rejected_with_every_problem() {
 fn invalid_setup_is_rejected() {
     let mut setup = small_setup();
     if let Start::Assault { squads } = &mut setup.start {
-        squads[1].unit = "tank".into();
+        squads[1].unit = "hovercraft".into();
     }
     match Sim::new(&shipped_content_def(), &small_map(), &setup, 1) {
         Err(SetupError::Setup(e)) => assert_eq!(e.field, "start.squads[1].unit"),
@@ -185,6 +186,6 @@ fn a_move_command_changes_the_order_and_the_squad_moves() {
 #[test]
 fn the_catalog_lists_the_units() {
     let catalog = sim(1).catalog();
-    assert_eq!(catalog.units.len(), 6);
+    assert_eq!(catalog.units.len(), 8);
     assert_eq!(catalog.units[0].id, "rifle_squad");
 }

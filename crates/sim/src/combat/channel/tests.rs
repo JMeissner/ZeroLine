@@ -64,7 +64,7 @@ fn shell(w: &World, x: u32, y: u32) -> (Vec<Scalar>, Vec<(Vec2, Vec2)>) {
         damage: DAMAGE,
         suppression: 0.5,
         structure_damage: 0.0,
-        from: Blast::Mine,
+        from: Blast::Mine { structure: 0 },
     });
     let mut hits = EventQueue::default();
     let mut out = EventQueue::default();

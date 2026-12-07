@@ -1,11 +1,12 @@
 //! Checks of the structures (`structures.json`) and the order limits (`orders.json`).
 
 use crate::content::defs::{
-    LineLength, OrdersDef, StructureDef, StructureEffectDef, StructureShapeDef,
+    LineLength, MovementClassDef, OrdersDef, StructureDef, StructureEffectDef, StructureShapeDef,
 };
 use crate::content::load::{ContentProblem, ContentSubject, Report};
-use crate::content::{Channel, Mines, StructureEffect, StructureKind, StructureShape};
+use crate::content::{Channel, ClassSet, Mines, StructureEffect, StructureKind, StructureShape};
 use crate::core::clock::{Duration, TICK_SECONDS};
+use crate::core::ids::MovementClassId;
 use crate::core::math::{Scalar, cos};
 use crate::map::GroundKind;
 
@@ -42,6 +43,7 @@ const NEVER_ON: [GroundKind; 5] = [
 
 pub(super) fn structures(
     defs: &[StructureDef],
+    classes: &[MovementClassDef],
     problems: &mut Vec<ContentProblem>,
 ) -> Vec<StructureKind> {
     let mut seen: Vec<&str> = Vec::new();
@@ -102,9 +104,20 @@ pub(super) fn structures(
             StructureEffectDef::Mines {
                 charges,
                 chance,
+                triggered_by,
                 blast,
             } => {
                 r.between_u32("charges", *charges, CHARGES);
+                if triggered_by.is_empty() {
+                    r.push("triggeredBy must name at least one movement class".into());
+                }
+                let mut set = ClassSet::default();
+                for name in triggered_by {
+                    match classes.iter().position(|c| c.id == *name) {
+                        Some(i) => set.insert(MovementClassId(u8::try_from(i).unwrap_or(0))),
+                        None => r.push(format!("triggeredBy: unknown movement class \"{name}\"")),
+                    }
+                }
                 r.between("chance", *chance, CHANCE);
                 r.between("blast radius", blast.radius, BLAST_RADIUS);
                 r.non_negative("blast damage", blast.damage);
@@ -112,6 +125,7 @@ pub(super) fn structures(
                 StructureEffect::Mines(Mines {
                     charges: *charges,
                     chance: chance * TICK_SECONDS,
+                    triggered_by: set,
                     blast: *blast,
                 })
             }

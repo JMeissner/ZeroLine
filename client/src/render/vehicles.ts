@@ -7,8 +7,6 @@ import type { HullLook, TurretLook } from './unitLooks';
 /** The placeholder textures' sizes, px: the hull's length, and the turret ring's radius. */
 export const HULL_PX = 64;
 export const TURRET_RING_PX = 16;
-/** The turret's barrel reaches this many ring radii ahead of its pivot. */
-export const BARREL_RINGS = 2.2;
 
 export type VehiclePose = {
   /** Rotation (rad) and scale (px → m) of the hull, drawn at the agent's position. */

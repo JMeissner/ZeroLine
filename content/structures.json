@@ -14,7 +14,7 @@
   { "id": "minefield", "name": "Minefield", "cost": 80,
     "shape": { "kind": "fixed", "width": 8, "height": 8 },
     "on": ["open", "road", "forest", "hill", "ford"],
-    "effect": { "kind": "mines", "charges": 8, "chance": 0.2,
+    "effect": { "kind": "mines", "charges": 8, "chance": 0.2, "triggeredBy": ["foot", "vehicle"],
                 "blast": { "radius": 3, "damage": 120, "suppression": 0.8 } },
     "role": "Hidden mines. A few blasts, then gone." },
   { "id": "trench", "name": "Trench", "cost": 3,
@@ -23,5 +23,12 @@
     "effect": { "kind": "ground", "ground": "trench", "hp": 300,
                 "channel": { "reach": 30, "carry": 0.8, "turn": 30 } },
     "work": 60,
-    "role": "Strong cover from rifles and MGs, little from cannons. A shell in a straight trench runs along it: dig it zig-zag." }
+    "role": "Strong cover from rifles and MGs, little from cannons. A shell in a straight trench runs along it: dig it zig-zag." },
+  { "id": "at_mines", "name": "AT mines", "cost": 60,
+    "shape": { "kind": "fixed", "width": 6, "height": 4 },
+    "on": ["open", "road", "forest", "hill", "ford"],
+    "effect": { "kind": "mines", "charges": 3, "chance": 2, "triggeredBy": ["vehicle"],
+                "blast": { "radius": 2.5, "damage": 700, "suppression": 1.0 } },
+    "work": 15,
+    "role": "Hidden mines that only vehicles set off. Engineers can lay them in the assault." }
 ]

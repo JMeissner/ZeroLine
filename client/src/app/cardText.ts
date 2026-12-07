@@ -1,6 +1,6 @@
 // The prep card of a unit or structure for sale: what it's for, its numbers, what it beats
 // and what beats it. Pure: catalog in, words out.
-import type { CatalogStructure, CatalogUnit, CatalogWeapon } from '../bridge/protocol';
+import type { CatalogClass, CatalogStructure, CatalogUnit, CatalogWeapon } from '../bridge/protocol';
 import type { CardView } from '../state/store';
 import { cheapest } from '../tools/structures';
 
@@ -22,6 +22,17 @@ function suppressionText(weapon: CatalogWeapon): string {
   return perSecond >= SUPPRESSION_MEDIUM ? 'Medium' : 'Low';
 }
 
+/** Armor 1 is an APC's (an autocannon or an AT launcher hurts it), 2 a tank's (only AT). */
+function armorText(armor: number): string {
+  if (armor <= 0) return 'None';
+  return armor === 1 ? 'Light' : 'Heavy';
+}
+
+function hurtsArmorText(penetration: number): string {
+  if (penetration <= 0) return 'No';
+  return penetration === 1 ? 'Light only' : 'Yes';
+}
+
 function nerveText(nerve: number): string {
   if (nerve < NERVE_SHAKY) return 'Shaky';
   return nerve > NERVE_BRAVE ? 'Brave' : 'Steady';
@@ -33,7 +44,7 @@ export function unitCard(unit: CatalogUnit, weapon: CatalogWeapon | undefined): 
     { label: 'Squad', value: `${unit.squadSize} ${armored ? 'vehicles' : 'soldiers'}` },
     { label: 'Cost', value: String(unit.cost) },
     { label: 'Speed', value: `${decimal(unit.speed)} m/s` },
-    { label: 'Armor', value: armored ? 'Armored' : 'None' },
+    { label: 'Armor', value: armorText(unit.armor) },
   ];
   if (weapon) {
     stats.push(
@@ -41,11 +52,15 @@ export function unitCard(unit: CatalogUnit, weapon: CatalogWeapon | undefined): 
       { label: 'Range', value: meters(weapon.range) },
       { label: 'Damage', value: `${Math.round(weapon.damage)} per hit` },
       { label: 'Fires', value: `every ${seconds(weapon.interval)}` },
-      { label: 'Hurts armor', value: weapon.penetration > 0 ? 'Yes' : 'No' },
+      { label: 'Hurts armor', value: hurtsArmorText(weapon.penetration) },
       { label: 'Suppression', value: suppressionText(weapon) },
     );
+    if (weapon.blast) stats.push({ label: 'Shells burst', value: `${meters(weapon.blast.radius)} around` });
+    if (weapon.picks === 'valuable') stats.push({ label: 'Picks', value: 'Most valuable squad first' });
   }
-  stats.push({ label: 'Sight', value: meters(unit.sight) }, { label: 'Nerve', value: nerveText(unit.nerve) });
+  stats.push({ label: 'Sight', value: meters(unit.sight) });
+  if (weapon && weapon.range > unit.sight) stats.push({ label: 'Spotters', value: `Needs others to see past ${meters(unit.sight)}` });
+  stats.push({ label: 'Nerve', value: nerveText(unit.nerve) });
   return { role: unit.role, stats, strong: unit.strong, weak: unit.weak };
 }
 
@@ -54,7 +69,13 @@ export function priceText(def: CatalogStructure, cellSize: number): string {
   return def.shape.kind === 'line' ? `${def.cost}/${meters(cellSize)}` : String(def.cost);
 }
 
-export function structureCard(def: CatalogStructure, cellSize: number): CardView {
+/** Who sets a minefield's mines off, by movement class: anyone, or only some. */
+function triggerText(triggeredBy: readonly number[], classes: readonly CatalogClass[]): string {
+  if (classes.length === 0 || classes.every((_, i) => triggeredBy.includes(i))) return 'Anyone';
+  return `${triggeredBy.map((i) => classes[i]?.name ?? '?').join(' and ')} only`;
+}
+
+export function structureCard(def: CatalogStructure, cellSize: number, classes: readonly CatalogClass[] = []): CardView {
   const shape = def.shape;
   const stats =
     shape.kind === 'line'
@@ -72,8 +93,9 @@ export function structureCard(def: CatalogStructure, cellSize: number): CardView
     stats.push({ label: 'Toughness', value: `${Math.round(effect.hp)} hp${piece}` });
     if (effect.channel) stats.push({ label: 'Shell in it', value: `runs ${meters(effect.channel.reach)}, a turn of ${Math.round(effect.channel.turn)}° stops it` });
   } else {
-    stats.push({ label: 'Mines', value: String(effect.charges) });
+    stats.push({ label: 'Mines', value: String(effect.charges) }, { label: 'Set off by', value: triggerText(effect.triggeredBy, classes) });
   }
+  if (def.work !== undefined) stats.push({ label: 'Engineers', value: 'Can build it in the assault' });
   stats.push({ label: 'Goes on', value: def.on.join(', ') });
   return { role: def.role, stats, strong: [], weak: [] };
 }

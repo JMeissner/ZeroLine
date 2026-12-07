@@ -12,9 +12,16 @@
     "accuracy": { "near": 0.2, "far": 0.05 }, "damage": 50, "penetration": 0, "suppression": 0.2,
     "calibre": "small", "prefers": "infantry", "look": "bullet" },
   { "id": "at_launcher", "name": "AT launcher", "range": 150, "interval": 6, "aim": 1.5,
-    "accuracy": { "near": 0.65, "far": 0.3 }, "damage": 400, "penetration": 1, "suppression": 0.3,
+    "accuracy": { "near": 0.65, "far": 0.3 }, "damage": 400, "penetration": 2, "suppression": 0.3,
     "calibre": "explosive", "prefers": "armor", "look": "rocket" },
   { "id": "autocannon", "name": "Autocannon", "range": 120, "interval": 1.0, "aim": 1.0,
     "accuracy": { "near": 0.4, "far": 0.1 }, "damage": 60, "penetration": 1, "suppression": 0.15,
-    "calibre": "explosive", "prefers": "infantry", "look": "shell" }
+    "calibre": "explosive", "prefers": "infantry", "look": "shell" },
+  { "id": "sniper_rifle", "name": "Sniper rifle", "range": 300, "interval": 10, "aim": 3,
+    "accuracy": { "near": 0.85, "far": 0.45 }, "damage": 100, "penetration": 0, "suppression": 0.3,
+    "calibre": "heavy", "prefers": "infantry", "picks": "valuable", "look": "bullet" },
+  { "id": "tank_gun", "name": "Tank gun", "range": 200, "interval": 5, "aim": 2,
+    "accuracy": { "near": 0.7, "far": 0.3 }, "damage": 500, "penetration": 2, "suppression": 0.4,
+    "calibre": "explosive", "prefers": "armor", "look": "shell",
+    "blast": { "radius": 4, "damage": 70, "suppression": 0.6, "scatter": 10 } }
 ]

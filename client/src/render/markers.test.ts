@@ -34,6 +34,6 @@ describe('infantry markers', () => {
         return [m, (max - min) / FRAME_W];
       }),
     );
-    expect(widths).toEqual({ mg: 1, launcher: 1, smg: expect.closeTo(0.6, 1), spade: expect.closeTo(0.8, 1) });
+    expect(widths).toEqual({ mg: 1, launcher: 1, smg: expect.closeTo(0.6, 1), spade: expect.closeTo(0.8, 1), scope: 1 });
   });
 });

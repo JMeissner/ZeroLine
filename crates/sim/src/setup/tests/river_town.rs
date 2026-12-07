@@ -38,8 +38,8 @@ fn the_shipped_mission_parses_and_is_valid() {
     assert_eq!(mission.opens, Phase::Prep);
     assert_eq!(mission.budget, 2000);
     assert_eq!(mission.deploy_sectors.len(), 5);
-    assert_eq!(mission.units.len(), 4);
-    assert_eq!(mission.structures.len(), 3);
+    assert_eq!(mission.units.len(), 5);
+    assert_eq!(mission.structures.len(), 5);
     assert_eq!(mission.waves.len(), 4);
     assert_eq!(mission.interval.0, 90 * 20);
     assert_eq!(mission.starting.defender.len(), 5);

@@ -83,6 +83,8 @@ export const SANDBAGS_EDGE = 0x5e4a2c;
 export const ROADBLOCK = 0x2c2c2a;
 export const ROADBLOCK_STRIPE = 0xd8c040;
 export const MINES = 0xd05a44;
+/** An anti-tank field's mines: amber, apart from the red anti-personnel ones. */
+export const AT_MINES = 0xe0a030;
 export const TRENCH = 0x3b2f22;
 export const TRENCH_RIM = 0xa48b62;
 /** Where engineers are still building: the outline of what's to come. */

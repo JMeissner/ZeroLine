@@ -130,7 +130,7 @@ pub fn key_of(
     content: &Content,
     map: &Map,
 ) -> Option<FieldKey> {
-    objective(squad, home, zones, map).map(|d| FieldKey {
+    objective(squad, home, zones, map, content).map(|d| FieldKey {
         goal: d.goal,
         class: content.unit(squad.unit).movement,
     })

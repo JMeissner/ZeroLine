@@ -5,11 +5,12 @@ import { Side, type SquadView } from '../bridge/snapshot';
 import { bodiesBySlot, lookOf, PLAIN } from './unitLooks';
 
 describe('unit looks', () => {
-  it('marks the MG, AT, assault and engineer squads, and leaves the rifle squad plain', () => {
+  it('marks the MG, AT, assault, engineer and sniper squads, and leaves the rifle squad plain', () => {
     expect(lookOf('mg_team')).toEqual({ kind: 'marked', marker: 'mg' });
     expect(lookOf('at_team')).toEqual({ kind: 'marked', marker: 'launcher' });
     expect(lookOf('assault_squad')).toEqual({ kind: 'marked', marker: 'smg' });
     expect(lookOf('engineers')).toEqual({ kind: 'marked', marker: 'spade' });
+    expect(lookOf('sniper_team')).toEqual({ kind: 'marked', marker: 'scope' });
     expect(lookOf('rifle_squad')).toEqual(PLAIN);
   });
 
@@ -23,6 +24,25 @@ describe('unit looks', () => {
     expect(vehicles.length).toBeGreaterThan(0);
     for (const u of vehicles) expect(['vehicle', 'dot']).toContain(lookOf(u.id).kind);
     expect(lookOf('apc').kind).toBe('vehicle');
+    // The tank's gun is longer than the APC's autocannon.
+    const barrel = (id: string) => {
+      const look = lookOf(id);
+      return look.kind === 'vehicle' ? (look.turret?.barrel ?? 0) : 0;
+    };
+    expect(barrel('tank')).toBeGreaterThan(barrel('apc'));
+    // The tank has a chamfered hull and a wedge turret; the APC is a plain box with a round one.
+    const hull = (id: string) => {
+      const look = lookOf(id);
+      return look.kind === 'vehicle' ? look.hull.kind : undefined;
+    };
+    expect(hull('tank')).toBe('chamfered');
+    expect(hull('apc')).toBe('box');
+    const turret = (id: string) => {
+      const look = lookOf(id);
+      return look.kind === 'vehicle' ? look.turret?.shape : undefined;
+    };
+    expect(turret('tank')).toBe('wedge');
+    expect(turret('apc')).toBe('ring');
     // A vehicle without an entry still gets drawn: as a plain dot.
     expect(lookOf('new_apc')).toEqual(PLAIN);
   });

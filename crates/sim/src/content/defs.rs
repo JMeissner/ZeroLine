@@ -233,10 +233,46 @@ pub struct WeaponDef {
     pub suppression: Scalar,
     /// What it picks first when it has a choice.
     pub prefers: Prefers,
+    /// Among the squads of the kind it prefers, which it fires at first (the nearest when
+    /// left out).
+    #[serde(default)]
+    pub picks: Picks,
     /// What its rounds are, which sets the cover its target gets (`combat.json`'s `cover`).
     pub calibre: Calibre,
     /// How the client draws its shots. The simulation doesn't read it.
     pub look: Look,
+    /// A shell that bursts where it lands (a tank's gun): at its target on a hit, somewhere
+    /// within `scatter` m of it on a miss. Without it, a shot hits only its target.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blast: Option<WeaponBlastDef>,
+}
+
+/// Where a weapon's shell bursts and what the burst does: an `Explosion` like an impact's,
+/// on everyone near, friend or foe. It wears down no structure: shells burst after
+/// `map::demolish` in the tick.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct WeaponBlastDef {
+    /// m.
+    pub radius: Scalar,
+    pub damage: Scalar,
+    pub suppression: Scalar,
+    /// How far from its target a missed shell lands at most, m.
+    pub scatter: Scalar,
+}
+
+/// Which of the squads it may fire at a weapon picks first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum Picks {
+    /// The nearest.
+    #[default]
+    Nearest,
+    /// The one worth most per soldier (its unit's cost ÷ squad size), then the nearest: a
+    /// sniper picks off MG and AT teams before riflemen.
+    Valuable,
 }
 
 /// Hit chance at point-blank range and at the weapon's full range; linear in between.

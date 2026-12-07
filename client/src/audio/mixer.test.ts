@@ -15,7 +15,7 @@ const CTX: CueContext = {
 const VIEW = { x: 0, y: 0, width: 200, height: 200 };
 const MIDDLE = { x: 100, y: 100 };
 
-const mine = (x = 100): PresentationEvent => ({ kind: 'explosion', at: { x, y: 100 }, radius: 8, from: { kind: 'mine' } });
+const mine = (x = 100): PresentationEvent => ({ kind: 'explosion', at: { x, y: 100 }, radius: 8, from: { kind: 'mine', structure: 0 } });
 const shot = (x: number, side: 'defender' | 'attacker' = 'defender'): PresentationEvent => ({ kind: 'shot', from: { x, y: 100 }, to: { x: x + 50, y: 100 }, weapon: 0, side, hit: false });
 const broke = (side: 'defender' | 'attacker'): PresentationEvent => ({ kind: 'squadBroke', squad: { index: 0, version: 0 }, side, unit: 0, at: MIDDLE });
 const strike: PresentationEvent = { kind: 'strikeCalled', side: 'attacker', ability: 0, at: MIDDLE };

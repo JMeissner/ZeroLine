@@ -5,7 +5,8 @@
 //! squads it can hurt, sees and reach (`targets::rank`). A soldier without a target picks
 //! a random member of one of them that's in his range, seen by his side, and in a clear
 //! line of fire, and fires at it until it dies or one of those stops being true. Each shot
-//! pushes a `Hit` (`damage` 0 on a miss: near misses suppress) and a `Shot` event.
+//! pushes a `Hit` (`damage` 0 on a miss: near misses suppress) and a `Shot` event; a shell
+//! that bursts (a weapon's `blast`) also an `Explosion` where it lands.
 //! `explode` turns blasts into hits.
 
 mod channel;
@@ -57,9 +58,10 @@ impl Combat {
         self.candidates.get(squad).map_or(&[], Vec::as_slice)
     }
 
-    /// Whether `me` is aimed at `target`, of a kind his weapon doesn't prefer, while his
-    /// squad's first candidate is of the kind it does: he looks for that one when his shot
-    /// comes due, and a seated soldier moves to the wall facing it.
+    /// Whether `me` is aimed at `target` while his squad's first candidate ranks above
+    /// target's squad: of the kind his weapon prefers when the target isn't, or, for a weapon
+    /// that picks the valuable, worth more. He looks for a better one when his shot comes
+    /// due, and a seated soldier moves to the wall facing it.
     pub fn distracted(
         &self,
         me: &crate::forces::Agent,
@@ -71,15 +73,28 @@ impl Combat {
             return false;
         };
         let weapon = content.weapon_of(squad.unit);
-        let prefers = |s: SquadId| {
-            forces
-                .squads
-                .get(s)
-                .is_some_and(|s| weapon.prefers(content.unit(s.unit)))
-        };
         let aimed = forces.agents.get(target).map(|t| t.squad);
         let first = self.candidates(me.squad).first().copied();
-        matches!((aimed, first), (Some(a), Some(f)) if !prefers(a) && prefers(f))
+        matches!((aimed, first), (Some(a), Some(f)) if Combat::ranks_above(weapon, f, a, forces, content))
+    }
+
+    /// Whether `weapon` fires at squad `a` before squad `b` whatever their distance: `a` is of
+    /// the kind it prefers and `b` isn't, or, both alike, `a` is worth more to a weapon that
+    /// picks the valuable (`targets::rank`'s order without the distance).
+    pub(crate) fn ranks_above(
+        weapon: &crate::content::Weapon,
+        a: SquadId,
+        b: SquadId,
+        forces: &Forces,
+        content: &Content,
+    ) -> bool {
+        let key = |s: SquadId| {
+            forces.squads.get(s).map(|s| {
+                let unit = content.unit(s.unit);
+                (!weapon.prefers(unit), targets::worth(weapon, unit))
+            })
+        };
+        matches!((key(a), key(b)), (Some(ka), Some(kb)) if ka < kb)
     }
 
     #[cfg(test)]
@@ -112,6 +127,7 @@ pub fn fire(
     rng: &mut Rng,
     hits: &mut EventQueue<Hit>,
     fired: &mut EventQueue<Fired>,
+    explosions: &mut EventQueue<Explosion>,
     out: &mut EventQueue<PresentationEvent>,
 ) {
     combat.aims.retain(|id, _| forces.agents.get(id).is_some());
@@ -142,6 +158,7 @@ pub fn fire(
         rng,
         hits,
         fired,
+        explosions,
         events: out,
     };
     for (id, agent) in forces.agents.iter() {

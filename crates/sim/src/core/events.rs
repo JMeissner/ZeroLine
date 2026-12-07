@@ -174,13 +174,13 @@ impl BlastArea {
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub enum Blast {
     /// An impact of this ability (an index into the catalog's abilities), called by `side`.
-    Ability {
-        ability: u16,
-        side: Side,
-    },
-    Mine,
+    Ability { ability: u16, side: Side },
+    /// A mine of this structure (an index into the catalog's structures) went off.
+    Mine { structure: u16 },
     /// A bridge or building blown.
     Demolition,
+    /// The shell of this weapon (an index into the catalog's weapons), fired by `side`.
+    Weapon { weapon: u16, side: Side },
 }
 
 /// An agent's health reached zero this tick. `forces::despawn_dead` removes it.

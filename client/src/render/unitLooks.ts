@@ -7,16 +7,19 @@ import type { CatalogUnit } from '../bridge/protocol';
 import type { SquadView } from '../bridge/snapshot';
 
 /** The silhouette above a dot: an MG on its bipod, a launcher tube, a submachine gun, a
- * spade. */
-export type Marker = 'mg' | 'launcher' | 'smg' | 'spade';
+ * spade, a scoped rifle. */
+export type Marker = 'mg' | 'launcher' | 'smg' | 'spade' | 'scope';
 
-/** A hull, `2 × radius` long and `width` × that wide. The placeholder art is generated;
- * real art later is an image and a changed entry here. */
-export type HullLook = { width: number };
+/** A hull, `2 × radius` long and `width` × that wide: a plain rounded box (the APC), or a
+ * body with a chamfered nose and an engine deck at the back (the tank). The placeholder art
+ * is generated; real art later is an image and a changed entry here. */
+export type HullLook = { kind: 'box' | 'chamfered'; width: number };
 
-/** A turret on the hull: its pivot `pivot` × the hull's length ahead of the hull's middle
- * (negative: behind), and its ring `size` × the hull's width across. */
-export type TurretLook = { pivot: number; size: number };
+/** A turret on the hull: round (`ring`, the APC's) or an angular wedge with a hatch and a
+ * gun with a fume extractor (`wedge`, a tank's); its pivot `pivot` × the hull's length
+ * ahead of the hull's middle (negative: behind), `size` × the hull's width across, and its
+ * barrel `barrel` turret radii long. */
+export type TurretLook = { shape: 'ring' | 'wedge'; pivot: number; size: number; barrel: number };
 
 export type UnitLook =
   | { kind: 'dot' }
@@ -30,7 +33,9 @@ const UNIT_LOOKS: Readonly<Record<string, UnitLook>> = {
   at_team: { kind: 'marked', marker: 'launcher' },
   assault_squad: { kind: 'marked', marker: 'smg' },
   engineers: { kind: 'marked', marker: 'spade' },
-  apc: { kind: 'vehicle', hull: { width: 0.6 }, turret: { pivot: -0.08, size: 0.62 } },
+  sniper_team: { kind: 'marked', marker: 'scope' },
+  apc: { kind: 'vehicle', hull: { kind: 'box', width: 0.6 }, turret: { shape: 'ring', pivot: -0.08, size: 0.62, barrel: 2.2 } },
+  tank: { kind: 'vehicle', hull: { kind: 'chamfered', width: 0.66 }, turret: { shape: 'wedge', pivot: 0.02, size: 0.62, barrel: 4.6 } },
 };
 
 /** The look of a unit by its id: a plain dot for one not in the table. */

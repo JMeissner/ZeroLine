@@ -169,7 +169,7 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
     combat::combat(&def.combat, &mut problems);
     behavior::behavior(&def.behavior, &mut problems);
     let units = units(def, &mut problems);
-    let structures = structures::structures(&def.structures, &mut problems);
+    let structures = structures::structures(&def.structures, &def.movement.classes, &mut problems);
     structures::orders(def.orders, &mut problems);
     territory::territory(&def.territory, &mut problems);
     let abilities = abilities::abilities(&def.abilities, &mut problems);
@@ -269,13 +269,10 @@ fn units(def: &ContentDef, problems: &mut Vec<ContentProblem>) -> Vec<Unit> {
             r.push(format!("unknown movement class \"{}\"", unit.movement));
         }
         let weapon = def.weapons.iter().position(|w| w.id == unit.weapon);
-        match weapon.map(|i| &def.weapons[i]) {
-            None => r.push(format!("unknown weapon \"{}\"", unit.weapon)),
-            Some(w) if w.range > unit.sight => r.push(format!(
-                "weapon range {} is beyond its sight {}",
-                w.range, unit.sight
-            )),
-            Some(_) => {}
+        // A weapon may reach past the unit's own sight (a sniper): it fires at what its
+        // side sees.
+        if weapon.is_none() {
+            r.push(format!("unknown weapon \"{}\"", unit.weapon));
         }
         seen.push(&unit.id);
         units.push(Unit {

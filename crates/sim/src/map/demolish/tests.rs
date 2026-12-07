@@ -160,7 +160,7 @@ fn shell(x: Scalar, y: Scalar, structure_damage: Scalar) -> Explosion {
         damage: 50.0,
         suppression: 0.5,
         structure_damage,
-        from: Blast::Mine,
+        from: Blast::Mine { structure: 0 },
     }
 }
 

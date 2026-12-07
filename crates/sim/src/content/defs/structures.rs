@@ -73,6 +73,10 @@ pub enum StructureEffectDef {
         charges: u32,
         /// Chance per second that one enemy soldier standing in it sets one off.
         chance: Scalar,
+        /// The movement classes (`movement.json`) that set its mines off: `["vehicle"]` for
+        /// anti-tank mines, which infantry walk over.
+        #[serde(rename = "triggeredBy")]
+        triggered_by: Vec<String>,
         blast: BlastDef,
     },
 }

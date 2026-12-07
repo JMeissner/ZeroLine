@@ -171,11 +171,6 @@ Status: new · Size: S · Source: own idea
 **Idea:** a single artillery shell that hits exactly where you aim, with a small area and a long delay. It's one of the few ways to kill a [Bunker](#bunker) or an [AT gun](#at-gun).
 **Notes:** precision against volume. It's the opposite of the barrage. Only content: one `impact` with `"place": "center"`, which exists already. Killing a bunker also needs structure damage per weapon, as in the Bunker entry.
 
-### Tank
-Status: new · Size: M · Source: own idea
-**Idea:** a heavy vehicle with a main gun whose shells hit an area. More armor than the APC (`armor` above 1): rifles and MGs can't hurt it, only AT teams, mines, air strikes and other tanks.
-**Notes:** player unit, enemy unit or both? Gives AT teams, minefields, roadblocks and [Dragon's teeth](#dragons-teeth) a clear target. Needs a turret sprite like the APC (M11.3c).
-
 ### Humvee
 Status: new · Size: S · Source: own idea
 **Idea:** a lightly armored vehicle with an MG. It's fast, but rifle fire can destroy it (`armor: 0`, more health than a soldier).
@@ -235,11 +230,6 @@ Status: new · Size: S · Source: own idea
 Status: new · Size: M · Source: design-research §F
 **Idea:** a small team that fires in an arc over cover, houses and forest, onto targets that it or another squad can see. Shells hit an area and suppress.
 **Notes:** has a minimum range, and the shells take time to land. Does it pick its own targets, or does the player aim it like an ability? Close to the artillery barrage: what makes it different (it's on the map, it can be overrun, no cooldown)?
-
-### Sniper team
-Status: new · Size: S · Source: own idea, design-research §F
-**Idea:** two soldiers with long range who pick off the enemy squad leader or MG gunner first. That hurts the squad's morale more than its numbers. Once spotted, they die fast.
-**Notes:** placed well, one sniper slows a whole axis; in the open they're wasted points. Squads have no leader or gunner role today: either add one, or let a sniper hit add more suppression to the squad.
 
 ### Forward observer
 Status: new · Size: M · Source: own idea
@@ -333,7 +323,7 @@ Status: new · Size: M · Source: own idea
 ### Armored thrust
 Status: new · Size: M · Source: own idea
 **Idea:** vehicles race along the roads and bypass any sector that resists. Infantry follows later to clear what was bypassed.
-**Notes:** *tell:* vehicles gathering at road entries. *Counter:* AT teams and [Dragon's teeth](#dragons-teeth) placed deep, not only at the front. In scoring: high `depth`, low `weakness`, and candidates beyond the next sector, which today's scoring doesn't allow. Needs the [Tank](#tank) or more vehicles.
+**Notes:** *tell:* vehicles gathering at road entries. *Counter:* AT teams and [Dragon's teeth](#dragons-teeth) placed deep, not only at the front. In scoring: high `depth`, low `weakness`, and candidates beyond the next sector, which today's scoring doesn't allow. Needs the [Tank](implemented-ideas.md#tank) in a mission, or more vehicles.
 
 ### Cooldown hunter
 Status: new · Size: M · Source: own idea

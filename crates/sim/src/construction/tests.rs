@@ -101,7 +101,8 @@ fn engineers_dig_a_trench_cell_by_cell_and_it_stands_when_done() {
         SquadOrder::Construct { .. }
     ));
     assert_eq!(
-        w.map.next_to_build(c(10, 10), c(13, 10), Side::Defender),
+        w.map
+            .next_to_build(c(10, 10), c(13, 10), Side::Defender, &w.content),
         None
     );
 }
@@ -221,4 +222,66 @@ fn engineers_at_work_read_building_and_the_cell_shows_how_far_it_is() {
         w.forces.agents.get_mut(id).unwrap().suppression = 1.0;
     }
     assert_ne!(status(&w), crate::behavior::SquadStatus::Building);
+}
+
+#[test]
+fn engineers_lay_an_anti_tank_field_that_arms_once_all_its_mines_are_down() {
+    let mut w = world("engineers", &engineers());
+    let def = w.content.structure_id("at_mines").unwrap();
+    let kind = w.content.structure(def).clone();
+    let lay = Command::new(Order::Construct {
+        squad: squad(&w),
+        structure: def,
+        layout: Layout::Piece {
+            at: c(8, 8),
+            turned: false,
+        },
+    });
+    assert_eq!(rejected(&mut w, lay), [] as [String; 0]);
+    let (id, _) = w.map.structures().iter().next().unwrap();
+    let site = *w.map.structure(id).unwrap();
+    assert!(matches!(site.state, StructureState::Site { .. }));
+    assert_eq!(site.charges(), 0);
+    // A shell on the site leaves it: mines have no hit points to wear down.
+    let mut shells = crate::core::events::EventQueue::default();
+    shells.push(crate::core::events::Explosion {
+        area: crate::core::events::BlastArea::Circle {
+            at: at(22.0, 20.0),
+            radius: 8.0,
+        },
+        damage: 0.0,
+        suppression: 0.0,
+        structure_damage: 500.0,
+        from: crate::core::events::Blast::Demolition,
+    });
+    crate::map::demolish(
+        &mut w.map,
+        &w.content,
+        &crate::core::events::EventQueue::default(),
+        &mut crate::core::events::EventQueue::default(),
+        &mut shells,
+        &mut crate::core::events::EventQueue::default(),
+        &mut crate::core::events::EventQueue::default(),
+    );
+    assert!(w.map.structure(id).is_some());
+    // Laid cell by cell, none of its mines live until the last is down.
+    let mut laid = 0;
+    let mut seconds = 0;
+    while seconds < 300 {
+        for _ in 0..20 {
+            step(&mut w, &[]);
+        }
+        seconds += 1;
+        let s = *w.map.structure(id).unwrap();
+        if let StructureState::Armed { charges } = s.state {
+            assert_eq!(charges, kind.mines().unwrap().charges);
+            break;
+        }
+        assert_eq!(s.charges(), 0);
+        assert!(s.built(&kind) >= laid, "the work never goes back");
+        laid = s.built(&kind);
+    }
+    // 24 cells of 15 soldier-seconds for six engineers: a minute, and the walks between.
+    assert!((55..=150).contains(&seconds), "{seconds} s");
+    assert!(laid > 12, "the cells went down one by one");
 }

@@ -271,7 +271,7 @@ fn the_walls_shield_the_garrison_from_a_shell() {
         damage: 50.0,
         suppression: 0.8,
         structure_damage: 0.0,
-        from: crate::core::events::Blast::Mine,
+        from: crate::core::events::Blast::Mine { structure: 0 },
     });
     step(&mut w, &[]);
     let shield = w.content.combat().blast_cover(GroundKind::Building);

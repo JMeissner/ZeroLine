@@ -28,9 +28,9 @@ enum Outcome {
 
 #[derive(Debug, Default)]
 pub(super) struct Battle {
-    seconds: u32,
-    shots: [u32; 2],
-    left: [usize; 2],
+    pub(super) seconds: u32,
+    pub(super) shots: [u32; 2],
+    pub(super) left: [usize; 2],
     /// Per side: whether it still has a squad that isn't routed.
     standing: [bool; 2],
 }
@@ -58,11 +58,12 @@ pub(crate) fn line(x: Scalar, y: Scalar, n: usize) -> Vec<Vec2> {
         .collect()
 }
 
-fn size(unit: &str) -> usize {
+pub(super) fn size(unit: &str) -> usize {
     match unit {
         "mg_team" => 4,
         "at_team" => 3,
-        "apc" => 2,
+        "apc" | "sniper_team" => 2,
+        "tank" => 1,
         _ => 10,
     }
 }
@@ -71,7 +72,13 @@ fn size(unit: &str) -> usize {
 /// holding, on `map` (an open strip by default). Supply is off (× 1 either way): these
 /// battles measure the combat, and the attacker stands in the defender's sector.
 pub(super) fn setup(map: TestMap, west: &str, east: &str, distance: Scalar, seed: u64) -> World {
-    let spacing = |unit: &str| if unit == "apc" { 4.0 } else { 2.0 };
+    let spacing = |unit: &str| {
+        if matches!(unit, "apc" | "tank") {
+            4.0
+        } else {
+            2.0
+        }
+    };
     let place = |unit: &str, x: Scalar| -> Vec<Vec2> {
         line(x, MID, size(unit))
             .into_iter()
@@ -95,12 +102,12 @@ pub(super) fn setup(map: TestMap, west: &str, east: &str, distance: Scalar, seed
         .build()
 }
 
-fn strip() -> TestMap {
+pub(super) fn strip() -> TestMap {
     TestMap::open(150, 40)
 }
 
 /// Runs until one side has no soldiers left, or only routed squads, or `seconds` pass.
-fn fight(w: &mut World, seconds: u32) -> Battle {
+pub(super) fn fight(w: &mut World, seconds: u32) -> Battle {
     let mut b = Battle::default();
     for tick in 0..seconds * TICKS_PER_SECOND {
         for e in step(w, &[]).events {

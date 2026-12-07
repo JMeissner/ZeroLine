@@ -4,6 +4,7 @@ import type { Catalog, Cell, CellArea, MapDef, Vec2 } from '../bridge/protocol';
 import { sameRef, type StructureView } from '../bridge/snapshot';
 import type { Frame, Layer } from './Layer';
 import {
+  AT_MINES,
   MINES,
   PREVIEW_BLOCKED,
   PREVIEW_OK,
@@ -18,12 +19,16 @@ import {
 } from './palette';
 
 const SELECTED_PX = 2;
-/** A minefield's dots: one every this many cells, this big (m). */
+/** A minefield's dots: one every this many cells, this big (m); an AT field's are fewer
+ * and bigger. */
 const MINE_EVERY = 2;
 const MINE_RADIUS = 0.45;
+const AT_MINE_EVERY = 3;
+const AT_MINE_RADIUS = 0.85;
 
 /** How a structure is drawn, by its catalog id. */
-export type StructureLook = 'sandbags' | 'roadblock' | 'trench' | 'mines';
+export type StructureLook = 'sandbags' | 'roadblock' | 'trench' | 'mines' | 'atMines';
+type FieldLook = Extract<StructureLook, 'mines' | 'atMines'>;
 
 export function lookOf(id: string | undefined): StructureLook {
   switch (id) {
@@ -33,17 +38,20 @@ export function lookOf(id: string | undefined): StructureLook {
       return 'trench';
     case 'minefield':
       return 'mines';
+    case 'at_mines':
+      return 'atMines';
     default:
       return 'sandbags';
   }
 }
 
-/** The centers (in cells) of a minefield's dots. */
-export function mineDots(area: CellArea): { x: number; y: number }[] {
+/** The centers (in cells) of a minefield's dots, one every `every` cells, staggered by row;
+ * on a field being laid (`built` of its cells, row by row), only those on laid cells. */
+export function mineDots(area: CellArea, every = MINE_EVERY, built = area.width * area.height): { x: number; y: number }[] {
   const dots: { x: number; y: number }[] = [];
-  for (let y = area.y; y < area.y + area.height; y += MINE_EVERY) {
-    for (let x = area.x + ((y - area.y) / MINE_EVERY) % 2; x < area.x + area.width; x += MINE_EVERY) {
-      dots.push({ x: x + 0.5, y: y + 0.5 });
+  for (let y = area.y; y < area.y + area.height; y += every) {
+    for (let x = area.x + (((y - area.y) / every) % 2) * Math.floor(every / 2); x < area.x + area.width; x += every) {
+      if ((y - area.y) * area.width + (x - area.x) < built) dots.push({ x: x + 0.5, y: y + 0.5 });
     }
   }
   return dots;
@@ -58,8 +66,8 @@ export function pieceCells(s: StructureView): Cell[] {
 
 /**
  * Structures: sandbags as a brown strip, a roadblock as a dark bar with stripes, a trench as
- * dug earth between rims, each along its line at any angle; a minefield as a dotted area (the
- * viewer's own only: the sim never sends the enemy's). A site engineers are building shows
+ * dug earth between rims, each along its line at any angle; a minefield as a dotted area, an
+ * AT field with fewer, bigger dots (the viewer's own only: the sim never sends the enemy's). A site engineers are building shows
  * what's built and a faint outline of the rest. The selected one is outlined; a build tool's
  * footprint or line is drawn on top (red where it can't go).
  */
@@ -97,10 +105,8 @@ export class StructureLayer implements Layer {
 
   private draw(g: Graphics, s: StructureView): void {
     const look = lookOf(this.catalog.structures[s.def]?.id);
-    if (look === 'mines') {
-      const cs = this.map.cellSize;
-      for (const d of mineDots(s.area)) g.circle(d.x * cs, d.y * cs, MINE_RADIUS).fill(MINES);
-      this.rect(g, s.area).stroke({ width: 0.3, color: MINES, alpha: 0.6 });
+    if (look === 'mines' || look === 'atMines') {
+      this.drawField(g, look, s);
       return;
     }
     const cells = pieceCells(s);
@@ -126,9 +132,21 @@ export class StructureLayer implements Layer {
     if (done) this.drawLine(g, look, a, this.onLine(s, done), [ends[0], false]);
   }
 
+  /** A minefield: its dots, and its edge; one engineers are laying shows the mines laid so
+   * far and a faint outline of the rest. */
+  private drawField(g: Graphics, look: FieldLook, s: StructureView): void {
+    const cs = this.map.cellSize;
+    const [every, radius, color] = look === 'atMines' ? [AT_MINE_EVERY, AT_MINE_RADIUS, AT_MINES] : [MINE_EVERY, MINE_RADIUS, MINES];
+    const cells = s.area.width * s.area.height;
+    const laying = s.built < cells;
+    for (const d of mineDots(s.area, every, s.built)) g.circle(d.x * cs, d.y * cs, radius).fill(color);
+    if (laying) this.rect(g, s.area).fill({ color: SITE, alpha: 0.18 }).stroke({ width: 0.3, color: SITE, alpha: 0.7 });
+    else this.rect(g, s.area).stroke({ width: 0.3, color, alpha: 0.6 });
+  }
+
   /** A line structure in its look, from `a` to `b` (cell centres on its line, m); `caps`:
    * whether each end is the end of the whole line (a trench rounds it off). */
-  private drawLine(g: Graphics, look: Exclude<StructureLook, 'mines'>, a: Vec2, b: Vec2, caps: [boolean, boolean]): void {
+  private drawLine(g: Graphics, look: Exclude<StructureLook, FieldLook>, a: Vec2, b: Vec2, caps: [boolean, boolean]): void {
     const cs = this.map.cellSize;
     switch (look) {
       case 'sandbags':

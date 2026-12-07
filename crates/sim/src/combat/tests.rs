@@ -37,9 +37,11 @@ fn fire_once(w: &mut World) -> (Vec<Hit>, Vec<PresentationEvent>) {
         &mut w.rng,
         &mut w.events.hits,
         &mut w.events.fired,
+        &mut w.events.explosions,
         &mut w.events.out,
     );
     w.events.fired.clear();
+    w.events.explosions.clear();
     (
         w.events.hits.drain().collect(),
         w.events.out.drain().collect(),
@@ -259,7 +261,7 @@ fn a_blast_hits_everyone_inside_once_and_nobody_outside() {
         damage: 70.0,
         suppression: 0.5,
         structure_damage: 0.0,
-        from: Blast::Mine,
+        from: Blast::Mine { structure: 0 },
     });
     let mut hits = EventQueue::default();
     let mut out = EventQueue::default();
@@ -275,11 +277,11 @@ fn a_blast_hits_everyone_inside_once_and_nobody_outside() {
     let targets: Vec<AgentId> = hits.iter().map(|h| h.target).collect();
     let ids: Vec<AgentId> = w.forces.agents.iter().map(|(id, _)| id).collect();
     assert_eq!(targets, ids[..2]);
-    assert!(
-        hits.iter()
-            .all(|h| h.source == Cause::Blast { from: Blast::Mine }
-                && (h.damage - 70.0).abs() < 1e-6)
-    );
+    assert!(hits.iter().all(|h| h.source
+        == Cause::Blast {
+            from: Blast::Mine { structure: 0 }
+        }
+        && (h.damage - 70.0).abs() < 1e-6));
     assert_eq!(out.len(), 1);
     let _ = DestructibleId(0);
 }
@@ -427,3 +429,5 @@ fn a_pinned_target_is_harder_to_hit() {
     let cover = shipped_content().combat().suppression.prone_cover;
     assert!(prone < open * (1.0 - cover / 2.0), "{prone} vs {open}");
 }
+
+mod sniper;

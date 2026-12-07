@@ -240,6 +240,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &mut w.rng,
             &mut w.events.hits,
             &mut w.events.fired,
+            &mut w.events.explosions,
             &mut w.events.out,
         );
     });

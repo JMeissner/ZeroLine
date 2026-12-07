@@ -4,6 +4,7 @@
 use super::{BlastDef, LineLength};
 use crate::core::clock::Duration;
 use crate::core::grid::{Cell, CellRect};
+use crate::core::ids::MovementClassId;
 use crate::core::line::{line_cells, line_length};
 use crate::core::math::Scalar;
 use crate::map::Footprint;
@@ -71,7 +72,39 @@ pub struct Mines {
     pub charges: u32,
     /// Chance per tick that one enemy soldier standing in the field sets one off.
     pub chance: Scalar,
+    /// The movement classes whose soldiers set them off.
+    pub triggered_by: ClassSet,
     pub blast: BlastDef,
+}
+
+/// A set of movement classes (at most 256, as `MovementClassId` is a byte).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ClassSet([u64; 4]);
+
+impl ClassSet {
+    pub fn insert(&mut self, class: MovementClassId) {
+        let i = usize::from(class.0);
+        self.0[i / 64] |= 1 << (i % 64);
+    }
+
+    pub fn contains(&self, class: MovementClassId) -> bool {
+        let i = usize::from(class.0);
+        self.0[i / 64] & (1 << (i % 64)) != 0
+    }
+
+    /// Its classes, in id order.
+    pub fn iter(&self) -> impl Iterator<Item = MovementClassId> + '_ {
+        (0..=u8::MAX)
+            .map(MovementClassId)
+            .filter(|&c| self.contains(c))
+    }
+}
+
+impl Mines {
+    /// Whether a soldier of this movement class sets them off.
+    pub fn triggered_by(&self, class: MovementClassId) -> bool {
+        self.triggered_by.contains(class)
+    }
 }
 
 impl StructureKind {
@@ -220,6 +253,14 @@ impl StructureKind {
     pub fn channel(&self) -> Option<&Channel> {
         match &self.effect {
             StructureEffect::Ground { channel, .. } => channel.as_ref(),
+            StructureEffect::Mines(_) => None,
+        }
+    }
+
+    /// Its hit points, if blasts wear it down (not a minefield's: mines have none).
+    pub fn hp(&self) -> Option<Scalar> {
+        match self.effect {
+            StructureEffect::Ground { hp, .. } => Some(hp),
             StructureEffect::Mines(_) => None,
         }
     }

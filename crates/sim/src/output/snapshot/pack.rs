@@ -307,8 +307,8 @@ fn squads(
         let (centroid, status, target, morale, post) = if own {
             let centroid = summary.map_or(visible_centroid, |x| x.centroid);
             let status = summary.map_or(SquadStatus::Holding, |x| x.status);
-            let target =
-                objective(squad, src.home, src.zones, src.map).map_or(centroid, |d| d.point);
+            let target = objective(squad, src.home, src.zones, src.map, src.content)
+                .map_or(centroid, |d| d.point);
             let morale = (squad.morale.clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
             (centroid, status, target, morale, post_word(squad.order))
         } else {

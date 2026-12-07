@@ -43,6 +43,8 @@ pub struct AbilityLine {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StructureLine {
     pub built: u32,
+    /// Soldiers its mines killed (a minefield's).
+    pub kills: u32,
 }
 
 /// The tallies of one battle, or of many added up. Indexed `[side][catalog index]`.
@@ -51,8 +53,7 @@ pub struct Ledger {
     pub units: [Vec<UnitLine>; 2],
     pub abilities: [Vec<AbilityLine>; 2],
     pub structures: [Vec<StructureLine>; 2],
-    /// Soldiers killed by mines, and by bridges blown, per side of the dead.
-    pub mine_kills: [u32; 2],
+    /// Soldiers killed by bridges blown, per side of the dead.
     pub demolition_kills: [u32; 2],
     /// Squads already counted.
     seen: BTreeSet<(u32, u32)>,
@@ -134,7 +135,31 @@ impl Ledger {
                         Cause::Blast {
                             from: Blast::Ability { ability, side: by },
                         } => self.ability(by, ability).kills += 1,
-                        Cause::Blast { from: Blast::Mine } => self.mine_kills[side as usize] += 1,
+                        // A side's soldiers never set off its own mines: the field is the
+                        // other side's.
+                        Cause::Blast {
+                            from: Blast::Mine { structure },
+                        } => {
+                            grow(
+                                &mut self.structures[other(side) as usize],
+                                usize::from(structure),
+                            )
+                            .kills += 1;
+                        }
+                        Cause::Blast {
+                            from: Blast::Weapon { weapon, side: by },
+                        } => {
+                            let armored = sim
+                                .content()
+                                .unit(sim::core::ids::UnitDefId(unit))
+                                .armored();
+                            // Credited like an ability's: friends it hit count too.
+                            if let Some(u) = Self::shooter(sim, weapon) {
+                                let line = self.unit(by, u);
+                                line.kills += 1;
+                                line.armor += u32::from(armored);
+                            }
+                        }
                         Cause::Blast {
                             from: Blast::Demolition,
                         } => self.demolition_kills[side as usize] += 1,
@@ -198,9 +223,10 @@ impl Ledger {
                 mine.pinned += l.pinned;
             }
             for (i, l) in other.structures[side].iter().enumerate() {
-                grow(&mut self.structures[side], i).built += l.built;
+                let mine = grow(&mut self.structures[side], i);
+                mine.built += l.built;
+                mine.kills += l.kills;
             }
-            self.mine_kills[side] += other.mine_kills[side];
             self.demolition_kills[side] += other.demolition_kills[side];
         }
     }
@@ -325,7 +351,7 @@ pub fn table(content: &sim::content::Content, ledger: &Ledger) -> String {
                 u16::try_from(i).unwrap_or(0),
             ));
             let kills = if kind.mines().is_some() {
-                ledger.mine_kills[other(side) as usize].to_string()
+                l.kills.to_string()
             } else {
                 "—".into()
             };

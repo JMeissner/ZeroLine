@@ -10,7 +10,7 @@ use crate::map::{Map, Structure, StructureState};
 /// a field with none left), in that order. Each change to the ground (a structure placed or
 /// removed, a site's next cells built) pushes `MapChanged` over its area, so flow fields, the
 /// sight grid and arrival update as they do for a blown bridge. A site with all its cells
-/// built stands.
+/// built stands (a minefield's arms: its mines go off only once all are laid).
 pub fn build(
     map: &mut Map,
     content: &Content,
@@ -30,14 +30,13 @@ pub fn build(
         }
     }
     for b in builds {
-        let state = match (content.structure(b.def).effect, b.start) {
-            (StructureEffect::Mines(m), _) => StructureState::Armed { charges: m.charges },
-            (StructureEffect::Ground { hp, .. }, StructureStart::Placed) => {
-                StructureState::Standing { hp }
-            }
-            (StructureEffect::Ground { hp, .. }, StructureStart::Site) => StructureState::Site {
+        let kind = content.structure(b.def);
+        let state = match b.start {
+            StructureStart::Placed => standing(kind),
+            // A minefield being laid has no hit points (`StructureKind::hp`): blasts leave it.
+            StructureStart::Site => StructureState::Site {
                 work: crate::core::clock::Duration(0),
-                hp,
+                hp: kind.hp().unwrap_or(0.0),
             },
         };
         let s = Structure {
@@ -64,7 +63,10 @@ pub fn build(
         let done = crate::core::clock::Duration(done.0.saturating_add(w.ticks));
         let finished = s.work_needed(kind).is_none_or(|need| done >= need);
         s.state = if finished {
-            StructureState::Standing { hp }
+            match kind.effect {
+                StructureEffect::Mines(_) => standing(kind),
+                StructureEffect::Ground { .. } => StructureState::Standing { hp },
+            }
         } else {
             StructureState::Site { work: done, hp }
         };
@@ -85,6 +87,14 @@ pub fn build(
     }
     if rederive {
         map.rederive(content);
+    }
+}
+
+/// What a structure of `kind` is once it stands: whole, or a minefield with all its mines.
+fn standing(kind: &crate::content::StructureKind) -> StructureState {
+    match kind.effect {
+        StructureEffect::Mines(m) => StructureState::Armed { charges: m.charges },
+        StructureEffect::Ground { hp, .. } => StructureState::Standing { hp },
     }
 }
 

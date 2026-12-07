@@ -247,29 +247,40 @@ impl Map {
         self.ground.try_cell_of(pos)
     }
 
-    /// The site `side` builds next on the line it laid out from `from` to `to`, and the cell
-    /// of it to build next: the piece nearest `from` that's still a site, at its first cell
-    /// with nothing standing on it yet. None once the whole line stands.
-    pub fn next_to_build(&self, from: Cell, to: Cell, side: Side) -> Option<(StructureId, Cell)> {
+    /// The site `side` builds next on what it laid out from `from` to `to` (a line's ends, a
+    /// fixed shape's corners), and the cell of it to build next: the piece nearest `from`
+    /// that's still a site, at its first cell with nothing standing on it yet (for mines,
+    /// which stand on no ground, its first cell not laid yet). None once all of it stands.
+    pub fn next_to_build(
+        &self,
+        from: Cell,
+        to: Cell,
+        side: Side,
+        content: &Content,
+    ) -> Option<(StructureId, Cell)> {
         let (id, piece) = self
             .structures
             .iter()
             .filter(|(_, s)| {
                 s.side == side
                     && matches!(s.state, StructureState::Site { .. })
-                    && s.footprint.line_ends() == Some((from, to))
+                    && s.footprint.ends() == (from, to)
             })
             .min_by_key(|(_, s)| match s.footprint {
                 Footprint::Line { first, .. } => first,
                 Footprint::Rect(_) => 0,
             })?;
         let cells = piece.footprint.cells();
-        let next = cells
-            .iter()
-            .copied()
-            .find(|&c| !matches!(self.ground.get(c), Ground::Structure { .. }))
-            .or_else(|| cells.last().copied())?;
-        Some((id, next))
+        let kind = content.structure(piece.def);
+        let next = if kind.ground().is_some() {
+            cells
+                .iter()
+                .copied()
+                .find(|&c| !matches!(self.ground.get(c), Ground::Structure { .. }))
+        } else {
+            cells.get(piece.built(kind)).copied()
+        };
+        Some((id, next.or_else(|| cells.last().copied())?))
     }
 
     /// The kind of ground at `cell` without the structure standing there: what a structure

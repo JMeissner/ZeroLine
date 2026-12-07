@@ -15,7 +15,7 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 | `movement.json` | Movement classes (a cost per kind of ground) and steering tuning |
 | `combat.json` | How seeing and fighting work: what blocks sight, cover per ground, hills, suppression, blasts |
 | `behavior.json` | How squads react to fire: morale, breaking and rallying, contact, the cover search |
-| `structures.json` | What the player can build: sandbags, roadblocks, trenches, minefields |
+| `structures.json` | What the player can build: sandbags, roadblocks, trenches, minefields, AT mines |
 | `orders.json` | The limits of the player's orders: how big a zone may be |
 | `territory.json` | How sectors are taken, what supply does, and the attacker's momentum |
 | `doctrines.json` | How the enemy commander plays (*Steamroller*): gathering, launching, the reserve, scoring targets, shelling |
@@ -116,9 +116,9 @@ Entries are named by `id`: `snake_case`, unique within the file. Other files ref
 | `movement` | A movement class `id` | must exist |
 | `radius` | Body radius, m: how much room it takes (separation, drawing) | 0.1–5 |
 | `health` | Hit points of one soldier (or vehicle) | > 0 |
-| `armor` | 0 soft (infantry), 1 light armor (the APC, `apc`). Only weapons with `penetration ≥ armor` hurt it | 0–3 |
+| `armor` | 0 soft (infantry), 1 light armor (the APC, `apc`), 2 heavy (the tank, `tank`). Only weapons with `penetration ≥ armor` hurt it; blasts (abilities, mines, shells) hurt everyone | 0–3 |
 | `sight` | How far the squad sees, m | 1–500 |
-| `weapon` | A weapon `id`; every soldier of the squad carries it. Its range must not exceed `sight` | must exist |
+| `weapon` | A weapon `id`; every soldier of the squad carries it. Its range may reach past `sight`: a squad fires at what its side sees, so a sniper team (300 m rifle, 140 m sight) needs others to spot for it | must exist |
 | `nerve` | How well the squad takes losses and fire: its morale losses are divided by it | 0.1–10 |
 | `cover` | How far a soldier looks for a spot with cover when his squad stops, m. 0: he doesn't (vehicles) | 0–30 |
 | `garrison` | Whether the squad can be ordered into a building | |
@@ -139,9 +139,11 @@ Units don't have a side; a mission says which side each squad fights on.
 | `damage` | Damage of one hit | > 0 |
 | `penetration` | The heaviest armor it hurts. A weapon never targets what it can't hurt | 0–3 |
 | `suppression` | What one shot adds to its target's suppression, hit or miss | 0–1 |
-| `prefers` | `infantry` or `armor`: what it picks first (a squad of the other kind counts as twice as far) | |
+| `prefers` | `infantry` or `armor`: what it picks first; every squad of that kind comes before any of the other | |
+| `picks` | `nearest` (the default) or `valuable`: among the squads of the kind it prefers, the nearest first, or the one worth most per soldier first (its unit's `cost ÷ squadSize`: an AT team before an MG team before riflemen), then the nearest. A soldier aimed at a squad worth less turns to the better one when his next shot comes due | |
 | `calibre` | `small` (rifles, MGs), `heavy` (heavy MGs, snipers) or `explosive` (cannon, rockets): which of `combat.json`'s `cover` tables its target gets | |
 | `look` | `bullet`, `rocket` or `shell`: how the client draws its shots | |
+| `blast` | Optional `{ radius, damage, suppression, scatter }`: its shell bursts where it lands, on the target on a hit and up to `scatter` m off it on a miss, as a blast on everyone within `radius` (friends too, `blastCover` and trench channels as for an impact). The direct hit still does `damage`. It wears down no structure | radius 0.5–20 m, damage 0–10,000, suppression 0–1, scatter 0–50 m |
 
 **Hit chance** = `lerp(near, far, distance / range) × (1 − cover) × (1 − suppression.accuracy × shooter's suppression) × movingAccuracy if the shooter moves`, at most 0.95. `cover` is the target's ground's cover against the weapon's calibre, plus `suppression.proneCover` if the target is pinned. A shot's suppression is `weapon suppression × (1 − cover)`, hit or miss: cover stops near misses too (and a ford, exposed, rattles more). The time between shots grows with the shooter's suppression (`× (1 + suppression.fireRate × s)`) and varies by ±15 %, so volleys don't line up. A pinned soldier, or one whose squad is routed, starts no shot.
 
@@ -215,10 +217,10 @@ A class also says how it turns:
 | `cost` | What one costs in prep: a piece of a fixed shape, a cell of length of a line | 0–100,000 |
 | `shape` | `{ "kind": "fixed", "width", "height" }` in cells, unturned (a turned one swaps them); or `{ "kind": "line", "length": { "min", "default", "max" } }`: a line one cell thick, drawn between two cells at any angle, standing as pieces of `default` cells | 1–32 each; lines up to 128 cells |
 | `on` | The kinds of ground every one of its cells may stand on | known kinds, not `building`, `water`, `sandbags`, `roadblock`, `trench` |
-| `effect` | `{ "kind": "ground", "ground": "sandbags" \| "roadblock" \| "trench", "hp", "channel"? }`: its cells become that ground (movement cost, cover and sight from the tables); each impact that touches it takes its `structureDamage` off `hp` (1–10,000), and at 0 it's gone. With `channel: { reach, carry, turn }`, a blast that lands on it runs along the line: `reach` m, `carry` of its damage falling to 0 there, on through joints that turn by at most `turn` degrees. Or `{ "kind": "mines", "charges", "chance", "blast": { "radius", "damage", "suppression" } }`: a minefield | charges 1–100, chance 0–10 per second, radius 0.5–20 m; reach 1–200 m, turn 0–180° |
-| `work` | Optional: soldier-seconds per cell for engineers (`"builds": true`) to build a line during the assault, for free. Without it, it can't be built then | 1–10,000 |
+| `effect` | `{ "kind": "ground", "ground": "sandbags" \| "roadblock" \| "trench", "hp", "channel"? }`: its cells become that ground (movement cost, cover and sight from the tables); each impact that touches it takes its `structureDamage` off `hp` (1–10,000), and at 0 it's gone. With `channel: { reach, carry, turn }`, a blast that lands on it runs along the line: `reach` m, `carry` of its damage falling to 0 there, on through joints that turn by at most `turn` degrees. Or `{ "kind": "mines", "charges", "chance", "triggeredBy", "blast": { "radius", "damage", "suppression" } }`: a minefield; `triggeredBy` lists the movement classes that set it off (`["vehicle"]`: AT mines, which infantry walk over) | charges 1–100, chance 0–10 per second, radius 0.5–20 m; reach 1–200 m, turn 0–180° |
+| `work` | Optional: soldier-seconds per cell for engineers (`"builds": true`) to build it during the assault, for free: a line, or a fixed shape (AT mines). Without it, it can't be built then | 1–10,000 |
 
-**Minefields.** Each tick, each enemy soldier standing in a field sets off one of its mines with `chance` per second, at most one mine per field per tick. A mine is a blast at the soldier (`radius` m, everyone in it, friends too); a field with no charges left is gone. A side's own soldiers never set off its own mines, and the enemy never sees them (only the blasts).
+**Minefields.** Each tick, each enemy soldier standing in a field sets off one of its mines with `chance` per second, at most one mine per field per tick. A mine is a blast at the soldier (`radius` m, everyone in it, friends too); a field with no charges left is gone. A side's own soldiers never set off its own mines, nor does anyone of a movement class it isn't `triggeredBy`, and the enemy never sees them (only the blasts). A fixed shape with `work` (AT mines) can also be laid by engineers in the assault, cell by cell, row by row; its mines arm only when the last cell is laid, and blasts don't wear down a field being laid.
 
 ## Territory (`territory.json`)
 

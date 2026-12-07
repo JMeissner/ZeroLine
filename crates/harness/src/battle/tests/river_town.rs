@@ -186,8 +186,7 @@ fn the_ledger_adds_up_to_the_soldiers_in_the_summary() {
     )
     .unwrap();
     let l = &r.ledger;
-    let mut kills =
-        l.mine_kills[0] + l.mine_kills[1] + l.demolition_kills[0] + l.demolition_kills[1];
+    let mut kills = l.demolition_kills[0] + l.demolition_kills[1];
     for side in 0..2 {
         let units = &l.units[side];
         let soldiers: u32 = units.iter().map(|u| u.soldiers).sum();
@@ -196,6 +195,7 @@ fn the_ledger_adds_up_to_the_soldiers_in_the_summary() {
         assert_eq!(lost as usize, r.start[side] - r.left[side], "side {side}");
         kills += units.iter().map(|u| u.kills).sum::<u32>();
         kills += l.abilities[side].iter().map(|a| a.kills).sum::<u32>();
+        kills += l.structures[side].iter().map(|s| s.kills).sum::<u32>();
     }
     // Every death is credited once.
     let lost = u32::try_from(r.start[0] - r.left[0] + r.start[1] - r.left[1]).unwrap();

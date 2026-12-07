@@ -2,7 +2,7 @@
 
 use crate::behavior::{SquadState, Stance};
 use crate::combat::Aim;
-use crate::content::{Calibre, Content, Look, Prefers, StructureEffect, StructureShape};
+use crate::content::{Calibre, Content, Look, Picks, Prefers, StructureEffect, StructureShape};
 use crate::core::hash::Fnv1a;
 use crate::core::ids::FrontId;
 use crate::forces::{Side, SquadOrder, SquadRef};
@@ -442,16 +442,20 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
                 match channel {
                     Some(c) => h.u8(1).f32(c.reach).f32(c.carry).f32(c.min_cos),
                     None => h.u8(0),
+                };
+            }
+            StructureEffect::Mines(m) => {
+                h.u8(1)
+                    .u32(m.charges)
+                    .f32(m.chance)
+                    .f32(m.blast.radius)
+                    .f32(m.blast.damage)
+                    .f32(m.blast.suppression);
+                for class in m.triggered_by.iter() {
+                    h.u8(class.0);
                 }
             }
-            StructureEffect::Mines(m) => h
-                .u8(1)
-                .u32(m.charges)
-                .f32(m.chance)
-                .f32(m.blast.radius)
-                .f32(m.blast.damage)
-                .f32(m.blast.suppression),
-        };
+        }
     }
     let zone = content.orders().zone;
     h.f32(zone.min_side).f32(zone.max_side);
@@ -474,6 +478,19 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
                 Look::Bullet => 0,
                 Look::Rocket => 1,
                 Look::Shell => 2,
+            })
+            .u8(match wp.picks {
+                Picks::Nearest => 0,
+                Picks::Valuable => 1,
             });
+        match wp.blast {
+            Some(b) => h
+                .u8(1)
+                .f32(b.radius)
+                .f32(b.damage)
+                .f32(b.suppression)
+                .f32(b.scatter),
+            None => h.u8(0),
+        };
     }
 }

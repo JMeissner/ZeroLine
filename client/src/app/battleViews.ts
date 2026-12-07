@@ -48,7 +48,7 @@ export class MissionTracker {
     this.structures = catalog.mission.structures.flatMap((i) => {
       const s = catalog.structures[i];
       if (!s) return [];
-      return [{ index: i, id: s.id, name: s.name, cost: cheapest(s), price: priceText(s, cellSize), soldiers: 0, shape: s.shape.kind, card: structureCard(s, cellSize) }];
+      return [{ index: i, id: s.id, name: s.name, cost: cheapest(s), price: priceText(s, cellSize), soldiers: 0, shape: s.shape.kind, card: structureCard(s, cellSize, catalog.movementClasses) }];
     });
   }
 

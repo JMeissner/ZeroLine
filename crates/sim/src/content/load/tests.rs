@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::content::defs::UnitDef;
+use crate::core::ids::UnitDefId;
 use crate::testing::{TestContent, shipped_content_def};
 mod abilities;
 mod doctrines;
@@ -17,7 +18,7 @@ fn messages(def: &ContentDef) -> Vec<String> {
 fn the_shipped_content_parses_and_is_valid() {
     let def = shipped_content_def();
     let content = Content::load(&def).expect("content/*.json is valid");
-    assert_eq!(content.units().count(), 6);
+    assert_eq!(content.units().count(), 8);
     let armor = content.unit_id("apc").unwrap();
     assert_eq!(content.class_of(armor).id, "vehicle");
     assert!(!content.class_of(armor).passable(GroundKind::Ford));
@@ -114,6 +115,8 @@ fn there_is_at_least_one_unit_and_class() {
     let mut def = TestContent::new().build();
     def.units.clear();
     def.movement.classes.clear();
+    // Minefields name movement classes: without any, they'd name unknown ones.
+    def.structures.clear();
     assert_eq!(
         messages(&def),
         ["content: no units", "content: no movement classes"]
@@ -154,23 +157,84 @@ fn weapons_are_checked() {
 }
 
 #[test]
-fn units_need_a_known_weapon_they_can_see_to_the_end_of() {
+fn units_need_a_known_weapon() {
     let mut def = TestContent::new()
         .unit("rifle_squad", "foot")
         .unit("mg_team", "foot")
         .build();
     def.units[0].weapon = "bazooka".into();
     def.units[1].weapon = "mg".into();
-    def.units[1].sight = 120.0;
     def.units[1].health = 0.0;
     assert_eq!(
         messages(&def),
         [
             "unit \"rifle_squad\": unknown weapon \"bazooka\"",
             "unit \"mg_team\": health must be positive, got 0",
-            "unit \"mg_team\": weapon range 150 is beyond its sight 120",
         ]
     );
+}
+
+#[test]
+fn a_weapon_may_reach_past_its_units_sight() {
+    // A sniper fires at what its side sees: its 300 m rifle on a 140 m sight loads.
+    let mut def = TestContent::new().unit("sniper_team", "foot").build();
+    def.units[0].weapon = "sniper_rifle".into();
+    def.units[0].sight = 140.0;
+    let content = Content::load(&def).expect("loads");
+    let w = content.weapon_of(UnitDefId(0));
+    assert!(w.range > content.unit(UnitDefId(0)).sight);
+    assert_eq!(w.picks, crate::content::Picks::Valuable);
+}
+
+#[test]
+fn weapon_blasts_are_checked() {
+    let mut def = TestContent::new().build();
+    let gun = def
+        .weapons
+        .iter_mut()
+        .find(|w| w.id == "tank_gun")
+        .expect("shipped");
+    let blast = gun.blast.as_mut().expect("the tank gun bursts");
+    blast.radius = 0.0;
+    blast.scatter = 60.0;
+    assert_eq!(
+        messages(&def),
+        [
+            "weapon \"tank_gun\": blast radius must be between 0.5 and 20, got 0",
+            "weapon \"tank_gun\": blast scatter must be between 0 and 50, got 60",
+        ]
+    );
+}
+
+#[test]
+fn mines_name_the_movement_classes_that_set_them_off() {
+    let mut def = TestContent::new().build();
+    let field = def
+        .structures
+        .iter_mut()
+        .find(|s| s.id == "at_mines")
+        .expect("shipped");
+    let crate::content::StructureEffectDef::Mines { triggered_by, .. } = &mut field.effect else {
+        panic!("mines");
+    };
+    triggered_by.push("boat".into());
+    assert_eq!(
+        messages(&def),
+        ["structure \"at_mines\": triggeredBy: unknown movement class \"boat\""]
+    );
+    let content = Content::load(&TestContent::new().build()).expect("loads");
+    let (vehicle, _) = content
+        .classes()
+        .find(|(_, c)| c.id == "vehicle")
+        .expect("shipped");
+    let (foot, _) = content
+        .classes()
+        .find(|(_, c)| c.id == "foot")
+        .expect("shipped");
+    let at = content.structure_id("at_mines").expect("shipped");
+    let mines = content.structure(at).mines().expect("mines");
+    assert!(mines.triggered_by(vehicle) && !mines.triggered_by(foot));
+    assert!(content.structure(at).hp().is_none());
 }
 
 #[test]

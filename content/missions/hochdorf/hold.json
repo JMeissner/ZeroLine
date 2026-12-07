@@ -875,13 +875,15 @@
       "rifle_squad",
       "mg_team",
       "at_team",
-      "engineers"
+      "engineers",
+      "sniper_team"
     ],
     "structures": [
       "sandbags",
       "roadblock",
       "minefield",
-      "trench"
+      "trench",
+      "at_mines"
     ]
   }
 }

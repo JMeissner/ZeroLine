@@ -104,7 +104,7 @@ pub fn steer(
     for (id, squad) in squads.iter() {
         let unit = content.unit(squad.unit);
         let field = || key_of(squad, home, zones, content, map).and_then(|k| fields.get(&k));
-        let aim = match destination(squad, home, zones, map) {
+        let aim = match destination(squad, home, zones, map, content) {
             None => Aim::Stand,
             Some(Destination {
                 goal: Goal::Building(_),

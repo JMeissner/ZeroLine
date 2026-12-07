@@ -13,6 +13,7 @@
 //! contact on the way): flow fields and slots stay put through a pause. `destination` is
 //! where it's moving now.
 
+use crate::content::Content;
 use crate::core::math::{Scalar, Vec2, vec2};
 use crate::forces::{PerSide, Squad, SquadOrder};
 use crate::map::Map;
@@ -32,6 +33,7 @@ pub fn objective(
     home: &PerSide<Vec2>,
     zones: &Zones,
     map: &Map,
+    content: &Content,
 ) -> Option<Destination> {
     if let Some(to) = squad.state.rally() {
         let point = match to {
@@ -53,7 +55,7 @@ pub fn objective(
         SquadOrder::MoveTo { to } | SquadOrder::Assault { to } => to_point(to, map),
         SquadOrder::Wire { bridge } => to_point(map.bridge_end(bridge, home.get(squad.side)), map),
         SquadOrder::Construct { from, to } => {
-            let (_, cell) = map.next_to_build(from, to, squad.side)?;
+            let (_, cell) = map.next_to_build(from, to, squad.side, content)?;
             to_point(map.cell_center(cell), map)
         }
         SquadOrder::Garrison { building } => {
@@ -76,11 +78,12 @@ pub fn destination(
     home: &PerSide<Vec2>,
     zones: &Zones,
     map: &Map,
+    content: &Content,
 ) -> Option<Destination> {
     if squad.state.stopped() {
         None
     } else {
-        objective(squad, home, zones, map)
+        objective(squad, home, zones, map, content)
     }
 }
 
@@ -127,13 +130,21 @@ mod tests {
     #[test]
     fn shaken_squads_go_to_their_rally_point_or_home() {
         let map = map();
+        let content = crate::testing::shipped_content();
         let order = SquadOrder::MoveTo { to: at(20.0, 20.0) };
         for to in [Rally::Home, Rally::Sector(crate::core::ids::SectorId(0))] {
             for state in [
                 SquadState::Routed { since: Tick(0), to },
                 SquadState::FallingBack { since: Tick(0), to },
             ] {
-                let d = destination(&squad(order, state), &RALLY, &Zones::default(), &map).unwrap();
+                let d = destination(
+                    &squad(order, state),
+                    &RALLY,
+                    &Zones::default(),
+                    &map,
+                    &content,
+                )
+                .unwrap();
                 match to {
                     Rally::Home => {
                         assert_eq!(d.point, RALLY.attacker);
@@ -152,6 +163,7 @@ mod tests {
     #[test]
     fn a_garrison_goes_to_its_building_and_holding_goes_nowhere() {
         let map = map();
+        let content = crate::testing::shipped_content();
         let house = SquadOrder::Garrison {
             building: DestructibleId(0),
         };
@@ -160,18 +172,25 @@ mod tests {
             &RALLY,
             &Zones::default(),
             &map,
+            &content,
         )
         .unwrap();
         assert_eq!(d.goal, Goal::Building(DestructibleId(0)));
         assert_eq!(d.point, at(24.0, 24.0));
         let hold = squad(SquadOrder::Hold, SquadState::Holding);
-        assert_eq!(destination(&hold, &RALLY, &Zones::default(), &map), None);
+        assert_eq!(
+            destination(&hold, &RALLY, &Zones::default(), &map, &content),
+            None
+        );
         // Stopped on the way: no destination, but the objective stays.
         let order = SquadOrder::MoveTo { to: at(20.0, 20.0) };
         let paused = squad(order, SquadState::InContact { until: Tick(9) });
-        assert_eq!(destination(&paused, &RALLY, &Zones::default(), &map), None);
         assert_eq!(
-            objective(&paused, &RALLY, &Zones::default(), &map).map(|d| d.point),
+            destination(&paused, &RALLY, &Zones::default(), &map, &content),
+            None
+        );
+        assert_eq!(
+            objective(&paused, &RALLY, &Zones::default(), &map, &content).map(|d| d.point),
             Some(at(20.0, 20.0))
         );
     }
@@ -180,6 +199,7 @@ mod tests {
     fn a_destroyed_building_is_no_destination() {
         let def = TestMap::open(30, 30).building("House", rect(10, 10, 4, 4), 8);
         let mut map = Map::load(&def.build()).unwrap();
+        let content = crate::testing::shipped_content();
         let mut requests = crate::core::events::EventQueue::default();
         requests.push(crate::core::events::Demolish {
             target: DestructibleId(0),
@@ -201,7 +221,8 @@ mod tests {
                 &squad(house, SquadState::Advancing),
                 &RALLY,
                 &Zones::default(),
-                &map
+                &map,
+                &content
             ),
             None
         );
