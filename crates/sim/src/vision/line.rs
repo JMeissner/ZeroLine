@@ -1,15 +1,17 @@
 //! The line of fire: can a soldier at `from` hit one at `to`? Checked on the ground grid
 //! (2 m), between the two cells, with both end cells excluded. Walls always hide; trees
-//! (`Short` sight) hide only when the two stand farther apart than `shortSight`: within it
-//! soldiers in a wood fight each other, beyond it a soldier at the edge of the wood sees
-//! out and is seen, and one cell deeper he's hidden.
+//! (`Short` sight) hide only when the two stand farther apart than `shortSight` (within it
+//! soldiers in a wood fight each other), and then only trees more than `seeOut` from both
+//! ends: a soldier in the fringe of a wood fires out through the trees round him, and is
+//! fired back at through them. Whether he's *seen* there is the fog's business: the open
+//! sees only the tree line, unless he fires (`vision::flash`).
 //!
 //! Bresenham between cell centers, always walked from the lower cell index to the higher,
-//! so A sees B exactly when B sees A. Integers only, but for the distance.
+//! so A sees B exactly when B sees A. Integers only, but for the distances.
 
-use crate::content::SightRules;
+use crate::content::{Sight, SightRules};
 use crate::core::grid::{Cell, Grid};
-use crate::core::math::Vec2;
+use crate::core::math::{Scalar, Vec2};
 use crate::map::Ground;
 
 /// Whether nothing that hides one from the other stands between `from` and `to`. Outside
@@ -24,7 +26,21 @@ pub fn line_clear(ground: &Grid<Ground>, sight: &SightRules, from: Vec2, to: Vec
         (b, a)
     };
     let distance = (to - from).length();
-    cells_between(a, b).all(|c| !sight.hides(ground.get(c).kind(), distance))
+    let reach = sight.see_out / ground.cell_size();
+    let reach2 = reach * reach;
+    #[allow(clippy::cast_precision_loss)] // a few thousand cells squared, exact in f32
+    let far = |c: Cell, end: Cell| {
+        let (dx, dy) = (
+            i64::from(c.x) - i64::from(end.x),
+            i64::from(c.y) - i64::from(end.y),
+        );
+        (dx * dx + dy * dy) as Scalar > reach2
+    };
+    cells_between(a, b).all(|c| match sight.of(ground.get(c).kind()) {
+        Sight::Clear => true,
+        Sight::Short => distance <= sight.short || !far(c, a) || !far(c, b),
+        Sight::Blocked => false,
+    })
 }
 
 /// The cells of the Bresenham line from `a` to `b`, without `a` and `b`.
@@ -81,14 +97,25 @@ mod tests {
     }
 
     #[test]
-    fn from_afar_the_edge_of_a_wood_sees_out_and_a_cell_deeper_does_not() {
-        // Open ground over x = 0–60 m, a wood from x = 60 m; 25 m is the shipped short sight.
-        let row = format!("{}{}", ".".repeat(30), "T".repeat(30));
+    fn from_afar_the_fringe_of_a_wood_fires_out_and_deeper_does_not() {
+        // Open ground over x = 0–60 m, a wood from x = 60 m; 25 m is the shipped short
+        // sight, 10 m its see-out.
+        let row = format!("{}{}", ".".repeat(30), "T".repeat(40));
         let map = Map::load(&TestMap::rows(&[row.as_str()]).build()).unwrap();
         let outside = at(1.0, 1.0);
         assert!(clear(&map, outside, at(61.0, 1.0)), "at the edge (cell 30)");
-        assert!(!clear(&map, outside, at(63.0, 1.0)), "one cell deeper");
-        assert!(clear(&map, at(50.0, 1.0), at(70.0, 1.0)), "20 m: into it");
+        assert!(clear(&map, outside, at(69.0, 1.0)), "9 m in");
+        assert!(!clear(&map, outside, at(73.0, 1.0)), "13 m in");
+        assert!(clear(&map, at(50.0, 1.0), at(74.0, 1.0)), "24 m: into it");
+    }
+
+    #[test]
+    fn two_fringes_fire_across_the_open_between_them() {
+        // Woods over x = 0–20 m and 60–80 m: soldiers 8 m into each, 56 m apart.
+        let row = format!("{}{}{}", "T".repeat(10), ".".repeat(20), "T".repeat(10));
+        let map = Map::load(&TestMap::rows(&[row.as_str()]).build()).unwrap();
+        assert!(clear(&map, at(13.0, 1.0), at(69.0, 1.0)));
+        assert!(!clear(&map, at(5.0, 1.0), at(69.0, 1.0)), "15 m in");
     }
 
     #[test]
@@ -97,6 +124,7 @@ mod tests {
         assert!(clear(&map, at(13.0, 1.0), at(15.0, 1.0)), "neighbours");
         assert!(clear(&map, at(11.0, 1.0), at(35.0, 1.0)), "24 m");
         assert!(!clear(&map, at(11.0, 1.0), at(39.0, 1.0)), "28 m");
+        assert!(!clear(&map, at(11.0, 1.0), at(63.0, 1.0)), "52 m");
     }
 
     #[test]

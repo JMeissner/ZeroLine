@@ -270,3 +270,79 @@ fn in_a_wood_every_soldier_looks_for_himself() {
     assert!(w.vision.sees(Side::Defender, tail + vec2(20.0, 10.0)));
     assert!(w.vision.sees(Side::Defender, tail + vec2(-20.0, 10.0)));
 }
+
+/// 160 × 40 m: open ground over x = 0–100 m, a wood over 100–160 m. A defender soldier `x`
+/// m east, and an attacker soldier at 10 m if `attacker`.
+fn at_a_wood(x: Scalar, attacker: bool) -> World {
+    let row = format!("{}{}", ".".repeat(50), "T".repeat(30));
+    let mut t = TestWorld::shipped()
+        .map(TestMap::rows(&vec![row.as_str(); 20]))
+        .squad(
+            "rifle_squad",
+            Side::Defender,
+            SquadOrder::Hold,
+            &[at(x, 20.0)],
+        );
+    if attacker {
+        t = t.squad(
+            "rifle_squad",
+            Side::Attacker,
+            SquadOrder::Hold,
+            &[at(10.0, 20.0)],
+        );
+    }
+    t.build()
+}
+
+#[test]
+fn from_the_fringe_of_a_wood_a_soldier_sees_out_and_is_not_seen() {
+    // 8 m in: behind the tree line (100–104 m), within the see-out (10 m).
+    let w = at_a_wood(108.0, true);
+    assert!(w.vision.sees(Side::Defender, at(10.0, 20.0)), "out");
+    assert!(
+        w.vision.sees(Side::Attacker, at(102.0, 20.0)),
+        "the tree line"
+    );
+    assert!(!w.vision.sees(Side::Attacker, at(108.0, 20.0)), "in");
+}
+
+#[test]
+fn deeper_than_the_see_out_a_soldier_neither_sees_out_nor_is_seen() {
+    let w = at_a_wood(120.0, true);
+    assert!(!w.vision.sees(Side::Defender, at(10.0, 20.0)));
+    assert!(!w.vision.sees(Side::Attacker, at(120.0, 20.0)));
+}
+
+#[test]
+fn a_soldier_who_fires_is_seen_by_the_enemy_for_the_muzzle_flash() {
+    // Nobody to fire at: the one flash is all there is.
+    let mut w = at_a_wood(108.0, false);
+    let spot = at(108.0, 20.0);
+    let mut fired = EventQueue::default();
+    fired.push(crate::core::events::Fired {
+        side: Side::Defender,
+        at: spot,
+    });
+    let fired_at = w.clock.0;
+    flash(&mut w.vision, &fired, &w.content, w.clock);
+    assert!(
+        w.vision.flashes(Side::Defender).is_empty(),
+        "not his own side"
+    );
+    let mut seen = Vec::new();
+    for _ in 0..5 * 20 {
+        step(&mut w, &[]);
+        seen.push((w.clock.0 - fired_at, w.vision.sees(Side::Attacker, spot)));
+    }
+    let first = seen.iter().find(|(_, s)| *s).unwrap().0;
+    let last = seen.iter().rev().find(|(_, s)| *s).unwrap().0;
+    // 3 s is the shipped muzzle flash.
+    assert!(first <= VISION_PERIOD, "{first}");
+    assert!((60..=60 + VISION_PERIOD).contains(&last), "{last}");
+    assert!(
+        seen.iter()
+            .filter(|(t, _)| (first..=last).contains(t))
+            .all(|(_, s)| *s)
+    );
+    assert!(w.vision.flashes(Side::Attacker).is_empty(), "forgotten");
+}

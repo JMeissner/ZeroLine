@@ -2,7 +2,10 @@
 //!
 //! - **Fog** is per side, on a 4 m sight grid (`SightGrid`). Each squad looks *far* from its
 //!   eye (the member nearest its centroid) out to its unit's sight, by symmetric
-//!   shadowcasting: walls and trees stop it, so it sees the tree line, not into the wood.
+//!   shadowcasting: walls stop it, and trees beyond the see-out. From the open it sees the
+//!   tree line, not into the wood; from the fringe of a wood (`SightGrid::fringe`) it sees
+//!   out, and so does every soldier standing there, from his own spot. Seeing out of a wood
+//!   is easier than seeing into it.
 //!   A squad with soldiers in a building also looks from each one's seat: a garrison sees
 //!   out of every wall it sits at, not through the building.
 //!   Near trees (`SightGrid::trees_near`) every soldier also looks *near*: out to the
@@ -15,15 +18,23 @@
 //! - **Reveals** (a recon drone's effect) set every sight cell within their radius in their
 //!   side's `next` grid just before the swap: no line of sight, so they see into forest and
 //!   buildings (plan M9, Decision 8).
+//! - **Muzzle flashes** (`flash`): a soldier who fires shows his sight cell to the enemy for
+//!   `muzzleFlash`, set into its `next` grid at each swap like a reveal. A soldier hidden in
+//!   a wood's fringe gets the first shots, then is fired back at.
 //! - **Line of fire** between two soldiers is checked on the 2 m ground grid
-//!   (`line_clear`): walls hide, trees hide beyond the short sight. Both use the content's
-//!   `sight` table and `shortSight`.
+//!   (`line_clear`): walls hide, trees hide beyond the short sight unless within the
+//!   see-out of either soldier. It's symmetric; the fog is not. Both use the content's
+//!   `sight` table, `shortSight` and `seeOut`.
 
+mod flash;
 mod fog;
 mod line;
 mod shadowcast;
 mod sight_grid;
 
+use std::collections::BTreeMap;
+
+pub use flash::flash;
 pub use fog::{Bits, Fog};
 pub use line::line_clear;
 pub use sight_grid::SightGrid;
@@ -45,6 +56,9 @@ pub struct Vision {
     sight: SightGrid,
     /// Indexed by `Side as usize`.
     fog: [Fog; 2],
+    /// The muzzle flashes each side sees (indexed by `Side as usize`): a sight cell's index
+    /// (`y × width + x`) and when its flash ends.
+    flashes: [BTreeMap<u32, Tick>; 2],
 }
 
 impl Vision {
@@ -55,6 +69,7 @@ impl Vision {
         Vision {
             fog: [fog.clone(), fog],
             sight,
+            flashes: [BTreeMap::new(), BTreeMap::new()],
         }
     }
 
@@ -69,6 +84,11 @@ impl Vision {
     /// A side's fog: `current` is what it sees, `next` is being filled.
     pub fn fog(&self, side: Side) -> &Fog {
         &self.fog[side as usize]
+    }
+
+    /// The muzzle flashes `side` sees: a sight cell's index and when its flash ends.
+    pub fn flashes(&self, side: Side) -> &BTreeMap<u32, Tick> {
+        &self.flashes[side as usize]
     }
 
     pub fn sight_grid(&self) -> &SightGrid {
@@ -117,6 +137,7 @@ pub fn update(
     cast_squads(vision, &eyes, Some(phase));
     if phase == VISION_PERIOD - 1 {
         reveal(vision, effects);
+        flash::show(vision, clock);
         for fog in &mut vision.fog {
             fog.swap();
         }
@@ -127,7 +148,7 @@ pub fn update(
 #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)] // sight grids are small
 #[allow(clippy::cast_precision_loss)]
 fn reveal(vision: &mut Vision, effects: &Effects) {
-    let Vision { sight, fog } = vision;
+    let Vision { sight, fog, .. } = vision;
     let size = sight.cell_size();
     for (_, effect) in effects.iter() {
         let EffectKind::Reveal { at, radius } = effect.kind;
@@ -232,7 +253,7 @@ fn cast_squads(vision: &mut Vision, from: &Eyes<'_>, phase: Option<u32>) {
         stances,
         content,
     } = *from;
-    let Vision { sight, fog } = vision;
+    let Vision { sight, fog, .. } = vision;
     // Eyes in the same sight cell with the same reach see the same: cast each once.
     let mut eyes: Vec<Eye> = Vec::new();
     for (id, squad) in squads.iter() {
@@ -259,6 +280,10 @@ fn cast_squads(vision: &mut Vision, from: &Eyes<'_>, phase: Option<u32>) {
                 eyes.push(Eye::far(sight, squad.side, at, unit.sight));
                 at
             } else if let Some(agent) = agents.get(m) {
+                // In the fringe of a wood, he sees out from where he stands.
+                if sight.fringe(sight.cell_of(agent.pos)) {
+                    eyes.push(Eye::far(sight, squad.side, agent.pos, unit.sight));
+                }
                 agent.pos
             } else {
                 continue;
@@ -287,7 +312,8 @@ struct Eye {
 /// Which cells stop an eye's cast.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Looks {
-    /// Walls and trees: it sees the tree line, not into the wood.
+    /// Walls, and trees beyond the see-out: from the open it sees the tree line, not into
+    /// the wood; from the fringe of a wood it sees out through the trees round it.
     Far,
     /// Walls only: it sees through trees, out to the short sight.
     Near,
@@ -323,9 +349,13 @@ impl Eye {
     }
 
     fn cast(self, sight: &SightGrid, reveal: impl FnMut(i32, i32)) {
-        let stops = |x, y| match sight.sight(x, y) {
+        let see_out2 = sight.see_out2();
+        let stops = |x: i32, y: i32| match sight.sight(x, y) {
             Sight::Clear => false,
-            Sight::Short => self.looks == Looks::Far,
+            Sight::Short => {
+                let (dx, dy) = (x - self.x, y - self.y);
+                self.looks == Looks::Far && dx * dx + dy * dy > see_out2
+            }
             Sight::Blocked => true,
         };
         shadowcast::cast((self.x, self.y), self.radius, stops, reveal);

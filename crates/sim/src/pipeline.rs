@@ -223,8 +223,13 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             w.clock,
             &mut w.rng,
             &mut w.events.hits,
+            &mut w.events.fired,
             &mut w.events.out,
         );
+    });
+    // Right after fire, so this tick's shots show at the next swap.
+    profile::span!("vision::flash", {
+        vision::flash(&mut w.vision, &w.events.fired, &w.content, w.clock);
     });
     profile::span!("combat::explode", {
         combat::explode(

@@ -36,8 +36,10 @@ fn fire_once(w: &mut World) -> (Vec<Hit>, Vec<PresentationEvent>) {
         w.clock,
         &mut w.rng,
         &mut w.events.hits,
+        &mut w.events.fired,
         &mut w.events.out,
     );
+    w.events.fired.clear();
     (
         w.events.hits.drain().collect(),
         w.events.out.drain().collect(),

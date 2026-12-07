@@ -221,6 +221,7 @@ fn tick(c: &mut Criterion) {
         let mut rng = Rng::new(1, 1);
         let mut tick = 0;
         let mut hits = EventQueue::default();
+        let mut fired = EventQueue::default();
         let mut out = EventQueue::default();
         b.iter(|| {
             sim::combat::fire(
@@ -233,10 +234,12 @@ fn tick(c: &mut Criterion) {
                 Tick(tick),
                 &mut rng,
                 &mut hits,
+                &mut fired,
                 &mut out,
             );
             tick += 1;
             hits.clear();
+            fired.clear();
             out.clear();
         });
     });

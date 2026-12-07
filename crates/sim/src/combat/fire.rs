@@ -1,5 +1,6 @@
 //! Firing: each soldier aims at a member of one of his squad's candidate squads and fires
-//! when his weapon is ready. Every shot is a `Hit` (0 damage on a miss) and a `Shot`. The
+//! when his weapon is ready. Every shot is a `Hit` (0 damage on a miss), a `Fired` (his
+//! muzzle flash, for `vision`) and a `Shot`. The
 //! target's cover (plus `proneCover` if he's pinned) lowers both the hit chance and the
 //! suppression the shot causes.
 
@@ -8,7 +9,7 @@ use crate::combat::targets::range_bonus;
 use crate::combat::{Aim, Combat};
 use crate::content::Content;
 use crate::core::clock::{Duration, Tick};
-use crate::core::events::{Cause, EventQueue, Hit};
+use crate::core::events::{Cause, EventQueue, Fired, Hit};
 use crate::core::ids::AgentId;
 use crate::core::math::Scalar;
 use crate::core::rng::Rng;
@@ -37,6 +38,7 @@ pub(super) struct Field<'a> {
 pub(super) struct Out<'a> {
     pub rng: &'a mut Rng,
     pub hits: &'a mut EventQueue<Hit>,
+    pub fired: &'a mut EventQueue<Fired>,
     pub events: &'a mut EventQueue<PresentationEvent>,
 }
 
@@ -200,6 +202,7 @@ fn shoot(f: &Field<'_>, out: &mut Out<'_>, me: &Agent, target: AgentId, distance
         suppression: weapon.suppression * (1.0 - cover).max(0.0),
     });
     let side = f.forces.squads.get(me.squad).expect("live squad").side;
+    out.fired.push(Fired { side, at: me.pos });
     out.events.push(PresentationEvent::Shot {
         from: me.pos,
         to: t.pos,

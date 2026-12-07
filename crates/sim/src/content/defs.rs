@@ -282,6 +282,12 @@ pub struct CombatDef {
     /// How far one sees and shoots through `short` ground (trees), m: two soldiers this
     /// close see each other through it, farther apart they don't.
     pub short_sight: Scalar,
+    /// How far into `short` ground (trees) one sees out from, m: a soldier this near the
+    /// edge of a wood sees across the open at full range, while the open sees only its
+    /// tree line. At most half the short sight.
+    pub see_out: Scalar,
+    /// Seconds the enemy sees a soldier's spot after he fires.
+    pub muzzle_flash: Scalar,
     /// How much a soldier standing on it is harder to hit: 0.35 = 35 % fewer hits.
     /// Negative is exposed (a ford).
     pub cover: PerGround<Scalar>,

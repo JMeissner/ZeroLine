@@ -20,7 +20,7 @@ use crate::zones::ZoneRef;
 /// A hash of the full simulation state, for native-vs-WASM determinism checks.
 /// Derived stores (the spatial hash, rosters, the ground and sight grids, flow fields,
 /// squad statuses, occupancy) are left out; everything they come from is in, and so are the
-/// fog, the aims, the squads' states and morale and the stances, which depend on earlier
+/// fog and its muzzle flashes, the aims, the squads' states and morale and the stances, which depend on earlier
 /// ticks; and the phase, the budget, the zones, the structures, each sector's control, the
 /// momentum and the wave clock, and the enemy commander (its rng, its push, its picture);
 /// each side's command points, the strikes in flight, the cooldowns and the effects; each
@@ -98,6 +98,12 @@ pub fn state_hash(w: &World) -> u64 {
         let fog = w.vision.fog(side);
         for &word in fog.current.words().iter().chain(fog.next.words()) {
             h.u32(word);
+        }
+        let flashes = w.vision.flashes(side);
+        h.u32(u32::try_from(flashes.len()).expect("fewer flashes than sight cells"));
+        for (&cell, ends_at) in flashes {
+            h.u32(cell);
+            h.u32(ends_at.0);
         }
     }
     h.finish()

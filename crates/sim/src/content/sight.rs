@@ -1,4 +1,5 @@
-//! Seeing and shooting through ground: the combat rules' `sight` table and `shortSight`.
+//! Seeing and shooting through ground: the combat rules' `sight` table, `shortSight` and
+//! `seeOut`.
 
 use crate::content::defs::{CombatDef, Sight};
 use crate::core::math::Scalar;
@@ -9,6 +10,8 @@ pub struct SightRules {
     by_ground: [Sight; GroundKind::COUNT],
     /// How far one sees through `Short` ground, m.
     pub short: Scalar,
+    /// How far into `Short` ground one sees out from, m.
+    pub see_out: Scalar,
 }
 
 impl SightRules {
@@ -16,21 +19,11 @@ impl SightRules {
         SightRules {
             by_ground: GroundKind::ALL.map(|k| def.sight.get(k)),
             short: def.short_sight,
+            see_out: def.see_out,
         }
     }
 
     pub fn of(&self, kind: GroundKind) -> Sight {
         self.by_ground[kind.index()]
-    }
-
-    /// Whether ground of `kind` between two points `distance` m apart hides one from the
-    /// other.
-    #[inline]
-    pub fn hides(&self, kind: GroundKind, distance: Scalar) -> bool {
-        match self.of(kind) {
-            Sight::Clear => false,
-            Sight::Short => distance > self.short,
-            Sight::Blocked => true,
-        }
     }
 }

@@ -149,7 +149,9 @@ Units don't have a side; a mission says which side each squad fights on.
 | Field | Meaning |
 |---|---|
 | `sight` | Per kind of ground: how far one sees (and shoots) through it. `clear`: nothing in the way. `short`: out to `shortSight`, not farther (forest). `blocked`: never (buildings) |
-| `shortSight` | How far soldiers see and shoot through `short` ground, m: two soldiers in a wood fight each other within it. Farther apart, trees hide: a soldier at the edge of a wood sees out and is seen; one cell deeper, he's hidden. 0–100 |
+| `shortSight` | How far soldiers see and shoot through `short` ground, m: two soldiers in a wood fight each other within it. Farther apart, trees hide, but for those within `seeOut` of either soldier. 0–100 |
+| `seeOut` | How far into a wood one sees out from, m: a soldier this near its edge sees and shoots across the open at full range, while the open sees only the tree line (the first 4 m), until he fires. 0 – half the `shortSight` |
+| `muzzleFlash` | Seconds the enemy sees a soldier's spot (its 4 m sight cell) after he fires: a soldier hidden in a wood's fringe gets the first shots, then is fired back at. Positive |
 | `cover` | Per kind of ground: how much harder a soldier standing there is to hit (0.4 = 40 % fewer hits). Negative is exposed: a soldier in a ford is easier to hit. −1–0.9 |
 | `blastCover` | Per kind of ground: how much less a blast (a shell, a bomb, a mine, a demolition) does to a soldier standing there, damage and suppression alike (0.7 = 70 % less). A garrison sits on `building`: its walls shield it until the building comes down. 0–1 |
 | `hill` | `{ sight, range }`: factors for a squad looking from, or a soldier firing from, a hill. 1–2 |

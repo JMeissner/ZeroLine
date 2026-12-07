@@ -5,6 +5,8 @@
     "sandbags": "clear", "roadblock": "clear"
   },
   "shortSight": 25,
+  "seeOut": 10,
+  "muzzleFlash": 3,
   "cover": {
     "open": 0, "road": 0, "forest": 0.4, "water": -0.4, "ford": -0.4,
     "hill": 0.1, "bridge": 0, "rubble": 0.4, "building": 0.9,

@@ -85,6 +85,13 @@ pub(super) fn combat(c: &CombatDef, problems: &mut Vec<ContentProblem>) {
         );
     }
     r.between("shortSight", c.short_sight, SHORT_SIGHT);
+    if !(c.see_out >= 0.0 && 2.0 * c.see_out <= c.short_sight) {
+        r.push(format!(
+            "seeOut must be between 0 and half the shortSight ({}), got {}",
+            c.short_sight / 2.0,
+            c.see_out
+        ));
+    }
     r.between("hill sight", c.hill.sight, HILL);
     r.between("hill range", c.hill.range, HILL);
     r.between("suppression recovery", c.suppression.recovery, RECOVERY);
@@ -102,6 +109,7 @@ pub(super) fn combat(c: &CombatDef, problems: &mut Vec<ContentProblem>) {
     r.between("proneCover", s.prone_cover, PRONE_COVER);
     r.between("movingAccuracy", c.moving_accuracy, UNIT);
     r.positive("scanInterval", c.scan_interval);
+    r.positive("muzzleFlash", c.muzzle_flash);
     r.non_negative("demolition damage", c.demolition.damage);
     r.between("demolition suppression", c.demolition.suppression, UNIT);
     r.between("demolition margin", c.demolition.margin, MARGIN);

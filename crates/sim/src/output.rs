@@ -105,6 +105,7 @@ pub fn collect(events: &mut Events, vision: &Vision, map: &Map, mission: &Missio
     events.explosions.clear();
     events.collapses.clear();
     events.hits.clear();
+    events.fired.clear();
     events.deaths.clear();
     events.broke.clear();
     events.verdicts.clear();

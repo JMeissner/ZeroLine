@@ -21,7 +21,7 @@ use slotmap::SecondaryMap;
 
 use crate::content::Content;
 use crate::core::clock::Tick;
-use crate::core::events::{Blast, BlastArea, Cause, Collapse, EventQueue, Explosion, Hit};
+use crate::core::events::{Blast, BlastArea, Cause, Collapse, EventQueue, Explosion, Fired, Hit};
 use crate::core::ids::{AgentId, SquadId};
 use crate::core::math::Scalar;
 use crate::core::rng::Rng;
@@ -110,6 +110,7 @@ pub fn fire(
     clock: Tick,
     rng: &mut Rng,
     hits: &mut EventQueue<Hit>,
+    fired: &mut EventQueue<Fired>,
     out: &mut EventQueue<PresentationEvent>,
 ) {
     combat.aims.retain(|id, _| forces.agents.get(id).is_some());
@@ -139,6 +140,7 @@ pub fn fire(
     let mut out = fire::Out {
         rng,
         hits,
+        fired,
         events: out,
     };
     for (id, agent) in forces.agents.iter() {

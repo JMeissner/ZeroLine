@@ -297,7 +297,7 @@ Linked missions along an advancing front. **If you lose a mission, the campaign 
 | River | Blocks movement except at bridges and fords. The main chokepoint generator. |
 | Bridge | Destroyable (demolition, air strike). Enemy engineers can build pontoon bridges, which makes them a target. |
 | Ford | Slow crossing; units in the water are exposed. A sneaky axis. |
-| Forest | Blocks line of sight, gives concealment, slows vehicles. Infiltration axis. |
+| Forest | Blocks line of sight, gives concealment, slows vehicles. Infiltration axis. Its holder sees out from the fringe while the open sees only the tree line, until he fires. |
 | Hill / ridge | Extends sight and range for whoever holds it. A natural key point. |
 | Buildings | Garrisonable strongpoints; block line of sight; their walls shield the garrison from blasts. Shells and bombs wear them down (or they are blown) into rubble: open to sight, an obstacle on foot that vehicles drive over slowly, never garrisoned; the garrison dies in the collapse. |
 | Roads | Vehicles move faster; convoy routes; easy to predict. |

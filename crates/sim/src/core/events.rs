@@ -29,6 +29,14 @@ pub struct Deploy {
     pub order: SquadOrder,
 }
 
+/// A soldier of `side` fired from `at` (`combat::fire`). `vision::flash` shows his spot to
+/// the other side: muzzle flashes give a shooter away, even one hidden in a wood.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fired {
+    pub side: Side,
+    pub at: Vec2,
+}
+
 /// A squad was sold back (or its zone erased in prep). `forces::despawn_dead` removes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Withdraw {

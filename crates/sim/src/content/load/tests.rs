@@ -180,14 +180,27 @@ fn combat_rules_are_checked() {
     def.combat.hill.sight = 0.5;
     def.combat.scan_interval = 0.0;
     def.combat.short_sight = -1.0;
+    def.combat.muzzle_flash = 0.0;
     assert_eq!(
         messages(&def),
         [
             "combat: cover of forest must be between -1 and 0.9, got 1",
             "combat: shortSight must be between 0 and 100, got -1",
+            "combat: seeOut must be between 0 and half the shortSight (-0.5), got 10",
             "combat: hill sight must be between 1 and 2, got 0.5",
             "combat: scanInterval must be positive, got 0",
+            "combat: muzzleFlash must be positive, got 0",
         ]
+    );
+}
+
+#[test]
+fn see_out_is_at_most_half_the_short_sight() {
+    let mut def = TestContent::new().build();
+    def.combat.see_out = 13.0;
+    assert_eq!(
+        messages(&def),
+        ["combat: seeOut must be between 0 and half the shortSight (12.5), got 13"]
     );
 }
 
@@ -225,8 +238,8 @@ fn loaded_weapons_count_in_ticks() {
         crate::content::Sight::Blocked
     );
     assert_eq!(sight.of(GroundKind::Rubble), crate::content::Sight::Clear);
-    assert!(!sight.hides(GroundKind::Forest, sight.short));
-    assert!(sight.hides(GroundKind::Forest, sight.short + 1.0));
+    assert_eq!((sight.short, sight.see_out), (25.0, 10.0));
+    assert_eq!(content.combat().muzzle_flash.0, 60);
 }
 
 #[test]

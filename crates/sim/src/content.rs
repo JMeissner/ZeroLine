@@ -139,6 +139,8 @@ pub struct CombatRules {
     pub recovery: Scalar,
     pub moving_accuracy: Scalar,
     pub scan: Duration,
+    /// How long the enemy sees a soldier's spot after he fires.
+    pub muzzle_flash: Duration,
     pub demolition: DemolitionDef,
     pub wire: WireRules,
 }
@@ -163,6 +165,7 @@ impl CombatRules {
             recovery: def.suppression.recovery * TICK_SECONDS,
             moving_accuracy: def.moving_accuracy,
             scan: Duration(Duration::from_seconds(def.scan_interval).0.max(1)),
+            muzzle_flash: Duration(Duration::from_seconds(def.muzzle_flash).0.max(1)),
             demolition: def.demolition,
             wire: WireRules {
                 work: Duration(Duration::from_seconds(def.wire.work).0.max(1)),

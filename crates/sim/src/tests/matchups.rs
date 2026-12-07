@@ -191,6 +191,36 @@ fn a_squad_at_a_woods_edge_beats_one_in_the_open() {
 }
 
 #[test]
+fn a_squad_in_the_fringe_of_a_wood_fires_first_and_beats_one_in_the_open() {
+    // Forest over x = 0–40 m; the defender stands 7 m into it, behind the tree line the
+    // open sees (36–40 m), within the see-out (10 m).
+    let row = format!("{}{}", "T".repeat(20), ".".repeat(130));
+    let map = || TestMap::rows(&vec![row.as_str(); 40]);
+    let make = |seed| {
+        let mut w = setup(map(), "rifle_squad", "rifle_squad", 100.0, seed);
+        shift_side(&mut w, Side::Defender, -7.0);
+        w
+    };
+    let mut w = make(1);
+    let first = (0..30 * TICKS_PER_SECOND)
+        .find_map(|_| {
+            step(&mut w, &[]).events.into_iter().find_map(|e| match e {
+                PresentationEvent::Shot { side, .. } => Some(side),
+                _ => None,
+            })
+        })
+        .expect("a shot");
+    assert_eq!(first, Side::Defender);
+    let (wins, battles) = tally(make, 180);
+    assert!(share(wins[0]) >= 0.8, "{wins:?}");
+    // Its muzzle flashes give it away: the open fires back.
+    assert!(
+        battles.iter().filter(|b| b.shots[1] > 0).count() * 2 > battles.len(),
+        "{battles:?}"
+    );
+}
+
+#[test]
 fn a_squad_in_a_ford_loses_to_one_on_the_bank() {
     // A ford over x = 116–140 m; the attacker stands in it, 80 m from the defender.
     let row = format!("{}{}{}", ".".repeat(58), "f".repeat(12), ".".repeat(80));
