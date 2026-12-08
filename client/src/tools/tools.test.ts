@@ -576,8 +576,11 @@ describe('TargetAbilityTool', () => {
       expect(tool.preview().aim?.path).toBeUndefined();
       tool.onPointerDown({ x: 150, y: 150 }, context);
       tool.onPointerMove({ x: 160, y: 150 }, context);
-      // 100 m before the run's start: 2 s at 50 m/s.
-      expect(tool.preview().aim?.path).toEqual([{ x: 0, y: 100 }, { x: 50, y: 150 }, { x: 150, y: 150 }, { x: 250, y: 150 }]);
+      // From the entry, round its turn, lined up 100 m before the run's start (2 s at 50 m/s).
+      const path = tool.preview().aim?.path ?? [];
+      expect(path[0]).toEqual({ x: 0, y: 100 });
+      expect(path.slice(-3)).toEqual([{ x: 50, y: 150 }, { x: 150, y: 150 }, { x: 250, y: 150 }]);
+      expect(path.length).toBeGreaterThan(4);
     });
   });
 });

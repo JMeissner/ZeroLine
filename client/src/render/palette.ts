@@ -69,6 +69,13 @@ export const BULLET_FLASH = 0xfff6d0;
 export const HIT_FLASH = 0xf0a020;
 export const MISS_PUFF = 0x8f887a;
 export const BLAST = 0xf08a1c;
+/** A shell's or mine's blast beyond its ring (`effects.ts`): the flash at its heart, the
+ * dust and smoke it throws up, and the scorched ground it leaves. */
+export const BLAST_CORE = 0xfff1b0;
+export const BLAST_SMOKE = 0x4a443c;
+export const SCORCH = 0x2a241c;
+/** A gun's smoke as it fires. */
+export const GUN_SMOKE = 0xc9c3b6;
 export const DEATH_MARK = 0x1a1612;
 /** The selected squad's sight and weapon range circles. */
 export const SIGHT_RING = 0x1f5fd1;
@@ -89,11 +96,14 @@ export const MINES = 0xd05a44;
 export const AT_MINES = 0xe0a030;
 export const TRENCH = 0x3b2f22;
 export const TRENCH_RIM = 0xa48b62;
-/** An ability's building (plan M15): its pad, edge and mark; its reload ring; its ammo pips
- * (full and spent). */
-export const POST = 0x5a6248;
-export const POST_EDGE = 0x2c3124;
-export const POST_MARK = 0xece6cc;
+/** An ability's building (plan M15, `AssetLayer`): the ground it stands on, in the map's own
+ * colors (a gun's pit inside its ring of sandbags, a drone station's concrete pad and its
+ * landing ring), under the gun or vehicle in its side's color as the units are drawn; a site
+ * engineers are building; its reload ring; its ammo pips (full and spent). */
+export const GUN_PIT = 0x8c7a5c;
+export const PAD = 0xc9c5b8;
+export const PAD_EDGE = 0x8a867a;
+export const PAD_MARK = 0xf4f1e6;
 export const RELOAD_RING = 0xe8b440;
 export const AMMO_FULL = 0x2a2a26;
 export const AMMO_SPENT = 0xd8d2bc;

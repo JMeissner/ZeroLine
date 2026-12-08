@@ -1,15 +1,18 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Catalog, TickEvents } from '../bridge/protocol';
-import { BLAST_MS, channelRun, Effects, IMPACT_MS, LOB_APEX_M, lobFall, MARK_MS, tracerSegment } from './effects';
+import { blastLook, channelRun, Effects, IMPACT_MS, LOB_APEX_M, lobFall, MARK_MS, scorchAlpha, scorchBlots, tracerSegment } from './effects';
 import type { Frame, Layer } from './Layer';
 import {
   AIRCRAFT_SHADOW,
   AIRCRAFT_SHADOW_ALPHA,
   BLAST,
+  BLAST_CORE,
+  BLAST_SMOKE,
   BULLET_FLASH,
   DEATH_MARK,
   HIT_FLASH,
   MISS_PUFF,
+  SCORCH,
   SHELL,
   SHELL_PX,
   TRACER,
@@ -32,8 +35,8 @@ const CHANNEL_M = 1.6;
 const MARK_REDRAW_MS = 500;
 
 /** Shots, blasts and deaths: tracers flying to their targets, a mortar's shells on their
- * arcs, flashes, puffs, rings, blasts running along trenches, marks (a vehicle leaves a wreck
- * instead: WreckLayer). */
+ * arcs, flashes, puffs; a blast's flash, fireball, ring and smoke, and the scorch it leaves;
+ * blasts running along trenches; marks (a vehicle leaves a wreck instead: WreckLayer). */
 export class EffectLayer implements Layer {
   readonly container = new Container();
   private readonly marks = new Graphics();
@@ -60,7 +63,8 @@ export class EffectLayer implements Layer {
     const now = performance.now();
     const px = 1 / camera.zoom;
     this.effects.expire(now);
-    if (now - this.marksDrawnAt > MARK_REDRAW_MS || this.effects.marks.length !== this.marksCount) {
+    const count = this.effects.marks.length + this.effects.scorches.length;
+    if (now - this.marksDrawnAt > MARK_REDRAW_MS || count !== this.marksCount) {
       this.drawMarks(now);
     }
 
@@ -96,10 +100,13 @@ export class EffectLayer implements Layer {
       if (t.hit) g.circle(t.impact.x, t.impact.y, FLASH_M * big).fill({ color: flash, alpha: fade });
       else g.circle(t.impact.x, t.impact.y, PUFF_M * big).fill({ color: MISS_PUFF, alpha: 0.6 * fade });
     }
-    for (const b of this.effects.blasts) {
-      const t = Math.min(1, Math.max(0, (now - b.startMs) / BLAST_MS));
-      g.circle(b.at.x, b.at.y, b.radius * (0.3 + 0.7 * t)).stroke({ width: BLAST_PX * px, color: BLAST, alpha: 1 - t });
-      g.circle(b.at.x, b.at.y, b.radius * 0.5 * t).fill({ color: BLAST, alpha: 0.25 * (1 - t) });
+    // Smoke under every blast's fire, so a fresh blast shows through an older one's smoke.
+    const looks = this.effects.blasts.map((b) => blastLook(b, now));
+    for (const look of looks) for (const p of look.smoke) g.circle(p.at.x, p.at.y, p.radius).fill({ color: BLAST_SMOKE, alpha: p.alpha });
+    for (const { fire, ring, core } of looks) {
+      for (const f of fire) g.circle(f.at.x, f.at.y, f.radius).fill({ color: BLAST, alpha: f.alpha });
+      if (ring) g.circle(ring.at.x, ring.at.y, ring.radius).stroke({ width: BLAST_PX * px, color: HIT_FLASH, alpha: ring.alpha });
+      if (core) g.circle(core.at.x, core.at.y, core.radius).fill({ color: BLAST_CORE, alpha: core.alpha });
     }
     // A blast running along a trench: a flash down the trench, its head bright.
     for (const c of this.effects.channels) {
@@ -115,8 +122,14 @@ export class EffectLayer implements Layer {
 
   private drawMarks(now: number): void {
     this.marksDrawnAt = now;
-    this.marksCount = this.effects.marks.length;
+    this.marksCount = this.effects.marks.length + this.effects.scorches.length;
     const g = this.marks.clear();
+    // Scorched ground: a ragged dark blot, fading.
+    for (const s of this.effects.scorches) {
+      const alpha = scorchAlpha(s, now);
+      if (alpha <= 0) continue;
+      for (const b of scorchBlots(s)) g.circle(b.at.x, b.at.y, b.radius).fill({ color: SCORCH, alpha: b.alpha * alpha });
+    }
     for (const m of this.effects.marks) {
       const alpha = 0.8 * (1 - (now - m.startMs) / MARK_MS);
       if (alpha <= 0) continue;

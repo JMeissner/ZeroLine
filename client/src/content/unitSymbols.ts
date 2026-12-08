@@ -16,6 +16,10 @@
 // - mortar: the upward arrow on a small ring (`GR.IC.MORTAR`);
 // - anti-armour gun: the anti-armour V over a towed gun's two wheels (APP-6 draws a towed
 //   weapon with wheels under its icon).
+// The ability buildings (`ASSET_MARKS`), filled marks from the same icon set:
+// - artillery gun: field artillery's solid dot (`GR.IC.FIELD ARTILLERY`);
+// - drone station: the unmanned aerial vehicle's chevron (`GR.IC.UNMANNED AERIAL VEHICLE`);
+// - air control post: fixed-wing aviation's bow tie (`GR.IC.AVIATION FIXED WING`).
 import type { CatalogClass, CatalogUnit } from '../bridge/protocol';
 
 /** The box every symbol is drawn in, in px at size 1. */
@@ -46,6 +50,13 @@ export const UNIT_MARKS: Readonly<Record<string, string>> = {
   tank: ARMOUR,
   mortar_team: 'M12 2.5V10.5M9.5 5L12 2.5L14.5 5M13.5 12A1.5 1.5 0 1 1 10.5 12A1.5 1.5 0 1 1 13.5 12',
   at_gun: 'M1 15L12 1.3L23 15M10 13A1 1 0 1 1 8 13A1 1 0 1 1 10 13M16 13A1 1 0 1 1 14 13A1 1 0 1 1 16 13',
+};
+
+/** Each ability building's mark, by structure id: filled, not stroked. */
+export const ASSET_MARKS: Readonly<Record<string, string>> = {
+  artillery_gun: 'M14.2 8A2.2 2.2 0 1 1 9.8 8A2.2 2.2 0 1 1 14.2 8Z',
+  drone_station: 'M6.13 5.76L12 8.56L17.87 5.76V6.88L12 10.38L6.13 6.88Z',
+  air_control_post: 'M6.13 5.9L12 8L17.87 5.9V10.1L12 8L6.13 10.1Z',
 };
 
 export type Movement = 'foot' | 'vehicle';

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { planePath } from '../bridge/planePath';
 import { Side } from '../bridge/snapshot';
 import {
+  approachDistance,
+  ARC_SHADOW,
+  DRONE_LAP_MS,
+  DRONE_ORBIT,
   DRONE_SPEED,
   type Drone,
   dronePose,
@@ -104,40 +109,59 @@ describe('the drone', () => {
     endsMs: 24_000,
     state: { phase: 'inbound' },
   };
+  const r = 60 * DRONE_ORBIT;
+  const fromCenter = (p: { x: number; y: number }) => Math.hypot(p.x - 200, p.y - 150);
+  /** The smallest turn between two headings, rad. */
+  const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
-  it('flies in, circles while its reveal shows, flies home and is gone', () => {
-    let d: Drone | undefined = drone;
-    expect(dronePose(d, 0).at).toEqual({ x: -FLIGHT_MARGIN_M, y: 150 });
-    const mid = dronePose(d, 2000).at;
+  it('flies in straight onto its circle along a tangent, without turning at the join', () => {
+    expect(dronePose(drone, 0).at).toEqual({ x: -FLIGHT_MARGIN_M, y: 150 });
+    const mid = dronePose(drone, 2000).at;
     expect(mid.x).toBeGreaterThan(0);
     expect(mid.x).toBeLessThan(200);
-    d = stepDrone(d, 4000, 'none');
+    const inbound = dronePose(drone, 3999);
+    const d = stepDrone(drone, 4000, 'none');
     expect(d?.state).toEqual({ phase: 'orbit', reveal: 'awaited' });
-    // It joins the orbit on the side it came from, at 0.4 × the radius.
-    expect(d && dronePose(d, 4000).at.x).toBeCloseTo(176);
+    const joined = d && dronePose(d, 4000);
+    expect(joined && fromCenter(joined.at)).toBeCloseTo(r);
+    expect(joined && turn(joined.heading, inbound.heading)).toBeLessThan(0.01);
+    expect(joined && Math.hypot(joined.at.x - inbound.at.x, joined.at.y - inbound.at.y)).toBeLessThan(1);
+  });
+
+  it('circles while its reveal shows, then leaves along a tangent home and is gone', () => {
+    let d: Drone | undefined = stepDrone(drone, 4000, 'none');
     d = d && stepDrone(d, 4050, 'shown');
     expect(d?.state).toEqual({ phase: 'orbit', reveal: 'seen' });
     d = d && stepDrone(d, 10_000, 'shown');
-    const r = d && Math.hypot(dronePose(d, 10_000).at.x - 200, dronePose(d, 10_000).at.y - 150);
-    expect(r).toBeCloseTo(24);
+    expect(d && fromCenter(dronePose(d, 10_000).at)).toBeCloseTo(r);
     d = d && stepDrone(d, 24_000, 'shown');
     expect(d?.state).toEqual({ phase: 'outbound', since: 24_000 });
-    expect(d && dronePose(d, 25_000).at.x).toBeLessThan(d ? dronePose(d, 24_000).at.x : 0);
-    // Back home, past the left edge, then gone.
-    const left = d ? dronePose(d, 24_000).at : { x: 0, y: 0 };
-    const outMs = (Math.hypot(left.x + FLIGHT_MARGIN_M, left.y - 150) / DRONE_SPEED) * 1000;
-    expect(d && stepDrone(d, 24_000 + outMs - 10, 'none')).toBeDefined();
-    const gone = d && dronePose(d, 24_000 + outMs).at;
-    expect(gone?.x).toBeCloseTo(-FLIGHT_MARGIN_M);
-    expect(gone?.y).toBeCloseTo(150);
-    expect(d && stepDrone(d, 24_000 + outMs + 1, 'none')).toBeUndefined();
+    // It goes on round its circle, never jumping or snapping round, and heads home.
+    let last = d && dronePose(d, 24_000);
+    let leftAt: number | undefined;
+    for (let t = 24_000; d && last && t <= 24_000 + DRONE_LAP_MS + 30_000; t += 20) {
+      const pose = dronePose(d, t);
+      expect(Math.hypot(pose.at.x - last.at.x, pose.at.y - last.at.y)).toBeLessThan(2);
+      expect(turn(pose.heading, last.heading)).toBeLessThan(0.1);
+      if (leftAt === undefined && fromCenter(pose.at) > r + 0.5) leftAt = t;
+      last = pose;
+      if (!stepDrone(d, t, 'none')) break;
+    }
+    expect(leftAt).toBeDefined();
+    expect(leftAt).toBeLessThanOrEqual(24_000 + DRONE_LAP_MS);
+    // Home, past the left edge, then gone.
+    expect(last?.at.x).toBeCloseTo(-FLIGHT_MARGIN_M);
+    expect(last?.at.y).toBeCloseTo(150);
+    const gone = d && last ? 24_000 + DRONE_LAP_MS + 30_000 : 0;
+    expect(d && stepDrone(d, gone, 'none')).toBeUndefined();
   });
 
   it("comes from and goes to the enemy's right edge for the enemy", () => {
     const enemy: Drone = { ...drone, side: Side.Attacker, home: { x: offMapX(Side.Attacker, BOUNDS), y: 150 } };
     expect(dronePose(enemy, 0).at).toEqual({ x: BOUNDS.width + FLIGHT_MARGIN_M, y: 150 });
     const d = stepDrone(enemy, 4000, 'none');
-    expect(d && dronePose(d, 4000).at.x).toBeCloseTo(224);
+    // It joins on the side it came from.
+    expect(d && dronePose(d, 4000).at.x).toBeGreaterThan(200);
   });
 
   it('leaves from its station and lands back on it', () => {
@@ -146,9 +170,7 @@ describe('the drone', () => {
     expect(dronePose(d, 0).at).toEqual(station);
     d = stepDrone(d, 4100, 'shown');
     d = d && stepDrone(d, 8000, 'none');
-    const left = d ? dronePose(d, 8000).at : station;
-    const backMs = (Math.hypot(left.x - station.x, left.y - station.y) / DRONE_SPEED) * 1000;
-    const home = d && dronePose(d, 8000 + backMs).at;
+    const home = d && dronePose(d, 8000 + DRONE_LAP_MS + (Math.hypot(200 - 30, 150 - 250) / DRONE_SPEED) * 1000).at;
     expect(home?.x).toBeCloseTo(station.x);
     expect(home?.y).toBeCloseTo(station.y);
   });
@@ -172,15 +194,22 @@ describe('a shell from its gun', () => {
   const gun = { x: 20, y: 200 };
   const impact = { x: 320, y: 100 };
 
-  it('leaves the gun, rises on its arc and lands on the impact at its tick', () => {
+  it('flies straight from the gun onto the impact, its shadow showing how high it is', () => {
     const apex = arcApex(gun, impact, 1000);
     expect(apex).toBeCloseTo(0.3 * Math.hypot(300, 100));
     expect(shellArc(gun, impact, apex, 0)).toEqual({ shadow: gun, body: gun, lift: 0 });
+    // Seen from above, always on the line from the gun to the impact: it never curves.
+    for (const f of [0.1, 0.3, 0.5, 0.8]) {
+      const { body } = shellArc(gun, impact, apex, f);
+      const cross = (body.x - gun.x) * (impact.y - gun.y) - (body.y - gun.y) * (impact.x - gun.x);
+      expect(cross).toBeCloseTo(0);
+    }
     const top = shellArc(gun, impact, apex, 0.5);
     expect(top.lift).toBeCloseTo(apex);
-    expect(top.shadow).toEqual({ x: 170, y: 150 });
-    expect(top.body.x).toBeLessThan(top.shadow.x);
-    expect(top.body.y).toBeLessThan(top.shadow.y);
+    expect(top.body).toEqual({ x: 170, y: 150 });
+    // Its shadow falls away from the light, farther the higher it is.
+    expect(top.shadow.x - top.body.x).toBeCloseTo(LIGHT.x * apex * ARC_SHADOW);
+    expect(top.shadow.y - top.body.y).toBeCloseTo(LIGHT.y * apex * ARC_SHADOW);
     expect(shellArc(gun, impact, apex, 1)).toEqual({ shadow: impact, body: impact, lift: 0 });
     // Lands when the snapshot says: the fraction reaches 1 at its impact's time.
     expect(shellFraction(0, shellFlightMs(gun, impact))).toBe(1);
@@ -192,33 +221,57 @@ describe('a shell from its gun', () => {
 });
 
 describe('the plane from its air entry', () => {
-  const plane: Plane = {
-    side: Side.Defender,
-    from: { x: 200, y: 150 },
-    to: { x: 300, y: 150 },
-    firstMs: 10_000,
-    endMs: 11_500,
-    impacts: 16,
-    // From (0, 20): it turns in 100 m before the run's start.
-    approach: [{ x: 0, y: 20 }, { x: 100, y: 150 }, { x: 200, y: 150 }, { x: 300, y: 150 }],
-  };
+  // A run east from (200, 150); the entry off to the south-west. 16 bombs over 1.5 s.
+  const from = { x: 200, y: 150 };
+  const to = { x: 300, y: 150 };
+  const entry = { x: 0, y: 290 };
+  const path = planePath(entry, from, to, 60);
+  const plane: Plane = { side: Side.Defender, from, to, firstMs: 10_000, endMs: 11_500, impacts: 16, approach: { path, castMs: 5_000 } };
+  const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  // When it's at the run's start, and its speed there (m per ms).
+  const atStart = 10_000 - 0.5 * (1500 / 15);
+  const lineSpeed = 100 / ((1500 * 16) / 15);
 
-  it('flies in to its turn, turns in onto the run and drops its first bomb on the line', () => {
-    // The line's speed: 100 m over 1.5 s × 16 / 15.
-    const speed = 100 / ((1500 * 16) / 15);
-    const atStart = 10_000 - 0.5 * (1500 / 15);
-    const onRun = planePose(plane, atStart - 50 / speed, BOUNDS);
-    expect(onRun?.at.x).toBeCloseTo(150);
-    expect(onRun?.at.y).toBeCloseTo(150);
-    expect(onRun?.heading).toBeCloseTo(0);
-    // Before the turn: on the way from the entry, heading for the turn.
-    const before = planePose(plane, atStart - 150 / speed, BOUNDS);
-    const toTurn = Math.atan2(130, 100);
-    expect(before?.heading).toBeCloseTo(toTurn);
-    expect(before?.at.x).toBeCloseTo(100 - 50 * Math.cos(toTurn));
+  it('is at its air entry when it is called in', () => {
+    const pose = planePose(plane, 5_000, BOUNDS);
+    expect(pose?.at.x).toBeCloseTo(entry.x);
+    expect(pose?.at.y).toBeCloseTo(entry.y);
+  });
+
+  it('turns onto its run smoothly, never jumping or snapping round', () => {
+    let last = planePose(plane, 5_000, BOUNDS);
+    let turned = 0;
+    for (let t = 5_000; t <= 11_000; t += 10) {
+      const pose = planePose(plane, t, BOUNDS);
+      expect(pose).toBeDefined();
+      if (!pose || !last) continue;
+      expect(Math.hypot(pose.at.x - last.at.x, pose.at.y - last.at.y)).toBeLessThan(3);
+      expect(turn(pose.heading, last.heading)).toBeLessThan(0.08);
+      turned += turn(pose.heading, last.heading);
+      last = pose;
+    }
+    // It did turn: from heading north-east onto east.
+    expect(turned).toBeGreaterThan(0.5);
+  });
+
+  it('reaches the run lined up, at the run’s speed, and drops its first bomb on the line', () => {
+    const lined = planePose(plane, atStart - 30 / lineSpeed, BOUNDS);
+    expect(lined?.at.y).toBeCloseTo(150);
+    expect(lined?.heading).toBeCloseTo(0);
     expect(planePose(plane, atStart, BOUNDS)?.at.x).toBeCloseTo(200);
-    // Long before, beyond its entry and the map's margin: not drawn.
-    expect(planePose(plane, atStart - 10_000 / speed, BOUNDS)).toBeUndefined();
+    const a = planePose(plane, atStart - 20, BOUNDS);
+    const b = planePose(plane, atStart, BOUNDS);
+    expect(a && b && (b.at.x - a.at.x) / 20).toBeCloseTo(lineSpeed, 2);
+  });
+
+  it('slows evenly over its way in, from still if it must', () => {
+    expect(approachDistance(0, 1000, 500, 0.3)).toBe(0);
+    expect(approachDistance(1000, 1000, 500, 0.3)).toBeCloseTo(500);
+    expect(approachDistance(2000, 1000, 500, 0.3)).toBeCloseTo(500);
+    // Its speed at the end is the line's.
+    expect(approachDistance(1000, 1000, 500, 0.3) - approachDistance(999, 1000, 500, 0.3)).toBeCloseTo(0.3, 2);
+    // Too short a way to fly at the line's speed: it starts from still.
+    expect(approachDistance(500, 1000, 100, 0.5)).toBeCloseTo(25);
   });
 });
 

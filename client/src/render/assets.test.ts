@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalog } from '../bridge/protocol';
-import { ammoPips, assetRules, reloadLeft } from './assets';
+import { ammoPips, assetRules, buildingOf, reloadLeft, restingFacing, sandbagArcs, slew } from './assets';
 
 describe('an ability’s building', () => {
   it('reloads as its ability’s cooldown and holds its rounds', () => {
@@ -23,5 +23,36 @@ describe('an ability’s building', () => {
     expect(reloadLeft(2000, 900)).toBe(1);
     expect(ammoPips(3, 5)).toEqual([true, true, true, false, false]);
     expect(ammoPips(undefined, undefined)).toEqual([]);
+  });
+});
+
+describe('an ability’s building as drawn', () => {
+  it('is a gun, a drone station or an air control post by its id', () => {
+    expect(buildingOf('artillery_gun')).toBe('gun');
+    expect(buildingOf('drone_station')).toBe('station');
+    expect(buildingOf('air_control_post')).toBe('post');
+    expect(buildingOf('sandbags')).toBeUndefined();
+  });
+
+  it('faces the middle of the map before it fires', () => {
+    const bounds = { width: 400, height: 200 };
+    expect(restingFacing({ x: 0, y: 100 }, bounds)).toBeCloseTo(0);
+    expect(restingFacing({ x: 400, y: 100 }, bounds)).toBeCloseTo(Math.PI);
+    expect(restingFacing({ x: 200, y: 100 }, bounds)).toBe(0);
+  });
+
+  it('turns its gun the short way, at most a step at a time', () => {
+    expect(slew(0, 1, 0.25)).toBeCloseTo(0.25);
+    expect(slew(0, 0.1, 0.25)).toBeCloseTo(0.1);
+    // From just short of a half turn one way to just past it: the short way round.
+    expect(slew(3, -3, 0.1)).toBeCloseTo(3.1);
+  });
+
+  it('rings itself with sandbags, open at the back', () => {
+    const arcs = sandbagArcs(0, 0.9, 10);
+    expect(arcs).toHaveLength(10);
+    const ends = arcs.flat();
+    // Nothing behind it (at π), within the gap.
+    for (const a of ends) expect(Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI)))).toBeGreaterThanOrEqual(0.45 - 1e-9);
   });
 });

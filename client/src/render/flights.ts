@@ -1,11 +1,12 @@
 // What comes down and what flies over (plan M11.3d, Decision 9; plan M15, Decision 10):
-// shells onto their blasts, each on a ballistic arc from its gun; a plane from its air entry,
-// turning in onto an air strike's line and on over its bombs; and a recon drone that flies
-// out from its station, circles while its reveal lasts and flies back. A strike from
+// shells onto their blasts, each straight from its gun as seen from above, rising and falling
+// over its shadow; a plane from its air entry, turning in onto an air strike's line and on
+// over its bombs; and a recon drone that flies out from its station, joins its circle along
+// a tangent, circles while its reveal lasts and leaves it along a tangent home. A strike from
 // overhead (no origin) comes in over its side's edge instead: the defender's from the left,
 // the enemy's from the right. Client-only and pure (times in render ms, points in m), so
 // it's tested without Pixi; `FlightLayer` draws it.
-import { backAlong } from '../bridge/planePath';
+import { pathLength, poseAlong } from '../bridge/planePath';
 import type { Vec2 } from '../bridge/protocol';
 import { fogVisible, Side, type Viewer } from '../bridge/snapshot';
 import { AIRCRAFT_SHADOW_PX as SHADOW_OFFSET_PX } from './palette';
@@ -82,14 +83,18 @@ export function shellFall(groundFrom: Vec2, impact: Vec2, height: number, fracti
 /** How high a shell's arc rises over its flight: this share of the distance it flies, but
  * never higher than the cap the layer gives. */
 export const ARC_SHARE = 0.3;
+/** How far a shell's shadow falls from it, per m it's up: seen from straight above, a shell
+ * flies a straight line, and only its shadow (and its size) shows how high it is. */
+export const ARC_SHADOW = 0.12;
 
 /** Where a shell is at `fraction` (0 to 1) of its arc from `origin` (its gun) onto `impact`:
- * its shadow runs straight along the ground, and it rises and falls over it, a parabola
- * `apex` m high at the middle (drawn toward the light from the shadow, as `shellFall`). */
+ * straight along the line between them, `lift` m up on a parabola `apex` m high at the
+ * middle, its shadow cast away from the light by `ARC_SHADOW` of that. */
 export function shellArc(origin: Vec2, impact: Vec2, apex: number, fraction: number): Fall {
-  const shadow = lerp(origin, impact, fraction);
+  const body = lerp(origin, impact, fraction);
   const lift = 4 * apex * fraction * (1 - fraction);
-  return { shadow, body: { x: shadow.x - LIGHT.x * lift, y: shadow.y - LIGHT.y * lift }, lift };
+  const off = lift * ARC_SHADOW;
+  return { body, shadow: { x: body.x + LIGHT.x * off, y: body.y + LIGHT.y * off }, lift };
 }
 
 /** How high a shell from `origin` onto `impact` rises: `ARC_SHARE` of the way, at most `cap`. */
@@ -133,8 +138,9 @@ export function shellFlightMs(start: Vec2, impact: Vec2): number {
  * An air strike's plane: it flies the line `from` → `to` at a constant speed, over bomb
  * *i* of *n* (at `(i + 0.5) / n` along the line, as the sim drops them) at its tick, the
  * first at `firstMs` and the last at `endMs`. Beyond the line it keeps flying straight.
- * Before the line it comes along `approach`, its way from the air entry (`planePath`), at
- * the same speed; without one, along the line from before it.
+ * Before the line it comes along `approach`, its way from the air entry (`planePath`, whose
+ * last two points are the line's): at the entry at `castMs`, slowing evenly to the line's
+ * speed as it reaches the line. Without one, along the line from before it.
  */
 export type Plane = {
   side: Side;
@@ -143,7 +149,7 @@ export type Plane = {
   firstMs: number;
   endMs: number;
   impacts: number;
-  approach?: readonly Vec2[] | undefined;
+  approach?: { path: readonly Vec2[]; castMs: number } | undefined;
 };
 
 /** How far along its line (0 at `from`, 1 at `to`) the plane is at `nowMs`. */
@@ -153,16 +159,41 @@ export function planeFraction(plane: Plane, nowMs: number): number {
   return (0.5 + ((n - 1) * (nowMs - firstMs)) / (endMs - firstMs)) / n;
 }
 
+/** When the plane reaches its line's start, ms, and its speed along the line, m per ms. */
+function lineTiming(plane: Plane): { atFromMs: number; speed: number } {
+  const { firstMs, endMs, impacts: n } = plane;
+  const length = Math.hypot(plane.to.x - plane.from.x, plane.to.y - plane.from.y);
+  if (n <= 1 || endMs <= firstMs) return { atFromMs: firstMs - 0.5 * PLANE_LINE_MS, speed: length / PLANE_LINE_MS };
+  const lineMs = (n * (endMs - firstMs)) / (n - 1);
+  return { atFromMs: firstMs - 0.5 * (lineMs / n), speed: length / lineMs };
+}
+
+/** How far along its way in the plane has come `t` ms after leaving its entry, to cover
+ * `length` m in `span` ms and end at `speed` m per ms: slowing (or speeding up) evenly, so
+ * it reaches the line at the line's speed. One that would have to start backwards starts
+ * from still instead. */
+export function approachDistance(t: number, span: number, length: number, speed: number): number {
+  if (span <= 0) return length;
+  const tt = Math.min(span, Math.max(0, t));
+  const start = (2 * length - speed * span) / span;
+  if (start < 0) return length * (tt / span) ** 2;
+  const accel = (speed * span - length) / (span * span);
+  return accel * tt * tt + start * tt;
+}
+
 /** Where the plane is at `nowMs`; none once it's gone (past the map, or `PLANE_AFTER_MS`
  * after its last bomb) or before it reaches the map. */
 export function planePose(plane: Plane, nowMs: number, bounds: Bounds): Pose | undefined {
   if (nowMs > plane.endMs + PLANE_AFTER_MS) return undefined;
   const fraction = planeFraction(plane, nowMs);
   const { approach } = plane;
-  if (fraction < 0 && approach && approach.length > 2) {
-    // Not on the line yet: on its way in, as far back as it flies in the time left.
-    const back = -fraction * Math.hypot(plane.to.x - plane.from.x, plane.to.y - plane.from.y);
-    const pose = backAlong(approach, approach.length - 2, back);
+  if (fraction < 0 && approach && approach.path.length > 2) {
+    // Not on the line yet: on its way in from the entry, as far as it has flown.
+    const { atFromMs, speed } = lineTiming(plane);
+    const upTo = approach.path.length - 2;
+    const length = pathLength(approach.path, upTo);
+    const flown = approachDistance(nowMs - approach.castMs, atFromMs - approach.castMs, length, speed);
+    const pose = poseAlong(approach.path, flown, upTo);
     return inside(pose.at, bounds, FLIGHT_MARGIN_M) ? pose : undefined;
   }
   const at = lerp(plane.from, plane.to, fraction);
@@ -207,19 +238,35 @@ export function stepDrone(drone: Drone, nowMs: number, reveal: RevealSeen): Dron
   return state === drone.state ? drone : { ...drone, state };
 }
 
-function entry(drone: Drone): Vec2 {
-  return drone.home;
+/** The tangent angle on a circle of radius `r` round `center` for a drone circling it
+ * counterclockwise (in map coordinates) and `point` outside it: where it joins the circle
+ * coming from `point` (`join`), or leaves it for `point` (`leave`); none with `point` inside. */
+function tangentAngle(center: Vec2, r: number, point: Vec2, way: 'join' | 'leave'): number | undefined {
+  const d = Math.hypot(point.x - center.x, point.y - center.y);
+  if (d <= r) return undefined;
+  const alpha = headingOf(center, point);
+  const beta = Math.acos(r / d);
+  return way === 'join' ? alpha + beta : alpha - beta;
 }
 
-/** The angle around the center the drone joins its orbit at: on the side it comes from. */
+/** The angle round the center the drone joins its orbit at: where the tangent from its home
+ * meets it, so it flies straight on into its circle. */
 function joinAngle(drone: Drone): number {
-  return headingOf(drone.center, entry(drone));
+  return tangentAngle(drone.center, drone.radius * DRONE_ORBIT, drone.home, 'join') ?? headingOf(drone.center, drone.home);
+}
+
+function orbitAt(drone: Drone, angle: number): Vec2 {
+  const r = drone.radius * DRONE_ORBIT;
+  return { x: drone.center.x + Math.cos(angle) * r, y: drone.center.y + Math.sin(angle) * r };
+}
+
+function orbitAngle(drone: Drone, nowMs: number): number {
+  return joinAngle(drone) + (2 * Math.PI * Math.max(0, nowMs - drone.arriveMs)) / DRONE_LAP_MS;
 }
 
 function orbitPose(drone: Drone, nowMs: number): Pose {
-  const r = drone.radius * DRONE_ORBIT;
-  const a = joinAngle(drone) + (2 * Math.PI * Math.max(0, nowMs - drone.arriveMs)) / DRONE_LAP_MS;
-  return { at: { x: drone.center.x + Math.cos(a) * r, y: drone.center.y + Math.sin(a) * r }, heading: a + Math.PI / 2 };
+  const a = orbitAngle(drone, nowMs);
+  return { at: orbitAt(drone, a), heading: a + Math.PI / 2 };
 }
 
 /** Where the drone is at `nowMs`, in its current phase. */
@@ -230,22 +277,28 @@ export function dronePose(drone: Drone, nowMs: number): Pose {
       const join = orbitPose(drone, drone.arriveMs).at;
       const span = drone.arriveMs - drone.startMs;
       const t = span > 0 ? Math.min(1, Math.max(0, (nowMs - drone.startMs) / span)) : 1;
-      return { at: lerp(entry(drone), join, t), heading: headingOf(entry(drone), join) };
+      return { at: lerp(drone.home, join, t), heading: headingOf(drone.home, join) };
     }
     case 'orbit':
       return orbitPose(drone, nowMs);
     case 'outbound': {
-      const { from, to, ms } = outbound(drone, state.since);
-      const t = ms > 0 ? Math.min(1, Math.max(0, (nowMs - state.since) / ms)) : 1;
-      return { at: lerp(from, to, t), heading: headingOf(from, to) };
+      const way = outbound(drone, state.since);
+      if (nowMs < way.leaveMs) return orbitPose(drone, nowMs);
+      const t = way.straightMs > 0 ? Math.min(1, Math.max(0, (nowMs - way.leaveMs) / way.straightMs)) : 1;
+      return { at: lerp(way.from, drone.home, t), heading: headingOf(way.from, drone.home) };
     }
   }
 }
 
-/** The drone's way back from leaving its orbit at `sinceMs`: straight to `home`, and how
- * long it takes at `DRONE_SPEED`. */
-function outbound(drone: Drone, sinceMs: number): { from: Vec2; to: Vec2; ms: number } {
-  const from = orbitPose(drone, sinceMs).at;
-  const to = drone.home;
-  return { from, to, ms: (Math.hypot(to.x - from.x, to.y - from.y) / DRONE_SPEED) * 1000 };
+/** The drone's way back from being told to leave at `sinceMs`: on round its circle to where
+ * the tangent toward `home` leaves it (`leaveMs`), then straight home at `DRONE_SPEED`; `ms`
+ * all of it. */
+function outbound(drone: Drone, sinceMs: number): { from: Vec2; leaveMs: number; straightMs: number; ms: number } {
+  const now = orbitAngle(drone, sinceMs);
+  const leave = tangentAngle(drone.center, drone.radius * DRONE_ORBIT, drone.home, 'leave');
+  const sweep = leave === undefined ? 0 : (((leave - now) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  const leaveMs = sinceMs + (sweep / (2 * Math.PI)) * DRONE_LAP_MS;
+  const from = orbitAt(drone, now + sweep);
+  const straightMs = (Math.hypot(drone.home.x - from.x, drone.home.y - from.y) / DRONE_SPEED) * 1000;
+  return { from, leaveMs, straightMs, ms: leaveMs - sinceMs + straightMs };
 }

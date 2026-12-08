@@ -4,6 +4,7 @@ import type { Catalog, MapDef, MissionResult, TickEvents } from '../bridge/proto
 import type { Snapshot } from '../bridge/snapshot';
 import { AgentLayer } from './AgentLayer';
 import { AgentPicture } from './agentPicture';
+import { AssetLayer } from './AssetLayer';
 import type { Approach } from './approach';
 import { ApproachLayer } from './ApproachLayer';
 import {
@@ -239,7 +240,7 @@ export class Renderer {
     const debrief = new DebriefLayer(map);
     const approaches = new ApproachLayer(this.approaches, map.width * map.cellSize);
     const zones = new ZoneLayer(map);
-    const symbols = new SymbolLayer(this.app.renderer, catalog);
+    const symbols = new SymbolLayer(this.app.renderer, catalog, map.cellSize);
     const bounds = { width: map.width * map.cellSize, height: map.height * map.cellSize };
     const flights = new FlightLayer(this.app.renderer, catalog, bounds);
     const named: [string, Layer][] = [
@@ -254,6 +255,8 @@ export class Renderer {
       ['approaches', approaches],
       ['intel', intel],
       ['wrecks', wrecks],
+      // Over the fog, as the units are: the sim sends only the ones the viewer knows of.
+      ['assets', new AssetLayer(this.app.renderer, map, catalog)],
       ['mounts', new MountLayer(this.picture)],
       ['agents', this.agents],
       ['markers', this.markers],

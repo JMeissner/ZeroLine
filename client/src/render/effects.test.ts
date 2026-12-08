@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PresentationEvent, TickEvents } from '../bridge/protocol';
-import { BLAST_MS, CHANNEL_MS, CHANNEL_RUN, channelRun, Effects, FLIGHT_MS, IMPACT_MS, LOB_APEX_M, lobFall, MAX_TRACERS, tracerSegment } from './effects';
+import { BLAST_MS, BLAST_RING_MS, blastLook, CHANNEL_MS, CHANNEL_RUN, channelRun, Effects, FLIGHT_MS, IMPACT_MS, LOB_APEX_M, lobFall, MAX_TRACERS, SCORCH_MS, scorchAlpha, scorchBlots, tracerSegment } from './effects';
 
 const shot = (hit: boolean, weapon = 0): PresentationEvent => ({
   kind: 'shot',
@@ -92,7 +92,9 @@ describe('a lobbed shell', () => {
     expect(t.flightMs).toBe(4000);
     expect(t.impact).toEqual({ x: 100, y: 0 });
     const top = lobFall(t, 2000);
-    expect(top?.shadow).toEqual({ x: 50, y: 0 });
+    // Seen from above it flies straight; its shadow falls away from it.
+    expect(top?.body).toEqual({ x: 50, y: 0 });
+    expect(top?.shadow.x).toBeGreaterThan(50);
     expect(top?.lift).toBeCloseTo(Math.min(LOB_APEX_M, 30));
     expect(lobFall(t, 3999)?.lift).toBeLessThan(1);
     expect(lobFall(t, 4000)).toBeUndefined();
@@ -113,5 +115,52 @@ describe('a blast running along a trench', () => {
     expect(channelRun(c, CHANNEL_MS * CHANNEL_RUN).head).toEqual({ x: 20, y: 0 });
     e.expire(CHANNEL_MS + 1);
     expect(e.channels).toEqual([]);
+  });
+});
+
+describe('a blast', () => {
+  const blast = { at: { x: 40, y: 60 }, radius: 8, startMs: 1000 };
+
+  it('flashes, burns and rings out to its radius, then only its smoke hangs', () => {
+    const fresh = blastLook(blast, 1000);
+    expect(fresh.core?.alpha).toBe(1);
+    expect(fresh.fire.length).toBeGreaterThan(1);
+    expect(fresh.ring?.radius).toBeCloseTo(8 * 0.3);
+    const later = blastLook(blast, 1000 + BLAST_RING_MS * 0.9);
+    expect(later.core).toBeUndefined();
+    expect(later.ring?.radius).toBeGreaterThan(8 * 0.9);
+    const smoking = blastLook(blast, 1000 + BLAST_RING_MS + 100);
+    expect([smoking.core, smoking.ring]).toEqual([undefined, undefined]);
+    expect(smoking.fire).toEqual([]);
+    expect(smoking.smoke.every((p) => p.alpha > 0)).toBe(true);
+    expect(blastLook(blast, 1000 + BLAST_MS).smoke.every((p) => p.alpha === 0)).toBe(true);
+  });
+
+  it('throws its smoke the same way every frame, spreading', () => {
+    const a = blastLook(blast, 1500).smoke;
+    const b = blastLook(blast, 2500).smoke;
+    expect(a).toHaveLength(b.length);
+    a.forEach((p, i) => {
+      const q = b[i]!;
+      // Same direction from the middle, farther out and bigger.
+      const angle = (v: { x: number; y: number }) => Math.atan2(v.y - 60, v.x - 40);
+      expect(angle(q.at)).toBeCloseTo(angle(p.at));
+      expect(Math.hypot(q.at.x - 40, q.at.y - 60)).toBeGreaterThan(Math.hypot(p.at.x - 40, p.at.y - 60));
+      expect(q.radius).toBeGreaterThan(p.radius);
+    });
+  });
+
+  it('leaves a scorch that fades, kept after the blast is gone', () => {
+    const e = new Effects(['bullet']);
+    e.add([{ tick: 0, events: [{ kind: 'explosion', at: { x: 1, y: 2 }, radius: 8, from: { kind: 'mine', structure: 0 } }] }], 1, 50, 0);
+    e.expire(BLAST_MS + 1);
+    expect([e.blasts.length, e.scorches.length]).toEqual([0, 1]);
+    const s = e.scorches[0]!;
+    expect(scorchAlpha(s, 0)).toBe(1);
+    // A small ragged blot, inside the blast's radius.
+    for (const b of scorchBlots(s)) expect(Math.hypot(b.at.x - 1, b.at.y - 2) + b.radius).toBeLessThan(8 * 0.5);
+    expect(scorchAlpha(s, SCORCH_MS / 2)).toBeCloseTo(0.5);
+    e.expire(SCORCH_MS + 1);
+    expect(e.scorches).toEqual([]);
   });
 });
