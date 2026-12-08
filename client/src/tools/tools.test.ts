@@ -41,8 +41,8 @@ const CATALOG: Catalog = {
     { id: 'at_mines', name: 'AT mines', cost: 60, shape: { kind: 'fixed', width: 6, height: 4 }, effect: { kind: 'mines', charges: 3, triggeredBy: [1] }, on: ['open'], role: '', work: 15 },
   ],
   abilities: [
-    { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0 },
-    { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6, impacts: 16, revealSeconds: 0 },
+    { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0, approach: { kind: 'none' } },
+    { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6, impacts: 16, revealSeconds: 0, approach: { kind: 'none' } },
   ],
   sightGrid: { width: 1, height: 1, cellSize: 4 },
   mission: {
@@ -54,8 +54,8 @@ const CATALOG: Catalog = {
     waves: 0,
     waveInterval: 60,
     abilities: {
-      defender: { use: [0, 1], commandPoints: { start: 3, every: 15, max: 10 } },
-      attacker: { use: [], commandPoints: { start: 0, every: 0, max: 0 } },
+      defender: { use: [0, 1], commandPoints: { start: 3, every: 15, max: 10 }, airEntries: [] },
+      attacker: { use: [], commandPoints: { start: 0, every: 0, max: 0 }, airEntries: [] },
     },
   },
 };
@@ -77,8 +77,8 @@ const CONTEXT: ToolContext = {
   deployable: (x) => x < 50,
   command: { points: 10, max: 10, progress: 0 },
   abilities: [
-    { def: 0, readyInTicks: 0 },
-    { def: 1, readyInTicks: 0 },
+    { def: 0, readyInTicks: 0, availability: 'ready', assetsReady: 0, assets: 0, ammo: undefined },
+    { def: 1, readyInTicks: 0, availability: 'ready', assetsReady: 0, assets: 0, ammo: undefined },
   ],
   symbols: [],
 };
@@ -114,7 +114,7 @@ const SANDBAGS: StructureView = {
   area: { x: 20, y: 40, width: 4, height: 1 },
   charges: 0,
   shape: { kind: 'line', from: { x: 20, y: 40 }, to: { x: 23, y: 40 }, first: 0, last: 3 },
-  built: 4, progress: 0,
+  built: 4, progress: 0, asset: undefined,
 };
 const OWN = { ...squad(7, 60, 120), side: Side.Defender };
 const PREP: ToolContext = { ...CONTEXT, squads: [...CONTEXT.squads, OWN], zones: [ZONE], structures: [SANDBAGS] };
@@ -275,7 +275,7 @@ describe('engineers building in the assault', () => {
   // Engineers (unit 1) of the player's at (60, 120) m, and a site of sandbags with 1 of its
   // 4 cells built at cells (20–23, 40).
   const ENGINEERS = { ...squad(8, 60, 120), side: Side.Defender, unit: 1 };
-  const SITE = { ...SANDBAGS, ref: { index: 2, version: 1 }, built: 1, progress: 0 };
+  const SITE = { ...SANDBAGS, ref: { index: 2, version: 1 }, built: 1, progress: 0, asset: undefined };
   const ASSAULT: ToolContext = { ...CONTEXT, phase: 'assault', budget: 0, squads: [ENGINEERS], structures: [SITE] };
 
   it('lays a line out for them anywhere, for free, and sends construct', () => {
@@ -488,11 +488,67 @@ describe('TargetAbilityTool', () => {
     const tool = new TargetAbilityTool(0);
     tool.onPointerMove({ x: 40, y: 50 }, { ...ASSAULT, command: { points: 2, max: 10, progress: 0 } });
     expect(tool.preview().shape?.hint).toBe('blocked');
-    tool.onPointerMove({ x: 40, y: 50 }, { ...ASSAULT, abilities: [{ def: 0, readyInTicks: 20 }] });
+    tool.onPointerMove({ x: 40, y: 50 }, { ...ASSAULT, abilities: [{ def: 0, readyInTicks: 20, availability: 'reloading', assetsReady: 0, assets: 0, ammo: undefined }] });
     expect(tool.preview().shape?.hint).toBe('blocked');
     tool.onPointerMove({ x: 201, y: 50 }, ASSAULT);
     expect(tool.preview().shape?.hint).toBe('blocked');
     tool.onPointerMove({ x: 199, y: 50 }, ASSAULT);
     expect(tool.preview().shape?.hint).toBe('ok');
+  });
+  describe('from buildings (plan M15)', () => {
+    // The barrage comes from guns (structure 1) that reach 100 m; the air strike flies in
+    // from an air entry at (0, 100), lining up for 2 s at 50 m/s.
+    const catalog: Catalog = {
+      ...CATALOG,
+      abilities: [
+        { ...CATALOG.abilities[0]!, assets: { structures: [1], reach: { kind: 'within', range: 100 }, ammo: { kind: 'rounds', count: 5 } } },
+        { ...CATALOG.abilities[1]!, warning: 2, approach: { kind: 'airEntry', speed: 50 } },
+      ],
+      mission: {
+        ...CATALOG.mission,
+        abilities: { ...CATALOG.mission.abilities, defender: { ...CATALOG.mission.abilities.defender, airEntries: [{ name: 'West air', at: { x: 0, y: 100 } }] } },
+      },
+    };
+    const gun = (ready: number, ammo: number): StructureView => ({
+      ref: { index: 9, version: 1 },
+      def: 1,
+      side: Side.Defender,
+      area: { x: 0, y: 0, width: 3, height: 3 },
+      charges: 0,
+      shape: { kind: 'piece' },
+      built: 9,
+      progress: 0,
+      asset: { readyInTicks: ready, ammo },
+    });
+    const withGun = (ready: number, ammo: number): ToolContext => ({ ...ASSAULT, catalog, structures: [gun(ready, ammo)] });
+
+    it('hints blocked outside every usable gun’s reach, and shows each gun and its reach', () => {
+      const tool = new TargetAbilityTool(0);
+      tool.onPointerMove({ x: 50, y: 50 }, withGun(0, 5));
+      expect(tool.preview().shape?.hint).toBe('ok');
+      expect(tool.preview().aim?.assets).toEqual([{ at: { x: 3, y: 3 }, half: 3, range: 100, usable: true, readyInTicks: 0, ammo: 5 }]);
+      tool.onPointerMove({ x: 150, y: 50 }, withGun(0, 5));
+      expect(tool.preview().shape?.hint).toBe('blocked');
+      // In reach, but reloading or empty.
+      tool.onPointerMove({ x: 50, y: 50 }, withGun(200, 5));
+      expect(tool.preview().shape?.hint).toBe('blocked');
+      tool.onPointerMove({ x: 50, y: 50 }, withGun(0, 0));
+      expect(tool.preview().shape?.hint).toBe('blocked');
+      // No gun at all.
+      tool.onPointerMove({ x: 50, y: 50 }, { ...ASSAULT, catalog });
+      expect(tool.preview().shape?.hint).toBe('blocked');
+    });
+
+    it("draws a plane's way in from its air entry, turning onto the run", () => {
+      const tool = new TargetAbilityTool(1);
+      const context = { ...ASSAULT, catalog };
+      tool.onPointerMove({ x: 150, y: 150 }, context);
+      expect(tool.preview().aim?.entries).toEqual([{ x: 0, y: 100 }]);
+      expect(tool.preview().aim?.path).toBeUndefined();
+      tool.onPointerDown({ x: 150, y: 150 }, context);
+      tool.onPointerMove({ x: 160, y: 150 }, context);
+      // 100 m before the run's start: 2 s at 50 m/s.
+      expect(tool.preview().aim?.path).toEqual([{ x: 0, y: 100 }, { x: 50, y: 150 }, { x: 150, y: 150 }, { x: 250, y: 150 }]);
+    });
   });
 });

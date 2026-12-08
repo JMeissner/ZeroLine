@@ -28,7 +28,7 @@ mod tests;
 mod zones;
 
 pub use command::{Command, Layout, Order, Place, PlayerId, ScheduledCommand, Target, due};
-pub use defense::place_defense;
+pub use defense::{place_assets, place_defense};
 pub use demolition::can_wire;
 
 use crate::abilities::Abilities;

@@ -40,6 +40,7 @@ pub enum MapSubject {
     Sector(String),
     Destructible(String),
     Entry(String),
+    AirEntry(String),
     RallyPoint(String),
     StagingPoint(String),
 }
@@ -61,6 +62,7 @@ impl fmt::Display for MapProblem {
             MapSubject::Sector(name) => write!(f, "sector \"{name}\": ")?,
             MapSubject::Destructible(name) => write!(f, "destructible \"{name}\": ")?,
             MapSubject::Entry(name) => write!(f, "entry \"{name}\": ")?,
+            MapSubject::AirEntry(name) => write!(f, "air entry \"{name}\": ")?,
             MapSubject::RallyPoint(name) => write!(f, "rally point \"{name}\": ")?,
             MapSubject::StagingPoint(name) => write!(f, "staging point \"{name}\": ")?,
         }
@@ -113,6 +115,7 @@ pub(super) fn load(def: &MapDef) -> Result<Map, Vec<MapProblem>> {
     let ground = derive_ground(&terrain, &destructibles, &[]);
     placement::bridges_and_buildings(&destructibles, &terrain, &ground, &mut problems);
     let entries = placement::entries(def, &destructibles, &ground, &mut problems);
+    let air_entries = placement::air_entries(def, &mut problems, ground.bounds());
     let rally_points = rally::rally_points(def, &sectors, &destructibles, &ground, &mut problems);
     let staging_points =
         staging::staging_points(def, &sectors, &destructibles, &ground, &mut problems);
@@ -128,6 +131,7 @@ pub(super) fn load(def: &MapDef) -> Result<Map, Vec<MapProblem>> {
             seats: crate::map::Seats::new(&destructibles),
             destructibles,
             entries,
+            air_entries,
             rally_points,
             staging_points,
             structures: crate::map::Structures::default(),

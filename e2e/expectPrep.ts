@@ -21,8 +21,18 @@ export async function screenAt(page: Page, at: { x: number; y: number }): Promis
   };
 }
 
-/** A rifle squad's price (`content/units.json`). */
+/** A rifle squad's price (`content/units.json`), and *Hold the line*'s budget. */
 const RIFLE_SQUAD = 85;
+const BUDGET = 2330;
+
+/** The abilities' buildings (plan M15) in West road and Church hill, clear of the build
+ * panel: the point clicked (the middle cell of each) and the price
+ * (`content/structures.json`). */
+const BUILDINGS = [
+  { name: /Artillery gun/, at: { x: 113, y: 119 }, cost: 120 },
+  { name: /Drone station/, at: { x: 119, y: 263 }, cost: 60 },
+  { name: /Air control post/, at: { x: 99, y: 153 }, cost: 150 },
+];
 
 async function budget(page: Page): Promise<number> {
   return Number(await page.getByTestId('budget').getAttribute('data-budget'));
@@ -61,12 +71,13 @@ async function dragZone(page: Page, from: { x: number; y: number }, to: { x: num
  * a zone west of Town bridge costs 100 and draws a zone; sandbags in the river are refused
  * with the sim's reason; starting the assault brings the attack's first wave (M7). With
  * `lines`, a rifle squad holds each of the other crossings too (so the enemy sees
- * defenders wherever it pushes). */
-export async function expectPrep(page: Page, { lines = false }: { lines?: boolean } = {}): Promise<void> {
+ * defenders wherever it pushes); with `buildings`, a click each places the artillery gun,
+ * the drone station and the air control post in West road (M15). */
+export async function expectPrep(page: Page, { lines = false, buildings = false }: { lines?: boolean; buildings?: boolean } = {}): Promise<void> {
   const badge = page.getByTestId('sim-status');
   await expect(badge).toHaveAttribute('data-state', 'running');
   await openMission(page, 'Hold the line', /^Hold West road and Church hill for 10:00$/);
-  await expect(page.getByTestId('budget')).toContainText('2,000 of 2,000 left');
+  await expect(page.getByTestId('budget')).toContainText('2,330 of 2,330 left');
   expect(await agents(page)).toBe(0);
 
   // Rifle squad: drag a zone just west of Town bridge (x 396 m, y 196–206 m).
@@ -78,7 +89,7 @@ export async function expectPrep(page: Page, { lines = false }: { lines?: boolea
   await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2);
   await page.mouse.move(to.x, to.y);
   await page.mouse.up();
-  await expect.poll(() => budget(page)).toBe(2000 - RIFLE_SQUAD);
+  await expect.poll(() => budget(page)).toBe(BUDGET - RIFLE_SQUAD);
   await expect.poll(() => zones(page)).toBe(1);
   await expect.poll(() => agents(page)).toBe(10);
 
@@ -92,13 +103,25 @@ export async function expectPrep(page: Page, { lines = false }: { lines?: boolea
   await page.mouse.move(across.x, across.y);
   await page.mouse.up();
   await expect(page.getByTestId('notice')).toHaveText("Sandbag position can't go on water");
-  expect(await budget(page)).toBe(2000 - RIFLE_SQUAD);
+  expect(await budget(page)).toBe(BUDGET - RIFLE_SQUAD);
 
   if (lines) {
     await page.getByRole('button', { name: /Rifle squad/ }).click();
     for (const { from, to } of LINES) await dragZone(page, from, to);
-    await expect.poll(() => budget(page)).toBe(2000 - RIFLE_SQUAD * (1 + LINES.length));
+    await expect.poll(() => budget(page)).toBe(BUDGET - RIFLE_SQUAD * (1 + LINES.length));
     await expect.poll(() => zones(page)).toBe(1 + LINES.length);
+  }
+
+  if (buildings) {
+    let spent = BUDGET - (await budget(page));
+    for (const b of BUILDINGS) {
+      await page.getByRole('button', { name: b.name }).click();
+      const at = await screenAt(page, b.at);
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.click(at.x, at.y);
+      spent += b.cost;
+      await expect.poll(() => budget(page)).toBe(BUDGET - spent);
+    }
   }
 
   // The attack comes.

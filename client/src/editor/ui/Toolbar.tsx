@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { MapPoint } from '../../bridge/mapSource';
 import type { MissionToolChoice, Mode, ToolChoice } from '../doc/store';
 import type { Range, StyleInfo } from '../doc/style';
 import type { EditorActions } from './actions';
@@ -40,7 +41,7 @@ export function Toolbar({ mode, tool, missionTool, style, ranges, actions }: Pro
         'Point',
         'P',
         tool.kind === 'point' &&
-          kinds(['entry', 'rally', 'staging'], tool.pointKind, (pointKind) => ({ kind: 'point', pointKind: pointKind as 'entry' | 'rally' | 'staging' })),
+          kinds(['entry', 'rally', 'staging', 'airEntry'], tool.pointKind, (pointKind) => ({ kind: 'point', pointKind: pointKind as MapPoint['kind'] })),
       )}
       {button({ kind: 'split' }, 'Split sector', 'K')}
       {button({ kind: 'approach' }, 'Approach', 'E')}

@@ -69,7 +69,7 @@ export function MissionForm({ doc, map, actions }: Props) {
 
       <h3>Abilities</h3>
       {(['defender', 'attacker'] as const).map((side) => (
-        <SideAbilities key={side} side={side} doc={doc} change={change} />
+        <SideAbilities key={side} side={side} doc={doc} airEntries={(map.airEntries ?? []).map((e) => e.name)} change={change} />
       ))}
     </section>
   );
@@ -195,7 +195,18 @@ function Waves({ doc, entries, units, change }: { doc: MissionSetup; entries: st
   );
 }
 
-function SideAbilities({ side, doc, change }: { side: 'defender' | 'attacker'; doc: MissionSetup; change: (m: MissionSetup, label: string) => void }) {
+function SideAbilities({
+  side,
+  doc,
+  airEntries,
+  change,
+}: {
+  side: 'defender' | 'attacker';
+  doc: MissionSetup;
+  /** The map's air entries, by name. */
+  airEntries: string[];
+  change: (m: MissionSetup, label: string) => void;
+}) {
   const a = doc.abilities?.[side];
   const set = (next: typeof a) => {
     const abilities = { ...doc.abilities };
@@ -207,17 +218,37 @@ function SideAbilities({ side, doc, change }: { side: 'defender' | 'attacker'; d
     <fieldset className="ed-side-abilities">
       <legend>
         <label className="ed-check">
-          <input type="checkbox" checked={!!a} onChange={(e) => set(e.target.checked ? { use: [], commandPoints: { start: 0, every: 30, max: 6 } } : undefined)} /> {side}
+          <input type="checkbox" checked={!!a} onChange={(e) => set(e.target.checked ? { use: [] } : undefined)} /> {side}
         </label>
       </legend>
       {a && (
         <>
           <Checks label="Use" field={`abilities.${side}.use`} options={CONTENT.abilities.map((x) => x.id)} chosen={a.use} onChange={(use) => set({ ...a, use })} />
-          <div className="ed-grid2">
-            {(['start', 'every', 'max'] as const).map((k) => (
-              <Num key={k} label={`points ${k}`} field={`abilities.${side}.commandPoints.${k}`} value={a.commandPoints[k]} onChange={(v) => set({ ...a, commandPoints: { ...a.commandPoints, [k]: v } })} />
-            ))}
-          </div>
+          {airEntries.length > 0 && (
+            <Checks
+              label="Air entries"
+              field={`abilities.${side}.airEntries`}
+              options={airEntries}
+              chosen={a.airEntries ?? []}
+              onChange={(entries) => set(entries.length > 0 ? { ...a, airEntries: entries } : without(a, 'airEntries'))}
+            />
+          )}
+          <label className="ed-check">
+            <input
+              type="checkbox"
+              checked={!!a.commandPoints}
+              onChange={(e) => set(e.target.checked ? { ...a, commandPoints: { start: 0, every: 30, max: 6 } } : without(a, 'commandPoints'))}
+            />{' '}
+            Command points
+          </label>
+          {a.commandPoints && (
+            <div className="ed-grid2">
+              {(['start', 'every', 'max'] as const).map((k) => {
+                const points = a.commandPoints!;
+                return <Num key={k} label={`points ${k}`} field={`abilities.${side}.commandPoints.${k}`} value={points[k]} onChange={(v) => set({ ...a, commandPoints: { ...points, [k]: v } })} />;
+              })}
+            </div>
+          )}
         </>
       )}
     </fieldset>
@@ -253,4 +284,11 @@ function Checks({ label, field, options, chosen, onChange }: { label: string; fi
       ))}
     </fieldset>
   );
+}
+
+/** `o` without its optional field `key`. */
+function without<T extends object, K extends keyof T>(o: T, key: K): Omit<T, K> {
+  const copy = { ...o };
+  delete copy[key];
+  return copy;
 }

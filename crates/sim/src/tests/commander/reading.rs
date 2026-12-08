@@ -104,8 +104,9 @@ impl Knobs {
         let reads = defense != Defense::Spread;
         let t = builder(seed, &wave, self.waves, &self.defenders(reads));
         if reads {
-            // River town's defender: 3 points, one every 15 s, up to 10.
-            t.abilities(Side::Defender, &["artillery_barrage"], (3, 15.0, 10))
+            // A gun in the defender's rear, the north-west corner.
+            t.abilities(Side::Defender, &["artillery_barrage"], (0, 15.0, 0))
+                .structure("artillery_gun", Side::Defender, 0, 0)
         } else {
             t
         }
@@ -120,6 +121,19 @@ pub(crate) struct Outcome {
     pub(crate) run: Run,
     /// The ticks the player's barrages were cast at.
     pub(crate) shelled: Vec<u32>,
+}
+
+/// Whether the defender has a gun ready and loaded for `barrage`.
+fn gun_ready(w: &World, barrage: crate::core::ids::AbilityDefId) -> bool {
+    use crate::abilities::{Availability, assets};
+    let def = w
+        .content
+        .ability(barrage)
+        .assets
+        .as_ref()
+        .expect("cast from guns");
+    let standing: Vec<_> = assets::of_side(&w.abilities, &w.map, def, Side::Defender).collect();
+    assets::availability(&standing, w.clock) == Availability::Ready
 }
 
 /// Plays the battle; unless `Spread`, the reserve moves to the sector each `Massing` names;
@@ -178,8 +192,7 @@ pub(crate) fn battle(seed: u64, defense: Defense, k: &Knobs) -> Outcome {
         }
         if defense == Defense::Shells
             && let crate::ai::Intel::Massing { at, .. } = w.commander.intel()
-            && w.abilities.ready_in(Side::Defender, barrage, w.clock).0 == 0
-            && w.economy.points(Side::Defender) >= w.content.ability(barrage).cost
+            && gun_ready(&w, barrage)
         {
             shelled.push(w.clock.0);
             commands.push(Command::new(Order::UseAbility {

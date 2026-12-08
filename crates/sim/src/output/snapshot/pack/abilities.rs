@@ -3,9 +3,9 @@
 //! telegraph), the viewer's effects (every one for `View::All`), and every impact landing
 //! within `INCOMING_TICKS` (in every view, as the telegraph is).
 
-use crate::abilities::Impact;
+use crate::abilities::{Availability, Impact, Origin, assets};
 use crate::core::clock::Tick;
-use crate::core::ids::AbilityDefId;
+use crate::core::ids::{AbilityDefId, StructureId};
 use crate::forces::Side;
 use crate::output::snapshot::pack::{Sources, float, unit_byte, word};
 use crate::output::snapshot::{INCOMING_TICKS, View};
@@ -75,26 +75,91 @@ fn incoming<'a>(src: &'a Sources<'a>) -> impl Iterator<Item = (u32, Impact)> + '
         })
 }
 
+/// One of the viewer's abilities: when it's ready, its availability word and its ammo left
+/// (plan M15, Decision 11).
+fn ability_words(src: &Sources<'_>, side: Side, a: AbilityDefId) -> [u32; 3] {
+    let Some(def) = &src.content.ability(a).assets else {
+        let ready = src.abilities.ready_in(side, a, src.clock);
+        let availability = if ready.0 == 0 {
+            Availability::Ready
+        } else {
+            Availability::Reloading { in_ticks: ready }
+        };
+        return [ready.0, availability.code(), u32::MAX];
+    };
+    let standing: Vec<_> = assets::of_side(src.abilities, src.map, def, side).collect();
+    let availability = assets::availability(&standing, src.clock);
+    let count = |n: usize| u32::try_from(n.min(255)).unwrap_or(255);
+    let ready = standing
+        .iter()
+        .filter(|s| !s.empty() && s.ready_in(src.clock).0 == 0)
+        .count();
+    let ammo = standing
+        .iter()
+        .fold(0u32, |sum, s| sum.saturating_add(s.left));
+    [
+        availability.ticks(),
+        availability.code() | (count(ready) << 8) | (count(standing.len()) << 16),
+        ammo,
+    ]
+}
+
+/// The structure record's asset word for `id`: if it's one of the viewer's own standing
+/// assets, its reload (capped), ammo left (255: unlimited) and the asset bit; else 0.
+pub(super) fn asset_word(src: &Sources<'_>, view: View, id: StructureId) -> u32 {
+    let View::Side { side } = view else {
+        return 0;
+    };
+    let Some(s) = src
+        .map
+        .structure(id)
+        .filter(|s| s.side == side && s.standing())
+    else {
+        return 0;
+    };
+    let def = src.mission.abilities.of(side).uses.iter().find_map(|&a| {
+        src.content
+            .ability(a)
+            .assets
+            .as_ref()
+            .filter(|d| d.of_kind(s.def))
+    });
+    let Some(def) = def else {
+        return 0;
+    };
+    let used = src.abilities.asset(id);
+    let ready = used.ready_at.0.saturating_sub(src.clock.0).min(0xffff);
+    let left = def.ammo_left(used.fired).min(255);
+    ready | (left << 16) | (1 << 24)
+}
+
 /// The ability, strike, effect and incoming records, in that order.
 pub(super) fn sections(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) {
     if let View::Side { side } = view {
         for &a in uses(src, view) {
             word(bytes, u32::from(a.0));
-            word(bytes, src.abilities.ready_in(side, a, src.clock).0);
+            for w in ability_words(src, side, a) {
+                word(bytes, w);
+            }
         }
     }
     for (_, s) in src.abilities.strikes() {
         let ability = src.content.ability(s.ability);
         let (from, to) = s.span(ability);
+        let origin = s.origin.point_or(from);
         word(
             bytes,
-            u32::from(s.side as u8) | (u32::from(s.ability.0) << 8),
+            u32::from(s.side as u8)
+                | (u32::from(s.ability.0) << 8)
+                | (u32::from(matches!(s.origin, Origin::From { .. })) << 24),
         );
         for v in [from.x, from.y, to.x, to.y] {
             float(bytes, v);
         }
         word(bytes, s.until_first(ability, src.clock).0);
         word(bytes, s.until_end(ability, src.clock).0);
+        float(bytes, origin.x);
+        float(bytes, origin.y);
     }
     for (_, e) in src.effects.iter().filter(|(_, e)| own(view, e.side)) {
         let crate::abilities::EffectKind::Reveal { at, radius } = e.kind;

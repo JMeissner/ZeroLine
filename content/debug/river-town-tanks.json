@@ -48,15 +48,16 @@
   },
   "abilities": {
     "defender": { "use": ["artillery_barrage", "recon_drone", "air_strike"],
-                  "commandPoints": { "start": 3, "every": 15, "max": 10 } },
+                  "airEntries": ["West air", "Southwest air"] },
     "attacker": { "use": ["artillery_barrage"],
-                  "commandPoints": { "start": 0, "every": 30, "max": 6 } }
+                  "assets": [{ "structure": "artillery_gun", "at": { "x": 308, "y": 110 } }] }
   },
   "start": {
     "kind": "prep",
-    "budget": 2000,
+    "budget": 2330,
     "deploy": ["West road", "Church hill", "North crossing", "Old town", "Mill quarter"],
     "units": ["rifle_squad", "mg_team", "at_team", "engineers", "sniper_team", "tank"],
-    "structures": ["sandbags", "roadblock", "minefield", "trench", "at_mines"]
+    "structures": ["sandbags", "roadblock", "minefield", "trench", "at_mines",
+                   "artillery_gun", "drone_station", "air_control_post"]
   }
 }

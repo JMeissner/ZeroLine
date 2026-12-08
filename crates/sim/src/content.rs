@@ -14,13 +14,16 @@ mod sight;
 mod structures;
 mod territory;
 
-pub use abilities::{Ability, Action, Beat, TargetShape, compile};
+pub use abilities::{Ability, Action, Assets, Beat, TargetShape, compile};
 pub use catalog::{
-    Catalog, CatalogAbility, CatalogClass, CatalogCommandPoints, CatalogMission, CatalogObjective,
-    CatalogScore, CatalogSideAbilities, CatalogStructure, CatalogStructureEffect, CatalogUnit,
-    CatalogWeapon, SightGridInfo,
+    Catalog, CatalogAbility, CatalogAirEntry, CatalogAssets, CatalogClass, CatalogCommandPoints,
+    CatalogMission, CatalogObjective, CatalogScore, CatalogSideAbilities, CatalogStructure,
+    CatalogStructureEffect, CatalogUnit, CatalogWeapon, SightGridInfo,
 };
-pub use defs::{AbilityDef, AbilityLook, ImpactPlace, StepDef, TargetDef};
+pub use defs::{
+    AbilityDef, AbilityLook, AmmoDef, ApproachDef, AssetsDef, ImpactPlace, ReachDef, StepDef,
+    TargetDef,
+};
 pub use defs::{
     Accuracy, BehaviorDef, BlastDef, BreakDef, BuildDef, Calibre, CascadeDef, ChannelDef,
     CombatDef, ContactDef, ContentDef, Cost, CoverSearchDef, DemolitionDef, FallBackDef,

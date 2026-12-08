@@ -1,10 +1,13 @@
-// What comes down and what flies over (plan M11.3d, Decision 9): shells onto their blasts,
-// a plane along an air strike's line over its bombs, and a recon drone that flies in over
-// its side's edge, circles while its reveal lasts and flies back out. The player's (the
-// defender's) shells and drones come from the left edge, the enemy's from the right. Client-only and pure (times in render ms,
-// points in m), so it's tested without Pixi; `ShellLayer` and `FlightLayer` draw it.
+// What comes down and what flies over (plan M11.3d, Decision 9; plan M15, Decision 10):
+// shells onto their blasts, each on a ballistic arc from its gun; a plane from its air entry,
+// turning in onto an air strike's line and on over its bombs; and a recon drone that flies
+// out from its station, circles while its reveal lasts and flies back. A strike from
+// overhead (no origin) comes in over its side's edge instead: the defender's from the left,
+// the enemy's from the right. Client-only and pure (times in render ms, points in m), so
+// it's tested without Pixi; `FlightLayer` draws it.
+import { backAlong } from '../bridge/planePath';
 import type { Vec2 } from '../bridge/protocol';
-import { Side } from '../bridge/snapshot';
+import { fogVisible, Side, type Viewer } from '../bridge/snapshot';
 import { AIRCRAFT_SHADOW_PX as SHADOW_OFFSET_PX } from './palette';
 
 /** A bomb shows over its last this many ms before it lands. */
@@ -76,7 +79,38 @@ export function shellFall(groundFrom: Vec2, impact: Vec2, height: number, fracti
   return { shadow, body: { x: shadow.x - LIGHT.x * lift, y: shadow.y - LIGHT.y * lift }, lift };
 }
 
-/** The x `FLIGHT_MARGIN_M` past a side's edge, where its drones come from and go to. */
+/** How high a shell's arc rises over its flight: this share of the distance it flies, but
+ * never higher than the cap the layer gives. */
+export const ARC_SHARE = 0.3;
+
+/** Where a shell is at `fraction` (0 to 1) of its arc from `origin` (its gun) onto `impact`:
+ * its shadow runs straight along the ground, and it rises and falls over it, a parabola
+ * `apex` m high at the middle (drawn toward the light from the shadow, as `shellFall`). */
+export function shellArc(origin: Vec2, impact: Vec2, apex: number, fraction: number): Fall {
+  const shadow = lerp(origin, impact, fraction);
+  const lift = 4 * apex * fraction * (1 - fraction);
+  return { shadow, body: { x: shadow.x - LIGHT.x * lift, y: shadow.y - LIGHT.y * lift }, lift };
+}
+
+/** How high a shell from `origin` onto `impact` rises: `ARC_SHARE` of the way, at most `cap`. */
+export function arcApex(origin: Vec2, impact: Vec2, cap: number): number {
+  return Math.min(cap, ARC_SHARE * Math.hypot(impact.x - origin.x, impact.y - origin.y));
+}
+
+/** The sight grid the snapshot's fog bits are on. */
+export type SightGrid = { width: number; height: number; cellSize: number };
+
+/** Whether the viewer sees the ground at `at`: an enemy shell is drawn only there, so it
+ * comes out of the fog and its gun stays hidden. Everything in the `all` view. */
+export function groundSeen(fog: Uint32Array, viewer: Viewer, grid: SightGrid, at: Vec2): boolean {
+  if (viewer === 'all' || fog.length === 0) return true;
+  const x = Math.floor(at.x / grid.cellSize);
+  const y = Math.floor(at.y / grid.cellSize);
+  if (x < 0 || y < 0 || x >= grid.width || y >= grid.height) return false;
+  return fogVisible(fog, grid.width, x, y);
+}
+
+/** The x `FLIGHT_MARGIN_M` past a side's edge, where a strike from overhead comes from. */
 export function offMapX(side: Side, bounds: Bounds): number {
   return side === Side.Defender ? -FLIGHT_MARGIN_M : bounds.width + FLIGHT_MARGIN_M;
 }
@@ -99,8 +133,18 @@ export function shellFlightMs(start: Vec2, impact: Vec2): number {
  * An air strike's plane: it flies the line `from` → `to` at a constant speed, over bomb
  * *i* of *n* (at `(i + 0.5) / n` along the line, as the sim drops them) at its tick, the
  * first at `firstMs` and the last at `endMs`. Beyond the line it keeps flying straight.
+ * Before the line it comes along `approach`, its way from the air entry (`planePath`), at
+ * the same speed; without one, along the line from before it.
  */
-export type Plane = { side: Side; from: Vec2; to: Vec2; firstMs: number; endMs: number; impacts: number };
+export type Plane = {
+  side: Side;
+  from: Vec2;
+  to: Vec2;
+  firstMs: number;
+  endMs: number;
+  impacts: number;
+  approach?: readonly Vec2[] | undefined;
+};
 
 /** How far along its line (0 at `from`, 1 at `to`) the plane is at `nowMs`. */
 export function planeFraction(plane: Plane, nowMs: number): number {
@@ -113,7 +157,15 @@ export function planeFraction(plane: Plane, nowMs: number): number {
  * after its last bomb) or before it reaches the map. */
 export function planePose(plane: Plane, nowMs: number, bounds: Bounds): Pose | undefined {
   if (nowMs > plane.endMs + PLANE_AFTER_MS) return undefined;
-  const at = lerp(plane.from, plane.to, planeFraction(plane, nowMs));
+  const fraction = planeFraction(plane, nowMs);
+  const { approach } = plane;
+  if (fraction < 0 && approach && approach.length > 2) {
+    // Not on the line yet: on its way in, as far back as it flies in the time left.
+    const back = -fraction * Math.hypot(plane.to.x - plane.from.x, plane.to.y - plane.from.y);
+    const pose = backAlong(approach, approach.length - 2, back);
+    return inside(pose.at, bounds, FLIGHT_MARGIN_M) ? pose : undefined;
+  }
+  const at = lerp(plane.from, plane.to, fraction);
   if (!inside(at, bounds, FLIGHT_MARGIN_M)) return undefined;
   return { at, heading: headingOf(plane.from, plane.to) };
 }
@@ -125,13 +177,14 @@ export type DronePhase =
   | { phase: 'orbit'; reveal: 'awaited' | 'seen' }
   | { phase: 'outbound'; since: number };
 
-/** A recon drone: from `edgeX` (past its side's edge, `offMapX`) level with `center` to
- * circle it, arriving at `arriveMs`, at most until `endsMs`, then back out to `edgeX`. */
+/** A recon drone: from `home` (its station; past its side's edge, `offMapX`, for one from
+ * overhead) to circle `center`, arriving at `arriveMs`, at most until `endsMs`, then back
+ * to `home`. */
 export type Drone = {
   side: Side;
   center: Vec2;
   radius: number;
-  edgeX: number;
+  home: Vec2;
   startMs: number;
   arriveMs: number;
   endsMs: number;
@@ -155,7 +208,7 @@ export function stepDrone(drone: Drone, nowMs: number, reveal: RevealSeen): Dron
 }
 
 function entry(drone: Drone): Vec2 {
-  return { x: drone.edgeX, y: drone.center.y };
+  return drone.home;
 }
 
 /** The angle around the center the drone joins its orbit at: on the side it comes from. */
@@ -189,10 +242,10 @@ export function dronePose(drone: Drone, nowMs: number): Pose {
   }
 }
 
-/** The drone's way out from leaving its orbit at `sinceMs`: straight to `edgeX`, and how
+/** The drone's way back from leaving its orbit at `sinceMs`: straight to `home`, and how
  * long it takes at `DRONE_SPEED`. */
 function outbound(drone: Drone, sinceMs: number): { from: Vec2; to: Vec2; ms: number } {
   const from = orbitPose(drone, sinceMs).at;
-  const to = { x: drone.edgeX, y: from.y };
-  return { from, to, ms: (Math.abs(to.x - from.x) / DRONE_SPEED) * 1000 };
+  const to = drone.home;
+  return { from, to, ms: (Math.hypot(to.x - from.x, to.y - from.y) / DRONE_SPEED) * 1000 };
 }

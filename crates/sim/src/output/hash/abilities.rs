@@ -1,10 +1,11 @@
-//! The state hash of the abilities: their definitions, each side's command points, the
-//! strikes in flight, the cooldowns and the effects.
+//! The state hash of the abilities: their definitions (assets and approach included), each
+//! side's command points and air entries, the strikes in flight (with their origin), the
+//! cooldowns, what each asset has done, and the effects.
 
 use slotmap::Key;
 
-use crate::abilities::{EffectKind, Effects};
-use crate::content::{Action, Content, ImpactPlace, TargetDef};
+use crate::abilities::{EffectKind, Effects, Origin};
+use crate::content::{Action, AmmoDef, ApproachDef, Content, ImpactPlace, ReachDef, TargetDef};
 use crate::core::hash::Fnv1a;
 use crate::forces::Side;
 use crate::mission::Mission;
@@ -45,6 +46,28 @@ pub(super) fn hash_defs(h: &mut Fnv1a, content: &Content) {
                 Action::Reveal { radius, lasts } => h.u8(1).f32(radius).u32(lasts.0),
             };
         }
+        match &a.assets {
+            None => h.u8(0),
+            Some(s) => {
+                h.u8(1);
+                for k in &s.structures {
+                    h.u16(k.0);
+                }
+                match s.reach {
+                    ReachDef::Anywhere => h.u8(0),
+                    ReachDef::Within { range } => h.u8(1).f32(range),
+                };
+                match s.ammo {
+                    AmmoDef::Unlimited => h.u8(0),
+                    AmmoDef::Rounds { count } => h.u8(1).u32(count),
+                }
+            }
+        };
+        match a.approach {
+            ApproachDef::None => h.u8(0),
+            ApproachDef::Asset => h.u8(1),
+            ApproachDef::AirEntry { speed } => h.u8(2).f32(speed),
+        };
     }
     h.f32(content.territory().ability_speedup);
 }
@@ -58,6 +81,9 @@ pub(super) fn hash_mission(h: &mut Fnv1a, m: &Mission) {
         h.u32(a.points.start)
             .u32(a.points.every.0)
             .u32(a.points.max);
+        for &e in &a.air_entries {
+            h.u32(u32::try_from(e).unwrap_or(u32::MAX));
+        }
     }
 }
 
@@ -80,9 +106,18 @@ pub(super) fn hash_state(h: &mut Fnv1a, w: &World) {
                 h.u8(1).f32(from.x).f32(from.y).f32(toward.x).f32(toward.y)
             }
         };
+        match s.origin {
+            Origin::Overhead => h.u8(0),
+            Origin::From { at } => h.u8(1).f32(at.x).f32(at.y),
+        };
     }
     for ready in w.abilities.cooldowns() {
         h.u32(ready.defender.0).u32(ready.attacker.0);
+    }
+    for (id, used) in w.abilities.asset_uses() {
+        h.u64(id.data().as_ffi())
+            .u32(used.ready_at.0)
+            .u32(used.fired);
     }
     hash_effects(h, &w.effects);
 }

@@ -290,6 +290,28 @@
   background: radial-gradient(circle, #e0a030 2.2px, transparent 2.6px) 0 0 / 8px 8px;
 }
 
+.swatch-artillery_gun,
+.swatch-drone_station,
+.swatch-air_control_post {
+  width: 12px;
+  height: 12px;
+  margin: 0 5px;
+  background: #5a6248;
+  box-shadow: inset 0 0 0 1.5px #2c3124;
+}
+
+.swatch-artillery_gun {
+  background: radial-gradient(circle, transparent 2.2px, #ece6cc 2.4px 3.2px, transparent 3.4px), #5a6248;
+}
+
+.swatch-drone_station {
+  background: radial-gradient(circle, #ece6cc 1.4px, transparent 1.7px) 1px 1px / 5px 5px, #5a6248;
+}
+
+.swatch-air_control_post {
+  background: radial-gradient(circle, #ece6cc 1.6px, transparent 1.9px, transparent 3px, #ece6cc 3.2px 3.9px, transparent 4.1px), #5a6248;
+}
+
 .placed {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

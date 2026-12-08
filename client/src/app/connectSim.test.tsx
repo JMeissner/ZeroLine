@@ -39,8 +39,8 @@ const CATALOG: Catalog = {
   ],
   structures: [{ id: 'sandbags', name: 'Sandbag position', cost: 5, shape: { kind: 'line', length: { min: 2, default: 4, max: 30 } }, effect: { kind: 'ground', hp: 100 }, on: ['open'], role: '' }],
   abilities: [
-    { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0 },
-    { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6, impacts: 16, revealSeconds: 0 },
+    { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0, approach: { kind: 'none' } },
+    { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6, impacts: 16, revealSeconds: 0, approach: { kind: 'none' } },
   ],
   sightGrid: { width: 4, height: 1, cellSize: 4 },
   mission: {
@@ -52,8 +52,8 @@ const CATALOG: Catalog = {
     waves: 4,
     waveInterval: 90,
     abilities: {
-      defender: { use: [0, 1], commandPoints: { start: 3, every: 15, max: 10 } },
-      attacker: { use: [0], commandPoints: { start: 0, every: 20, max: 6 } },
+      defender: { use: [0, 1], commandPoints: { start: 3, every: 15, max: 10 }, airEntries: [] },
+      attacker: { use: [0], commandPoints: { start: 0, every: 20, max: 6 }, airEntries: [] },
     },
   },
 };

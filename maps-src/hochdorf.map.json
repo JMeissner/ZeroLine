@@ -113285,6 +113285,33 @@
     700,
     1150
    ]
+  },
+  {
+   "id": "p48",
+   "kind": "airEntry",
+   "name": "West air",
+   "at": [
+    1,
+    500
+   ]
+  },
+  {
+   "id": "p49",
+   "kind": "airEntry",
+   "name": "Southwest air",
+   "at": [
+    1,
+    1300
+   ]
+  },
+  {
+   "id": "p50",
+   "kind": "airEntry",
+   "name": "East air",
+   "at": [
+    3071,
+    600
+   ]
   }
  ],
  "approaches": [],

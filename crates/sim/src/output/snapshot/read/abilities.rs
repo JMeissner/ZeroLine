@@ -21,6 +21,13 @@ pub struct AbilityRecord {
     pub def: u16,
     /// Ticks until it's ready (0: now).
     pub ready: u32,
+    /// 0 ready, 1 reloading, 2 empty, 3 no asset.
+    pub availability: u8,
+    /// Its assets ready and standing (0 without assets).
+    pub assets_ready: u8,
+    pub assets: u8,
+    /// Ammo left over its assets (`u32::MAX`: unlimited, or no assets).
+    pub ammo: u32,
 }
 
 /// One strike in flight, read back.
@@ -35,6 +42,8 @@ pub struct StrikeRecord {
     pub first: u32,
     /// Ticks to the end.
     pub end: u32,
+    /// Its gun, station or air entry; none from overhead.
+    pub origin: Option<Vec2>,
 }
 
 /// One impact landing soon, read back.
@@ -112,9 +121,14 @@ impl Snapshot {
         let start = self.abilities_start();
         (0..self.count(LAYOUT.header.ability_count)).map(move |i| {
             let at = start + i * a.stride as usize;
+            let availability = self.word(at + a.availability as usize);
             AbilityRecord {
                 def: self.word(at + a.def as usize) as u16,
                 ready: self.word(at + a.ready as usize),
+                availability: availability as u8,
+                assets_ready: (availability >> 8) as u8,
+                assets: (availability >> 16) as u8,
+                ammo: self.word(at + a.ammo as usize),
             }
         })
     }
@@ -135,6 +149,7 @@ impl Snapshot {
                 to: vec2(f(s.to_x), f(s.to_y)),
                 first: self.word(at + s.first as usize),
                 end: self.word(at + s.end as usize),
+                origin: (info & (1 << 24) != 0).then(|| vec2(f(s.origin_x), f(s.origin_y))),
             }
         })
     }

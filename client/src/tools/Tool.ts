@@ -58,8 +58,22 @@ export type Shape =
   | { kind: 'corridor'; from: Vec2; to: Vec2; width: number; hint: Hint }
   | { kind: 'order'; from: Vec2; to: Vec2; order: OrderKind; bridge: number | undefined; zone: CellArea | undefined; hint: Hint };
 
+/** What an ability tool shows besides its shape (plan M15, Decision 11): the player's
+ * buildings it's cast from, how far each reaches and when it's ready; its plane's way in
+ * (air entry, turn, the run's start and end); the air entries its planes fly from. */
+export type Aim = {
+  assets: readonly AimAsset[];
+  path: readonly Vec2[] | undefined;
+  entries: readonly Vec2[];
+};
+
+/** One of the player's buildings an ability is cast from: its middle and half its size
+ * (m), its reach (none: anywhere), whether it could fire (loaded and ready), and its
+ * reload and ammo left (none: unlimited). */
+export type AimAsset = { at: Vec2; half: number; range: number | undefined; usable: boolean; readyInTicks: number; ammo: number | undefined };
+
 /** What a tool shows while active. */
-export type ToolPreview = { selection: Selection | undefined; shape: Shape | undefined };
+export type ToolPreview = { selection: Selection | undefined; shape: Shape | undefined; aim?: Aim | undefined };
 
 export type ToolKind = 'select' | 'deploy' | 'build' | 'construct' | 'demolish' | 'ability';
 

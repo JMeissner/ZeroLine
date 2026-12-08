@@ -676,8 +676,30 @@
     "SideAbilitiesDef": {
       "type": "object",
       "properties": {
+        "airEntries": {
+          "description": "The map's air entries (by name) the side's planes fly from.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "assets": {
+          "description": "Structures placed for the side before the first tick, for free, through the same\nchecks as the defense's (but anywhere on the map): its guns, stations and posts.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DefenseStructure"
+          }
+        },
         "commandPoints": {
-          "$ref": "#/$defs/CommandPointsDef"
+          "description": "The side's income; none: it earns nothing (abilities cast from assets cost nothing).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommandPointsDef"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "use": {
           "description": "Ability ids, in the order the ability bar shows them.",
@@ -689,8 +711,7 @@
       },
       "additionalProperties": false,
       "required": [
-        "use",
-        "commandPoints"
+        "use"
       ]
     },
     "SquadGroup": {

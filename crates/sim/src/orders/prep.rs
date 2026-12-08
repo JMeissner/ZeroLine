@@ -126,6 +126,16 @@ pub(super) fn site<'a>(
     if !r.mission.sells_structure(structure) {
         return Err(format!("{} isn't available here", kind.name));
     }
+    Ok((kind, ground_site(kind, layout, r)?))
+}
+
+/// Where `kind` would stand, if every cell is on the map, clear of buildings and on ground
+/// it may stand on (whether the mission sells it aside: a mission's assets).
+pub(super) fn ground_site(
+    kind: &StructureKind,
+    layout: Layout,
+    r: &Reads<'_>,
+) -> Result<Footprint, String> {
     let footprint = match layout {
         Layout::Piece { at, turned } => kind.piece_at(at, turned)?,
         Layout::Line { from, to } => kind.line(from, to)?,
@@ -149,7 +159,7 @@ pub(super) fn site<'a>(
             return Err(format!("{} can't go on {}", kind.name, under.name()));
         }
     }
-    Ok((kind, footprint))
+    Ok(footprint)
 }
 
 /// Whether `footprint` overlaps nothing standing (but what's sold back this tick) or bought

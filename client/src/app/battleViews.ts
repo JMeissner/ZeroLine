@@ -3,7 +3,7 @@
 // the squad counts and the tally of the fighting. Each returns a new view only when what's
 // shown changed, so the store (and React) sees few writes.
 import type { Catalog, MapDef, TickEvents } from '../bridge/protocol';
-import { Side, type Snapshot, type SquadView, sideOf } from '../bridge/snapshot';
+import { type AbilityView, Side, type Snapshot, type SquadView, sideOf } from '../bridge/snapshot';
 import {
   type AbilityItem,
   type BattleView,
@@ -120,7 +120,8 @@ export function commandInfo(snapshot: Snapshot, catalog?: Catalog): CommandInfo 
   return { points, max, progress: Math.round(progress * 100) / 100, every };
 }
 
-/** The viewer's abilities, named from the catalog, ready in whole game seconds. */
+/** The viewer's abilities, named from the catalog, ready in whole game seconds, with their
+ * buildings and why one can't be cast. */
 export function abilityItems(snapshot: Snapshot, catalog: Catalog): AbilityItem[] {
   return snapshot.abilities.map((a) => {
     const def = catalog.abilities[a.def];
@@ -131,8 +132,25 @@ export function abilityItems(snapshot: Snapshot, catalog: Catalog): AbilityItem[
       cost: def?.cost ?? 0,
       readySeconds: Math.ceil(a.readyInTicks / TICKS_PER_SECOND),
       cooldown: def?.cooldown ?? 0,
+      assets: def?.assets ? { ready: a.assetsReady, standing: a.assets, ammo: a.ammo } : undefined,
+      blocked: blockedText(a, catalog),
     };
   });
+}
+
+/** Why an ability can't be cast at all, as the sim says it (`orders/abilities.rs`): no
+ * building (one to build, or none left), or every gun empty. */
+export function blockedText(a: Pick<AbilityView, 'def' | 'availability'>, catalog: Catalog): string | undefined {
+  const kinds = catalog.abilities[a.def]?.assets?.structures ?? [];
+  const name = catalog.structures[kinds[0] ?? -1]?.name ?? 'building';
+  switch (a.availability) {
+    case 'noAsset':
+      return kinds.some((k) => catalog.mission.structures.includes(k)) ? `Build ${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} first` : `No ${name} left`;
+    case 'empty':
+      return `Your ${name}s are out of ammo`;
+    default:
+      return undefined;
+  }
 }
 
 /** Each sector's holder, named from the map. */

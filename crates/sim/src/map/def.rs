@@ -38,6 +38,10 @@ pub struct MapDef {
     /// without one gathers at its rally point.
     #[serde(default)]
     pub staging_points: Vec<StagingPointDef>,
+    /// Where aircraft fly in from, at the map's edge (plan M15, Decision 7). A mission
+    /// names the ones each side flies from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub air_entries: Vec<AirEntryDef>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -114,6 +118,15 @@ pub struct CellArea {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct EntryDef {
+    pub name: String,
+    /// In meters.
+    pub at: Vec2,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct AirEntryDef {
     pub name: String,
     /// In meters.
     pub at: Vec2,

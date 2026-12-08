@@ -28,6 +28,8 @@ fn with(steps: Vec<StepDef>) -> ContentDef {
         cooldown: 30.0,
         target: TargetDef::Area { radius: 20.0 },
         look: AbilityLook::Shells,
+        assets: None,
+        approach: crate::content::ApproachDef::None,
         steps,
     }];
     def
@@ -41,7 +43,7 @@ fn the_shipped_abilities_parse_and_compile() {
     let expected: Vec<u32> = (0..16).map(|i| 160 + 8 * i).collect();
     assert_eq!(ticks, expected, "8.0, 8.4, … 14.0 s");
     assert_eq!(barrage.warning(), Duration(160));
-    assert_eq!(barrage.cooldown, Duration(900));
+    assert_eq!(barrage.cooldown, Duration(1300));
     let air = content.ability(content.ability_id("air_strike").unwrap());
     let along: Vec<(u16, u16)> = air
         .timeline
@@ -109,6 +111,60 @@ fn costs_cooldowns_and_targets_are_checked() {
         [
             "ability \"air_strike\": length must be between 10 and 400, got 5",
             "ability \"air_strike\": width must be between 1 and 50, got 60",
+        ]
+    );
+}
+
+#[test]
+fn the_shipped_abilities_come_from_their_buildings() {
+    use crate::content::{AmmoDef, ApproachDef, ReachDef};
+    let content = Content::load(&shipped_content_def()).unwrap();
+    let assets = |id: &str| {
+        let a = content.ability(content.ability_id(id).unwrap());
+        let s = a.assets.as_ref().expect("assets");
+        let names: Vec<&str> = s
+            .structures
+            .iter()
+            .map(|&k| content.structure(k).id.as_str())
+            .collect();
+        (names, s.reach, s.ammo, a.approach, a.cost)
+    };
+    let (gun, reach, ammo, approach, cost) = assets("artillery_barrage");
+    assert_eq!(gun, ["artillery_gun"]);
+    assert!(matches!(reach, ReachDef::Within { .. }));
+    assert_eq!(ammo, AmmoDef::Rounds { count: 5 });
+    assert_eq!((approach, cost), (ApproachDef::Asset, 0));
+    let (station, reach, ammo, ..) = assets("recon_drone");
+    assert_eq!(station, ["drone_station"]);
+    assert_eq!((reach, ammo), (ReachDef::Anywhere, AmmoDef::Unlimited));
+    let (post, .., approach, _) = assets("air_strike");
+    assert_eq!(post, ["air_control_post"]);
+    assert!(matches!(approach, ApproachDef::AirEntry { .. }));
+}
+
+#[test]
+fn assets_and_approaches_are_checked() {
+    use crate::content::{AmmoDef, ApproachDef, AssetsDef, ReachDef};
+    let mut def = TestContent::new().build();
+    def.abilities[0].assets = Some(AssetsDef {
+        structures: vec!["gun".into(), "trench".into(), "trench".into()],
+        reach: ReachDef::Within { range: 5.0 },
+        ammo: AmmoDef::Rounds { count: 0 },
+    });
+    def.abilities[1].assets = None;
+    def.abilities[1].approach = ApproachDef::Asset;
+    def.abilities[2].approach = ApproachDef::AirEntry { speed: 600.0 };
+    def.abilities[2].assets.as_mut().unwrap().structures.clear();
+    assert_eq!(
+        messages(&def),
+        [
+            "ability \"artillery_barrage\": assets: structures[0]: unknown structure \"gun\"",
+            "ability \"artillery_barrage\": assets: structures[2]: \"trench\" is listed twice",
+            "ability \"artillery_barrage\": assets: reach range must be between 10 and 5000, got 5",
+            "ability \"artillery_barrage\": assets: ammo count must be between 1 and 99, got 0",
+            "ability \"recon_drone\": approach \"asset\" needs assets to come from",
+            "ability \"air_strike\": assets: structures must name at least one structure",
+            "ability \"air_strike\": approach speed must be between 10 and 500, got 600",
         ]
     );
 }

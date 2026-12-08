@@ -131,6 +131,9 @@ pub struct StructureLayout {
     pub built: u32,
     /// How far the work on a site's next cell has come, in 65,536ths (0 for the rest).
     pub progress: u32,
+    /// The viewer's own standing asset (plan M15): ticks until it's ready bits 0–15
+    /// (capped), ammo left bits 16–23 (255: unlimited), asset bit 24. 0 for anything else.
+    pub asset: u32,
 }
 
 /// Offsets within one sector record.
@@ -150,6 +153,11 @@ pub struct AbilityLayout {
     pub stride: u32,
     pub def: u32,
     pub ready: u32,
+    /// Availability bits 0–7 (0 ready, 1 reloading, 2 empty, 3 no asset), ready assets
+    /// bits 8–15, assets standing bits 16–23 (both 0 without assets).
+    pub availability: u32,
+    /// Ammo left over its standing assets (`u32::MAX`: unlimited, or no assets).
+    pub ammo: u32,
 }
 
 /// Offsets within one strike record.
@@ -165,6 +173,10 @@ pub struct StrikeLayout {
     pub to_y: u32,
     pub first: u32,
     pub end: u32,
+    /// Where it comes from (plan M15): its asset or air entry; `from` when overhead (info
+    /// bit 24 clear).
+    pub origin_x: u32,
+    pub origin_y: u32,
 }
 
 /// Offsets within one effect record.
@@ -202,7 +214,7 @@ pub struct FogLayout {
 
 impl SnapshotLayout {
     pub const CURRENT: SnapshotLayout = SnapshotLayout {
-        version: 11,
+        version: 12,
         header: HeaderLayout {
             bytes: 104,
             version: 0,
@@ -266,7 +278,7 @@ impl SnapshotLayout {
             squads: 16,
         },
         structure: StructureLayout {
-            stride: 44,
+            stride: 48,
             index: 0,
             version: 4,
             info: 8,
@@ -278,18 +290,21 @@ impl SnapshotLayout {
             span: 32,
             built: 36,
             progress: 40,
+            asset: 44,
         },
         sector: SectorLayout {
             stride: 4,
             state: 0,
         },
         ability: AbilityLayout {
-            stride: 8,
+            stride: 16,
             def: 0,
             ready: 4,
+            availability: 8,
+            ammo: 12,
         },
         strike: StrikeLayout {
-            stride: 28,
+            stride: 36,
             info: 0,
             from_x: 4,
             from_y: 8,
@@ -297,6 +312,8 @@ impl SnapshotLayout {
             to_y: 16,
             first: 20,
             end: 24,
+            origin_x: 28,
+            origin_y: 32,
         },
         effect: EffectLayout {
             stride: 20,

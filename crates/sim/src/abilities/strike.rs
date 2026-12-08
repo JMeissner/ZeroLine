@@ -1,8 +1,12 @@
 //! A strike: one cast ability in flight, and its target's geometry. Where each impact lands
 //! is a pure function of the strike and its beat (plan M11.3d, Decision 8): scatter comes
 //! from the strike's own seed, so the snapshot can tell where a shell lands before it does.
+//!
+//! Its beats count from its **start** (plan M15, Decision 8): the cast, or for a plane
+//! flying in from an air entry, the tick it reaches the run's start. Derived, not stored.
 
-use crate::content::{Ability, Action, TargetDef};
+use crate::abilities::Origin;
+use crate::content::{Ability, Action, ApproachDef, TargetDef};
 use crate::core::clock::{Duration, Tick};
 use crate::core::ids::AbilityDefId;
 use crate::core::math::{Scalar, Vec2, vec2};
@@ -15,6 +19,8 @@ pub struct Strike {
     pub ability: AbilityDefId,
     pub side: Side,
     pub target: Target,
+    /// Where it comes from (plan M15, Decision 6).
+    pub origin: Origin,
     pub cast: Tick,
     /// The next beat of the ability's timeline.
     pub next: u16,
@@ -50,14 +56,48 @@ impl Strike {
         from.lerp(to, 0.5)
     }
 
+    /// The tick its beats count from: the cast, or, for a plane from an air entry, the cast
+    /// plus its flight from the entry to the run's start (rounded up to a tick).
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a flight of minutes
+    #[allow(clippy::cast_precision_loss)] // 20 ticks a second
+    pub fn start(&self, ability: &Ability) -> Tick {
+        match (ability.approach, self.origin) {
+            (ApproachDef::AirEntry { speed }, Origin::From { at }) => {
+                let (from, _) = self.span(ability);
+                let seconds = (from - at).length() / speed.max(1.0);
+                let ticks = (seconds * crate::core::clock::TICKS_PER_SECOND as Scalar).ceil();
+                self.cast + Duration(ticks.max(0.0) as u32)
+            }
+            _ => self.cast,
+        }
+    }
+
+    /// Where it flies (plan M15, Decision 8): from its origin to the run's start, along the
+    /// run, and on. None from overhead.
+    pub fn flight_path(&self, ability: &Ability) -> Option<[Vec2; 3]> {
+        let Origin::From { at } = self.origin else {
+            return None;
+        };
+        let (from, to) = self.span(ability);
+        Some([at, from, to])
+    }
+
     /// Ticks until its first beat at `now` (0 once it has started).
     pub fn until_first(&self, ability: &Ability, now: Tick) -> Duration {
-        Duration((self.cast + ability.warning()).0.saturating_sub(now.0))
+        Duration(
+            (self.start(ability) + ability.warning())
+                .0
+                .saturating_sub(now.0),
+        )
     }
 
     /// Ticks until its last beat at `now`.
     pub fn until_end(&self, ability: &Ability, now: Tick) -> Duration {
-        Duration((self.cast + ability.lasts()).0.saturating_sub(now.0))
+        Duration(
+            (self.start(ability) + ability.lasts())
+                .0
+                .saturating_sub(now.0),
+        )
     }
 
     /// The impacts landing after `from` and up to `to` (both ticks), in timeline order.
@@ -68,10 +108,11 @@ impl Strike {
         to: Tick,
     ) -> impl Iterator<Item = Impact> + 'a {
         let strike = *self;
+        let start = self.start(ability);
         let timeline = &ability.timeline;
         (0..timeline.len()).filter_map(move |i| {
             let b = timeline[i];
-            let tick = strike.cast + b.at;
+            let tick = start + b.at;
             let beat = u16::try_from(i).expect("a timeline of at most 65,535 beats");
             match b.action {
                 Action::Impact {

@@ -44,7 +44,10 @@ mod slow {
                 2,
                 &lines(),
             )
-            .abilities(Side::Attacker, &["artillery_barrage"], (0, 20.0, 6))
+            .abilities(Side::Attacker, &["artillery_barrage"], (0, 20.0, 0))
+            // Two guns in the attacker's rear, the north-east corner.
+            .structure("artillery_gun", Side::Attacker, 176, 0)
+            .structure("artillery_gun", Side::Attacker, 172, 0)
             .build();
             let barrage = w.content.ability_id("artillery_barrage").unwrap();
             let radius = w.content.ability(barrage).reach();

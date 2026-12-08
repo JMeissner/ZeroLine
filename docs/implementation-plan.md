@@ -234,6 +234,25 @@ Linthal built, 2026-12-06, also from OpenStreetMap: the Linth valley from Hätzi
 Run playtests with 3–5 people on all three maps, starting with the tutorial. Collect what was unclear. Fix readability issues (visual states, telegraphs, UI text) and adjust audio (the basics are in M11.4). Ideas for after the slice go into [ideas.md](ideas.md).
 **Done when:** the success criterion of the slice is met, or the playtest findings are written down with a decision on what to change.
 
+### M15: Ability assets
+The first iteration of [Abilities come from assets on the map](ideas.md#abilities-come-from-assets-on-the-map). Each ability comes from a building on the map:
+- the artillery barrage from an **Artillery gun**, which has a range, a reload and 5 barrages of ammo;
+- the recon drone from a **Drone station**;
+- the air strike from an **Air control post**. Its plane flies in from an **air entry** at the map's edge, where AA can stand later.
+
+Both sides follow these rules. The enemy's guns are placed by the mission and hidden by fog. Command points go away: assets, reload and ammo are the limits. Shells fly from their gun on an arc, and enemy shells come out of the fog.
+**Done when:**
+- The player places the three buildings in prep, and each ability can be cast only from a ready asset: in range and with ammo for the barrage. The ability bar and the targeting preview show which assets are ready, the ammo and the range.
+- Destroying a gun, a station or a post takes its casts away, and engineers can rebuild it.
+- The air strike's plane comes from the nearest air entry, and its bombs fall when it arrives.
+- The enemy's barrage comes from its own guns, within range and ammo.
+- Every mission and the tutorial work without command points.
+- River town's balance targets hold again.
+- `npm run check` passes.
+
+**Plan:** [plans/m15-ability-assets.md](plans/m15-ability-assets.md)
+**Status:** implemented, 2026-12-08 (see the plan's *As built*). The user's checks: `npm run check`, `test:slow`, `test:river`, `test:balance`, `test:determinism`, `test:e2e`.
+
 ---
 
 ## Order and dependencies
@@ -244,7 +263,7 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8 → M9 → M10 → M1
                           └── M6 (prep UI) can start in parallel with M5
 ```
 
-M12 and M13 don't depend on each other and can be built in either order. The playtest (M14) needs both.
+M12 and M13 don't depend on each other and can be built in either order. The playtest (M14) needs both. M15 (ability assets) is the first milestone after the slice; it needs no playtest result.
 
 The riskiest questions are answered early:
 - simulation performance and determinism (M1)

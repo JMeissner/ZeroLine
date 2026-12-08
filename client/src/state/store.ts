@@ -221,9 +221,15 @@ export type AbilityItem = {
   name: string;
   /** Command points. */
   cost: number;
-  /** Game seconds until it's ready (0: now), and the full cooldown. */
+  /** Game seconds until it's ready (0: now), and the full cooldown (an asset's reload). */
   readySeconds: number;
   cooldown: number;
+  /** Cast from buildings (plan M15): how many are ready of how many stand, and the ammo
+   * left over them (none: unlimited). None for an ability without them. */
+  assets: { ready: number; standing: number; ammo: number | undefined } | undefined;
+  /** Why it can't be cast at all now (no building, every gun empty), in the sim's words;
+   * none when it can (or only waits for a reload). */
+  blocked: string | undefined;
 };
 
 export const NO_COMMAND_POINTS: CommandInfo = { points: 0, max: 0, progress: 0, every: 0 };

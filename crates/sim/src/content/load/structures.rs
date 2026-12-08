@@ -27,18 +27,20 @@ const TURN: (Scalar, Scalar) = (0.0, 180.0);
 const ZONE_SIDE: Scalar = 400.0;
 
 /// The ground kinds a structure may turn its cells into.
-const STRUCTURE_GROUND: [GroundKind; 3] = [
+const STRUCTURE_GROUND: [GroundKind; 4] = [
     GroundKind::Sandbags,
     GroundKind::Roadblock,
     GroundKind::Trench,
+    GroundKind::Post,
 ];
 /// The ground no structure may stand on.
-const NEVER_ON: [GroundKind; 5] = [
+const NEVER_ON: [GroundKind; 6] = [
     GroundKind::Building,
     GroundKind::Water,
     GroundKind::Sandbags,
     GroundKind::Roadblock,
     GroundKind::Trench,
+    GroundKind::Post,
 ];
 
 pub(super) fn structures(

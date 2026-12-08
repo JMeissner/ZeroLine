@@ -94,9 +94,10 @@
         "then": { "max": 65 }
       },
       {
-        "id": "points",
-        "text": "Command points pay for abilities. You have enough for all three; more come in slowly.",
-        "show": [{ "kind": "ui", "anchor": "points" }, { "kind": "ui", "anchor": "abilities" }],
+        "id": "assets",
+        "text": "Your abilities come from buildings in your rear: the gun fires barrages, the station sends the drone, the post calls in the plane. Lose one and its ability goes.",
+        "show": [{ "kind": "point", "at": { "x": 63, "y": 123 } }, { "kind": "point", "at": { "x": 63, "y": 211 } },
+                 { "kind": "point", "at": { "x": 48, "y": 200 } }, { "kind": "ui", "anchor": "abilities" }],
         "act": "read"
       },
       {

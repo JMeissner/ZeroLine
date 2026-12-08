@@ -11,7 +11,7 @@ export const TOOL_HELP: Record<ToolChoice['kind'], string> = {
   line: 'Draw a river, stream or hedgerow with a width.',
   building: 'Drag a building on the grid, or click for a house.',
   bridge: 'Drag a bridge by hand, or click a road over water for the one the compiler would build.',
-  point: 'Place an entry, a rally point or a staging point.',
+  point: 'Place an entry, a rally point, a staging point or an air entry (at the edge, where planes fly in).',
   split: 'Cut a sector in two along a line.',
   approach: 'Draw the way the enemy is expected to take from an entry.',
   label: 'Place a name on the map.',

@@ -3,9 +3,16 @@ import { lineCells } from '../bridge/lines';
 import type { Catalog, Cell, CellArea, MapDef, Vec2 } from '../bridge/protocol';
 import { sameRef, type StructureView } from '../bridge/snapshot';
 import type { Frame, Layer } from './Layer';
+import { assetRules, ammoPips, reloadLeft, type AssetRules } from './assets';
 import {
+  AMMO_FULL,
+  AMMO_SPENT,
   AT_MINES,
   MINES,
+  POST,
+  POST_EDGE,
+  POST_MARK,
+  RELOAD_RING,
   PREVIEW_BLOCKED,
   PREVIEW_OK,
   ROADBLOCK,
@@ -26,12 +33,27 @@ const MINE_RADIUS = 0.45;
 const AT_MINE_EVERY = 3;
 const AT_MINE_RADIUS = 0.85;
 
+/** An ability's building: its reload ring and ammo pips, screen px. */
+const RING_PX = 2.5;
+const PIP_PX = 2.2;
+
 /** How a structure is drawn, by its catalog id. */
-export type StructureLook = 'sandbags' | 'roadblock' | 'trench' | 'mines' | 'atMines';
+export type StructureLook = 'sandbags' | 'roadblock' | 'trench' | 'mines' | 'atMines' | 'gun' | 'station' | 'post';
 type FieldLook = Extract<StructureLook, 'mines' | 'atMines'>;
+type BuildingLook = Extract<StructureLook, 'gun' | 'station' | 'post'>;
+
+function isBuilding(look: StructureLook): look is BuildingLook {
+  return look === 'gun' || look === 'station' || look === 'post';
+}
 
 export function lookOf(id: string | undefined): StructureLook {
   switch (id) {
+    case 'artillery_gun':
+      return 'gun';
+    case 'drone_station':
+      return 'station';
+    case 'air_control_post':
+      return 'post';
     case 'roadblock':
       return 'roadblock';
     case 'trench':
@@ -71,26 +93,31 @@ export function pieceCells(s: StructureView): Cell[] {
 /**
  * Structures: sandbags as a brown strip, a roadblock as a dark bar with stripes, a trench as
  * dug earth between rims, each along its line at any angle; a minefield as a dotted area, an
- * AT field with fewer, bigger dots (the viewer's own only: the sim never sends the enemy's). A site engineers are building shows
+ * AT field with fewer, bigger dots (the viewer's own only: the sim never sends the enemy's);
+ * an ability's building (plan M15) as a pad with its mark (a gun's barrel, a drone's rotors, a
+ * post's mast), and on the viewer's own a ring that empties while it reloads and a pip per
+ * round of ammo. A site engineers are building shows
  * what's built and a faint outline of the rest. The selected one is outlined; a build tool's
  * footprint or line is drawn on top (red where it can't go).
  */
 export class StructureLayer implements Layer {
   readonly container = new Container();
   private readonly graphics = new Graphics();
+  private readonly rules: Map<number, AssetRules>;
 
   constructor(
     private readonly map: MapDef,
     private readonly catalog: Catalog,
   ) {
     this.container.addChild(this.graphics);
+    this.rules = assetRules(catalog);
   }
 
   update({ snapshot, marks, camera }: Frame): void {
     const g = this.graphics.clear();
     const px = 1 / camera.zoom;
     for (const s of snapshot?.structures ?? []) {
-      this.draw(g, s);
+      this.draw(g, s, px);
       if (!sameRef(s.ref, marks.structure)) continue;
       const cells = pieceCells(s);
       const [a, b] = [cells[0], cells[cells.length - 1]];
@@ -107,10 +134,14 @@ export class StructureLayer implements Layer {
     }
   }
 
-  private draw(g: Graphics, s: StructureView): void {
+  private draw(g: Graphics, s: StructureView, px: number): void {
     const look = lookOf(this.catalog.structures[s.def]?.id);
     if (look === 'mines' || look === 'atMines') {
       this.drawField(g, look, s);
+      return;
+    }
+    if (isBuilding(look)) {
+      this.drawBuilding(g, look, s, px);
       return;
     }
     const cells = pieceCells(s);
@@ -148,9 +179,60 @@ export class StructureLayer implements Layer {
     else this.rect(g, s.area).stroke({ width: 0.3, color, alpha: 0.6 });
   }
 
+  /** An ability's building: its pad and mark; a site its outline, darker as it's built; the
+   * viewer's own its reload ring and ammo pips. */
+  private drawBuilding(g: Graphics, look: BuildingLook, s: StructureView, px: number): void {
+    const cs = this.map.cellSize;
+    const { x, y, width, height } = s.area;
+    const c = { x: (x + width / 2) * cs, y: (y + height / 2) * cs };
+    const size = Math.min(width, height) * cs;
+    const cells = width * height;
+    if (s.built < cells) {
+      this.rect(g, s.area)
+        .fill({ color: POST, alpha: 0.15 + 0.5 * (s.built / cells) })
+        .stroke({ width: 0.3, color: SITE, alpha: 0.7 });
+      return;
+    }
+    const empty = s.asset?.ammo === 0;
+    this.rect(g, s.area).fill(POST).stroke({ width: 0.35, color: POST_EDGE });
+    const mark = { color: POST_MARK, alpha: empty ? 0.4 : 1 };
+    const r = size * 0.3;
+    switch (look) {
+      case 'gun':
+        g.circle(c.x, c.y, r).stroke({ width: 0.35, ...mark });
+        g.moveTo(c.x, c.y).lineTo(c.x + r * 1.5, c.y - r * 1.5).stroke({ width: 0.6, ...mark });
+        break;
+      case 'station':
+        for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) g.circle(c.x + dx * r * 0.7, c.y + dy * r * 0.7, r * 0.45).stroke({ width: 0.25, ...mark });
+        g.moveTo(c.x - r * 0.7, c.y - r * 0.7).lineTo(c.x + r * 0.7, c.y + r * 0.7).moveTo(c.x + r * 0.7, c.y - r * 0.7).lineTo(c.x - r * 0.7, c.y + r * 0.7).stroke({ width: 0.25, ...mark });
+        break;
+      case 'post':
+        g.circle(c.x, c.y, r).stroke({ width: 0.3, ...mark });
+        g.circle(c.x, c.y, r * 0.45).stroke({ width: 0.3, ...mark });
+        g.moveTo(c.x, c.y).lineTo(c.x, c.y - r * 1.6).stroke({ width: 0.3, ...mark });
+        break;
+    }
+    const rules = this.rules.get(s.def);
+    if (!s.asset || !rules) return;
+    const left = reloadLeft(s.asset.readyInTicks, rules.reloadTicks);
+    if (left > 0) {
+      const ring = size * 0.5 + RING_PX * px;
+      const start = -Math.PI / 2;
+      g.moveTo(c.x + Math.cos(start) * ring, c.y + Math.sin(start) * ring)
+        .arc(c.x, c.y, ring, start, start + left * 2 * Math.PI)
+        .stroke({ width: RING_PX * px, color: RELOAD_RING });
+    }
+    const pips = ammoPips(s.asset.ammo, rules.rounds);
+    const step = PIP_PX * 2.4 * px;
+    const y0 = (y + height) * cs + PIP_PX * 2 * px;
+    pips.forEach((full, i) => {
+      g.circle(c.x + (i - (pips.length - 1) / 2) * step, y0, PIP_PX * px).fill(full ? AMMO_FULL : AMMO_SPENT);
+    });
+  }
+
   /** A line structure in its look, from `a` to `b` (cell centres on its line, m); `caps`:
    * whether each end is the end of the whole line (a trench rounds it off). */
-  private drawLine(g: Graphics, look: Exclude<StructureLook, FieldLook>, a: Vec2, b: Vec2, caps: [boolean, boolean]): void {
+  private drawLine(g: Graphics, look: Exclude<StructureLook, FieldLook | BuildingLook>, a: Vec2, b: Vec2, caps: [boolean, boolean]): void {
     const cs = this.map.cellSize;
     switch (look) {
       case 'sandbags':

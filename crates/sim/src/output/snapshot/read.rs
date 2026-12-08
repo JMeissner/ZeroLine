@@ -64,6 +64,9 @@ pub struct StructureRecord {
     pub built: u32,
     /// How far the work on a site's next cell has come, in 65,536ths.
     pub progress: u32,
+    /// The viewer's own asset: ticks until ready and ammo left (255: unlimited); none for
+    /// anything else.
+    pub asset: Option<(u32, u8)>,
 }
 
 impl Snapshot {
@@ -293,6 +296,10 @@ impl Snapshot {
                 charges: self.word(at + s.charges as usize),
                 built: self.word(at + s.built as usize),
                 progress: self.word(at + s.progress as usize),
+                asset: {
+                    let w = self.word(at + s.asset as usize);
+                    (w & (1 << 24) != 0).then_some((w & 0xffff, (w >> 16) as u8))
+                },
                 footprint: {
                     let cell = |w: u32| Cell {
                         x: w & 0xffff,

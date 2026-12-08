@@ -1446,6 +1446,34 @@
     "y": 747
    },
    "turned": false
+  },
+  {
+   "structure": "artillery_gun",
+   "at": {
+    "x": 1111,
+    "y": 291
+   }
+  },
+  {
+   "structure": "artillery_gun",
+   "at": {
+    "x": 1121,
+    "y": 671
+   }
+  },
+  {
+   "structure": "drone_station",
+   "at": {
+    "x": 1061,
+    "y": 251
+   }
+  },
+  {
+   "structure": "air_control_post",
+   "at": {
+    "x": 15,
+    "y": 379
+   }
   }
  ]
 }

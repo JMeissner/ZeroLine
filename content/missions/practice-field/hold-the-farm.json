@@ -79,21 +79,23 @@
         "recon_drone",
         "air_strike"
       ],
-      "commandPoints": {
-        "start": 3,
-        "every": 15.0,
-        "max": 10
-      }
+      "airEntries": [
+        "West air"
+      ]
     },
     "attacker": {
       "use": [
         "artillery_barrage"
       ],
-      "commandPoints": {
-        "start": 0,
-        "every": 30.0,
-        "max": 6
-      }
+      "assets": [
+        {
+          "structure": "artillery_gun",
+          "at": {
+            "x": 228,
+            "y": 152
+          }
+        }
+      ]
     }
   },
   "briefing": {
@@ -124,7 +126,7 @@
   },
   "start": {
     "kind": "prep",
-    "budget": 2000,
+    "budget": 2330,
     "deploy": [
       "Farm",
       "Riverside"
@@ -141,7 +143,10 @@
       "roadblock",
       "minefield",
       "trench",
-      "at_mines"
+      "at_mines",
+      "artillery_gun",
+      "drone_station",
+      "air_control_post"
     ]
   }
 }

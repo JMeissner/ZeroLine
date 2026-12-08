@@ -15,7 +15,7 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 | `movement.json` | Movement classes (a cost per kind of ground) and steering tuning |
 | `combat.json` | How seeing and fighting work: what blocks sight, cover per ground, hills, suppression, blasts |
 | `behavior.json` | How squads react to fire: morale, breaking and rallying, contact, the cover search |
-| `structures.json` | What the player can build: sandbags, roadblocks, trenches, minefields, AT mines |
+| `structures.json` | What the player can build: sandbags, roadblocks, trenches, minefields, AT mines, and the abilities' buildings (artillery gun, drone station, air control post) |
 | `orders.json` | The limits of the player's orders: how big a zone may be |
 | `territory.json` | How sectors are taken, what supply does, and the attacker's momentum |
 | `doctrines.json` | How the enemy commander plays (*Steamroller*): gathering, launching, the reserve, scoring targets, shelling |
@@ -39,7 +39,7 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 | `missions/<id>.example.json` | A mission's example defense (a `Defense`: zones, squads, structures), loaded by prep's **Load example defense**. The button shows only for a mission that has one. A line is `{ structure, from, to }` (cells, any angle); a fixed shape `{ structure, at, turned }`. The older `{ structure, at, turned, length }` for a line still loads: along x from `at` (y when turned) |
 | `missions/river-town.example.json` | River town's (M11.2): a line with an MG team behind sandbags at each crossing and at the ford, two AT teams on the Main road behind the Town bridge, a minefield at the Town bridge's west exit, rifle squads in the Town hall, the Mill and the West road village, and a reserve of two rifle squads behind Old town. `harness battle --defense` plays it; it's what the balance suite measures |
 | `missions/river-town.example.respond.json` | The example's reserve and barrage for `harness battle --respond`: the reserve goes to the West road village when the enemy masses on North crossing or West road, and the barrage goes to every gathering |
-| `missions/river-town-tutorial.json` | The tutorial's mission (M12), not in the list: *Hold the line* for 5 minutes with a 1,200 budget and three small pushes (North road, then Main road with an APC, then the Forest track); the player starts with the 10 command points all three abilities cost. At the script's seed the first push masses on North crossing at once and takes it at about 3:20 |
+| `missions/river-town-tutorial.json` | The tutorial's mission (M12), not in the list: *Hold the line* for 5 minutes with a 1,200 budget and three small pushes (North road, then Main road with an APC, then the Forest track); the mission places the player's gun, drone station and air control post in West road. At the script's seed the first push masses on North crossing at once and takes it at about 3:20 |
 | `missions/river-town-tutorial.defense.json` | What the tutorial's locked prep steps place (a `Defense`): a rifle squad and an MG team by the Town bridge, an AT team on the Main road, a rifle squad in the Town hall, engineers wiring the North bridge, one sandbag position. `harness battle --defense` and the tutorial's river test play it |
 | `missions/river-town-tutorial.commands.json` | A command log for the tutorial: the assault started after 30 s of prep, the barrage, drone and air strike on the gathering about 70–90 s in, and a rifle squad's assault on North crossing at 3:40, about when a player following the cards sends them |
 | `tutorial.json` | The tutorial's script, read by the client only: see *The tutorial* below |
@@ -98,7 +98,7 @@ A step:
 | `act` | `"read"` (Next), `"end"` (the last card, no Next), or `{ kind: "do", order, hint, others }`: the card waits for the order. `others: "drop"` (default) locks the screen to the holes and drops any other command, showing `hint`; `"pass"` lets other commands through. If the sim refuses the order, the card comes back with its reason |
 | `then` | Optional, after the act: the battle runs until `until` holds or `max` game seconds pass (`max` is required, so no step dead-ends), then `watch` seconds at 1x (default 0) before the next card. `pace`: `fast` (8x, the default) or `player` (the player's speed; the card is down) |
 
-**Orders** (`act.order`): `{ kind: "deploy", unit, in?, building? }`, `{ kind: "build", structure, in? }`, `{ kind: "wire", bridge }`, `{ kind: "blow", bridge }`, `{ kind: "startAssault" }`, `{ kind: "useAbility", ability, in? }`, `{ kind: "advance" | "assault", in? }`. `in` is a sector's name, or `"the lost sector"`. A unit or structure must be for sale in the mission, and the mission's starting command points must cover every `useAbility` step.
+**Orders** (`act.order`): `{ kind: "deploy", unit, in?, building? }`, `{ kind: "build", structure, in? }`, `{ kind: "wire", bridge }`, `{ kind: "blow", bridge }`, `{ kind: "startAssault" }`, `{ kind: "useAbility", ability, in? }`, `{ kind: "advance" | "assault", in? }`. `in` is a sector's name, or `"the lost sector"`. A unit or structure must be for sale in the mission, and the mission's starting command points must cover every `useAbility` step's cost.
 
 **Facts** (`when`, `then.until`): `{ kind: "report", report: "massing" | "attacking", sector? }` (the enemy's last report), `{ kind: "sectorTaken", by: "attacker" | "defender", sector? }` (during the wait), `{ kind: "squadStatus", status }` (one of the player's squads, e.g. `pinned`), `{ kind: "wired", bridge }`, `{ kind: "impacts" }` (the step's own cast has landed), `{ kind: "arrived" }` (the squad the step ordered got there), `{ kind: "sectorLost" }`, `{ kind: "ownSquads", unit? }`, `{ kind: "resolved" }`, `{ kind: "not", fact }`, `{ kind: "all", facts: [ … ] }`.
 
@@ -216,9 +216,11 @@ A class also says how it turns:
 | `id`, `name` | How content and the UI name it (rejections use the name: `Sandbag position can't go on water`) | non-empty |
 | `cost` | What one costs in prep: a piece of a fixed shape, a cell of length of a line | 0–100,000 |
 | `shape` | `{ "kind": "fixed", "width", "height" }` in cells, unturned (a turned one swaps them); or `{ "kind": "line", "length": { "min", "default", "max" } }`: a line one cell thick, drawn between two cells at any angle, standing as pieces of `default` cells | 1–32 each; lines up to 128 cells |
-| `on` | The kinds of ground every one of its cells may stand on | known kinds, not `building`, `water`, `sandbags`, `roadblock`, `trench` |
-| `effect` | `{ "kind": "ground", "ground": "sandbags" \| "roadblock" \| "trench", "hp", "channel"? }`: its cells become that ground (movement cost, cover and sight from the tables); each impact that touches it takes its `structureDamage` off `hp` (1–10,000), and at 0 it's gone. With `channel: { reach, carry, turn }`, a blast that lands on it runs along the line: `reach` m, `carry` of its damage falling to 0 there, on through joints that turn by at most `turn` degrees. Or `{ "kind": "mines", "charges", "chance", "triggeredBy", "blast": { "radius", "damage", "suppression" } }`: a minefield; `triggeredBy` lists the movement classes that set it off (`["vehicle"]`: AT mines, which infantry walk over) | charges 1–100, chance 0–10 per second, radius 0.5–20 m; reach 1–200 m, turn 0–180° |
-| `work` | Optional: soldier-seconds per cell for engineers (`"builds": true`) to build it during the assault, for free: a line, or a fixed shape (AT mines). Without it, it can't be built then | 1–10,000 |
+| `on` | The kinds of ground every one of its cells may stand on | known kinds, not `building`, `water`, `sandbags`, `roadblock`, `trench`, `post` |
+| `effect` | `{ "kind": "ground", "ground": "sandbags" \| "roadblock" \| "trench" \| "post", "hp", "channel"? }`: its cells become that ground (movement cost, cover and sight from the tables); each impact that touches it takes its `structureDamage` off `hp` (1–10,000), and at 0 it's gone. With `channel: { reach, carry, turn }`, a blast that lands on it runs along the line: `reach` m, `carry` of its damage falling to 0 there, on through joints that turn by at most `turn` degrees. Or `{ "kind": "mines", "charges", "chance", "triggeredBy", "blast": { "radius", "damage", "suppression" } }`: a minefield; `triggeredBy` lists the movement classes that set it off (`["vehicle"]`: AT mines, which infantry walk over) | charges 1–100, chance 0–10 per second, radius 0.5–20 m; reach 1–200 m, turn 0–180° |
+| `work` | Optional: soldier-seconds per cell for engineers (`"builds": true`) to build it during the assault, for free: a line, or a fixed shape (AT mines, an ability's building). Without it, it can't be built then | 1–10,000 |
+
+**Abilities' buildings** (plan M15). `artillery_gun` (3 × 3), `drone_station` (3 × 3) and `air_control_post` (4 × 4) stand on the ground `post`: impassable, blocking sight and fire like a small house. An ability names them in `abilities.json` (`assets`): one standing building is one asset, a site isn't one yet, and one destroyed takes its casts with it until engineers build another.
 
 **Minefields.** Each tick, each enemy soldier standing in a field sets off one of its mines with `chance` per second, at most one mine per field per tick. A mine is a blast at the soldier (`radius` m, everyone in it, friends too); a field with no charges left is gone. A side's own soldiers never set off its own mines, nor does anyone of a movement class it isn't `triggeredBy`, and the enemy never sees them (only the blasts). A fixed shape with `work` (AT mines) can also be laid by engineers in the assault, cell by cell, row by row; its mines arm only when the last cell is laid, and blasts don't wear down a field being laid.
 
@@ -300,11 +302,15 @@ How the enemy commander plays. A mission names its doctrine by `id`. Its `plan` 
 
 ## Abilities (`abilities.json`)
 
-What a side can call in during the assault, for command points. Both sides use the same definitions; the mission says who may use which.
+What a side can call in during the assault. Both sides use the same definitions; the mission says who may use which. An ability with `assets` comes from buildings on the map (plan M15); one without them from nowhere, for command points.
 
 ```json
-[ { "id": "artillery_barrage", "name": "Artillery barrage", "cost": 3, "cooldown": 45,
+[ { "id": "artillery_barrage", "name": "Artillery barrage", "cost": 0, "cooldown": 65,
     "target": { "kind": "area", "radius": 25 }, "look": "shells",
+    "assets": { "structures": ["artillery_gun"],
+                "reach": { "kind": "within", "range": 500 },
+                "ammo": { "kind": "rounds", "count": 5 } },
+    "approach": { "kind": "asset" },
     "steps": [
       { "kind": "delay", "seconds": 8 },
       { "kind": "repeat", "count": 16, "interval": 0.4,
@@ -313,8 +319,10 @@ What a side can call in during the assault, for command points. Both sides use t
 
 | Field | Meaning |
 |---|---|
-| `cost` | Command points per use (0–99) |
-| `cooldown` | Seconds from one use to the next (0–600). The attacker's is shorter with momentum |
+| `cost` | Command points per use (0–99); the shipped abilities cost none |
+| `cooldown` | Seconds from one use to the next (0–600): with `assets`, each asset's reload. The attacker's is shorter with momentum |
+| `assets` | Optional: `structures` (ids from `structures.json`): the side casts it only from a standing one of these. `reach`: `{ "kind": "anywhere" }` (the default) or `{ "kind": "within", "range" }` (10–5,000 m from the building's middle to the target point, a line's start). `ammo`: `{ "kind": "unlimited" }` (the default) or `{ "kind": "rounds", "count" }` (1–99 casts per building; an empty one still stands). The cast takes the building in reach with ammo that's ready, the one with the most ammo left, then the nearest; the order says why when none can (`Build an Artillery gun first`, `No Artillery gun left`, `Out of range of your Artillery guns`, `Your Artillery guns are out of ammo`, `Artillery gun ready in 0:12`) |
+| `approach` | Optional: where its strike comes from. `{ "kind": "none" }` (the default, from overhead), `{ "kind": "asset" }` (from the building that fired: a gun's shells, a station's drone; needs `assets`), or `{ "kind": "airEntry", "speed" }` (a plane from the side's air entry nearest the run's start, at `speed` m/s, 10–500: its steps count from when it gets there, so its `delay` is only the time to line up) |
 | `target` | `{ "kind": "area", "radius" }` (1–200 m): the player clicks a point. `{ "kind": "line", "length", "width" }` (10–400 m, 1–50 m): the player drags from a start toward a heading; the length is the ability's, not the drag's |
 | `look` | How the client draws it: `shells`, `bombs` or `drone` (the radio says *artillery*, *air strike*, *drone*) |
 | `steps` | What happens after the cast, in order; at least one `impact` or `reveal`; the last lands at most 120 s after the cast |
@@ -366,14 +374,17 @@ A mission names the player's side, each side's home, who holds which sector at t
   ```json
   "fronts": [ { "entries": ["Schwettiberg"], "opens": { "kind": "taken", "sector": "Betschwanden" } } ]
   ```
-- `abilities` (optional; none by default): per side, `{ "use": [ability ids], "commandPoints": { "start", "every", "max" } }`. The side has `start` points from the beginning and earns one every `every` s of the assault (1–600), up to `max` (1–99; `start ≤ max`); nothing accrues in prep, and nothing can be used there. At most 9 abilities per side, in the order of the ability bar (hotkeys 1–9). A side left out has no abilities and no points:
+- `abilities` (optional; none by default): per side, `{ "use": [ability ids], "airEntries"?, "assets"?, "commandPoints"? }`. At most 9 abilities per side, in the order of the ability bar (hotkeys 1–9); nothing can be used in prep. A side left out has no abilities.
+  - `airEntries`: the map's air entries (by name) the side's planes fly from; an ability with an `airEntry` approach needs one.
+  - `assets`: buildings placed for the side before the first tick, for free, in the defense's structure format, anywhere on the map (the ground and overlap checks still apply): the enemy's guns in its rear, hidden by fog, or the tutorial's buildings for the player. The number of guns (times their ammo) is the dial for enemy shelling. An ability cast from buildings needs a way to get one: placed here, or (for the player) sold in prep. `harness mission check` warns when the attacker's placed guns reach no deployment sector.
+  - `commandPoints` (optional; none: no income, and the HUD hides the counter): `{ "start", "every", "max" }`: `start` points from the beginning, one more every `every` s of the assault (1–600), up to `max` (1–99; `start ≤ max`). Only abilities with a `cost` spend them.
 
   ```json
   "abilities": {
     "defender": { "use": ["artillery_barrage", "recon_drone", "air_strike"],
-                  "commandPoints": { "start": 3, "every": 15, "max": 10 } },
+                  "airEntries": ["West air", "Southwest air"] },
     "attacker": { "use": ["artillery_barrage"],
-                  "commandPoints": { "start": 0, "every": 30, "max": 6 } } }
+                  "assets": [{ "structure": "artillery_gun", "at": { "x": 308, "y": 110 } }] } }
   ```
 - `"kind": "prep"`: the player buys a defense with `budget`, then starts the assault. `deploy` names the sectors (by name, from the map) where the player may deploy and build; `units` and `structures` (ids) are for sale. Nothing is placed at the start: everything the player has, they bought.
 - `defense` (in `"kind": "prep"`, optional): what's placed before the first tick, as if the player had bought it, through the same checks and paid from the budget; everything in it sells back in prep. The sim reports the defense standing at the assault's start in this format, and a retry starts from it:

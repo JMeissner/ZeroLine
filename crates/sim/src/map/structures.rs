@@ -141,6 +141,11 @@ pub enum StructureState {
 }
 
 impl Structure {
+    /// Whether it's built and standing (not a site, not a minefield).
+    pub fn standing(&self) -> bool {
+        matches!(self.state, StructureState::Standing { .. })
+    }
+
     /// Mines left (0 for anything but a minefield).
     pub fn charges(&self) -> u32 {
         match self.state {

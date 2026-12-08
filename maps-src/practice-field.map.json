@@ -36,7 +36,9 @@
     { "id": "p1", "kind": "entry", "name": "East road", "at": [477, 160] },
     { "id": "p2", "kind": "rally", "name": "Farmyard", "at": [80, 130] },
     { "id": "p3", "kind": "rally", "name": "Mill yard", "at": [200, 120] },
-    { "id": "p4", "kind": "rally", "name": "East green", "at": [380, 130] }
+    { "id": "p4", "kind": "rally", "name": "East green", "at": [380, 130] },
+    { "id": "p5", "kind": "airEntry", "name": "West air", "at": [1, 80] },
+    { "id": "p6", "kind": "airEntry", "name": "East air", "at": [479, 240] }
   ],
   "approaches": [
     { "id": "ap1", "entry": "East road", "points": [[477, 160], [300, 162], [200, 160]], "smooth": false }

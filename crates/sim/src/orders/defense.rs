@@ -4,6 +4,7 @@
 //! is a setup error that names it.
 
 use crate::content::{StructureKind, StructureShape};
+use crate::core::events::{Build, StructureStart};
 use crate::core::grid::Cell;
 use crate::forces::{Side, SquadOrder};
 use crate::orders::{Layout, Place, Reads, Writes, prep, squads};
@@ -80,6 +81,39 @@ pub fn place_defense(
         })?;
         let layout = layout(r.content.structure(def), s).map_err(|p| FieldError::new(&field, p))?;
         prep::build(def, layout, side, r, w).map_err(|p| FieldError::new(&field, p))?;
+    }
+    Ok(())
+}
+
+/// Places a mission's assets for `side` (plan M15, Decision 9): free, anywhere on the map,
+/// through the defense's checks of the ground and of what stands there. `map::build`
+/// places them.
+pub fn place_assets(
+    assets: &[DefenseStructure],
+    side: Side,
+    r: &Reads<'_>,
+    w: &mut Writes<'_>,
+) -> Result<(), FieldError> {
+    let path = format!("abilities.{}.assets", side.name());
+    for (i, s) in assets.iter().enumerate() {
+        let field = format!("{path}[{i}]");
+        let fail = |p: String| FieldError::new(&field, p);
+        let def = r
+            .content
+            .structure_id(s.structure())
+            .ok_or_else(|| fail(format!("unknown structure \"{}\"", s.structure())))?;
+        let kind = r.content.structure(def);
+        let at = layout(kind, s).map_err(fail)?;
+        let footprint = prep::ground_site(kind, at, r).map_err(fail)?;
+        prep::clear_of(def, &footprint, r, w).map_err(fail)?;
+        for (piece, _) in kind.pieces(footprint) {
+            w.events.build.push(Build {
+                def,
+                side,
+                footprint: piece,
+                start: StructureStart::Placed,
+            });
+        }
     }
     Ok(())
 }

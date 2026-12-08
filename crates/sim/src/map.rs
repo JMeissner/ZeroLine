@@ -20,8 +20,8 @@ mod validate;
 
 pub use build::build;
 pub use def::{
-    CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef, SectorDef,
-    StagingPointDef,
+    AirEntryDef, CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef,
+    SectorDef, StagingPointDef,
 };
 pub use demolish::demolish;
 pub use destructibles::{Destructible, DestructibleKind, DestructibleState, cell_rect};
@@ -48,6 +48,8 @@ pub struct Map {
     /// Where soldiers sit in each building. Static.
     seats: Seats,
     pub entries: Vec<Entry>,
+    /// Where aircraft fly in from (plan M15, Decision 7). Static.
+    pub air_entries: Vec<Entry>,
     /// One per sector, in sector order. Static.
     rally_points: Vec<RallyPoint>,
     /// Per sector, in sector order: its staging point, if the map has one there. Static.
@@ -314,6 +316,12 @@ impl Map {
     /// The kind of ground at `pos`, or `None` outside the map.
     pub fn ground_kind_at(&self, pos: Vec2) -> Option<GroundKind> {
         self.cell_at(pos).map(|c| self.ground.get(c).kind())
+    }
+
+    /// The middle of what `footprint` stands on, m.
+    pub fn footprint_center(&self, footprint: &Footprint) -> Vec2 {
+        let b = footprint.bounds();
+        self.cell_center(b.min).lerp(self.cell_center(b.max), 0.5)
     }
 
     /// The center of `cell`, m.

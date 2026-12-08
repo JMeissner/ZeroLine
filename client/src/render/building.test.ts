@@ -25,6 +25,7 @@ const SITE: StructureView = {
   shape: { kind: 'line', from: { x: 10, y: 10 }, to: { x: 13, y: 10 }, first: 0, last: 3 },
   built: 1,
   progress: 0.4,
+  asset: undefined,
 };
 
 describe('the engineers’ bars', () => {

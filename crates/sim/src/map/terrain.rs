@@ -104,10 +104,13 @@ pub enum GroundKind {
     Sandbags = 9,
     Roadblock = 10,
     Trench = 11,
+    /// A building that gives a side an ability (plan M15): a gun's pit, a drone station, an
+    /// air control post.
+    Post = 12,
 }
 
 impl GroundKind {
-    pub const COUNT: usize = 12;
+    pub const COUNT: usize = 13;
     pub const ALL: [GroundKind; GroundKind::COUNT] = [
         GroundKind::Open,
         GroundKind::Road,
@@ -121,6 +124,7 @@ impl GroundKind {
         GroundKind::Sandbags,
         GroundKind::Roadblock,
         GroundKind::Trench,
+        GroundKind::Post,
     ];
 
     /// The name used in content files and messages (`"ford"`, `"bridge"`, …).
@@ -138,6 +142,7 @@ impl GroundKind {
             GroundKind::Sandbags => "sandbags",
             GroundKind::Roadblock => "roadblock",
             GroundKind::Trench => "trench",
+            GroundKind::Post => "post",
         }
     }
 

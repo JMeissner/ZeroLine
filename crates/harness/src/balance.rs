@@ -199,10 +199,12 @@ fn no_defender_unit_is_useless_or_dominant() {
 fn single(defense: &Defense, unit: &str, budget: u32) -> Defense {
     let cost = |id: &str| match id {
         "rifle_squad" => 100,
-        "mg_team" => 120,
+        "mg_team" | "artillery_gun" => 120,
         "at_team" => 110,
         "sandbags" => 20,
         "minefield" => 80,
+        "drone_station" => 60,
+        "air_control_post" => 150,
         _ => 40,
     };
     let mut d = defense.clone();

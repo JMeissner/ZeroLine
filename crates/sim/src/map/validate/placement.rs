@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 
 use crate::core::grid::{Cell, CellRect, Grid};
-use crate::core::math::Vec2;
+use crate::core::math::{Bounds, Vec2};
 use crate::map::Entry;
 use crate::map::def::{DestructibleDef, MapDef};
 use crate::map::destructibles::{Destructible, DestructibleKind, cell_rect};
@@ -210,4 +210,40 @@ pub fn entries(
         });
     }
     entries
+}
+
+/// Air entries (plan M15, Decision 7): named, each name once, on the map. Any ground: a
+/// plane flies over it. Whether one is at the edge is the map source's warning.
+pub fn air_entries(def: &MapDef, problems: &mut Vec<MapProblem>, bounds: Bounds) -> Vec<Entry> {
+    let mut out = Vec::new();
+    for (i, e) in def.air_entries.iter().enumerate() {
+        let mut problem = |problem: String| {
+            problems.push(MapProblem {
+                subject: MapSubject::AirEntry(e.name.clone()),
+                problem,
+            });
+        };
+        if e.name.trim().is_empty() {
+            problems.push(MapProblem::map("an air entry has no name".into()));
+            continue;
+        }
+        if def.air_entries[..i].iter().any(|o| o.name == e.name) {
+            problem("name is used twice".into());
+        }
+        let Vec2 { x, y } = e.at;
+        let inside =
+            e.at.is_finite() && x >= 0.0 && y >= 0.0 && x <= bounds.width && y <= bounds.height;
+        if !inside {
+            problem(format!(
+                "at ({x}, {y}) m, outside the map ({} × {} m)",
+                bounds.width, bounds.height
+            ));
+            continue;
+        }
+        out.push(Entry {
+            name: e.name.clone(),
+            at: e.at,
+        });
+    }
+    out
 }

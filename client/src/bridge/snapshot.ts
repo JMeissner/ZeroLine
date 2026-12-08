@@ -16,7 +16,7 @@ import type { Cell, CellArea, SnapshotLayout, SquadRef, StructureRef, Vec2, Zone
 import { Side } from './side';
 
 export { Side } from './side';
-export { type AbilityView, type CommandView, type EffectView, type IncomingView, NO_COMMAND, type StrikeView } from './abilitySections';
+export { type AbilityView, type Availability, type CommandView, type EffectView, type IncomingView, NO_COMMAND, type StrikeView } from './abilitySections';
 
 /** Offsets in 4-byte words, relative to one agent record. */
 export type AgentFields = {
@@ -136,7 +136,12 @@ export type StructureView = {
   built: number;
   /** How far the work on a site's next cell has come, 0–1 (0 for the rest). */
   progress: number;
+  /** The viewer's own standing asset (plan M15): ticks until it can fire again, and casts
+   * left (none: unlimited). None for anything else. */
+  asset: AssetView | undefined;
 };
+
+export type AssetView = { readyInTicks: number; ammo: number | undefined };
 
 export type StructureShapeView = { kind: 'piece' } | { kind: 'line'; from: Cell; to: Cell; first: number; last: number };
 
@@ -417,6 +422,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       shape: structureShape(word(at + structure.from), word(at + structure.to), word(at + structure.span)),
       built: word(at + structure.built),
       progress: word(at + structure.progress) / 65_535,
+      asset: assetOf(word(at + structure.asset)),
     });
   }
 
@@ -498,4 +504,11 @@ function structureShape(from: number, to: number, span: number): StructureShapeV
   if (from === to) return { kind: 'piece' };
   const cell = (w: number): Cell => ({ x: w & 0xffff, y: w >>> 16 });
   return { kind: 'line', from: cell(from), to: cell(to), first: span & 0xffff, last: span >>> 16 };
+}
+
+/** A structure's asset word: none unless bit 24 is set. */
+function assetOf(w: number): AssetView | undefined {
+  if (!(w & (1 << 24))) return undefined;
+  const ammo = (w >>> 16) & 0xff;
+  return { readyInTicks: w & 0xffff, ammo: ammo === 0xff ? undefined : ammo };
 }

@@ -4,12 +4,14 @@
 use serde::Serialize;
 
 use crate::content::{
-    AbilityLook, Calibre, ChannelDef, Content, Look, Picks, StructureEffect, StructureKind,
-    StructureShape, StructureShapeDef, TargetDef, WeaponBlastDef,
+    AbilityLook, AmmoDef, ApproachDef, Calibre, ChannelDef, Content, Look, Picks, ReachDef,
+    StructureEffect, StructureKind, StructureShape, StructureShapeDef, TargetDef, WeaponBlastDef,
 };
 use crate::core::clock::Duration;
 use crate::core::math::Scalar;
+use crate::core::math::Vec2;
 use crate::forces::{PerSide, Side};
+use crate::map::Map;
 use crate::mission::{CommanderKind, Mission};
 use crate::objectives::{ScoreWeights, TierThresholds};
 use crate::setup::Briefing;
@@ -92,6 +94,32 @@ pub struct CatalogAbility {
     pub impacts: u32,
     /// How long its reveal lasts, s (0: none). The enemy's drone circles this long.
     pub reveal_seconds: Scalar,
+    /// The buildings it's cast from (plan M15); none: anywhere, as its cooldown allows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub assets: Option<CatalogAssets>,
+    /// Where its strike comes from.
+    pub approach: ApproachDef,
+}
+
+/// The structures an ability is cast from, how far they reach and how often each fires.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct CatalogAssets {
+    /// Indices into `structures`.
+    pub structures: Vec<u16>,
+    pub reach: ReachDef,
+    pub ammo: AmmoDef,
+}
+
+/// A point at the map's edge a side's planes fly in from.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct CatalogAirEntry {
+    pub name: String,
+    /// m.
+    pub at: Vec2,
 }
 
 /// One side's abilities and income in the mission.
@@ -102,7 +130,10 @@ pub struct CatalogSideAbilities {
     /// Indices into `abilities`, in the bar's order (hotkeys 1–9).
     #[serde(rename = "use")]
     pub uses: Vec<u16>,
+    /// `max` 0: the side has no command points.
     pub command_points: CatalogCommandPoints,
+    /// Where its planes fly in from.
+    pub air_entries: Vec<CatalogAirEntry>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -252,7 +283,12 @@ pub struct CatalogClass {
 }
 
 impl Catalog {
-    pub fn new(content: &Content, sight_grid: SightGridInfo, mission: &Mission) -> Catalog {
+    pub fn new(
+        content: &Content,
+        sight_grid: SightGridInfo,
+        mission: &Mission,
+        map: &Map,
+    ) -> Catalog {
         Catalog {
             units: content
                 .units()
@@ -306,17 +342,7 @@ impl Catalog {
                 .collect(),
             abilities: content
                 .abilities()
-                .map(|(_, a)| CatalogAbility {
-                    id: a.id.clone(),
-                    name: a.name.clone(),
-                    cost: a.cost,
-                    cooldown: a.cooldown.seconds(),
-                    target: a.target,
-                    look: a.look,
-                    warning: a.warning().seconds(),
-                    impacts: a.impacts(),
-                    reveal_seconds: a.reveal().seconds(),
-                })
+                .map(|(_, a)| catalog_ability(a))
                 .collect(),
             sight_grid,
             mission: CatalogMission {
@@ -332,8 +358,8 @@ impl Catalog {
                     CommanderKind::Doctrine(id) => Some(content.doctrine(id).name.clone()),
                 },
                 abilities: PerSide {
-                    defender: side_abilities(mission, Side::Defender),
-                    attacker: side_abilities(mission, Side::Attacker),
+                    defender: side_abilities(mission, map, Side::Defender),
+                    attacker: side_abilities(mission, map, Side::Attacker),
                 },
                 briefing: mission.briefing.clone(),
                 objective: mission.objective.as_ref().map(|o| CatalogObjective {
@@ -348,6 +374,26 @@ impl Catalog {
                 }),
             },
         }
+    }
+}
+
+fn catalog_ability(a: &crate::content::Ability) -> CatalogAbility {
+    CatalogAbility {
+        id: a.id.clone(),
+        name: a.name.clone(),
+        cost: a.cost,
+        cooldown: a.cooldown.seconds(),
+        target: a.target,
+        look: a.look,
+        warning: a.warning().seconds(),
+        impacts: a.impacts(),
+        reveal_seconds: a.reveal().seconds(),
+        assets: a.assets.as_ref().map(|s| CatalogAssets {
+            structures: s.structures.iter().map(|k| k.0).collect(),
+            reach: s.reach,
+            ammo: s.ammo,
+        }),
+        approach: a.approach,
     }
 }
 
@@ -380,7 +426,7 @@ fn catalog_structure(s: &StructureKind) -> CatalogStructure {
     }
 }
 
-fn side_abilities(mission: &Mission, side: Side) -> CatalogSideAbilities {
+fn side_abilities(mission: &Mission, map: &Map, side: Side) -> CatalogSideAbilities {
     let a = mission.abilities.of(side);
     CatalogSideAbilities {
         uses: a.uses.iter().map(|u| u.0).collect(),
@@ -389,6 +435,15 @@ fn side_abilities(mission: &Mission, side: Side) -> CatalogSideAbilities {
             every: a.points.every.seconds(),
             max: a.points.max,
         },
+        air_entries: a
+            .air_entries
+            .iter()
+            .filter_map(|&i| map.air_entries.get(i))
+            .map(|e| CatalogAirEntry {
+                name: e.name.clone(),
+                at: e.at,
+            })
+            .collect(),
     }
 }
 
@@ -407,7 +462,7 @@ mod tests {
         let w = crate::testing::TestWorld::shipped()
             .prep(1500, crate::testing::rect(0, 0, 5, 5))
             .build();
-        let catalog = Catalog::new(&shipped_content(), grid, &w.mission);
+        let catalog = Catalog::new(&shipped_content(), grid, &w.mission, &w.map);
         assert_eq!(catalog.units[0].name, "Rifle squad");
         assert_eq!(catalog.units[5].id, "apc");
         assert_eq!(catalog.units[5].movement, 1);
@@ -467,8 +522,8 @@ mod tests {
                 (3, 15.0, 10),
             )
             .build();
-        let json =
-            serde_json::to_value(Catalog::new(&shipped_content(), grid, &w.mission)).unwrap();
+        let json = serde_json::to_value(Catalog::new(&shipped_content(), grid, &w.mission, &w.map))
+            .unwrap();
         let d = &json["mission"]["abilities"]["defender"];
         assert_eq!(d["use"], serde_json::json!([2, 1]));
         assert_eq!(d["commandPoints"]["every"], 15.0);
@@ -476,7 +531,7 @@ mod tests {
         let w = crate::testing::TestWorld::shipped()
             .doctrine("steamroller")
             .build();
-        let catalog = Catalog::new(&shipped_content(), grid, &w.mission);
+        let catalog = Catalog::new(&shipped_content(), grid, &w.mission, &w.map);
         assert_eq!(catalog.mission.doctrine.as_deref(), Some("Steamroller"));
     }
 }

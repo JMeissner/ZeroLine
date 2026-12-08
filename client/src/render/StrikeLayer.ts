@@ -1,9 +1,22 @@
-import { Container, Graphics } from 'pixi.js';
-import type { Catalog } from '../bridge/protocol';
-import type { EffectView, StrikeView } from '../bridge/snapshot';
+import { Container, Graphics, Text } from 'pixi.js';
+import type { Catalog, Vec2 } from '../bridge/protocol';
+import { type EffectView, Side, type StrikeView, type Viewer } from '../bridge/snapshot';
 import { arrowPolygon } from './intel';
-import type { Frame, Layer, MarkShape } from './Layer';
-import { PREVIEW_BLOCKED, PREVIEW_OK, REVEAL_ALPHA, STRIKE_FILL_ALPHA, STRIKE_TINT } from './palette';
+import type { Frame, Layer, MarkAim, MarkShape } from './Layer';
+import {
+  AIM_PATH,
+  AIM_RANGE,
+  AIM_READY,
+  AIM_WAITING,
+  AIR_ENTRY,
+  INK,
+  LABEL_HALO,
+  PREVIEW_BLOCKED,
+  PREVIEW_OK,
+  REVEAL_ALPHA,
+  STRIKE_FILL_ALPHA,
+  STRIKE_TINT,
+} from './palette';
 import { closingRadius, corners, corridorPolygon, dashedArcs, dashedPath } from './strikes';
 
 /** The simulation's fixed rate: the catalog's warning is in seconds. */
@@ -18,6 +31,9 @@ const DASH_M = 6;
 const GAP_M = 4;
 /** The arrow at a line's end, m. */
 const ARROW_HEAD = 12;
+/** An air entry's marker, and the countdown by a building that's reloading, screen px. */
+const ENTRY_PX = 9;
+const TIMER_PX = 12;
 
 /**
  * Abilities in flight (plan M9, Decision 9), from the snapshot: an area's warning circle in
@@ -25,11 +41,16 @@ const ARROW_HEAD = 12;
  * its center until the first impact, then a faint fill until the strike ends; a line's
  * corridor the same way, its closing ring a narrowing band, with an arrow at its end. The
  * viewer's reveals as a thin circle while they last. And an ability tool's circle or
- * corridor under the pointer. Over the dots, under the effects.
+ * corridor under the pointer, with its aim (plan M15, Decision 11): each of the player's
+ * buildings it comes from ringed (green when it could fire, amber with its countdown while
+ * it reloads), each gun's reach dashed, a plane's way in from its air entry with the turn
+ * onto the run, and the air entries; in prep the player's air entries too. Over the dots,
+ * under the effects.
  */
 export class StrikeLayer implements Layer {
   readonly container = new Container();
   private readonly g = new Graphics();
+  private readonly timers: Text[] = [];
   /** How many strikes the last frame drew (the canvas's `data-strikes`, for the e2e tests). */
   drawn = 0;
 
@@ -44,7 +65,69 @@ export class StrikeLayer implements Layer {
     const strikes = snapshot?.strikes ?? [];
     for (const s of strikes) this.strike(g, s, px);
     this.drawn = strikes.length;
+    let timers = 0;
+    if (marks.aim) timers = this.aim(g, marks.aim, px);
+    else if (snapshot?.phase === 'prep') this.entries(g, this.playerEntries(snapshot.viewer), px);
+    this.timers.forEach((t, i) => (t.visible = i < timers));
     if (marks.shape) this.preview(g, marks.shape, px);
+  }
+
+  /** The player's air entries, from the catalog. */
+  private playerEntries(viewer: Viewer): Vec2[] {
+    if (viewer === 'all') return [];
+    const side = viewer === Side.Attacker ? 'attacker' : 'defender';
+    return this.catalog.mission.abilities[side].airEntries.map((e) => e.at);
+  }
+
+  /** Draws `aim`; how many countdowns it shows. */
+  private aim(g: Graphics, aim: MarkAim, px: number): number {
+    let timers = 0;
+    for (const a of aim.assets) {
+      if (a.range !== undefined) {
+        for (const [s, e] of dashedArcs(Math.max(24, Math.round(a.range / 12)))) {
+          g.moveTo(a.at.x + Math.cos(s) * a.range, a.at.y + Math.sin(s) * a.range).arc(a.at.x, a.at.y, a.range, s, e);
+        }
+        g.stroke({ width: RING_PX * px, color: AIM_RANGE, alpha: a.usable ? 0.8 : 0.35 });
+      }
+      const color = a.usable ? AIM_READY : AIM_WAITING;
+      g.circle(a.at.x, a.at.y, a.half + 3 * px).stroke({ width: LINE_PX * px, color });
+      if (a.readyInTicks > 0 && a.ammo !== 0) {
+        const t = this.timer(timers++);
+        t.text = `${Math.ceil(a.readyInTicks / TICKS_PER_SECOND)} s`;
+        t.position.set(a.at.x, a.at.y - a.half - 4 * px);
+        t.scale.set(px);
+      }
+    }
+    if (aim.path && aim.path.length > 1) {
+      const [first, ...rest] = aim.path;
+      g.moveTo(first!.x, first!.y);
+      for (const p of rest) g.lineTo(p.x, p.y);
+      g.stroke({ width: LINE_PX * px, color: AIM_PATH, alpha: 0.7 });
+    }
+    this.entries(g, aim.entries, px);
+    return timers;
+  }
+
+  /** Each air entry as a small plane-shaped arrow at the map's edge. */
+  private entries(g: Graphics, entries: readonly Vec2[], px: number): void {
+    const r = ENTRY_PX * px;
+    for (const e of entries) {
+      g.poly([e.x, e.y - r, e.x + r, e.y + r * 0.4, e.x, e.y, e.x - r, e.y + r * 0.4]).fill({ color: AIR_ENTRY, alpha: 0.85 });
+    }
+  }
+
+  private timer(i: number): Text {
+    let t = this.timers[i];
+    if (!t) {
+      t = new Text({
+        text: '',
+        anchor: { x: 0.5, y: 1 },
+        style: { fontFamily: 'system-ui, sans-serif', fontSize: TIMER_PX, fill: INK, fontWeight: '700', stroke: { color: LABEL_HALO, width: 3, alpha: 0.85, join: 'round' } },
+      });
+      this.timers.push(t);
+      this.container.addChild(t);
+    }
+    return t;
   }
 
   destroy(): void {

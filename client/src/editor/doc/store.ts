@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import type { Compiled } from '../../bridge/MapCompileClient';
 import type { MissionProblem } from '../../bridge/mapSource';
+import type { MapPoint } from '../../bridge/mapSource';
 import type { MissionSetup } from '../../bridge/protocol';
 import type { MapEntry, MissionEntry } from './entries';
 import type { Doc, FeatureKey, ListName } from './doc';
@@ -35,7 +36,7 @@ export type ToolChoice =
   | { kind: 'line'; lineKind: string }
   | { kind: 'building' }
   | { kind: 'bridge' }
-  | { kind: 'point'; pointKind: 'entry' | 'rally' | 'staging' }
+  | { kind: 'point'; pointKind: MapPoint['kind'] }
   | { kind: 'split' }
   | { kind: 'approach' }
   | { kind: 'label' }

@@ -115,8 +115,13 @@ fn there_is_at_least_one_unit_and_class() {
     let mut def = TestContent::new().build();
     def.units.clear();
     def.movement.classes.clear();
-    // Minefields name movement classes: without any, they'd name unknown ones.
+    // Minefields name movement classes: without any, they'd name unknown ones. Abilities
+    // name their structures.
     def.structures.clear();
+    for a in &mut def.abilities {
+        a.assets = None;
+        a.approach = crate::content::ApproachDef::None;
+    }
     assert_eq!(
         messages(&def),
         ["content: no units", "content: no movement classes"]

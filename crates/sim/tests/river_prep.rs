@@ -79,7 +79,7 @@ fn rejections(events: &[PresentationEvent]) -> Vec<String> {
 fn a_full_defense_fits_the_budget_and_stands_before_the_assault() {
     let mut s = sim(SEED);
     assert_eq!(s.phase(), Phase::Prep);
-    assert_eq!(s.budget(), 2000);
+    assert_eq!(s.budget(), 2330);
     assert_eq!(s.agent_count(), 0);
     let log = defense();
     let events = play(&mut s, &log, START);
@@ -96,7 +96,9 @@ fn a_full_defense_fits_the_budget_and_stands_before_the_assault() {
     assert_eq!(snapshot.zones().count(), 6);
     assert!(snapshot.zones().all(|z| z.squads == 2));
     let structures: Vec<_> = snapshot.structures().collect();
-    assert_eq!(structures.len(), 15);
+    // The lines, the roadblock and the minefield, and the gun, drone station and air control
+    // post (the enemy's gun is in the fog).
+    assert_eq!(structures.len(), 18);
     // The roadblock stands on Town bridge, the minefield before the ford.
     assert!(structures.iter().any(|st| st.def == 1
         && st.area

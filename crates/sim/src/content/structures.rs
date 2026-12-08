@@ -44,7 +44,7 @@ pub enum StructureShape {
 /// What a structure does, validated.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StructureEffect {
-    /// Its cells become this ground (`Sandbags`, `Roadblock`, `Trench`). Blasts wear down
+    /// Its cells become this ground (`Sandbags`, `Roadblock`, `Trench`, `Post`). Blasts wear down
     /// its `hp`; with a `channel`, a blast landing on it runs along it.
     Ground {
         ground: GroundKind,

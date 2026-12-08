@@ -215,15 +215,28 @@ fn abilities(out: &mut String, side: &str, a: Option<&SideAbilitiesDef>) {
     let Some(a) = a else {
         return;
     };
-    let p = a.command_points;
-    let _ = writeln!(
-        out,
-        "{side} abilities: {}; command points {} at the start, one every {} s, at most {}",
-        list(&a.uses),
-        p.start,
-        p.every,
-        p.max
-    );
+    let _ = match a.command_points {
+        Some(p) => writeln!(
+            out,
+            "{side} abilities: {}; command points {} at the start, one every {} s, at most {}",
+            list(&a.uses),
+            p.start,
+            p.every,
+            p.max
+        ),
+        None => writeln!(out, "{side} abilities: {}", list(&a.uses)),
+    };
+    if !a.assets.is_empty() {
+        let names: Vec<&str> = a
+            .assets
+            .iter()
+            .map(sim::setup::DefenseStructure::structure)
+            .collect();
+        let _ = writeln!(out, "  assets placed: {}", list(&names));
+    }
+    if !a.air_entries.is_empty() {
+        let _ = writeln!(out, "  planes fly from: {}", list(&a.air_entries));
+    }
 }
 
 /// `A, B, C`, or `none`.

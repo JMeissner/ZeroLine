@@ -14,6 +14,7 @@ const BORDER: &str = "#8b1e3f";
 const ENTRY: &str = "#c0392b";
 const RALLY: &str = "#1f5fa8";
 const STAGING: &str = "#7a4fa3";
+const AIR_ENTRY: &str = "#2a7f8f";
 const ID: &str = "#c2185b";
 const GRID_LINES: &str = "#000000";
 /// Meters between the lines of the coordinate grid.
@@ -152,7 +153,8 @@ fn borders(rows: &[Vec<char>], w: usize, h: usize, cell: f64) -> Vec<Figure> {
     out
 }
 
-/// Sector borders and names, and the entries, rally and staging points with their names.
+/// Sector borders and names, and the entries, rally and staging points and air entries with
+/// their names.
 #[allow(clippy::cast_precision_loss)] // map sides are at most 1,536 cells
 pub fn sectors(def: &MapDef) -> Vec<Figure> {
     let cell = f64::from(def.cell_size);
@@ -217,6 +219,16 @@ pub fn sectors(def: &MapDef) -> Vec<Figure> {
             &diamond,
             STAGING,
             &s.name,
+        );
+    }
+    let plane = [[0.0, -2.4], [2.4, 0.6], [0.0, 0.0], [-2.4, 0.6]];
+    for a in &def.air_entries {
+        marker(
+            &mut out,
+            [f64::from(a.at.x), f64::from(a.at.y)],
+            &plane,
+            AIR_ENTRY,
+            &a.name,
         );
     }
     out

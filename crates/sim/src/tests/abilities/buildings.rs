@@ -15,25 +15,28 @@ const HOUSE: DestructibleId = DestructibleId(0);
 /// The middle of the house, north of the road.
 const MIDDLE: Vec2 = vec2(100.0, 20.0);
 
-/// `open`, with a house of `w × h` cells (2 m) and `hp` hit points around `MIDDLE`.
+/// `open`, with a house of `w × h` cells (2 m) and `hp` hit points around `MIDDLE`, and a
+/// second gun (six barrages are more than one gun holds).
 fn with_house(seed: u64, w: u32, h: u32, hp: Scalar) -> TestWorld {
-    open(seed).map(
-        road()
-            .building("House", rect(50 - w / 2, 10 - h / 2, w, h), 12)
-            .hp(hp),
-    )
+    open(seed)
+        .map(
+            road()
+                .building("House", rect(50 - w / 2, 10 - h / 2, w, h), 12)
+                .hp(hp),
+        )
+        .structure("artillery_gun", crate::forces::Side::Defender, 0, 30)
 }
 
 fn standing(w: &World) -> bool {
     w.map.destructible(HOUSE).state != DestructibleState::Destroyed
 }
 
-/// How many barrages on `MIDDLE`, one every 50 s, bring the house down (`None`: not 6).
+/// How many barrages on `MIDDLE`, one every 70 s, bring the house down (`None`: not 6).
 fn barrages_to_fall(seed: u64, w: u32, h: u32, hp: Scalar) -> Option<u32> {
     let mut world = with_house(seed, w, h, hp).build();
     for n in 1..=6 {
         let barrage = cast(&world, "artillery_barrage", point(MIDDLE));
-        run(&mut world, 50 * TICKS_PER_SECOND, vec![(0, barrage)]);
+        run(&mut world, 70 * TICKS_PER_SECOND, vec![(0, barrage)]);
         if !standing(&world) {
             return Some(n);
         }

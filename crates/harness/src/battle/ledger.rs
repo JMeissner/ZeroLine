@@ -1,7 +1,8 @@
 //! `--ledger`: why a battle went the way it did. One line per unit type and side (squads,
 //! soldiers, lost, broke, kills, kills per 100 command points, shots, hits), one per ability
-//! (casts, kills, soldiers pinned by its impacts) and one per structure (built, mine kills),
-//! summed over every seed.
+//! (casts, kills, soldiers pinned by its impacts) and one per structure (built, lost, and for
+//! an ability's asset the shots it fired and how many ran out of ammo; mine kills), summed over
+//! every seed.
 //!
 //! A kill is credited by its `Killed { by }`: a shot to the unit of the killer's side that
 //! carries the weapon (each unit has its own weapon in the shipped content; with a shared
@@ -43,6 +44,12 @@ pub struct AbilityLine {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StructureLine {
     pub built: u32,
+    /// Destroyed by the end of the battle.
+    pub lost: u32,
+    /// Casts its assets fired (counted for those still standing at the end), and how many
+    /// were empty then.
+    pub fired: u32,
+    pub empty: u32,
     /// Soldiers its mines killed (a minefield's).
     pub kills: u32,
 }
@@ -57,6 +64,8 @@ pub struct Ledger {
     pub demolition_kills: [u32; 2],
     /// Squads already counted.
     seen: BTreeSet<(u32, u32)>,
+    /// The structures standing when the assault started: ref, side, def.
+    standing: Vec<(sim::map::StructureRef, Side, u16)>,
 }
 
 fn grow<T: Default + Clone>(v: &mut Vec<T>, i: usize) -> &mut T {
@@ -109,8 +118,33 @@ impl Ledger {
 
     /// The structures standing when the assault starts.
     pub fn built(&mut self, sim: &Sim) {
-        for (_, s) in sim.map().structures().iter() {
+        for (id, s) in sim.map().structures().iter() {
             grow(&mut self.structures[s.side as usize], usize::from(s.def.0)).built += 1;
+            self.standing
+                .push((sim::map::StructureRef::of(id), s.side, s.def.0));
+        }
+    }
+
+    /// At the battle's end: which of the structures standing at the start are gone, and what
+    /// the assets still standing fired and whether they're empty.
+    pub fn finish(&mut self, sim: &Sim) {
+        let content = sim.content();
+        for &(r, side, def) in &self.standing {
+            let line = grow(&mut self.structures[side as usize], usize::from(def));
+            let Some(id) = sim.map().structures().find(r) else {
+                line.lost += 1;
+                continue;
+            };
+            let used = sim.asset_use(id);
+            line.fired += used.fired;
+            let rounds = content.abilities().find_map(|(_, a)| {
+                a.assets
+                    .as_ref()
+                    .filter(|s| s.of_kind(sim::core::ids::StructureDefId(def)))
+            });
+            if rounds.is_some_and(|s| s.ammo_left(used.fired) == 0) {
+                line.empty += 1;
+            }
         }
     }
 
@@ -225,6 +259,9 @@ impl Ledger {
             for (i, l) in other.structures[side].iter().enumerate() {
                 let mine = grow(&mut self.structures[side], i);
                 mine.built += l.built;
+                mine.lost += l.lost;
+                mine.fired += l.fired;
+                mine.empty += l.empty;
                 mine.kills += l.kills;
             }
             self.demolition_kills[side] += other.demolition_kills[side];
@@ -337,10 +374,22 @@ pub fn table(content: &sim::content::Content, ledger: &Ledger) -> String {
             );
         }
     }
-    let _ = writeln!(
+    structure_rows(&mut s, content, ledger);
+    let _ = write!(
         s,
-        "{:<20} {:<4} {:>6} {:>6}",
-        "structure", "side", "built", "kills"
+        "bridges blown: killed D {} · A {}",
+        ledger.demolition_kills[0], ledger.demolition_kills[1]
+    );
+    s
+}
+
+/// The structure rows: built, lost, and for an ability's asset what it fired and how many
+/// ran out; a minefield's kills.
+fn structure_rows(s: &mut String, content: &sim::content::Content, ledger: &Ledger) {
+    let _ = writeln!(
+        *s,
+        "{:<20} {:<4} {:>6} {:>5} {:>6} {:>6} {:>6}",
+        "structure", "side", "built", "lost", "fired", "empty", "kills"
     );
     for side in [Side::Defender, Side::Attacker] {
         for (i, l) in ledger.structures[side as usize].iter().enumerate() {
@@ -355,20 +404,26 @@ pub fn table(content: &sim::content::Content, ledger: &Ledger) -> String {
             } else {
                 "—".into()
             };
+            let id = sim::core::ids::StructureDefId(u16::try_from(i).unwrap_or(0));
+            let asset = content
+                .abilities()
+                .any(|(_, a)| a.assets.as_ref().is_some_and(|s| s.of_kind(id)));
+            let (fired, empty) = if asset {
+                (l.fired.to_string(), l.empty.to_string())
+            } else {
+                ("—".into(), "—".into())
+            };
             let _ = writeln!(
-                s,
-                "{:<20} {:<4} {:>6} {:>6}",
+                *s,
+                "{:<20} {:<4} {:>6} {:>5} {:>6} {:>6} {:>6}",
                 kind.name,
                 side_letter(side),
                 l.built,
+                l.lost,
+                fired,
+                empty,
                 kills
             );
         }
     }
-    let _ = write!(
-        s,
-        "bridges blown: killed D {} · A {}",
-        ledger.demolition_kills[0], ledger.demolition_kills[1]
-    );
-    s
 }

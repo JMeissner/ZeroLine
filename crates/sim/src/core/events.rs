@@ -202,13 +202,17 @@ pub struct Broke {
     pub at: Vec2,
 }
 
-/// A side called in an ability (checked and paid for by `orders`). `abilities::run` starts
-/// the strike and sets the cooldown.
+/// A side called in an ability (checked and paid for by `orders`, which picked the asset).
+/// `abilities::run` starts the strike and sets the reload.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cast {
     pub side: Side,
     pub ability: AbilityDefId,
     pub target: Target,
+    /// Where the reload goes: the side's cooldown, or the asset that fired.
+    pub reload: crate::abilities::Reload,
+    /// Where the strike comes from.
+    pub origin: crate::abilities::Origin,
 }
 
 /// A blast: every agent in its area takes one hit (`combat::explode` turns it into `Hit`s),

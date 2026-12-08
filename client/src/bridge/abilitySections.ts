@@ -1,6 +1,7 @@
-// The ability sections of a snapshot (v11): the viewer's command points and abilities, every
-// strike in flight (in every view: the telegraph), the viewer's effects (reveals), and the
-// impacts landing in the next 1.5 s (in every view).
+// The ability sections of a snapshot (v12): the viewer's command points and abilities (with
+// their assets' availability and ammo, plan M15), every strike in flight (in every view: the
+// telegraph, with where it comes from), the viewer's effects (reveals), and the impacts
+// landing in the next 1.5 s (in every view).
 import type { SnapshotLayout, Vec2 } from './protocol';
 import type { Side } from './side';
 
@@ -12,12 +13,24 @@ export type CommandView = {
   progress: number;
 };
 
+/** Whether an ability can be cast now (where it's aimed aside): `empty`, every asset out of
+ * ammo; `noAsset`, none standing. */
+export type Availability = 'ready' | 'reloading' | 'empty' | 'noAsset';
+
+const AVAILABILITY: readonly Availability[] = ['ready', 'reloading', 'empty', 'noAsset'];
+
 /** One of the viewer's abilities, in the mission's order. */
 export type AbilityView = {
   /** Index into the catalog's abilities. */
   def: number;
   /** Ticks until it's ready (0: now). */
   readyInTicks: number;
+  availability: Availability;
+  /** Its assets ready, and standing (both 0 for an ability without assets). */
+  assetsReady: number;
+  assets: number;
+  /** Ammo left over its assets; none: unlimited (or no assets). */
+  ammo: number | undefined;
 };
 
 /** An ability in flight: its warning circle (`from` = `to`) or corridor (`from` → `to`). */
@@ -31,6 +44,9 @@ export type StrikeView = {
   firstInTicks: number;
   /** Ticks to its end. */
   endInTicks: number;
+  /** Where it comes from: its gun, its drone station, its plane's air entry; none from
+   * overhead. */
+  origin: Vec2 | undefined;
 };
 
 /** One of the viewer's effects: a reveal around `at`. */
@@ -60,7 +76,16 @@ export function decodeAbilitySections(
   const abilities: AbilityView[] = [];
   for (let i = 0; i < abilityCount; i++) {
     const a = at + i * ability.stride;
-    abilities.push({ def: word(a + ability.def), readyInTicks: word(a + ability.ready) });
+    const availability = word(a + ability.availability);
+    const ammo = word(a + ability.ammo);
+    abilities.push({
+      def: word(a + ability.def),
+      readyInTicks: word(a + ability.ready),
+      availability: AVAILABILITY[availability & 0xff] ?? 'ready',
+      assetsReady: (availability >>> 8) & 0xff,
+      assets: (availability >>> 16) & 0xff,
+      ammo: ammo === 0xffffffff ? undefined : ammo,
+    });
   }
   const strikes: StrikeView[] = [];
   for (let i = 0; i < strikeCount; i++) {
@@ -73,6 +98,7 @@ export function decodeAbilitySections(
       to: { x: float(s + strike.toX), y: float(s + strike.toY) },
       firstInTicks: word(s + strike.first),
       endInTicks: word(s + strike.end),
+      origin: info & (1 << 24) ? { x: float(s + strike.originX), y: float(s + strike.originY) } : undefined,
     });
   }
   const effects: EffectView[] = [];

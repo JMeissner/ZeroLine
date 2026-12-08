@@ -112432,6 +112432,33 @@
     300,
     830
    ]
+  },
+  {
+   "id": "p73",
+   "kind": "airEntry",
+   "name": "South air",
+   "at": [
+    500,
+    1133
+   ]
+  },
+  {
+   "id": "p74",
+   "kind": "airEntry",
+   "name": "West air",
+   "at": [
+    1,
+    600
+   ]
+  },
+  {
+   "id": "p75",
+   "kind": "airEntry",
+   "name": "North air",
+   "at": [
+    1400,
+    1
+   ]
   }
  ],
  "approaches": [],

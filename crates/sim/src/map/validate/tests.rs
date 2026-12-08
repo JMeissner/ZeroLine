@@ -277,6 +277,29 @@ fn entries() {
 }
 
 #[test]
+fn air_entries_are_named_once_and_on_the_map() {
+    let def = river()
+        .air_entry("West air", at(0.0, 4.0))
+        .air_entry("West air", at(0.0, 2.0))
+        .air_entry("Far", at(13.0, 1.0))
+        .air_entry("", at(1.0, 1.0))
+        .build();
+    assert_problem(&def, "air entry \"West air\"", "name is used twice");
+    assert_problem(
+        &def,
+        "air entry \"Far\"",
+        "at (13, 1) m, outside the map (12 × 8 m)",
+    );
+    assert_problem(&def, "map", "an air entry has no name");
+    // Over water, on the edge itself: fine.
+    let ok = TestMap::open(6, 4)
+        .air_entry("East air", at(12.0, 8.0))
+        .build();
+    assert_eq!(problems(&ok), Vec::<String>::new());
+    assert_eq!(Map::load(&ok).unwrap().air_entries[0].name, "East air");
+}
+
+#[test]
 fn rally_points_stand_on_lasting_dry_ground() {
     let def = river()
         .bridge("Bridge", rect(1, 1, 4, 2))

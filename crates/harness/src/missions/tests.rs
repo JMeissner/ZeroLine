@@ -91,6 +91,31 @@ fn river_town_missions_have_no_problems_and_a_broken_one_lists_each() {
 }
 
 #[test]
+fn a_river_town_gun_that_reaches_no_deployment_sector_is_warned_about() {
+    let content = root().join("content");
+    let mut def = load_content(&content).unwrap();
+    let rules = lint_rules(&content).unwrap();
+    let setup: MissionSetup = load_json(&content.join("missions/river-town.json")).unwrap();
+    let map: sim::MapDef = load_json(&content.join("maps/river-town.json")).unwrap();
+    let barrage = def
+        .abilities
+        .iter_mut()
+        .find(|a| a.id == "artillery_barrage")
+        .unwrap();
+    barrage.assets.as_mut().unwrap().reach = sim::content::ReachDef::Within { range: 100.0 };
+    let lines: Vec<String> = map_source::mission::check(&def, &map, &setup, &rules)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "warning: mission › abilities.attacker.use[0]: Artillery barrage: no placed asset reaches a deployment sector; it never fires on the defense"
+        ]
+    );
+}
+
+#[test]
 fn the_checked_in_schema_is_up_to_date() {
     let on_disk = std::fs::read_to_string(root().join(SCHEMA)).unwrap_or_default();
     assert!(

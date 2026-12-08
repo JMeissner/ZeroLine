@@ -1,9 +1,12 @@
 //! Checks of the abilities (`abilities.json`), and their compilation to timelines.
 
-use crate::content::abilities::{Ability, compile};
-use crate::content::defs::{AbilityDef, ImpactPlace, StepDef, TargetDef};
+use crate::content::abilities::{Ability, Assets, compile};
+use crate::content::defs::{
+    AbilityDef, AmmoDef, ApproachDef, ImpactPlace, ReachDef, StepDef, StructureDef, TargetDef,
+};
 use crate::content::load::{ContentProblem, ContentSubject, Report, is_snake_case};
 use crate::core::clock::Duration;
+use crate::core::ids::StructureDefId;
 use crate::core::math::Scalar;
 
 const COST: (u32, u32) = (0, 99);
@@ -21,8 +24,18 @@ const REVEAL_RADIUS: (Scalar, Scalar) = (1.0, 200.0);
 const REVEAL_SECONDS: (Scalar, Scalar) = (1.0, 120.0);
 /// The longest a timeline may last, s.
 const LONGEST: Scalar = 120.0;
+/// How far an asset may reach, m.
+const RANGE: (Scalar, Scalar) = (10.0, 5000.0);
+/// How many casts an asset may hold.
+const ROUNDS: (u32, u32) = (1, 99);
+/// How fast a plane may fly, m/s.
+const SPEED: (Scalar, Scalar) = (10.0, 500.0);
 
-pub(super) fn abilities(defs: &[AbilityDef], problems: &mut Vec<ContentProblem>) -> Vec<Ability> {
+pub(super) fn abilities(
+    defs: &[AbilityDef],
+    structures: &[StructureDef],
+    problems: &mut Vec<ContentProblem>,
+) -> Vec<Ability> {
     if defs.len() > usize::from(u16::MAX) {
         problems.push(ContentProblem {
             subject: ContentSubject::Content,
@@ -49,6 +62,7 @@ pub(super) fn abilities(defs: &[AbilityDef], problems: &mut Vec<ContentProblem>)
             subject: ContentSubject::Ability(a.id.clone()),
         };
         check(a, &mut r);
+        source(a, structures, &mut r);
     }
     defs.iter()
         .map(|a| Ability {
@@ -59,8 +73,51 @@ pub(super) fn abilities(defs: &[AbilityDef], problems: &mut Vec<ContentProblem>)
             target: a.target,
             look: a.look,
             timeline: compile(&a.steps),
+            assets: a.assets.as_ref().map(|s| Assets {
+                structures: s
+                    .structures
+                    .iter()
+                    .filter_map(|id| structures.iter().position(|d| d.id == *id))
+                    .filter_map(|i| u16::try_from(i).ok().map(StructureDefId))
+                    .collect(),
+                reach: s.reach,
+                ammo: s.ammo,
+            }),
+            approach: a.approach,
         })
         .collect()
+}
+
+/// Checks its assets (known structures, range, rounds) and its approach (a plane's speed;
+/// `asset` needs assets).
+fn source(a: &AbilityDef, structures: &[StructureDef], r: &mut Report<'_>) {
+    if let Some(assets) = &a.assets {
+        if assets.structures.is_empty() {
+            r.push("assets: structures must name at least one structure".into());
+        }
+        for (i, id) in assets.structures.iter().enumerate() {
+            if !structures.iter().any(|s| s.id == *id) {
+                r.push(format!(
+                    "assets: structures[{i}]: unknown structure \"{id}\""
+                ));
+            } else if assets.structures[..i].contains(id) {
+                r.push(format!("assets: structures[{i}]: \"{id}\" is listed twice"));
+            }
+        }
+        if let ReachDef::Within { range } = assets.reach {
+            r.between("assets: reach range", range, RANGE);
+        }
+        if let AmmoDef::Rounds { count } = assets.ammo {
+            r.between_u32("assets: ammo count", count, ROUNDS);
+        }
+    }
+    match a.approach {
+        ApproachDef::Asset if a.assets.is_none() => {
+            r.push("approach \"asset\" needs assets to come from".into());
+        }
+        ApproachDef::AirEntry { speed } => r.between("approach speed", speed, SPEED),
+        ApproachDef::None | ApproachDef::Asset => {}
+    }
 }
 
 fn check(a: &AbilityDef, r: &mut Report<'_>) {

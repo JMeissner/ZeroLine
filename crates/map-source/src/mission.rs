@@ -1,6 +1,6 @@
 //! A mission on a map, checked the way the game starts it: the content and the map load,
 //! the setup's checks (`MissionSetup::check`, one problem per part), and, when those pass,
-//! the prep's defense placed by starting the simulation. Each problem names its field
+//! the prep's defense and each side's assets placed by starting the simulation. Each problem names its field
 //! (`attack.waves[1].groups[0].from`) and, for a name that isn't known, the names that are.
 //! The editor (through map-wasm) and `harness mission check` share it.
 
@@ -94,8 +94,11 @@ pub fn check(
         .into_iter()
         .map(|e| located(e, content, &world_map))
         .collect();
+    let assets = sim::forces::Side::BOTH
+        .iter()
+        .any(|&s| setup.abilities.of(s).is_some_and(|a| !a.assets.is_empty()));
     if problems.is_empty()
-        && matches!(&setup.start, Start::Prep(p) if !p.defense.is_empty())
+        && (assets || matches!(&setup.start, Start::Prep(p) if !p.defense.is_empty()))
         && let Err(e) = Sim::new(content, map, setup, 0)
     {
         problems.push(match e {
@@ -105,8 +108,62 @@ pub fn check(
     }
     if problems.is_empty() {
         problems.extend(deploy_near_entries(setup, &world_map, rules));
+        problems.extend(guns_out_of_reach(setup, &loaded, &world_map));
     }
     problems
+}
+
+/// An attacker's ability whose placed assets reach no deployment sector (plan M15): its
+/// guns would never fire on the defense.
+fn guns_out_of_reach(setup: &MissionSetup, content: &Content, map: &Map) -> Vec<MissionProblem> {
+    let (Start::Prep(prep), Some(def)) = (&setup.start, &setup.abilities.attacker) else {
+        return Vec::new();
+    };
+    let deploy: Vec<sim::core::math::Vec2> = {
+        let grid = map.sectors.grid();
+        (0..grid.len())
+            .map(|i| grid.cell_at(i))
+            .filter(|&c| prep.deploy.contains(&map.sectors.get(*grid.get(c)).name))
+            .map(|c| map.cell_center(c))
+            .collect()
+    };
+    let mut out = Vec::new();
+    for (i, id) in def.uses.iter().enumerate() {
+        let Some(assets) = content
+            .ability_id(id)
+            .and_then(|a| content.ability(a).assets.as_ref())
+        else {
+            continue;
+        };
+        let centers: Vec<sim::core::math::Vec2> = def
+            .assets
+            .iter()
+            .filter_map(|s| {
+                let kind = content.structure_id(s.structure())?;
+                let sim::setup::DefenseStructure::Piece(p) = s else {
+                    return None;
+                };
+                if !assets.of_kind(kind) {
+                    return None;
+                }
+                let footprint = content.structure(kind).piece_at(p.at, p.turned).ok()?;
+                Some(map.footprint_center(&footprint))
+            })
+            .collect();
+        let reaches = centers
+            .iter()
+            .any(|&gun| deploy.iter().any(|&c| assets.reaches(gun, c)));
+        if !centers.is_empty() && !reaches {
+            out.push(MissionProblem::warning(
+                format!("abilities.attacker.use[{i}]"),
+                format!(
+                    "{}: no placed asset reaches a deployment sector; it never fires on the defense",
+                    content.ability(content.ability_id(id).expect("checked")).name
+                ),
+            ));
+        }
+    }
+    out
 }
 
 /// Deployment sectors a short walk from an entry the attack uses: the enemy would arrive in

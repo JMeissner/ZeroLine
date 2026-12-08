@@ -169,7 +169,7 @@ export async function expectLeaveTutorial(page: Page): Promise<void> {
 
   await page.getByRole('button', { name: /^Tutorial/ }).click();
   await expect(layer(page)).toHaveAttribute('data-tutorial-step', 'welcome');
-  await playTutorial(page, 'points');
+  await playTutorial(page, 'assets');
   await expect(page.getByTestId('assault-clock')).toBeVisible();
   await page.getByRole('button', { name: 'Leave tutorial' }).click();
   await expect(page.getByTestId('title')).toBeVisible();

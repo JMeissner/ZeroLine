@@ -83,7 +83,7 @@ Status: new · Size: S · Source: own idea
 **Notes:** shelling a field in front of your line also gives the enemy cover to advance through. A new kind of ground (`crater`) written by impacts above some damage. How long do craters last, and how many can one cell take? Drawn as a mark on the ground.
 
 ### Abilities come from assets on the map
-Status: new · Size: L · Source: own idea
+Status: picked ([M15](implementation-plan.md#m15-ability-assets), first iteration: guns, drone station, air control post, air entries) · Size: L · Source: own idea
 **Problem:** abilities come from nowhere. Nothing on the map can stop them, so the only counter to an enemy barrage is to be somewhere else.
 **Idea:** each ability comes from a real asset on the map: artillery guns placed in prep, an airfield, a drone team for the recon drone. An ability can only be cast when one of its assets is:
 1. **in range** of the target, and

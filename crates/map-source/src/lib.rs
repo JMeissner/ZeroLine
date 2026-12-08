@@ -141,6 +141,7 @@ pub fn compile(source: &MapSource, style: &MapStyle) -> Result<Compiled, Vec<Pro
         entries: points.entries,
         rally_points: points.rally_points,
         staging_points: points.staging_points,
+        air_entries: points.air_entries,
     };
     if let Err(found) = sim::map::validate(&def) {
         problems.extend(

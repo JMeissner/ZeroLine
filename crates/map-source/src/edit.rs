@@ -60,7 +60,10 @@ pub fn resize(source: &MapSource, edges: Edges) -> Result<(MapSource, ResizeRepo
         .into_iter()
         .filter_map(|mut p| {
             p.at = r.shift(p.at);
-            if p.kind == crate::source::PointKind::Entry {
+            if matches!(
+                p.kind,
+                crate::source::PointKind::Entry | crate::source::PointKind::AirEntry
+            ) {
                 p.at = r.entry(p.at);
             }
             r.keep(p.at, &mut report, || {

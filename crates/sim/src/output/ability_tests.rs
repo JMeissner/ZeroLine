@@ -1,5 +1,5 @@
-//! Snapshot v8's ability sections, and the events each view gets (plan M9, Decisions 9, 11
-//! and 13).
+//! Snapshot v12's ability sections, and the events each view gets (plan M9, Decisions 9, 11
+//! and 13; plan M15, Decision 11).
 
 use super::*;
 use crate::core::clock::Tick;
@@ -9,13 +9,16 @@ use crate::orders::{Command, Order, Target};
 use crate::output::INCOMING_TICKS;
 use crate::testing::{TestMap, TestWorld, at, step};
 
-/// 48 × 4 m in the assault: a defender at the west end, forest at x = 20–28 m. The
-/// defender has the barrage and the drone (5 points, one every 10 s, up to 10); the
-/// attacker the barrage (6 points).
+/// 48 × 12 m in the assault: a defender at the west end, forest at x = 20–28 m. The
+/// defender has the barrage (no gun) and the drone (a station in the south-west corner),
+/// and 5 points, one every 10 s, up to 10; the attacker the barrage (a gun in the south-east
+/// corner) and 6 points.
 fn world() -> World {
-    let map = TestMap::rows(&["..........TTTT..........", "..........TTTT.........."]);
+    let map = TestMap::rows(&["..........TTTT.........."; 6]);
     TestWorld::new()
         .map(map)
+        .structure("drone_station", Side::Defender, 0, 3)
+        .structure("artillery_gun", Side::Attacker, 21, 3)
         .abilities(
             Side::Defender,
             &["recon_drone", "artillery_barrage"],
@@ -82,24 +85,33 @@ fn the_ability_sections_pack_the_documented_bytes() {
     let bytes = s.as_bytes();
     let l = SnapshotLayout::CURRENT;
     let word = |at: u32| u32::from_le_bytes(bytes[at as usize..at as usize + 4].try_into().unwrap());
-    // 5 − 2 = 3 points, max 10, 2 ticks of 200 toward the next (× 255 ≈ 3).
-    assert_eq!(word(l.header.command), 3 | (10 << 8) | (3 << 16));
+    // 5 points (abilities cast from assets cost none), max 10, 2 ticks of 200 toward the
+    // next (× 255 ≈ 3).
+    assert_eq!(word(l.header.command), 5 | (10 << 8) | (3 << 16));
     assert_eq!(word(l.header.ability_count), 2);
     assert_eq!(word(l.header.strike_count), 2);
     assert_eq!(word(l.header.effect_count), 0);
     let start = (l.header.bytes
         + s.agents().count() as u32 * l.agent.stride
         + s.squads().count() as u32 * l.squad.stride
+        + s.structures().count() as u32 * l.structure.stride
         + l.sector.stride) as usize;
     let w32 = |v: u32| v.to_le_bytes().to_vec();
     let f32 = |v: f32| v.to_le_bytes().to_vec();
     let expected: Vec<u8> = [
-        // the drone (def 1): ready in 30 s less the 2 ticks since; the barrage (def 0): ready
-        w32(1), w32(600 - 2), w32(0), w32(0),
-        // the drone: defender, def 1, at (40, 2); 80 − 2 ticks to its reveal, which is its end
-        w32(1 << 8), f32(40.0), f32(2.0), f32(40.0), f32(2.0), w32(78), w32(78),
-        // the barrage: attacker, def 0, at (3, 2); cast at tick 1: 160 − 1 to its first shell
-        w32(1), f32(3.0), f32(2.0), f32(3.0), f32(2.0), w32(159), w32(159 + 120),
+        // the drone (def 1): its one station reloading, 30 s less the 2 ticks since, 0 of 1
+        // ready, unlimited flights
+        w32(1), w32(600 - 2), w32(1 | (1 << 16)), w32(u32::MAX),
+        // the barrage (def 0): no gun
+        w32(0), w32(0), w32(3), w32(0),
+        // the drone: defender, def 1, from its station; at (40, 2); 80 − 2 ticks to its
+        // reveal, which is its end; the station's middle
+        w32((1 << 8) | (1 << 24)), f32(40.0), f32(2.0), f32(40.0), f32(2.0), w32(78), w32(78),
+        f32(3.0), f32(9.0),
+        // the barrage: attacker, def 0, from its gun; at (3, 2); cast at tick 1: 160 − 1 to
+        // its first shell; the gun's middle
+        w32(1 | (1 << 24)), f32(3.0), f32(2.0), f32(3.0), f32(2.0), w32(159), w32(159 + 120),
+        f32(45.0), f32(9.0),
     ]
     .concat();
     assert_eq!(&bytes[start..start + expected.len()], &expected[..]);
@@ -199,7 +211,7 @@ fn all_has_no_points_and_no_abilities() {
     assert_eq!(s.abilities().count(), 0);
     assert_eq!(s.strikes().count(), 2);
     let attacker = snapshot(&w, View::of(Side::Attacker)).command();
-    assert_eq!((attacker.points, attacker.max), (3, 6));
+    assert_eq!((attacker.points, attacker.max), (6, 6));
 }
 
 /// One tick's output after `events` were pushed, stamped with `w`'s fog.

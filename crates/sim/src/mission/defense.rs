@@ -22,6 +22,9 @@ pub struct DefenseReads<'a> {
     pub deploying: &'a EventQueue<Deploy>,
     pub map: &'a Map,
     pub content: &'a Content,
+    /// The structures the mission sells: what it placed itself (an asset it gives the
+    /// player) isn't the player's defense, and a retry places it again on its own.
+    pub sold: &'a [crate::core::ids::StructureDefId],
 }
 
 /// `side`'s zones (in store order), squads (in store order, then those bought this tick)
@@ -99,7 +102,7 @@ fn structures(r: &DefenseReads<'_>) -> Vec<DefenseStructure> {
         .map
         .structures()
         .iter()
-        .filter(|(_, s)| s.side == r.side)
+        .filter(|(_, s)| s.side == r.side && r.sold.contains(&s.def))
         .map(|(_, s)| s)
         .collect();
     let mut out = Vec::new();

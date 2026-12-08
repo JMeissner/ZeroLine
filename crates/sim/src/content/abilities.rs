@@ -5,10 +5,12 @@
 //! and one arm in `abilities::beat`.
 
 use crate::content::Content;
-use crate::content::defs::{AbilityLook, ImpactPlace, StepDef, TargetDef};
+use crate::content::defs::{
+    AbilityLook, AmmoDef, ApproachDef, ImpactPlace, ReachDef, StepDef, TargetDef,
+};
 use crate::core::clock::Duration;
-use crate::core::ids::AbilityDefId;
-use crate::core::math::Scalar;
+use crate::core::ids::{AbilityDefId, StructureDefId};
+use crate::core::math::{Scalar, Vec2};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ability {
@@ -20,6 +22,42 @@ pub struct Ability {
     pub look: AbilityLook,
     /// Sorted by `at`; never empty.
     pub timeline: Vec<Beat>,
+    /// The buildings it's cast from; none: anywhere, as its cooldown allows (plan M15).
+    pub assets: Option<Assets>,
+    pub approach: ApproachDef,
+}
+
+/// The structures an ability is cast from, validated: one standing structure of these
+/// kinds is one asset.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Assets {
+    /// Never empty.
+    pub structures: Vec<StructureDefId>,
+    pub reach: ReachDef,
+    pub ammo: AmmoDef,
+}
+
+impl Assets {
+    /// Whether an asset of `kind` it is.
+    pub fn of_kind(&self, kind: StructureDefId) -> bool {
+        self.structures.contains(&kind)
+    }
+
+    /// Whether an asset standing at `from` reaches `to`.
+    pub fn reaches(&self, from: Vec2, to: Vec2) -> bool {
+        match self.reach {
+            ReachDef::Anywhere => true,
+            ReachDef::Within { range } => (to - from).length_squared() <= range * range,
+        }
+    }
+
+    /// Casts left to an asset that has fired `fired` times (`u32::MAX`: unlimited).
+    pub fn ammo_left(&self, fired: u32) -> u32 {
+        match self.ammo {
+            AmmoDef::Unlimited => u32::MAX,
+            AmmoDef::Rounds { count } => count.saturating_sub(fired),
+        }
+    }
 }
 
 /// The target's shape, as `TargetDef`.

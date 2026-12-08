@@ -66,7 +66,7 @@ export function Inspector({ doc, selection, style, bridges, actions }: Props) {
       {'name' in f && <Text label="Name" value={f.name ?? ''} onChange={(v) => (v === '' && key.list !== 'buildings' && key.list !== 'bridges' && key.list !== 'sectors' && key.list !== 'points' ? unset('name') : set('name', v))} />}
       {key.list === 'areas' && 'kind' in f && <Choice label="Kind" value={f.kind} options={style.areaKinds} onChange={(v) => set('kind', v)} />}
       {key.list === 'lines' && 'kind' in f && <Choice label="Kind" value={f.kind} options={style.lineKinds} onChange={(v) => set('kind', v)} />}
-      {key.list === 'points' && 'kind' in f && <Choice label="Kind" value={f.kind} options={['entry', 'rally', 'staging']} onChange={(v) => set('kind', v)} />}
+      {key.list === 'points' && 'kind' in f && <Choice label="Kind" value={f.kind} options={['entry', 'rally', 'staging', 'airEntry']} onChange={(v) => set('kind', v)} />}
       {key.list === 'labels' && 'kind' in f && <Choice label="Kind" value={f.kind} options={style.labelKinds} onChange={(v) => set('kind', v)} />}
       {'class' in f && (
         <>

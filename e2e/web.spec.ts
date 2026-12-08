@@ -55,13 +55,13 @@ test('The enemy commander: the radio says where it masses, the arrow shows it, t
   test.expect(errors).toEqual([]);
 });
 
-test('Abilities: the barrage costs its points, its circle is drawn, shells land; the enemy shells too', async ({ page }) => {
+test('Abilities from buildings: the gun fires and reloads, its circle is drawn, shells land; the enemy shells too', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
   await page.goto('/?seed=42');
-  await expectPrep(page, { lines: true });
+  await expectPrep(page, { lines: true, buildings: true });
   await expectAbilities(page);
   await expectEnemyArtillery(page);
 

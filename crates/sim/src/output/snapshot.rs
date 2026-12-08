@@ -1,4 +1,4 @@
-//! The packed snapshot (v11). The layout is defined **only here**; the client reads it from
+//! The packed snapshot (v12). The layout is defined **only here**; the client reads it from
 //! `SnapshotLayout::CURRENT` (sent over by the worker), never from its own copy.
 //!
 //! Little-endian, every field 4-byte aligned, so the client can read it through typed-array
@@ -12,10 +12,10 @@
 //! | squad         | ref index, ref version (u32); info (u32): unit bits 0–15, side 16–23, status 24–31; strength (u32): alive bits 0–15, mean suppression × 255 bits 16–23, morale × 255 bits 24–31 (own squads; 0 for enemies); centroid x, y, target x, y (f32); post (u32): kind bits 0–7 (0 none, 1 zone, 2 building), the zone's ref index or the destructible's index bits 8–31 (own squads; 0 for enemies) | 36 |
 //! | destructible  | state (u32): destroyed bit 0, the viewer's wiring × 127 / `wire.work` bits 1–7 (127 wired; 0 for buildings, `All`, and once destroyed), holder's side bits 8–15 (255 none), seated soldiers bits 16–31 | 4 |
 //! | zone          | ref index, ref version (u32); origin (u32): x bits 0–15, y 16–31; size (u32): width bits 0–15, height 16–31 (cells); squads holding it (u32) | 20 |
-//! | structure     | ref index, ref version (u32); info (u32): def bits 0–15, side 16–23; origin, size (as a zone's); mines left (u32) | 24 |
+//! | structure     | ref index, ref version (u32); info (u32): def bits 0–15, side 16–23; origin, size (as a zone's); mines left (u32); a line piece's ends and span (u32 ×3, 0 for a fixed shape); cells built, the next cell's progress × 65,535 (u32); the viewer's own asset (u32): ticks until ready bits 0–15 (capped), ammo left 16–23 (255 unlimited), asset bit 24 (0 for anything else) | 48 |
 //! | sector        | state (u32), in map order: holder bits 0–7, capture × 255 bits 8–15, contested bit 16, supplied bit 17, forward bit 18 | 4 |
-//! | ability       | the viewer's own, in mission order: def (u32); ticks until ready (u32, 0 when ready) | 8 |
-//! | strike        | every strike, in every view: info (u32): side bits 0–7, def 8–23; from x, y, to x, y (f32; a point has `to = from`, a line's end is computed); ticks to the first impact (u32, 0 once landing); ticks to the end (u32) | 28 |
+//! | ability       | the viewer's own, in mission order: def (u32); ticks until ready (u32, 0 when ready); availability (u32): bits 0–7 (0 ready, 1 reloading, 2 empty, 3 no asset), ready assets 8–15, assets standing 16–23; ammo left over its assets (u32, `u32::MAX` unlimited or without assets) | 16 |
+//! | strike        | every strike, in every view: info (u32): side bits 0–7, def 8–23, has an origin bit 24; from x, y, to x, y (f32; a point has `to = from`, a line's end is computed); ticks to the first impact (u32, 0 once landing; a plane's counts its flight in); ticks to the end (u32); origin x, y (f32; its gun, station or air entry, `from` when overhead) | 36 |
 //! | effect        | the viewer's own: info (u32): kind bits 0–7 (1 reveal), side 8–15; x, y, radius (f32); ticks to the end (u32) | 20 |
 //! | incoming      | every impact landing within `INCOMING_TICKS`, for every strike, in strike then timeline order: the strike's index in the strike section (u32); x, y (f32); ticks until it lands (u32, ≥ 1) | 16 |
 //! | fog           | one bit per sight cell, row by row (bit `i % 32` of word `i / 32`): the viewer sees it | 4 per word |
@@ -34,7 +34,8 @@
 //! (`HoldZone`, `Garrison`), derived from the order, not stored.
 //!
 //! Zones are the viewer's own only (all of them for `View::All`). Structures: the viewer's
-//! own always; an enemy's only with a cell in sight, and an enemy minefield never.
+//! own always; an enemy's only with a cell in sight, and an enemy minefield never. Only the
+//! viewer's own assets carry their reload and ammo.
 //!
 //! Territory is public (plan M7, Decision 11): every view carries every sector's word, the
 //! momentum and the wave clock. It says which sector the enemy is in, not where. So is the
@@ -42,7 +43,9 @@
 //! the same in every view.
 //!
 //! Strikes are public (plan M9, Decision 9): every strike in flight is in every view from its
-//! cast to its last beat, so the enemy's barrage is telegraphed even into the fog. Effects
+//! cast to its last beat, so the enemy's barrage is telegraphed even into the fog. Its origin
+//! is public with it: the client draws an enemy shell only where it flies over ground the
+//! viewer sees, so it comes out of the fog and the gun stays hidden. Effects
 //! (reveals) and abilities are the viewer's own; `View::All` has every effect and no
 //! abilities. The impacts landing in the next 1.5 s are public too (plan M11.3d, Decision
 //! 8): derived when packing (`Strike::impacts_between`), so the client draws a shell

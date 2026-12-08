@@ -2,8 +2,8 @@
 
 use crate::core::math::{Scalar, Vec2, vec2};
 use crate::map::{
-    CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef, SectorDef,
-    StagingPointDef, Terrain,
+    AirEntryDef, CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef,
+    SectorDef, StagingPointDef, Terrain,
 };
 use crate::testing::rect;
 
@@ -36,6 +36,7 @@ pub struct TestMap {
     /// `(sector key, at)`.
     rally: Vec<(char, Vec2)>,
     staging: Vec<StagingPointDef>,
+    air_entries: Vec<AirEntryDef>,
 }
 
 impl TestMap {
@@ -48,6 +49,7 @@ impl TestMap {
             entries: Vec::new(),
             rally: Vec::new(),
             staging: Vec::new(),
+            air_entries: Vec::new(),
         }
     }
 
@@ -105,6 +107,15 @@ impl TestMap {
     /// Sector `key`'s rally point.
     pub fn rally(mut self, key: char, at: Vec2) -> TestMap {
         self.rally.push((key, at));
+        self
+    }
+
+    /// An air entry named `name` at `at`.
+    pub fn air_entry(mut self, name: &str, at: Vec2) -> TestMap {
+        self.air_entries.push(AirEntryDef {
+            name: name.into(),
+            at,
+        });
         self
     }
 
@@ -187,6 +198,7 @@ impl TestMap {
             entries,
             rally_points,
             staging_points: self.staging,
+            air_entries: self.air_entries,
         }
     }
 

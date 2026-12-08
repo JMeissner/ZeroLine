@@ -1086,21 +1086,31 @@
     "recon_drone",
     "air_strike"
    ],
-   "commandPoints": {
-    "start": 5,
-    "every": 12.0,
-    "max": 15
-   }
+   "airEntries": [
+    "South air",
+    "West air"
+   ]
   },
   "attacker": {
    "use": [
     "artillery_barrage"
    ],
-   "commandPoints": {
-    "start": 2,
-    "every": 20.0,
-    "max": 10
-   }
+   "assets": [
+    {
+     "structure": "artillery_gun",
+     "at": {
+      "x": 956,
+      "y": 38
+     }
+    },
+    {
+     "structure": "artillery_gun",
+     "at": {
+      "x": 968,
+      "y": 392
+     }
+    }
+   ]
   }
  },
  "briefing": {
@@ -1131,7 +1141,7 @@
  },
  "start": {
   "kind": "prep",
-  "budget": 9000,
+  "budget": 9450,
   "deploy": [
    "Marglen",
    "Diesbach",
@@ -1165,7 +1175,10 @@
    "roadblock",
    "minefield",
    "trench",
-   "at_mines"
+   "at_mines",
+   "artillery_gun",
+   "drone_station",
+   "air_control_post"
   ]
  }
 }

@@ -460,5 +460,21 @@
       }
     }
   ],
-  "stagingPoints": []
+  "stagingPoints": [],
+  "airEntries": [
+    {
+      "name": "West air",
+      "at": {
+        "x": 1.0,
+        "y": 80.0
+      }
+    },
+    {
+      "name": "East air",
+      "at": {
+        "x": 479.0,
+        "y": 240.0
+      }
+    }
+  ]
 }

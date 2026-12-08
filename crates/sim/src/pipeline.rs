@@ -56,6 +56,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
                 deploying: &w.events.deploy,
                 map: &w.map,
                 content: &w.content,
+                sold: &w.mission.structures,
             },
             &mut w.events.out,
         );
@@ -68,6 +69,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &mut w.abilities,
             &mut w.effects,
             &w.content,
+            w.map.structures(),
             w.territory.momentum(),
             w.clock,
             &w.events.cast,

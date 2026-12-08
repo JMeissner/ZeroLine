@@ -153,12 +153,15 @@ pub struct FrontRule {
     pub opens: SectorId,
 }
 
-/// One side's abilities, in the mission's order, and its income. A side without abilities
-/// has none and earns nothing (`max` 0).
+/// One side's abilities, in the mission's order, its income, and the air entries its planes
+/// fly from. A side without abilities has none and earns nothing (`max` 0); so does a side
+/// without an income.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SideAbilities {
     pub uses: Vec<AbilityDefId>,
     pub points: CommandPointRules,
+    /// Indices into the map's air entries (plan M15, Decision 7).
+    pub air_entries: Vec<usize>,
 }
 
 /// A side has `start` points from the beginning and earns one more every `every` of the
@@ -243,6 +246,7 @@ mod tests {
             deploying: &EventQueue::default(),
             map: &w.map,
             content: &w.content,
+            sold: &w.mission.structures,
         };
         start_assault(&mut w.phase, &requests, clock, &reads, &mut out);
         out.drain().collect()

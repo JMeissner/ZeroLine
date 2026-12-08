@@ -239,6 +239,7 @@ pub fn fight(
         ledger.muster(&sim);
         (routed, standing) = squads(&sim);
     }
+    ledger.finish(&sim);
     let outcome = match standing {
         [0, a] if a > 0 => Outcome::Won(Side::Attacker),
         [d, 0] if d > 0 && sim.waves() == Waves::Done => Outcome::Won(Side::Defender),

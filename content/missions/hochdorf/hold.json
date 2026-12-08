@@ -806,21 +806,31 @@
         "recon_drone",
         "air_strike"
       ],
-      "commandPoints": {
-        "start": 5,
-        "every": 12,
-        "max": 15
-      }
+      "airEntries": [
+        "West air",
+        "Southwest air"
+      ]
     },
     "attacker": {
       "use": [
         "artillery_barrage"
       ],
-      "commandPoints": {
-        "start": 0,
-        "every": 25,
-        "max": 8
-      }
+      "assets": [
+        {
+          "structure": "artillery_gun",
+          "at": {
+            "x": 1325,
+            "y": 731
+          }
+        },
+        {
+          "structure": "artillery_gun",
+          "at": {
+            "x": 1343,
+            "y": 812
+          }
+        }
+      ]
     }
   },
   "briefing": {
@@ -851,7 +861,7 @@
   },
   "start": {
     "kind": "prep",
-    "budget": 15000,
+    "budget": 15450,
     "deploy": [
       "Seehöfe",
       "Hochdorf",
@@ -883,7 +893,10 @@
       "roadblock",
       "minefield",
       "trench",
-      "at_mines"
+      "at_mines",
+      "artillery_gun",
+      "drone_station",
+      "air_control_post"
     ]
   }
 }

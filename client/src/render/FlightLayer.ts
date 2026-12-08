@@ -1,10 +1,13 @@
 import { Container, Graphics, Rectangle, type Renderer, Sprite, type Texture } from 'pixi.js';
+import { planePath } from '../bridge/planePath';
 import type { Catalog, Vec2 } from '../bridge/protocol';
 import type { Snapshot, StrikeView } from '../bridge/snapshot';
 import {
+  arcApex,
   type Bounds,
   type Drone,
   dronePose,
+  groundSeen,
   lerp,
   offMapX,
   type Plane,
@@ -15,6 +18,7 @@ import {
   SHELL_FALL_PX,
   SHELL_HIGH_SCALE,
   SHELL_MS,
+  shellArc,
   shellFall,
   shellFlightMs,
   shellFraction,
@@ -27,6 +31,7 @@ import {
   AIRCRAFT_SHADOW,
   AIRCRAFT_SHADOW_ALPHA,
   AIRCRAFT_SHADOW_PX,
+  BULLET_FLASH,
   DRONE_PX,
   PLANE_PX,
   SHELL,
@@ -43,14 +48,20 @@ const TICKS_PER_SECOND = 20;
 const PLANE_HEIGHT_PX = Math.hypot(AIRCRAFT_SHADOW_PX.x, AIRCRAFT_SHADOW_PX.y);
 /** A reveal belongs to a drone whose point is this close, m. */
 const SAME_POINT_M = 0.5;
+/** A gun's muzzle flash: how long, ms, and how big, screen px. */
+const MUZZLE_MS = 220;
+const MUZZLE_PX = 9;
 
 /**
- * What comes down and flies over (plan M11.3d, Decision 9; the timing in `flights.ts`):
- * shells and bombs onto their impacts in the snapshot's `incoming`, drawn under the blasts
- * (`shells`, a layer of its own beside the strikes), coming in from their side's edge; each
- * air strike's plane and each recon drone over everything else, fog included, with a shadow. Planes and drones are tracked
- * across frames (they outlive their strike). The same size on screen at every zoom.
- * `drawn` counts what's in the air (the canvas's `data-flights`).
+ * What comes down and flies over (plan M11.3d, Decision 9; plan M15, Decision 10; the
+ * timing in `flights.ts`): shells and bombs onto their impacts in the snapshot's
+ * `incoming`, drawn under the blasts (`shells`, a layer of its own beside the strikes): a
+ * shell on its arc from its gun (an enemy's only over ground the viewer sees, so it comes
+ * out of the fog and its gun stays hidden; the viewer's own gun flashes as it fires), one
+ * from overhead in from its side's edge; each air strike's plane, in from its air entry, and
+ * each recon drone, out from its station, over everything else, fog included, with a shadow.
+ * Planes and drones are tracked across frames (they outlive their strike). The same size on
+ * screen at every zoom. `drawn` counts what's in the air (the canvas's `data-flights`).
  */
 export class FlightLayer implements Layer {
   readonly container = new Container();
@@ -63,6 +74,9 @@ export class FlightLayer implements Layer {
   private readonly textures = new Map<string, Texture>();
   private readonly planes = new Map<string, Plane>();
   private readonly drones = new Map<string, Drone>();
+  /** The strikes seen so far (their keys), and the viewer's guns flashing: where, since. */
+  private readonly seen = new Set<string>();
+  private flashes: { at: Vec2; sinceMs: number }[] = [];
   constructor(
     private readonly renderer: Renderer,
     private readonly catalog: Catalog,
@@ -97,14 +111,21 @@ export class FlightLayer implements Layer {
    * the ones that are gone. */
   private track(snapshot: Snapshot, time: FrameTime): void {
     const { nowMs, snapshotMs, tickMs } = time;
+    const keys = new Set<string>();
     for (const s of snapshot.strikes) {
       const ability = this.catalog.abilities[s.def];
+      const strike = strikeKey(s);
+      keys.add(strike);
+      if (!this.seen.has(strike) && s.origin && ability?.look === 'shells' && s.side === snapshot.viewer) {
+        this.flashes.push({ at: s.origin, sinceMs: nowMs });
+      }
       if (ability?.look === 'bombs') {
-        const key = strikeKey(s);
-        const known = this.planes.get(key);
+        const known = this.planes.get(strike);
         // `firstInTicks` stops at 0 once the bombs fall: the plane keeps the time it had.
         const firstMs = s.firstInTicks > 0 || !known ? snapshotMs + s.firstInTicks * tickMs : known.firstMs;
-        this.planes.set(key, { side: s.side, from: s.from, to: s.to, firstMs, endMs: snapshotMs + s.endInTicks * tickMs, impacts: ability.impacts });
+        const lineUp = ability.approach.kind === 'airEntry' ? ability.approach.speed * ability.warning : 0;
+        const approach = s.origin ? planePath(s.origin, s.from, s.to, lineUp) : known?.approach;
+        this.planes.set(strike, { side: s.side, from: s.from, to: s.to, firstMs, endMs: snapshotMs + s.endInTicks * tickMs, impacts: ability.impacts, approach });
       } else if (ability?.look === 'drone' && ability.target.kind === 'area') {
         const key = `${s.side}:${s.from.x},${s.from.y}`;
         if (this.drones.has(key)) continue;
@@ -113,7 +134,7 @@ export class FlightLayer implements Layer {
           side: s.side,
           center: s.from,
           radius: ability.target.radius,
-          edgeX: offMapX(s.side, this.bounds),
+          home: s.origin ?? { x: offMapX(s.side, this.bounds), y: s.from.y },
           startMs: nowMs,
           arriveMs,
           endsMs: arriveMs + ability.revealSeconds * TICKS_PER_SECOND * tickMs,
@@ -121,6 +142,9 @@ export class FlightLayer implements Layer {
         });
       }
     }
+    for (const key of this.seen) if (!keys.has(key)) this.seen.delete(key);
+    for (const key of keys) this.seen.add(key);
+    this.flashes = this.flashes.filter((f) => nowMs - f.sinceMs < MUZZLE_MS);
     for (const [key, plane] of this.planes) {
       if (nowMs > plane.endMs && !planePose(plane, nowMs, this.bounds)) this.planes.delete(key);
     }
@@ -137,29 +161,40 @@ export class FlightLayer implements Layer {
    * (`shellFall`). How many were drawn. */
   private drawShells(snapshot: Snapshot, time: FrameTime, px: number): number {
     const g = this.shellLines.clear();
+    for (const f of this.flashes) {
+      const t = (time.nowMs - f.sinceMs) / MUZZLE_MS;
+      g.circle(f.at.x, f.at.y, MUZZLE_PX * px * (0.6 + 0.8 * t)).fill({ color: BULLET_FLASH, alpha: 0.9 * (1 - t) });
+    }
     let n = 0;
     for (const impact of snapshot.incoming) {
       const strike = snapshot.strikes[impact.strike];
       const look = strike && this.catalog.abilities[strike.def]?.look;
       if (!strike || (look !== 'shells' && look !== 'bombs')) continue;
       const landMs = time.snapshotMs + impact.inTicks * time.tickMs;
-      // A bomb leaves the plane (its shadow under the plane's); a shell flies in over its
-      // side's edge (the map's mask hides it until then).
+      // A bomb leaves the plane (its shadow under the plane's); a shell flies on its arc from
+      // its gun, or one from overhead in over its side's edge (the map's mask hides it until
+      // then).
+      const fromGun = look === 'shells' && strike.origin !== undefined;
       const height = (look === 'bombs' ? PLANE_HEIGHT_PX : SHELL_FALL_PX) * px;
-      const groundFrom = look === 'bombs' ? this.bombRelease(strike, landMs, px) : shellStart(impact.at, strike.side, this.bounds, height);
+      const groundFrom = look === 'bombs' ? this.bombRelease(strike, landMs, px) : (strike.origin ?? shellStart(impact.at, strike.side, this.bounds, height));
       // In sim time: at fast-forward it crosses faster, as the impacts are listed sooner.
       const flightMs = look === 'bombs' ? SHELL_MS : (shellFlightMs(groundFrom, impact.at) * time.tickMs * TICKS_PER_SECOND) / 1000;
       const fraction = shellFraction(landMs - time.nowMs, flightMs);
       if (fraction === undefined) continue;
-      const fall = shellFall(groundFrom, impact.at, height, fraction);
+      const fall = fromGun ? shellArc(groundFrom, impact.at, arcApex(groundFrom, impact.at, height * 2), fraction) : shellFall(groundFrom, impact.at, height, fraction);
+      // An enemy's shell shows only over ground the viewer sees.
+      if (strike.side !== snapshot.viewer && !groundSeen(snapshot.fog, snapshot.viewer, this.catalog.sightGrid, fall.shadow)) continue;
       g.circle(fall.shadow.x, fall.shadow.y, SHELL_PX.shadow * (0.4 + 0.6 * fraction) * px).fill({
         color: AIRCRAFT_SHADOW,
         alpha: AIRCRAFT_SHADOW_ALPHA * (0.3 + 0.7 * fraction),
       });
-      // It moves in a straight line from where it showed onto the impact.
-      const start = shellFall(groundFrom, impact.at, height, 0).body;
-      const d = Math.hypot(impact.at.x - start.x, impact.at.y - start.y);
-      const dir = d > 1e-6 ? { x: (impact.at.x - start.x) / d, y: (impact.at.y - start.y) / d } : { x: LIGHT.x, y: LIGHT.y };
+      // It points the way it moves: straight from where it showed onto the impact, or along
+      // its arc.
+      const start = fromGun ? shellArc(groundFrom, impact.at, arcApex(groundFrom, impact.at, height * 2), Math.max(0, fraction - 0.05)).body : shellFall(groundFrom, impact.at, height, 0).body;
+      const toward = fromGun ? fall.body : impact.at;
+      const d0 = Math.hypot(toward.x - start.x, toward.y - start.y);
+      const d = fromGun ? Math.hypot(impact.at.x - groundFrom.x, impact.at.y - groundFrom.y) : d0;
+      const dir = d0 > 1e-6 ? { x: (toward.x - start.x) / d0, y: (toward.y - start.y) / d0 } : { x: LIGHT.x, y: LIGHT.y };
       const size = px * (1 + (SHELL_HIGH_SCALE * fall.lift) / Math.max(height, 1e-6));
       const at = fall.body;
       const tail = Math.min(SHELL_PX.streak * size, d * fraction);

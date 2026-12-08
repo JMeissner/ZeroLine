@@ -1,6 +1,6 @@
 //! Gameplay warnings about a map that builds: water nothing crosses, roads in separate
 //! pieces, sectors without cover, entries a short walk from another sector's rally point, and
-//! sectors no vehicle can reach. The thresholds are `lint` in `content/map-style.json`, set
+//! sectors no vehicle can reach, and air entries away from the map's edge. The thresholds are `lint` in `content/map-style.json`, set
 //! from River town, the reference map, which comes out clean.
 
 use serde::Deserialize;
@@ -34,7 +34,33 @@ pub fn lint(source: &MapSource, style: &MapStyle, def: &MapDef, map: &Map) -> Ve
     cover(source, style, map, &mut out);
     entries(source, style, map, &mut out);
     vehicles(source, style, map, &mut out);
+    air_entries(source, map, &mut out);
     out
+}
+
+/// An air entry more than a cell from every edge of the map (plan M15, Decision 7): a
+/// plane would appear out of nowhere.
+fn air_entries(source: &MapSource, map: &Map, out: &mut Vec<Problem>) {
+    let bounds = map.bounds();
+    let cell = map.cell_size();
+    for p in source
+        .points
+        .iter()
+        .filter(|p| p.kind == crate::source::PointKind::AirEntry)
+    {
+        #[allow(clippy::cast_possible_truncation)] // positions are a few hundred meters
+        let (x, y) = (p.at[0] as f32, p.at[1] as f32);
+        let edge = x.min(y).min(bounds.width - x).min(bounds.height - y);
+        if edge > cell {
+            out.push(
+                Problem::warning(
+                    Place::Points,
+                    format!("is {edge:.0} m from the map's edge; an air entry belongs on it"),
+                )
+                .about(FeatureRef::new(&p.id, &p.name)),
+            );
+        }
+    }
 }
 
 fn water(source: &MapSource, style: &MapStyle, def: &MapDef, out: &mut Vec<Problem>) {

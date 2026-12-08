@@ -1,7 +1,7 @@
 //! Tests 6 and 7: both sides use the same code path, and a new ability comes from content
 //! alone.
 
-use super::{TICKS_PER_SECOND, cast, explosions, open, point, reasons, run};
+use super::{TICKS_PER_SECOND, cast, explosions, point, reasons, road, run};
 use crate::content::{AbilityDef, AbilityLook, ImpactPlace, StepDef, TargetDef};
 use crate::core::events::EventQueue;
 use crate::core::math::{Vec2, vec2};
@@ -13,11 +13,15 @@ use crate::tests::matchups::line;
 
 /// The blasts of a barrage at (60, 40) on a rifle squad standing there, cast at tick 0 by
 /// `side`: the player's command (the defender), or a fixed command list's through the
-/// commander's queue (the attacker). The squad is the other side's: the forces mirror.
+/// commander's queue (the attacker), from the side's gun in the north-west corner. The squad
+/// is the other side's: the forces mirror.
 fn barrage_by(side: Side, seed: u64) -> (Vec<(u32, Vec2)>, crate::abilities::Strike, Vec<u8>) {
     let target = vec2(60.0, 40.0);
-    let mut w = open(seed)
+    let mut w = TestWorld::shipped()
+        .seed(seed)
+        .map(road())
         .abilities(side, &["artillery_barrage"], (10, 5.0, 10))
+        .structure("artillery_gun", side, 0, 0)
         .squad(
             "rifle_squad",
             side.other(),
@@ -112,6 +116,8 @@ fn mortar_and_flare() -> [AbilityDef; 2] {
             cooldown: 10.0,
             target: TargetDef::Area { radius: 15.0 },
             look: AbilityLook::Shells,
+            assets: None,
+            approach: crate::content::ApproachDef::None,
             steps: vec![
                 StepDef::Delay { seconds: 3.0 },
                 StepDef::Repeat {
@@ -134,6 +140,8 @@ fn mortar_and_flare() -> [AbilityDef; 2] {
             cooldown: 20.0,
             target: TargetDef::Area { radius: 40.0 },
             look: AbilityLook::Drone,
+            assets: None,
+            approach: crate::content::ApproachDef::None,
             steps: vec![StepDef::Reveal {
                 radius: 40.0,
                 seconds: 10.0,

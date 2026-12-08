@@ -35,7 +35,8 @@ If the editor is open (`npm run editor`), it reloads the file whenever it change
 - Minimum sizes: areas and sectors 6 m wide, hills 20 m, rivers 6 m, roads 3 m, hedgerows 2 m; buildings 4 × 4 m; bridges 4 m wide.
 - Buildings and hand-drawn bridges: `rect: [x, y, w, h]` on the 2 m grid, unturned. A bridge needs water under it, must be longer than wide, and reach walkable land at both short ends: span the river plus a cell on each bank.
 - Sectors cover every cell exactly once, each in one piece. Each has exactly one rally point (on ground that stays walkable: not water, a ford, a bridge or a building) and at most one staging point. Every sector must be reachable on foot from an entry.
-- Names are what missions use: sector names for territory and deploy zones, entry names for waves, building indices for garrison orders.
+- **Air entries** (`points` of kind `airEntry`, plan M15): where a side's planes fly in from, on the map's edge (a warning otherwise), each name once. A mission lists the ones each side flies from (`abilities.<side>.airEntries`); give each side one on its own edge.
+- Names are what missions use: sector names for territory and deploy zones, entry names for waves, air entry names for planes, building indices for garrison orders.
 
 ## Try it in a battle
 

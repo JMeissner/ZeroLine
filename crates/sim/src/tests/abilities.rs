@@ -1,5 +1,5 @@
 //! Abilities through the full pipeline (M9's done criterion, in code): a barrage, friendly
-//! fire, an air strike, a drone, costs and cooldowns, the same code path for both sides,
+//! fire, an air strike, a drone, reloads and ammo (`assets`), the same code path for both sides,
 //! abilities from content alone, the enemy's pre-bombardment, and whether intervening pays.
 //! As with the matchups, the numbers encode the intent: when one fails, tune
 //! `content/abilities.json` (then the mission's points), not the test.
@@ -12,6 +12,7 @@ use crate::testing::{TestMap, TestWorld, at, step};
 use crate::tests::matchups::line;
 use crate::world::World;
 
+mod assets;
 mod buildings;
 mod commander;
 mod content;
@@ -20,7 +21,8 @@ mod credit;
 const TICKS_PER_SECOND: u32 = 20;
 const SEEDS: u64 = 20;
 
-/// 200 × 80 m of open ground, with a road along y = 40 m.
+/// 200 × 80 m of open ground, with a road along y = 40 m, and an air entry, *West air*, at
+/// the west edge's middle.
 fn road() -> TestMap {
     let rows: Vec<String> = (0..40)
         .map(|y| {
@@ -32,17 +34,24 @@ fn road() -> TestMap {
         })
         .collect();
     let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
-    TestMap::rows(&rows)
+    TestMap::rows(&rows).air_entry("West air", vec2(0.0, 40.0))
 }
 
-/// `road`, where the defender (the player) has every shipped ability and plenty of points
-/// (10, one every 5 s).
+/// `road`, where the defender (the player) has every shipped ability, and its buildings in
+/// the north-west corner: an artillery gun, a drone station and an air control post.
 fn open(seed: u64) -> TestWorld {
-    TestWorld::shipped().seed(seed).map(road()).abilities(
+    with_buildings(TestWorld::shipped().seed(seed).map(road()).abilities(
         Side::Defender,
         &["artillery_barrage", "recon_drone", "air_strike"],
         (10, 5.0, 10),
-    )
+    ))
+}
+
+/// The defender's gun, drone station and air control post in the north-west corner.
+pub(super) fn with_buildings(t: TestWorld) -> TestWorld {
+    t.structure("artillery_gun", Side::Defender, 0, 0)
+        .structure("drone_station", Side::Defender, 4, 0)
+        .structure("air_control_post", Side::Defender, 8, 0)
 }
 
 fn cast(w: &World, ability: &str, target: Target) -> Command {
@@ -319,37 +328,38 @@ fn reasons(out: &crate::output::TickOutput) -> Vec<String> {
 }
 
 #[test]
-fn costs_and_cooldowns() {
+fn a_gun_reloads_and_has_five_barrages() {
     let mut w = open(1)
-        .abilities(Side::Defender, &["artillery_barrage"], (4, 60.0, 10))
+        .abilities(Side::Defender, &["artillery_barrage"], (0, 60.0, 0))
         .build();
     let barrage = cast(&w, "artillery_barrage", point(vec2(150.0, 20.0)));
     let cast_now = |w: &mut World| reasons(&step(w, std::slice::from_ref(&barrage)));
-    assert_eq!(cast_now(&mut w), Vec::<String>::new());
-    assert_eq!(w.economy.points(Side::Defender), 1, "4 less the cost");
-    assert_eq!(cast_now(&mut w), ["Artillery barrage ready in 0:45"]);
-    while w.clock.0 < 45 * TICKS_PER_SECOND - 1 {
-        step(&mut w, &[]);
+    let wait = |w: &mut World, until: u32| {
+        while w.clock.0 < until {
+            step(w, &[]);
+        }
+    };
+    assert_eq!(cast_now(&mut w), Vec::<String>::new(), "it costs nothing");
+    assert_eq!(cast_now(&mut w), ["Artillery gun ready in 1:05"]);
+    wait(&mut w, 65 * TICKS_PER_SECOND - 1);
+    assert_eq!(cast_now(&mut w), ["Artillery gun ready in 0:01"]);
+    // Ready exactly 65 s after the cast; four more barrages, then it's empty.
+    for i in 1..5 {
+        assert_eq!(cast_now(&mut w), Vec::<String>::new(), "barrage {}", i + 1);
+        wait(&mut w, (i + 1) * 65 * TICKS_PER_SECOND);
     }
-    assert_eq!(cast_now(&mut w), ["Artillery barrage ready in 0:01"]);
-    // Ready exactly 45 s after the cast, but the points are spent.
-    assert_eq!(
-        cast_now(&mut w),
-        ["Not enough command points: needs 3, 1 left"]
-    );
-    while w.economy.points(Side::Defender) < 3 {
-        step(&mut w, &[]);
-    }
-    assert_eq!(w.clock.0, 120 * TICKS_PER_SECOND, "a point every 60 s");
-    assert_eq!(cast_now(&mut w), Vec::<String>::new());
-    assert_eq!(w.economy.points(Side::Defender), 0);
+    assert_eq!(cast_now(&mut w), ["Your Artillery guns are out of ammo"]);
+    // The empty gun still stands.
+    let gun = w.content.structure_id("artillery_gun").unwrap();
+    assert!(w.map.structures().iter().any(|(_, s)| s.def == gun));
 }
 
 #[test]
-fn momentum_halves_the_attackers_cooldown() {
+fn momentum_halves_the_attackers_reload() {
     let ready = |momentum: Scalar| {
         let mut w = open(1)
-            .abilities(Side::Attacker, &["artillery_barrage"], (6, 20.0, 6))
+            .abilities(Side::Attacker, &["artillery_barrage"], (0, 20.0, 0))
+            .structure("artillery_gun", Side::Attacker, 90, 0)
             .build();
         let first = crate::core::ids::SectorId(0);
         let control = *w.territory.control(first);
@@ -359,10 +369,16 @@ fn momentum_halves_the_attackers_cooldown() {
         w.events.commander.push(c);
         let out = step(&mut w, &[]);
         assert_eq!(reasons(&out), Vec::<String>::new());
-        assert_eq!(w.economy.points(Side::Attacker), 3);
-        let ability = w.content.ability_id("artillery_barrage").unwrap();
-        w.abilities.ready_at(Side::Attacker, ability).0
+        let (gun, _) = w
+            .map
+            .structures()
+            .iter()
+            .find(|(_, s)| s.side == Side::Attacker)
+            .unwrap();
+        let used = w.abilities.asset(gun);
+        assert_eq!(used.fired, 1);
+        used.ready_at.0
     };
-    assert_eq!(ready(0.0), 45 * TICKS_PER_SECOND);
-    assert_eq!(ready(1.0), 45 * TICKS_PER_SECOND / 2);
+    assert_eq!(ready(0.0), 65 * TICKS_PER_SECOND);
+    assert_eq!(ready(1.0), 65 * TICKS_PER_SECOND / 2);
 }

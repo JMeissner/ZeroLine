@@ -482,6 +482,8 @@ fn abilities(c: &mut Criterion) {
             side: Side::Defender,
             ability: id(ability),
             target,
+            reload: sim::abilities::Reload::Side,
+            origin: sim::abilities::Origin::Overhead,
         });
         casts
     };
@@ -516,6 +518,7 @@ fn abilities(c: &mut Criterion) {
             abilities,
             effects,
             &content,
+            &sim::map::Structures::default(),
             0.0,
             Tick(t),
             casts,

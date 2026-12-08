@@ -39,6 +39,9 @@
     { "structure": "sandbags", "at": { "x": 177, "y": 162 }, "turned": true },
     { "structure": "sandbags", "at": { "x": 177, "y": 166 }, "turned": true },
     { "structure": "sandbags", "at": { "x": 177, "y": 170 }, "turned": true },
-    { "structure": "minefield", "at": { "x": 190, "y": 96 } }
+    { "structure": "minefield", "at": { "x": 190, "y": 96 } },
+    { "structure": "artillery_gun", "at": { "x": 30, "y": 60 } },
+    { "structure": "drone_station", "at": { "x": 30, "y": 104 } },
+    { "structure": "air_control_post", "at": { "x": 20, "y": 96 } }
   ]
 }

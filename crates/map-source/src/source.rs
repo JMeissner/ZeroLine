@@ -240,6 +240,8 @@ pub enum PointKind {
     Rally,
     /// Where the attacker gathers before a push out of the sector: at most one per sector.
     Staging,
+    /// Where aircraft fly in from, at the map's edge (plan M15, Decision 7).
+    AirEntry,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

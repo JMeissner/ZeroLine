@@ -29,8 +29,15 @@ import {
   type ZoneView,
 } from './snapshot';
 
+/** An ability for a test snapshot: ready and without assets unless said. */
+export type TestAbility = Pick<AbilityView, 'def' | 'readyInTicks'> & Partial<AbilityView>;
+/** A strike for a test snapshot: from overhead unless it has an origin. */
+export type TestStrike = Omit<StrikeView, 'origin'> & { origin?: StrikeView['origin'] };
+/** A structure for a test snapshot: no asset unless it has one. */
+export type TestStructure = Omit<StructureView, 'asset'> & { asset?: StructureView['asset'] };
+
 export const TEST_LAYOUT: SnapshotLayout = {
-  version: 11,
+  version: 12,
   header: {
     bytes: 104,
     version: 0,
@@ -75,10 +82,10 @@ export const TEST_LAYOUT: SnapshotLayout = {
   },
   destructible: { stride: 4, state: 0 },
   zone: { stride: 20, index: 0, version: 4, origin: 8, size: 12, squads: 16 },
-  structure: { stride: 44, index: 0, version: 4, info: 8, origin: 12, size: 16, charges: 20, from: 24, to: 28, span: 32, built: 36, progress: 40 },
+  structure: { stride: 48, index: 0, version: 4, info: 8, origin: 12, size: 16, charges: 20, from: 24, to: 28, span: 32, built: 36, progress: 40, asset: 44 },
   sector: { stride: 4, state: 0 },
-  ability: { stride: 8, def: 0, ready: 4 },
-  strike: { stride: 28, info: 0, fromX: 4, fromY: 8, toX: 12, toY: 16, first: 20, end: 24 },
+  ability: { stride: 16, def: 0, ready: 4, availability: 8, ammo: 12 },
+  strike: { stride: 36, info: 0, fromX: 4, fromY: 8, toX: 12, toY: 16, first: 20, end: 24, originX: 28, originY: 32 },
   effect: { stride: 20, info: 0, x: 4, y: 8, radius: 12, end: 16 },
   incoming: { stride: 16, strike: 0, x: 4, y: 8, ticks: 12 },
   fog: { stride: 4 },
@@ -130,7 +137,7 @@ export type TestWorld = {
   phase?: Phase;
   budget?: number;
   zones?: ZoneView[];
-  structures?: StructureView[];
+  structures?: TestStructure[];
   sectors?: SectorView[];
   /** 0–1, default 0. */
   momentum?: number;
@@ -144,8 +151,8 @@ export type TestWorld = {
   ticksLeft?: number;
   /** Default none. */
   command?: CommandView;
-  abilities?: AbilityView[];
-  strikes?: StrikeView[];
+  abilities?: TestAbility[];
+  strikes?: TestStrike[];
   effects?: EffectView[];
   incoming?: IncomingView[];
 };
@@ -209,10 +216,15 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
     const at = abilitiesAt + i * ability.stride;
     view.setUint32(at + ability.def, a.def, true);
     view.setUint32(at + ability.ready, a.readyInTicks, true);
+    const code = ['ready', 'reloading', 'empty', 'noAsset'].indexOf(a.availability ?? 'ready');
+    view.setUint32(at + ability.availability, (code | ((a.assetsReady ?? 0) << 8) | ((a.assets ?? 0) << 16)) >>> 0, true);
+    view.setUint32(at + ability.ammo, a.ammo ?? 0xffffffff, true);
   });
   strikes.forEach((s, i) => {
     const at = strikesAt + i * strike.stride;
-    view.setUint32(at + strike.info, (s.side | (s.def << 8)) >>> 0, true);
+    view.setUint32(at + strike.info, (s.side | (s.def << 8) | (s.origin ? 1 << 24 : 0)) >>> 0, true);
+    view.setFloat32(at + strike.originX, s.origin?.x ?? s.from.x, true);
+    view.setFloat32(at + strike.originY, s.origin?.y ?? s.from.y, true);
     view.setFloat32(at + strike.fromX, s.from.x, true);
     view.setFloat32(at + strike.fromY, s.from.y, true);
     view.setFloat32(at + strike.toX, s.to.x, true);
@@ -288,6 +300,10 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
     view.setUint32(at + structure.charges, s.charges, true);
     view.setUint32(at + structure.built, s.built, true);
     view.setUint32(at + structure.progress, Math.round(s.progress * 65_535), true);
+    if (s.asset) {
+      const ammo = s.asset.ammo === undefined ? 0xff : Math.min(s.asset.ammo, 0xfe);
+      view.setUint32(at + structure.asset, (Math.min(s.asset.readyInTicks, 0xffff) | (ammo << 16) | (1 << 24)) >>> 0, true);
+    }
     if (s.shape.kind === 'line') {
       const cell = (c: { x: number; y: number }) => (c.x | (c.y << 16)) >>> 0;
       view.setUint32(at + structure.from, cell(s.shape.from), true);

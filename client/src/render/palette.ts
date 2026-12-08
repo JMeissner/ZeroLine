@@ -89,6 +89,21 @@ export const MINES = 0xd05a44;
 export const AT_MINES = 0xe0a030;
 export const TRENCH = 0x3b2f22;
 export const TRENCH_RIM = 0xa48b62;
+/** An ability's building (plan M15): its pad, edge and mark; its reload ring; its ammo pips
+ * (full and spent). */
+export const POST = 0x5a6248;
+export const POST_EDGE = 0x2c3124;
+export const POST_MARK = 0xece6cc;
+export const RELOAD_RING = 0xe8b440;
+export const AMMO_FULL = 0x2a2a26;
+export const AMMO_SPENT = 0xd8d2bc;
+/** Aiming an ability from buildings: a gun's reach, a building that could fire (and one
+ * that can't), a plane's way in, and the air entries. */
+export const AIM_RANGE = 0x2a7a3a;
+export const AIM_READY = 0x2a7a3a;
+export const AIM_WAITING = 0xc46a00;
+export const AIM_PATH = 0x1f5fa8;
+export const AIR_ENTRY = 0x1f5fa8;
 /** Where engineers are still building: the outline of what's to come. */
 export const SITE = 0xe8dcc0;
 /** Engineers at work: how far the cell they dig has come, on a dark track. */

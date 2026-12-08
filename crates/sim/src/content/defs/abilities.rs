@@ -22,6 +22,70 @@ pub struct AbilityDef {
     pub look: AbilityLook,
     /// What happens after the cast, in order.
     pub steps: Vec<StepDef>,
+    /// The buildings it's cast from (plan M15, Decision 2). Without them it can be cast
+    /// any time its cooldown allows; with them `cooldown` is each asset's reload.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assets: Option<AssetsDef>,
+    /// Where its shells, drone or plane come from (plan M15, Decision 6).
+    #[serde(default, skip_serializing_if = "ApproachDef::is_none")]
+    pub approach: ApproachDef,
+}
+
+/// The structures an ability is cast from, how far they reach and how often each fires.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct AssetsDef {
+    /// Structure ids (`structures.json`): one standing structure is one asset.
+    pub structures: Vec<String>,
+    #[serde(default)]
+    pub reach: ReachDef,
+    #[serde(default)]
+    pub ammo: AmmoDef,
+}
+
+/// How far an asset reaches.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum ReachDef {
+    /// Anywhere on the map.
+    #[default]
+    Anywhere,
+    /// A target point within `range` m of the asset's middle.
+    Within { range: Scalar },
+}
+
+/// How many casts each asset has.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum AmmoDef {
+    #[default]
+    Unlimited,
+    /// `count` casts, then it's empty.
+    Rounds { count: u32 },
+}
+
+/// Where a strike comes from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum ApproachDef {
+    /// From overhead: nowhere in particular.
+    #[default]
+    None,
+    /// From the asset that fired it (the gun, the drone station).
+    Asset,
+    /// A plane from the side's air entry nearest the run's start, at `speed` m/s: its first
+    /// beat comes when it's there.
+    AirEntry { speed: Scalar },
+}
+
+impl ApproachDef {
+    pub fn is_none(&self) -> bool {
+        *self == ApproachDef::None
+    }
 }
 
 /// How an ability is aimed.

@@ -331,12 +331,13 @@ function toolState(tool: Tool, cellSize: number): ToolState {
   return tool instanceof DemolishTool ? { kind: 'demolish' } : { kind: 'select' };
 }
 
-function marks({ selection, shape }: ToolPreview): Marks {
+function marks({ selection, shape, aim }: ToolPreview): Marks {
   return {
     squad: selection?.kind === 'squad' ? selection.ref : undefined,
     zone: selection?.kind === 'zone' ? selection.ref : undefined,
     structure: selection?.kind === 'structure' ? selection.ref : undefined,
     shape: shape && markShape(shape),
+    aim,
   };
 }
 

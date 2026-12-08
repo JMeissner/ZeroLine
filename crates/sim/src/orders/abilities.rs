@@ -1,12 +1,16 @@
-//! `useAbility` (plan M9, Decision 6): the same order for both sides. Checked in this
-//! order, so the reason is the one a player expects: phase, ownership, target shape, place,
-//! readiness, points. There's no sight or range check: firing into the fog is allowed.
+//! `useAbility` (plan M9, Decision 6; plan M15, Decision 4): the same order for both sides.
+//! Checked in this order, so the reason is the one a player expects: phase, ownership,
+//! target shape, place, then the asset (is there one, does one reach, has one ammo, is one
+//! ready) or, for an ability without assets, readiness; then points. There's no sight
+//! check: firing into the fog is allowed.
 
-use crate::abilities::cooldown;
-use crate::content::TargetDef;
+use crate::abilities::assets::{self, Refusal};
+use crate::abilities::{Origin, Reload, cooldown};
+use crate::content::{ApproachDef, Assets, TargetDef};
 use crate::core::clock::{Duration, TICKS_PER_SECOND};
 use crate::core::events::Cast;
 use crate::core::ids::AbilityDefId;
+use crate::core::math::Vec2;
 use crate::forces::Side;
 use crate::mission::Phase;
 use crate::orders::{Reads, Target, Writes};
@@ -49,26 +53,101 @@ pub(super) fn use_ability(
     {
         return Err(format!("Drag to aim {}", def.name));
     }
-    let queued = w
-        .events
-        .cast
-        .iter()
-        .any(|c| c.side == side && c.ability == ability);
-    let wait = if queued {
-        cooldown(r.content, ability, side, r.momentum)
+    let reload = cooldown(r.content, ability, side, r.momentum);
+    let (reload_to, asset_at) = if let Some(assets) = &def.assets {
+        let a = take_asset(assets, at, side, reload, r, w)?;
+        (Reload::Asset(a.id), Some(a.at))
     } else {
-        r.abilities.ready_in(side, ability, r.clock)
+        let queued = w
+            .events
+            .cast
+            .iter()
+            .any(|c| c.side == side && c.ability == ability);
+        let wait = if queued {
+            reload
+        } else {
+            r.abilities.ready_in(side, ability, r.clock)
+        };
+        if wait.0 > 0 {
+            return Err(format!("{} ready in {}", def.name, clock_text(wait)));
+        }
+        (Reload::Side, None)
     };
-    if wait.0 > 0 {
-        return Err(format!("{} ready in {}", def.name, clock_text(wait)));
-    }
+    let origin = match def.approach {
+        ApproachDef::None => Origin::Overhead,
+        ApproachDef::Asset => asset_at.map_or(Origin::Overhead, |at| Origin::From { at }),
+        ApproachDef::AirEntry { .. } => Origin::From {
+            at: air_entry(side, at, r).ok_or_else(|| format!("No air entry for {}", def.name))?,
+        },
+    };
     w.economy.spend_points(side, def.cost)?;
     w.events.cast.push(Cast {
         side,
         ability,
         target,
+        reload: reload_to,
+        origin,
     });
     Ok(())
+}
+
+/// The asset a cast at `at` takes (`assets::pick`), or why none can, in words.
+fn take_asset(
+    assets: &Assets,
+    at: Vec2,
+    side: Side,
+    reload: Duration,
+    r: &Reads<'_>,
+    w: &Writes<'_>,
+) -> Result<crate::abilities::Asset, String> {
+    let standing: Vec<_> = assets::of_side(r.abilities, r.map, assets, side).collect();
+    let taken: Vec<_> = w
+        .events
+        .cast
+        .iter()
+        .filter_map(|c| match c.reload {
+            Reload::Asset(id) => Some(id),
+            Reload::Side => None,
+        })
+        .collect();
+    let name = &r.content.structure(assets.structures[0]).name;
+    assets::pick(&standing, assets, at, &taken, reload, r.clock).map_err(|why| match why {
+        Refusal::NoAsset => {
+            let can_build = side == r.mission.player
+                && assets
+                    .structures
+                    .iter()
+                    .any(|&k| r.mission.sells_structure(k));
+            if can_build {
+                format!("Build {} {name} first", article(name))
+            } else {
+                format!("No {name} left")
+            }
+        }
+        Refusal::OutOfRange => format!("Out of range of your {name}s"),
+        Refusal::Empty => format!("Your {name}s are out of ammo"),
+        Refusal::Reloading(wait) => format!("{name} ready in {}", clock_text(wait)),
+    })
+}
+
+/// `side`'s air entry nearest `at` (the first of equals).
+fn air_entry(side: Side, at: Vec2, r: &Reads<'_>) -> Option<Vec2> {
+    let mut best: Option<Vec2> = None;
+    for &i in &r.mission.abilities.of(side).air_entries {
+        let p = r.map.air_entries.get(i)?.at;
+        if best.is_none_or(|b| (p - at).length_squared() < (b - at).length_squared()) {
+            best = Some(p);
+        }
+    }
+    best
+}
+
+/// "a" or "an", by the word's first letter.
+fn article(word: &str) -> &'static str {
+    match word.chars().next().map(|c| c.to_ascii_lowercase()) {
+        Some('a' | 'e' | 'i' | 'o' | 'u') => "an",
+        _ => "a",
+    }
 }
 
 /// `m:ss`, rounded up to the second.

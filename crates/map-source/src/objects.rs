@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use sim::core::math::vec2;
-use sim::map::{CellArea, DestructibleDef, EntryDef, RallyPointDef, StagingPointDef};
+use sim::map::{AirEntryDef, CellArea, DestructibleDef, EntryDef, RallyPointDef, StagingPointDef};
 
 use crate::Frame;
 use crate::crossings::DerivedBridge;
@@ -288,6 +288,7 @@ pub struct Markers {
     pub entries: Vec<EntryDef>,
     pub rally_points: Vec<RallyPointDef>,
     pub staging_points: Vec<StagingPointDef>,
+    pub air_entries: Vec<AirEntryDef>,
 }
 
 pub fn points(source: &MapSource, index: &mut FeatureIndex) -> Markers {
@@ -302,6 +303,7 @@ pub fn points(source: &MapSource, index: &mut FeatureIndex) -> Markers {
             PointKind::Entry => out.entries.push(EntryDef { name, at }),
             PointKind::Rally => out.rally_points.push(RallyPointDef { name, at }),
             PointKind::Staging => out.staging_points.push(StagingPointDef { name, at }),
+            PointKind::AirEntry => out.air_entries.push(AirEntryDef { name, at }),
         }
     }
     out

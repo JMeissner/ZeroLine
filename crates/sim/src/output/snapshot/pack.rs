@@ -271,6 +271,7 @@ fn structure_records(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> u32 
         );
         // At most 65,535: a cell done is the next one's 0.
         word(bytes, (s.cell_progress(kind) * 65_535.0) as u32);
+        word(bytes, abilities::asset_word(src, view, id));
         count += 1;
     }
     count

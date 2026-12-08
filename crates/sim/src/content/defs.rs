@@ -11,7 +11,10 @@ mod doctrines;
 mod structures;
 mod territory;
 
-pub use abilities::{AbilityDef, AbilityLook, ImpactPlace, StepDef, TargetDef};
+pub use abilities::{
+    AbilityDef, AbilityLook, AmmoDef, ApproachDef, AssetsDef, ImpactPlace, ReachDef, StepDef,
+    TargetDef,
+};
 pub use behavior::{
     BehaviorDef, BreakDef, CascadeDef, ContactDef, CoverSearchDef, FallBackDef, MoraleDef, RoutDef,
 };
@@ -138,6 +141,7 @@ pub struct PerGround<T> {
     pub sandbags: T,
     pub roadblock: T,
     pub trench: T,
+    pub post: T,
 }
 
 /// A movement cost per kind of ground.
@@ -159,6 +163,7 @@ impl<T: Copy> PerGround<T> {
             GroundKind::Sandbags => self.sandbags,
             GroundKind::Roadblock => self.roadblock,
             GroundKind::Trench => self.trench,
+            GroundKind::Post => self.post,
         }
     }
 }

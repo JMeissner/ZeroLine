@@ -1,4 +1,4 @@
-// Places one-point features: an entry, a rally or staging point, or a label. A click on an
+// Places one-point features: an entry, a rally or staging point, an air entry, or a label. A click on an
 // empty spot adds one; a press on one of its kind picks it, and dragging moves it.
 import type { Label, MapPoint } from '../../bridge/mapSource';
 import type { FeatureKey, Point } from '../doc/doc';
@@ -9,7 +9,7 @@ import { type EditorContext, type EditorTool, type Effect, edit, type Sketch, TO
 
 type PlaceChoice = Extract<ToolChoice, { kind: 'point' | 'label' }>;
 
-const NAME: Record<MapPoint['kind'], string> = { entry: 'Entry', rally: 'Rally', staging: 'Staging' };
+const NAME: Record<MapPoint['kind'], string> = { entry: 'Entry', rally: 'Rally', staging: 'Staging', airEntry: 'Air entry' };
 
 let drags = 0;
 

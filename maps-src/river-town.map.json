@@ -77,7 +77,10 @@
     { "id": "p11", "kind": "rally", "name": "Forest camp", "at": [601, 283] },
     { "id": "p12", "kind": "staging", "name": "Field edge", "at": [505, 70] },
     { "id": "p13", "kind": "staging", "name": "Garage yard", "at": [505, 196] },
-    { "id": "p14", "kind": "staging", "name": "Woods clearing", "at": [470, 300] }
+    { "id": "p14", "kind": "staging", "name": "Woods clearing", "at": [470, 300] },
+    { "id": "p15", "kind": "airEntry", "name": "West air", "at": [1, 120] },
+    { "id": "p16", "kind": "airEntry", "name": "Southwest air", "at": [1, 340] },
+    { "id": "p17", "kind": "airEntry", "name": "East air", "at": [639, 360] }
   ],
   "approaches": [],
   "labels": []

@@ -42,13 +42,24 @@ export type MarkShape =
       blocked: boolean;
     };
 
-/** What the active tool shows on the battlefield: what's selected (one at most) and the
- * shape it's drawing. */
+/** What an ability tool shows besides its shape (plan M15, Decision 11): the player's
+ * buildings it's cast from (middle and half size, m; reach, none: anywhere; whether it could
+ * fire; its reload and ammo, none: unlimited), a plane's way in (air entry, turn, the run's
+ * start and end), and the air entries its planes fly from. */
+export type MarkAim = {
+  assets: readonly { at: Vec2; half: number; range: number | undefined; usable: boolean; readyInTicks: number; ammo: number | undefined }[];
+  path: readonly Vec2[] | undefined;
+  entries: readonly Vec2[];
+};
+
+/** What the active tool shows on the battlefield: what's selected (one at most), the shape
+ * it's drawing, and an ability tool's aim. */
 export type Marks = {
   squad: SquadRef | undefined;
   zone: ZoneRef | undefined;
   structure: StructureRef | undefined;
   shape: MarkShape | undefined;
+  aim?: MarkAim | undefined;
 };
 
 export const NO_MARKS: Marks = { squad: undefined, zone: undefined, structure: undefined, shape: undefined };

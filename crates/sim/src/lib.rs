@@ -72,6 +72,7 @@ impl Sim {
             &mut w.forces,
         )
         .map_err(SetupError::Setup)?;
+        place_assets(&mut w, &setup.abilities).map_err(SetupError::Setup)?;
         if let Start::Prep(prep) = &setup.start {
             place_defense(&mut w, &prep.defense).map_err(SetupError::Setup)?;
         }
@@ -112,6 +113,7 @@ impl Sim {
             &self.world.content,
             self.world.vision.info(),
             &self.world.mission,
+            &self.world.map,
         )
     }
 
@@ -173,6 +175,7 @@ impl Sim {
             deploying: &w.events.deploy,
             map: &w.map,
             content: &w.content,
+            sold: &w.mission.structures,
         })
     }
 
@@ -184,6 +187,12 @@ impl Sim {
     /// `side`'s command points.
     pub fn command_points(&self, side: forces::Side) -> u32 {
         self.world.economy.points(side)
+    }
+
+    /// What the asset `id` has done: when it may fire again, how often it has (for the
+    /// harness and tests).
+    pub fn asset_use(&self, id: core::ids::StructureId) -> abilities::AssetUse {
+        self.world.abilities.asset(id)
     }
 
     /// The strikes in flight, in store order (for the harness and tests).
@@ -277,6 +286,45 @@ impl Sim {
     pub fn flow_field_count(&self) -> usize {
         self.world.flow_fields.len()
     }
+}
+
+/// Places each side's assets the mission gives it (plan M15, Decision 9) before the first
+/// tick, and builds them.
+fn place_assets(w: &mut World, abilities: &setup::AbilitiesDef) -> Result<(), setup::FieldError> {
+    for side in forces::Side::BOTH {
+        let Some(def) = abilities.of(side).filter(|d| !d.assets.is_empty()) else {
+            continue;
+        };
+        let reads = orders::Reads {
+            content: &w.content,
+            map: &w.map,
+            mission: &w.mission,
+            phase: w.phase,
+            abilities: &w.abilities,
+            momentum: w.territory.momentum(),
+            charges: &w.charges,
+            clock: w.clock,
+            territory: &w.territory,
+        };
+        let mut writes = orders::Writes {
+            squads: &mut w.forces.squads,
+            zones: &mut w.zones,
+            economy: &mut w.economy,
+            events: &mut w.events,
+        };
+        orders::place_assets(&def.assets, side, &reads, &mut writes)?;
+        map::build(
+            &mut w.map,
+            &w.content,
+            &w.events.build,
+            &w.events.clear,
+            &EventQueue::default(),
+            &w.events.mine_spent,
+            &mut w.events.map_changed,
+        );
+        w.events.build.clear();
+    }
+    Ok(())
 }
 
 /// Places a prep mission's defense before the first tick, through the order checks, and

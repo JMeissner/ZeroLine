@@ -215,6 +215,7 @@ impl FeatureIndex {
                 (&[Place::Buildings, Place::Bridges], name)
             }
             MapSubject::Entry(name)
+            | MapSubject::AirEntry(name)
             | MapSubject::RallyPoint(name)
             | MapSubject::StagingPoint(name) => (&[Place::Points], name),
         };

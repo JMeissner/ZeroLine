@@ -104,7 +104,7 @@ fn wired_goes_to_its_side_and_the_result_to_everyone() {
 #[test]
 fn the_catalog_lists_the_objective_and_who_wires() {
     let w = world();
-    let catalog = crate::content::Catalog::new(&w.content, w.vision.info(), &w.mission);
+    let catalog = crate::content::Catalog::new(&w.content, w.vision.info(), &w.mission, &w.map);
     let json = serde_json::to_value(&catalog).unwrap();
     assert_eq!(json["units"][3]["wires"], true);
     assert_eq!(json["units"][0]["wires"], false);

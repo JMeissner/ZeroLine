@@ -26,6 +26,7 @@ fn play(w: &mut World, casts: &[Cast], ticks: u32) -> Vec<(u32, Explosion)> {
             &mut w.abilities,
             &mut w.effects,
             &w.content,
+            w.map.structures(),
             w.territory.momentum(),
             Tick(t),
             &queue,
@@ -47,6 +48,8 @@ fn cast(w: &World, ability: &str, side: Side, target: Target) -> Cast {
         side,
         ability: id(w, ability),
         target,
+        reload: Reload::Side,
+        origin: Origin::Overhead,
     }
 }
 
@@ -134,6 +137,7 @@ fn a_reveal_creates_one_effect_that_ends_on_time() {
             &mut w.abilities,
             &mut w.effects,
             &w.content,
+            w.map.structures(),
             0.0,
             Tick(t),
             &EventQueue::default(),
@@ -161,6 +165,7 @@ fn a_strike_is_removed_after_its_last_beat() {
         &mut w.abilities,
         &mut w.effects,
         &w.content,
+        w.map.structures(),
         0.0,
         Tick(last),
         &EventQueue::default(),
@@ -193,6 +198,7 @@ fn the_cooldown_is_set_at_the_cast_and_momentum_shortens_the_attackers() {
         &mut w.abilities,
         &mut w.effects,
         &w.content,
+        w.map.structures(),
         1.0,
         Tick(100),
         &casts,
@@ -202,15 +208,15 @@ fn the_cooldown_is_set_at_the_cast_and_momentum_shortens_the_attackers() {
     );
     assert_eq!(
         w.abilities.ready_at(Side::Defender, barrage),
-        Tick(100 + 45 * SECOND)
+        Tick(100 + 65 * SECOND)
     );
     assert_eq!(
         w.abilities.ready_at(Side::Attacker, barrage),
-        Tick(100 + 45 * SECOND / 2)
+        Tick(100 + 65 * SECOND / 2)
     );
     assert_eq!(
         w.abilities.ready_in(Side::Defender, barrage, Tick(110)),
-        Duration(45 * SECOND - 10)
+        Duration(65 * SECOND - 10)
     );
     let called: Vec<PresentationEvent> = out.drain().collect();
     assert_eq!(
@@ -233,6 +239,8 @@ fn shell(delay: f32) -> AbilityDef {
         cooldown: 5.0,
         target: TargetDef::Area { radius: 5.0 },
         look: AbilityLook::Shells,
+        assets: None,
+        approach: crate::content::ApproachDef::None,
         steps: vec![
             StepDef::Delay { seconds: delay },
             StepDef::Impact {
@@ -278,6 +286,7 @@ fn an_impact_point_is_a_function_of_the_strike_and_its_beat() {
         ability: id(&w, "artillery_barrage"),
         side: Side::Defender,
         target: point(25.0, 25.0),
+        origin: Origin::Overhead,
         cast: Tick(0),
         next: 0,
         seed,
@@ -313,4 +322,103 @@ fn an_impact_point_is_a_function_of_the_strike_and_its_beat() {
         s.impacts_between(ability, Tick(first.0 - 1), first).count(),
         1
     );
+}
+
+#[test]
+fn an_asset_reloads_and_counts_its_shots_and_is_forgotten_when_gone() {
+    let mut w = TestWorld::new().build();
+    crate::testing::place(&mut w, "artillery_gun", Side::Attacker, 0, 0);
+    let (gun, _) = w.map.structures().iter().next().unwrap();
+    let mut barrage = cast(&w, "artillery_barrage", Side::Attacker, point(25.0, 25.0));
+    barrage.reload = Reload::Asset(gun);
+    let mut casts = EventQueue::default();
+    casts.push(barrage);
+    let tick = |w: &mut World, t: u32, momentum: Scalar, casts: &EventQueue<Cast>| {
+        run(
+            &mut w.abilities,
+            &mut w.effects,
+            &w.content,
+            w.map.structures(),
+            momentum,
+            Tick(t),
+            casts,
+            &mut w.rng,
+            &mut EventQueue::default(),
+            &mut EventQueue::default(),
+        );
+    };
+    tick(&mut w, 10, 0.0, &casts);
+    assert_eq!(
+        w.abilities.asset(gun),
+        AssetUse {
+            ready_at: Tick(10 + 65 * SECOND),
+            fired: 1
+        }
+    );
+    // The side's own cooldown is untouched; the attacker's momentum shortens the reload.
+    let ability = id(&w, "artillery_barrage");
+    assert_eq!(w.abilities.ready_at(Side::Attacker, ability), Tick(0));
+    tick(&mut w, 2000, 1.0, &casts);
+    assert_eq!(
+        w.abilities.asset(gun),
+        AssetUse {
+            ready_at: Tick(2000 + 65 * SECOND / 2),
+            fired: 2
+        }
+    );
+    let mut clears = EventQueue::default();
+    clears.push(crate::core::events::Clear { structure: gun });
+    crate::map::build(
+        &mut w.map,
+        &w.content,
+        &EventQueue::default(),
+        &clears,
+        &EventQueue::default(),
+        &EventQueue::default(),
+        &mut EventQueue::default(),
+    );
+    tick(&mut w, 2001, 0.0, &EventQueue::default());
+    assert_eq!(w.abilities.asset_uses().count(), 0);
+}
+
+#[test]
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a flight of seconds
+#[allow(clippy::cast_precision_loss)]
+fn a_planes_beats_count_from_its_arrival() {
+    let w = TestWorld::new().build();
+    let air = id(&w, "air_strike");
+    let ability = w.content.ability(air);
+    let crate::content::ApproachDef::AirEntry { speed } = ability.approach else {
+        panic!("the air strike flies in");
+    };
+    let strike = Strike {
+        ability: air,
+        side: Side::Defender,
+        target: Target::Line {
+            from: vec2(240.0, 0.0),
+            toward: vec2(250.0, 0.0),
+        },
+        origin: Origin::From { at: vec2(0.0, 0.0) },
+        cast: Tick(100),
+        next: 0,
+        seed: 1,
+    };
+    let flight = (240.0 / speed * SECOND as f32).ceil() as u32;
+    assert_eq!(strike.start(ability), Tick(100 + flight));
+    let first = strike
+        .impacts_between(ability, Tick(0), Tick(10_000))
+        .next()
+        .unwrap();
+    assert_eq!(first.tick, Tick(100 + flight + ability.warning().0));
+    assert_eq!(
+        strike.until_first(ability, Tick(100)),
+        Duration(flight + ability.warning().0)
+    );
+    // From overhead it starts at the cast.
+    let overhead = Strike {
+        origin: Origin::Overhead,
+        ..strike
+    };
+    assert_eq!(overhead.start(ability), Tick(100));
+    assert_eq!(overhead.flight_path(ability), None);
 }

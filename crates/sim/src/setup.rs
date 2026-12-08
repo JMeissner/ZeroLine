@@ -251,7 +251,15 @@ impl MissionSetup {
         }
         let abilities = keep(
             &mut problems,
-            abilities::abilities(&self.abilities, content),
+            abilities::abilities(
+                &self.abilities,
+                content,
+                &abilities::Context {
+                    map,
+                    player: self.player,
+                    sells: start.as_ref().map(|(m, _)| m.structures.as_slice()),
+                },
+            ),
         );
         if let Some(b) = &self.briefing {
             keep(&mut problems, objective::briefing(b));

@@ -172,7 +172,7 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
     let structures = structures::structures(&def.structures, &def.movement.classes, &mut problems);
     structures::orders(def.orders, &mut problems);
     territory::territory(&def.territory, &mut problems);
-    let abilities = abilities::abilities(&def.abilities, &mut problems);
+    let abilities = abilities::abilities(&def.abilities, &def.structures, &mut problems);
     let doctrines = doctrines::doctrines(
         &def.doctrines,
         &def.abilities,

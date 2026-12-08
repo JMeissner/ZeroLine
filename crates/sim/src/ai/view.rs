@@ -7,9 +7,10 @@
 //! supplied, forward: never presence counts), the map's public facts (sectors, borders and
 //! which each movement class can cross, rally and staging points, entries, destructibles),
 //! the mission's clock (phase, momentum, waves, both homes), and its own side's command
-//! points and abilities (plan M9, Decision 10). Nothing of the enemy's abilities.
+//! points, abilities and assets (plan M9, Decision 10; plan M15, Decision 9: its own guns
+//! aren't fog-filtered). Nothing of the enemy's abilities.
 
-use crate::abilities::Abilities;
+use crate::abilities::{Abilities, Asset, assets};
 use crate::behavior::SquadState;
 use crate::content::{Content, Unit};
 use crate::core::clock::Tick;
@@ -78,6 +79,7 @@ pub struct OwnAbility {
     pub cost: u32,
     /// How far its target reaches from the aim point, m (an area's radius).
     pub radius: Scalar,
+    /// Ready to cast somewhere: off cooldown, or with an asset ready and loaded.
     pub ready: bool,
 }
 
@@ -203,13 +205,40 @@ impl<'a> CommanderView<'a> {
             .iter()
             .map(move |&ability| {
                 let def = self.src.content.ability(ability);
+                let ready = match &def.assets {
+                    None => self.src.abilities.ready_in(side, ability, self.src.clock).0 == 0,
+                    Some(_) => self
+                        .own_assets(ability)
+                        .iter()
+                        .any(|a| !a.empty() && a.ready_in(self.src.clock).0 == 0),
+                };
                 OwnAbility {
                     ability,
                     cost: def.cost,
                     radius: def.reach(),
-                    ready: self.src.abilities.ready_in(side, ability, self.src.clock).0 == 0,
+                    ready,
                 }
             })
+    }
+
+    /// Its side's standing assets for `ability`, in slot order (none for an ability without
+    /// assets).
+    pub fn own_assets(&self, ability: AbilityDefId) -> Vec<Asset> {
+        let Some(def) = &self.src.content.ability(ability).assets else {
+            return Vec::new();
+        };
+        assets::of_side(self.src.abilities, self.src.map, def, self.src.side).collect()
+    }
+
+    /// Whether `ability` can be cast at `at` now: an ability without assets anywhere (its
+    /// readiness aside); one with them only if a ready, loaded asset reaches `at`.
+    pub fn reaches(&self, ability: AbilityDefId, at: Vec2) -> bool {
+        let Some(def) = &self.src.content.ability(ability).assets else {
+            return true;
+        };
+        self.own_assets(ability)
+            .iter()
+            .any(|a| !a.empty() && a.ready_in(self.src.clock).0 == 0 && def.reaches(a.at, at))
     }
 
     /// Its own zones, in store order, with how many squads hold each.

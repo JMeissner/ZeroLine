@@ -109,6 +109,8 @@ pub struct TestWorld {
     abilities: Vec<(Side, Vec<String>, PointsSpec)>,
     /// The objective: its kind, the keys of the sectors to keep, and the seconds.
     objective: Option<(ObjectiveKind, Vec<char>, Scalar)>,
+    /// Structures standing from the start: `(structure id, side, top-left cell x, y)`.
+    placed: Vec<(String, Side, u32, u32)>,
 }
 
 /// The score rules of test objectives: Decision 8's first guesses, tiers at 1,000 steps.
@@ -151,6 +153,7 @@ impl TestWorld {
             prep: None,
             doctrine: None,
             abilities: Vec::new(),
+            placed: Vec::new(),
             objective: None,
         }
     }
@@ -162,10 +165,18 @@ impl TestWorld {
         self
     }
 
-    /// `side` may use these abilities (by id), with `points`: `(start, every s, max)`.
+    /// `side` may use these abilities (by id), with `points`: `(start, every s, max)`, flying
+    /// from every air entry the map has.
     pub fn abilities(mut self, side: Side, ids: &[&str], points: (u32, Scalar, u32)) -> TestWorld {
         let ids = ids.iter().map(|s| (*s).to_owned()).collect();
         self.abilities.push((side, ids, points));
+        self
+    }
+
+    /// A structure of `id` standing for `side` from the start, its top-left cell at
+    /// `(x, y)`, unturned: an ability's asset, say.
+    pub fn structure(mut self, id: &str, side: Side, x: u32, y: u32) -> TestWorld {
+        self.placed.push((id.into(), side, x, y));
         self
     }
 
@@ -295,6 +306,8 @@ impl TestWorld {
                     every: Duration::from_seconds(every),
                     max,
                 },
+                // Every air entry the map has.
+                air_entries: (0..map.air_entries.len()).collect(),
             };
         }
         if let Some((kind, keep, seconds)) = self.objective {
@@ -318,6 +331,9 @@ impl TestWorld {
             for pos in agents {
                 w.forces.agents.spawn(Agent::new(squad, pos, 0.0, health));
             }
+        }
+        for (id, side, x, y) in self.placed {
+            place(&mut w, &id, side, x, y);
         }
         refresh(&mut w);
         w

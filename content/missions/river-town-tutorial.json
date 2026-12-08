@@ -34,9 +34,12 @@
   },
   "abilities": {
     "defender": { "use": ["artillery_barrage", "recon_drone", "air_strike"],
-                  "commandPoints": { "start": 10, "every": 30, "max": 10 } },
+                  "airEntries": ["West air", "Southwest air"],
+                  "assets": [{ "structure": "artillery_gun", "at": { "x": 30, "y": 60 } },
+                             { "structure": "drone_station", "at": { "x": 30, "y": 104 } },
+                             { "structure": "air_control_post", "at": { "x": 20, "y": 96 } }] },
     "attacker": { "use": ["artillery_barrage"],
-                  "commandPoints": { "start": 0, "every": 30, "max": 6 } }
+                  "assets": [{ "structure": "artillery_gun", "at": { "x": 308, "y": 110 } }] }
   },
   "start": {
     "kind": "prep",

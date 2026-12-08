@@ -185,15 +185,18 @@ describe('decodeSnapshot', () => {
       area: { x: 186, y: 20, width: 1, height: 4 },
       charges: 0,
       shape: { kind: 'line', from: { x: 186, y: 20 }, to: { x: 186, y: 27 }, first: 0, last: 3 },
-      built: 4, progress: 0,
+      built: 4, progress: 0, asset: undefined,
     };
-    const minefield: StructureView = { ref: { index: 4, version: 5 }, def: 2, side: Side.Defender, area: { x: 183, y: 166, width: 8, height: 8 }, charges: 7, shape: { kind: 'piece' }, built: 64, progress: 0 };
+    const minefield: StructureView = { ref: { index: 4, version: 5 }, def: 2, side: Side.Defender, area: { x: 183, y: 166, width: 8, height: 8 }, charges: 7, shape: { kind: 'piece' }, built: 64, progress: 0, asset: undefined };
+    // An artillery gun reloading with 3 rounds left (v12), and a drone station (unlimited).
+    const gun: StructureView = { ref: { index: 5, version: 1 }, def: 5, side: Side.Defender, area: { x: 30, y: 60, width: 3, height: 3 }, charges: 0, shape: { kind: 'piece' }, built: 9, progress: 0, asset: { readyInTicks: 400, ammo: 3 } };
+    const station: StructureView = { ...gun, ref: { index: 6, version: 1 }, def: 6, asset: { readyInTicks: 0, ammo: undefined } };
     const buffer = packSnapshot(9, {
       viewer: Side.Defender,
       phase: 'prep',
       budget: 1240,
       zones: [zone],
-      structures: [sandbags, minefield],
+      structures: [sandbags, minefield, gun, station],
       destroyed: [false],
       fog: [1],
     });
@@ -201,7 +204,7 @@ describe('decodeSnapshot', () => {
     expect(s.phase).toBe('prep');
     expect(s.budget).toBe(1240);
     expect(s.zones).toEqual([zone]);
-    expect(s.structures).toEqual([sandbags, minefield]);
+    expect(s.structures).toEqual([sandbags, minefield, gun, station]);
     expect(Array.from(s.fog)).toEqual([1]);
     expect(decodeSnapshot(packSnapshot(0, {}), TEST_LAYOUT).phase).toBe('assault');
   });
@@ -223,7 +226,7 @@ describe('decodeSnapshot', () => {
     ];
     const buffer = packSnapshot(5, {
       viewer: Side.Defender,
-      structures: [{ ref: { index: 1, version: 1 }, def: 0, side: Side.Defender, area: { x: 1, y: 2, width: 1, height: 4 }, charges: 0, shape: { kind: 'piece' }, built: 4, progress: 0 }],
+      structures: [{ ref: { index: 1, version: 1 }, def: 0, side: Side.Defender, area: { x: 1, y: 2, width: 1, height: 4 }, charges: 0, shape: { kind: 'piece' }, built: 4, progress: 0, asset: undefined }],
       sectors,
       momentum: 0.5,
       waves: { arrived: 2, total: 4, nextInTicks: 960 },
@@ -250,8 +253,8 @@ describe('decodeSnapshot', () => {
   });
 
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 12 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 11.*version 12/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 13 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 12.*version 13/);
   });
 
   it('rejects a truncated snapshot', () => {
@@ -259,17 +262,18 @@ describe('decodeSnapshot', () => {
     expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 132/);
   });
 
-  it('reads the command points, the abilities, the strikes and the effects (v8)', () => {
+  it('reads the command points, the abilities, the strikes and the effects (v12)', () => {
     const buffer = packSnapshot(9, {
       viewer: Side.Defender,
       fog: [0b101],
       command: { points: 4, max: 10, progress: 0.5 },
       abilities: [
         { def: 2, readyInTicks: 0 },
-        { def: 0, readyInTicks: 123 },
+        { def: 0, readyInTicks: 123, availability: 'reloading', assetsReady: 1, assets: 2, ammo: 7 },
+        { def: 1, readyInTicks: 0, availability: 'noAsset' },
       ],
       strikes: [
-        { side: Side.Attacker, def: 0, from: { x: 10, y: 20 }, to: { x: 10, y: 20 }, firstInTicks: 150, endInTicks: 270 },
+        { side: Side.Attacker, def: 0, from: { x: 10, y: 20 }, to: { x: 10, y: 20 }, firstInTicks: 150, endInTicks: 270, origin: { x: 600, y: 220 } },
         { side: Side.Defender, def: 2, from: { x: 1, y: 2 }, to: { x: 101, y: 2 }, firstInTicks: 0, endInTicks: 10 },
       ],
       effects: [{ kind: 'reveal', side: Side.Defender, at: { x: 5, y: 6 }, radius: 60, endInTicks: 400 }],
@@ -279,11 +283,13 @@ describe('decodeSnapshot', () => {
 
     expect(s.command).toEqual({ points: 4, max: 10, progress: 128 / 255 });
     expect(s.abilities).toEqual([
-      { def: 2, readyInTicks: 0 },
-      { def: 0, readyInTicks: 123 },
+      { def: 2, readyInTicks: 0, availability: 'ready', assetsReady: 0, assets: 0, ammo: undefined },
+      { def: 0, readyInTicks: 123, availability: 'reloading', assetsReady: 1, assets: 2, ammo: 7 },
+      { def: 1, readyInTicks: 0, availability: 'noAsset', assetsReady: 0, assets: 0, ammo: undefined },
     ]);
-    expect(s.strikes[0]).toEqual({ side: Side.Attacker, def: 0, from: { x: 10, y: 20 }, to: { x: 10, y: 20 }, firstInTicks: 150, endInTicks: 270 });
+    expect(s.strikes[0]).toEqual({ side: Side.Attacker, def: 0, from: { x: 10, y: 20 }, to: { x: 10, y: 20 }, firstInTicks: 150, endInTicks: 270, origin: { x: 600, y: 220 } });
     expect(s.strikes[1]?.to).toEqual({ x: 101, y: 2 });
+    expect(s.strikes[1]?.origin).toBeUndefined();
     expect(s.effects).toEqual([{ kind: 'reveal', side: Side.Defender, at: { x: 5, y: 6 }, radius: 60, endInTicks: 400 }]);
     // The fog comes after the effects.
     expect([...s.fog]).toEqual([0b101]);

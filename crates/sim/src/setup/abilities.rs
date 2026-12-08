@@ -1,15 +1,20 @@
-//! The mission's abilities (plan M9, Decision 1): what each side may call in during the
-//! assault, and how fast it earns the command points to pay for it.
+//! The mission's abilities (plan M9, Decision 1; plan M15): what each side may call in
+//! during the assault, the assets the mission gives it, the air entries its planes fly
+//! from, and, if it has one, its income of command points.
+//!
+//! An ability cast from assets needs a way to get one: the mission places one for the side,
+//! or sells one to the player. A plane's ability needs an air entry.
 
 use serde::{Deserialize, Serialize};
 
-use crate::content::Content;
+use crate::content::{ApproachDef, Content};
 use crate::core::clock::Duration;
-use crate::core::ids::AbilityDefId;
+use crate::core::ids::{AbilityDefId, StructureDefId};
 use crate::core::math::Scalar;
 use crate::forces::{PerSide, Side};
+use crate::map::Map;
 use crate::mission::{CommandPointRules, SideAbilities};
-use crate::setup::FieldError;
+use crate::setup::{DefenseStructure, FieldError};
 
 /// At most this many abilities per side (hotkeys 1–9).
 pub const MAX_ABILITIES: usize = 9;
@@ -36,7 +41,16 @@ pub struct SideAbilitiesDef {
     /// Ability ids, in the order the ability bar shows them.
     #[serde(rename = "use")]
     pub uses: Vec<String>,
-    pub command_points: CommandPointsDef,
+    /// The side's income; none: it earns nothing (abilities cast from assets cost nothing).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command_points: Option<CommandPointsDef>,
+    /// The map's air entries (by name) the side's planes fly from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub air_entries: Vec<String>,
+    /// Structures placed for the side before the first tick, for free, through the same
+    /// checks as the defense's (but anywhere on the map): its guns, stations and posts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assets: Vec<DefenseStructure>,
 }
 
 /// A side's income of command points: `start` from the beginning, one more every `every`
@@ -60,18 +74,81 @@ impl AbilitiesDef {
     }
 }
 
-/// Checks each side's abilities and income against the content.
+/// The kinds of the structures the mission places for the side.
+fn placed(
+    def: &SideAbilitiesDef,
+    path: &str,
+    content: &Content,
+) -> Result<Vec<StructureDefId>, FieldError> {
+    def.assets
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let id = s.structure();
+            content.structure_id(id).ok_or_else(|| {
+                FieldError::new(
+                    format!("{path}.assets[{i}]"),
+                    format!("unknown structure \"{id}\""),
+                )
+            })
+        })
+        .collect()
+}
+
+/// The side's air entries, as indices into the map's, each once.
+fn air_entries(
+    def: &SideAbilitiesDef,
+    path: &str,
+    cx: &Context<'_>,
+) -> Result<Vec<usize>, FieldError> {
+    let mut out = Vec::new();
+    for (i, name) in def.air_entries.iter().enumerate() {
+        let field = format!("{path}.airEntries[{i}]");
+        let entry = cx
+            .map
+            .air_entries
+            .iter()
+            .position(|e| e.name == *name)
+            .ok_or_else(|| FieldError::new(&field, format!("no air entry named \"{name}\"")))?;
+        if out.contains(&entry) {
+            return Err(FieldError::new(
+                field,
+                format!("\"{name}\" is listed twice"),
+            ));
+        }
+        out.push(entry);
+    }
+    Ok(out)
+}
+
+/// What the abilities are checked against besides the content.
+pub struct Context<'a> {
+    pub map: &'a Map,
+    pub player: Side,
+    /// The structures the mission sells the player (none if the start didn't check out:
+    /// then whether a side can get its assets isn't judged).
+    pub sells: Option<&'a [StructureDefId]>,
+}
+
+/// Checks each side's abilities, income, air entries and assets against the content and
+/// the map.
 pub fn abilities(
     def: &AbilitiesDef,
     content: &Content,
+    cx: &Context<'_>,
 ) -> Result<PerSide<SideAbilities>, FieldError> {
     Ok(PerSide {
-        defender: side(def, Side::Defender, content)?,
-        attacker: side(def, Side::Attacker, content)?,
+        defender: side(def, Side::Defender, content, cx)?,
+        attacker: side(def, Side::Attacker, content, cx)?,
     })
 }
 
-fn side(def: &AbilitiesDef, side: Side, content: &Content) -> Result<SideAbilities, FieldError> {
+fn side(
+    def: &AbilitiesDef,
+    side: Side,
+    content: &Content,
+    cx: &Context<'_>,
+) -> Result<SideAbilities, FieldError> {
     let Some(def) = def.of(side) else {
         return Ok(SideAbilities::default());
     };
@@ -93,7 +170,48 @@ fn side(def: &AbilitiesDef, side: Side, content: &Content) -> Result<SideAbiliti
         }
         uses.push(ability);
     }
-    let points = def.command_points;
+    let placed = placed(def, &path, content)?;
+    let air_entries = air_entries(def, &path, cx)?;
+    for (i, &ability) in uses.iter().enumerate() {
+        let field = format!("{path}.use[{i}]");
+        let a = content.ability(ability);
+        if let Some(assets) = &a.assets
+            && let Some(sells) = cx.sells
+        {
+            let sold = side == cx.player && assets.structures.iter().any(|k| sells.contains(k));
+            if !sold && !placed.iter().any(|&k| assets.of_kind(k)) {
+                let names: Vec<&str> = assets
+                    .structures
+                    .iter()
+                    .map(|&k| content.structure(k).id.as_str())
+                    .collect();
+                return Err(FieldError::new(
+                    field,
+                    format!(
+                        "{} comes from {}: place one in assets or sell one in prep",
+                        a.name,
+                        names.join(" or ")
+                    ),
+                ));
+            }
+        }
+        if matches!(a.approach, ApproachDef::AirEntry { .. }) && air_entries.is_empty() {
+            return Err(FieldError::new(
+                field,
+                format!(
+                    "{}'s plane needs an air entry: list one in airEntries",
+                    a.name
+                ),
+            ));
+        }
+    }
+    let Some(points) = def.command_points else {
+        return Ok(SideAbilities {
+            uses,
+            points: CommandPointRules::default(),
+            air_entries,
+        });
+    };
     let field = format!("{path}.commandPoints");
     let (lo, hi) = EVERY;
     if !(points.every.is_finite() && (lo..=hi).contains(&points.every)) {
@@ -122,125 +240,9 @@ fn side(def: &AbilitiesDef, side: Side, content: &Content) -> Result<SideAbiliti
             every: Duration(Duration::from_seconds(points.every).0.max(1)),
             max: points.max,
         },
+        air_entries,
     })
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::testing::shipped_content;
-
-    fn side(uses: &[&str], start: u32, every: Scalar, max: u32) -> SideAbilitiesDef {
-        SideAbilitiesDef {
-            uses: uses.iter().map(|s| (*s).to_owned()).collect(),
-            command_points: CommandPointsDef { start, every, max },
-        }
-    }
-
-    fn error(def: &AbilitiesDef) -> String {
-        let e = abilities(def, &shipped_content()).unwrap_err();
-        format!("setup.{}: {}", e.field, e.problem)
-    }
-
-    #[test]
-    fn each_problem_names_its_field() {
-        let defender = |s| AbilitiesDef {
-            defender: Some(s),
-            attacker: None,
-        };
-        assert_eq!(
-            error(&defender(side(
-                &["artillery_barrage", "recon_drone", "air_strik"],
-                3,
-                15.0,
-                10
-            ))),
-            "setup.abilities.defender.use[2]: no ability \"air_strik\""
-        );
-        assert_eq!(
-            error(&defender(side(
-                &[
-                    "recon_drone",
-                    "artillery_barrage",
-                    "air_strike",
-                    "recon_drone"
-                ],
-                3,
-                15.0,
-                10
-            ))),
-            "setup.abilities.defender.use[3]: \"recon_drone\" is listed twice"
-        );
-        assert_eq!(
-            error(&AbilitiesDef {
-                defender: None,
-                attacker: Some(side(&["artillery_barrage"], 8, 20.0, 6)),
-            }),
-            "setup.abilities.attacker.commandPoints: start (8) is more than max (6)"
-        );
-        assert_eq!(
-            error(&defender(side(&[], 0, 0.5, 6))),
-            "setup.abilities.defender.commandPoints: every must be between 1 and 600, got 0.5"
-        );
-        assert_eq!(
-            error(&defender(side(&[], 0, 10.0, 100))),
-            "setup.abilities.defender.commandPoints: max must be between 1 and 99, got 100"
-        );
-    }
-
-    #[test]
-    fn at_most_nine_abilities_per_side() {
-        let mut def = shipped_content_def_with(10);
-        let content = crate::content::Content::load(&def.0).unwrap();
-        let ids: Vec<&str> = def.1.iter().map(String::as_str).collect();
-        let e = abilities(
-            &AbilitiesDef {
-                defender: Some(side(&ids, 0, 10.0, 5)),
-                attacker: None,
-            },
-            &content,
-        )
-        .unwrap_err();
-        assert_eq!(e.field, "abilities.defender.use[9]");
-        def.1.truncate(9);
-        let ids: Vec<&str> = def.1.iter().map(String::as_str).collect();
-        let ok = abilities(
-            &AbilitiesDef {
-                defender: Some(side(&ids, 0, 10.0, 5)),
-                attacker: None,
-            },
-            &content,
-        )
-        .unwrap();
-        assert_eq!(ok.defender.uses.len(), 9);
-    }
-
-    /// The shipped content with `n` copies of the barrage (`b0`, `b1`, …), and their ids.
-    fn shipped_content_def_with(n: usize) -> (crate::content::ContentDef, Vec<String>) {
-        let mut def = crate::testing::shipped_content_def();
-        let barrage = def.abilities[0].clone();
-        let ids: Vec<String> = (0..n).map(|i| format!("b{i}")).collect();
-        for id in &ids {
-            def.abilities.push(crate::content::AbilityDef {
-                id: id.clone(),
-                ..barrage.clone()
-            });
-        }
-        (def, ids)
-    }
-
-    #[test]
-    fn a_mission_without_the_block_has_no_abilities_and_no_points() {
-        let none = abilities(&AbilitiesDef::default(), &shipped_content()).unwrap();
-        for s in Side::BOTH {
-            assert_eq!(*none.of(s), SideAbilities::default());
-        }
-        let json: AbilitiesDef = serde_json::from_str(
-            r#"{ "defender": { "use": ["recon_drone"], "commandPoints": { "start": 1, "every": 15, "max": 10 } } }"#,
-        )
-        .unwrap();
-        let some = abilities(&json, &shipped_content()).unwrap();
-        assert_eq!(some.defender.points.every, Duration(300));
-        assert_eq!(some.attacker, SideAbilities::default());
-    }
-}
+mod tests;
