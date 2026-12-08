@@ -24,9 +24,17 @@
   gap: 8px;
 }
 
+.loading-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--logo);
+}
+
 .loading-screen .brand {
+  color: var(--ink);
   font-size: 48px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* ---- title ---- */
@@ -52,81 +60,77 @@
 }
 
 .backdrop-veil {
-  background: linear-gradient(
-    90deg,
-    rgb(var(--veil) / 97%) 0,
-    rgb(var(--veil) / 95%) 560px,
-    rgb(var(--veil) / 60%) 820px,
-    rgb(var(--veil) / 0%) 1120px
-  );
+  background: linear-gradient(90deg, rgb(var(--veil) / 50%) 0, rgb(var(--veil) / 0%) 760px);
+}
+
+/* The title's panel: a white arrow from the left edge, a blue one peeking out behind it. */
+.title-arrow,
+.title-panel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+}
+
+.title-arrow {
+  width: 532px;
+  background: var(--def);
+  clip-path: polygon(0 0, 392px 0, 100% 50%, 392px 100%, 0 100%);
+}
+
+.title-panel {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(24px, 5vh, 44px);
+  width: 520px;
+  box-sizing: border-box;
+  padding: clamp(40px, 9vh, 96px) 180px 32px 44px;
+  background: rgb(var(--veil) / 98%);
+  clip-path: polygon(0 0, 380px 0, 100% 50%, 380px 100%, 0 100%);
 }
 
 .title-head {
-  position: absolute;
-  left: clamp(32px, 6vw, 112px);
-  top: clamp(40px, 12vh, 132px);
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  width: min(560px, calc(100vw - 64px));
+  gap: 12px;
 }
 
-.title-head h1 {
+.title-mark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--logo);
+}
+
+.title-mark h1 {
+  color: var(--ink);
   font-family: var(--font-display);
-  font-size: clamp(96px, 13.7vh, 148px);
-  font-weight: 800;
-  line-height: 0.86;
-  letter-spacing: -0.025em;
-}
-
-.title-line {
-  width: 100%;
-  height: auto;
-}
-
-.title-line path {
-  fill: none;
-}
-
-.title-line-halo {
-  stroke: var(--panel-solid);
-  stroke-width: 9;
-  stroke-linecap: round;
-}
-
-.title-line-dash {
-  stroke: var(--att);
-  stroke-width: 5;
-  stroke-dasharray: 20 11;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .tagline {
-  max-width: 460px;
-  margin-top: 16px;
-  font-size: 19px;
-  line-height: 1.4;
-  color: #4f594f;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
 }
 
 .title-menu {
-  position: absolute;
-  left: clamp(32px, 6vw, 112px);
-  top: clamp(300px, 43.5vh, 470px);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  width: 400px;
 }
 
 .menu-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 2px 16px;
-  min-height: 50px;
-  padding: 0 18px;
+  gap: 2px 12px;
+  min-height: 36px;
+  padding: 0 12px;
   border: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink);
   text-align: left;
@@ -134,52 +138,62 @@
 }
 
 .menu-item:hover {
-  background: rgb(255 255 255 / 70%);
+  background: #e6ebe1;
 }
 
 .menu-item .menu-label {
-  font-size: 22px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 500;
 }
 
 .menu-item .kbd {
-  font-size: 13px;
+  padding: 0 5px;
+  border: 1px solid var(--line-2);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 14px;
 }
 
 .menu-item.primary {
-  padding: 12px 18px;
-  background: var(--ink);
+  padding: 8px 12px;
+  background: var(--def);
   color: var(--on-ink);
+}
+
+.menu-item.primary:hover {
+  background: var(--def-hover);
 }
 
 .menu-item.primary .menu-label {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .menu-item.primary .kbd {
+  border-color: rgb(255 255 255 / 55%);
   color: var(--on-ink);
-  opacity: 0.6;
 }
 
 .menu-sub {
   grid-column: 1 / -1;
-  font-size: 13.5px;
-  opacity: 0.78;
+  font-size: 12px;
+  opacity: 0.85;
 }
 
 .title-caption {
   position: absolute;
-  right: 32px;
-  bottom: 28px;
+  right: 16px;
+  bottom: 16px;
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 8px 14px;
+  padding: 6px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: rgb(255 255 255 / 90%);
+  background: rgb(var(--veil) / 92%);
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .title-caption .build {
@@ -187,118 +201,208 @@
 }
 
 /* ---- missions ---- */
+/* The bar on top; the list on the left; the highlighted mission's map and facts on the right. */
 .missions-screen {
+  overflow: hidden;
+}
+
+.mission-list {
+  position: absolute;
+  left: 16px;
+  top: calc(var(--top-bar) + 16px);
+  bottom: 16px;
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding: clamp(20px, 3.7vh, 40px) clamp(24px, 3.3vw, 64px) clamp(24px, 4.4vh, 48px);
+  gap: 4px;
+  width: 440px;
+  overflow: auto;
+  padding: 10px 8px;
 }
 
-.page-head {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
-
-.page-head h1 {
-  font-family: var(--font-display);
-  font-size: 40px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-
-.page-head-right {
-  margin-left: auto;
-}
-
-.cards {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(16px, 1.7vw, 32px);
-  align-items: start;
+.mission-list .divider {
+  padding: 2px 6px 6px;
 }
 
 .mission-card {
   display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel-solid);
-  box-shadow: var(--shadow);
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+}
+
+.mission-card:hover {
+  background: var(--sunk);
 }
 
 .mission-card.highlighted {
-  border: 2px solid var(--ink);
+  background: #eef3fc;
+  box-shadow: inset 0 0 0 1.5px var(--def);
 }
 
-.card-map {
-  position: relative;
-  aspect-ratio: 1.6;
-  max-height: 30vh;
-  border-bottom: 1px solid var(--line);
-  background: #e2eed6;
+.mission-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.card-map .map-view {
+.mission-thumb {
+  flex: none;
+  width: 88px;
+  height: 55px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #e8e5d8;
+}
+
+.mission-thumb .map-view,
+.detail-map .map-view {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-.card-area {
+.mission-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.mission-name {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.mission-text .muted {
+  font-size: 12px;
+}
+
+.mission-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.mission-side .card-best {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 11.5px;
+}
+
+.mission-card .play,
+.your-mission .play {
+  height: var(--control-sm);
+}
+
+.card-best {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mission-detail {
+  position: absolute;
+  left: 472px;
+  top: calc(var(--top-bar) + 16px);
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel-solid);
+}
+
+.detail-map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-bottom: 1px solid var(--line);
+  background: #e8e5d8;
+}
+
+.detail-title {
   position: absolute;
   left: 14px;
   top: 14px;
-  padding: 3px 9px;
-  border-radius: var(--radius-sm);
-  background: rgb(255 255 255 / 92%);
-  font-weight: 600;
-  font-size: 12.5px;
-}
-
-.card-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px 22px 20px;
+  gap: 2px;
+  padding: 8px 12px;
 }
 
-@media (height < 860px) {
-  .missions-screen {
-    gap: 16px;
-  }
-
-  .card-body {
-    gap: 8px;
-    padding: 12px 18px 14px;
-  }
-
-  .card-head h2 {
-    font-size: 28px;
-  }
+.detail-title .muted {
+  font-size: 12px;
 }
 
-.card-head {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.card-head h2,
-.briefing h1 {
+.detail-title h2 {
   font-family: var(--font-display);
-  font-weight: 700;
-  line-height: 1;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
 }
 
-.card-head h2 {
-  font-size: 34px;
+.detail-body {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 32px;
+  padding: 16px 22px;
+}
+
+.detail-brief {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-facts {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-content: start;
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.detail-facts dt {
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 18px;
+  text-transform: uppercase;
+}
+
+.detail-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 22px;
+  border-top: 1px solid var(--line);
+  background: #f7f9f4;
+}
+
+.detail-foot .btn-chevron {
+  height: 34px;
+  margin-left: auto;
 }
 
 .question {
-  font-size: 17px;
+  font-size: 15px;
 }
 
 .objective-line {
@@ -309,41 +413,8 @@
   color: #4f594f;
 }
 
-.card-body dl,
-.briefing dl {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 5px 12px;
-}
-
-.card-body dt,
-.briefing dt {
-  color: var(--ink-2);
-}
-
-.card-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 4px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-
-.card-best {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.card-foot .play {
-  height: 38px;
-  padding: 0 22px;
-  font-size: 15px;
-  font-weight: 700;
-}
-
 /* ---- briefing ---- */
+/* The title's arrow again, under the top bar, over the battlefield with its arrows. */
 .briefing-screen {
   position: absolute;
   inset: 0;
@@ -355,30 +426,49 @@
   pointer-events: auto;
 }
 
-.briefing-veil {
+.briefing-veil,
+.briefing {
   position: absolute;
-  inset: var(--top-bar) 0 0 0;
-  background: linear-gradient(90deg, rgb(var(--veil) / 96%) 0, rgb(var(--veil) / 93%) 470px, rgb(var(--veil) / 0%) 760px);
+  left: 0;
+  top: var(--top-bar);
+  bottom: 0;
+}
+
+.briefing-veil {
+  width: 532px;
+  background: var(--def);
+  clip-path: polygon(0 0, 392px 0, 100% 50%, 392px 100%, 0 100%);
 }
 
 .briefing {
-  position: absolute;
-  left: clamp(24px, 4vw, 72px);
-  top: calc(var(--top-bar) + clamp(24px, 6vh, 72px));
-  bottom: 24px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  width: 440px;
-  max-width: calc(100vw - 48px);
+  gap: 12px;
+  width: 520px;
+  box-sizing: border-box;
+  padding: clamp(24px, 5vh, 56px) 180px 24px 40px;
   overflow: auto;
-  font-size: 14px;
+  background: rgb(var(--veil) / 98%);
+  clip-path: polygon(0 0, 380px 0, 100% 50%, 380px 100%, 0 100%);
+  font-size: 13.5px;
   line-height: 1.4;
 }
 
 .briefing h1 {
-  font-size: 54px;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.briefing dl {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 5px 12px;
+}
+
+.briefing dt {
+  color: var(--ink-2);
 }
 
 .briefing-actions {
@@ -388,21 +478,19 @@
 }
 
 .briefing-actions .btn {
-  height: 36px;
-  padding: 0 16px;
+  height: 34px;
 }
 
 /* Maps made in the editor, under the shipped missions. */
 .your-maps {
-  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
 }
 
 .your-map {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel-solid);
-  margin: 10px 0;
-  padding: 10px 14px;
+  padding: 4px 6px;
 }
 
 .your-map-head {
@@ -412,8 +500,8 @@
 }
 
 .your-map-head img {
-  width: 120px;
-  height: 75px;
+  width: 88px;
+  height: 55px;
   object-fit: cover;
   border: 1px solid var(--line);
 }

@@ -1,6 +1,7 @@
 import { KEYS } from '../../state/keys';
 import { useViewModel } from '../../state/store';
 import { Kbd } from '../kit/Kbd';
+import { Logo } from '../kit/Logo';
 import { TIER_NAMES } from '../kit/Medal';
 import { Backdrop } from './Backdrop';
 
@@ -25,8 +26,9 @@ function MenuItem({ label, keyHint, onClick, primary, sub }: { label: string; ke
   );
 }
 
-/** The title: the name, the tagline, and the menu (Continue with a battle left paused, the
- * Tutorial on River town, Missions, Settings, and Quit on the desktop), over the backdrop.
+/** The title: a white arrow over the backdrop (a blue one behind it, like the top bar's
+ * chevrons) with the logo, the name, the tagline, and the menu (Continue with a battle left
+ * paused, the Tutorial on River town, Missions, Settings, and Quit on the desktop).
  * Until the tutorial is finished it comes first, marked as the place to start. */
 export function TitleScreen({ onContinue, onTutorial, onMissions, onSettings, onQuit }: TitleScreenProps) {
   const title = useViewModel((vm) => vm.title);
@@ -42,31 +44,33 @@ export function TitleScreen({ onContinue, onTutorial, onMissions, onSettings, on
   return (
     <div className="title-screen" data-testid="title">
       <Backdrop />
-      <div className="title-head">
-        <h1>ZeroLine</h1>
-        <svg className="title-line" width="560" height="22" viewBox="0 0 560 22" aria-hidden="true">
-          <path className="title-line-halo" d="M4,12 C80,6 150,16 230,11 S380,5 450,12 S530,14 556,9" />
-          <path className="title-line-dash" d="M4,12 C80,6 150,16 230,11 S380,5 450,12 S530,14 556,9" />
-        </svg>
-        <p className="tagline">{title.tagline}</p>
+      <div className="title-arrow" aria-hidden="true" />
+      <div className="title-panel">
+        <div className="title-head">
+          <span className="title-mark">
+            <Logo height={30} />
+            <h1>ZeroLine</h1>
+          </span>
+          <p className="tagline">{title.tagline}</p>
+        </div>
+        <nav className="title-menu" aria-label="Main menu">
+          {suspended !== undefined && (
+            <button type="button" className="menu-item primary continue" onClick={onContinue}>
+              <span className="menu-label">Continue</span>
+              <Kbd>{KEYS.continue}</Kbd>
+              <span className="menu-sub">
+                {where}
+                {best && ` · best medal ${TIER_NAMES[best]}`}
+              </span>
+            </button>
+          )}
+          {fresh && <MenuItem label="Tutorial" keyHint={KEYS.tutorial} onClick={onTutorial} primary={suspended === undefined} sub="Start here" />}
+          <MenuItem label="Missions" keyHint={KEYS.missions} onClick={onMissions} primary={suspended === undefined && !fresh} />
+          {offered && !fresh && <MenuItem label="Tutorial" keyHint={KEYS.tutorial} onClick={onTutorial} primary={false} />}
+          <MenuItem label="Settings" keyHint={KEYS.settings} onClick={onSettings} primary={false} />
+          {title.platform === 'desktop' && <MenuItem label="Quit" keyHint={KEYS.quit} onClick={onQuit} primary={false} />}
+        </nav>
       </div>
-      <nav className="title-menu" aria-label="Main menu">
-        {suspended !== undefined && (
-          <button type="button" className="menu-item primary continue" onClick={onContinue}>
-            <span className="menu-label">Continue</span>
-            <Kbd>{KEYS.continue}</Kbd>
-            <span className="menu-sub">
-              {where}
-              {best && ` · best medal ${TIER_NAMES[best]}`}
-            </span>
-          </button>
-        )}
-        {fresh && <MenuItem label="Tutorial" keyHint={KEYS.tutorial} onClick={onTutorial} primary={suspended === undefined} sub="Start here" />}
-        <MenuItem label="Missions" keyHint={KEYS.missions} onClick={onMissions} primary={suspended === undefined && !fresh} />
-        {offered && !fresh && <MenuItem label="Tutorial" keyHint={KEYS.tutorial} onClick={onTutorial} primary={false} />}
-        <MenuItem label="Settings" keyHint={KEYS.settings} onClick={onSettings} primary={false} />
-        {title.platform === 'desktop' && <MenuItem label="Quit" keyHint={KEYS.quit} onClick={onQuit} primary={false} />}
-      </nav>
       <div className="title-caption">
         {title.backdrop.caption && <span>{title.backdrop.caption}</span>}
         <span className="build">{BUILD}</span>

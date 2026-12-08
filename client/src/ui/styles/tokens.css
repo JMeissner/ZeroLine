@@ -16,6 +16,7 @@
   --shadow-lift: 0 2px 10px rgb(28 40 30 / 14%);
   --def: #1f5fd1;
   --def-bg: #dce6f7;
+  --def-hover: #1a52b8;
   --att: #c8231d;
   --att-ink: #9c1a14;
   --armed: #a86f00;
@@ -50,12 +51,16 @@
   --font-display: 'Barlow Condensed', 'Barlow', sans-serif;
   --text-hud: 13px;
   --text-page: 13.5px;
-  --radius: 6px;
-  --radius-sm: 4px;
-  --radius-lg: 8px;
+  --radius: 4px;
+  --radius-sm: 3px;
+  --radius-lg: 6px;
   --control: 28px;
   --control-sm: 26px;
   --edge: 12px;
-  --top-bar: 36px;
-  --below-bar: 48px;
+  --top-bar: 40px;
+  --below-bar: 54px;
+  /* The top bar's chevrons: the brand's, the step's, the map's; and the logo's slate. */
+  --crumb-step: #dde3d8;
+  --crumb-where: #eceff0;
+  --logo: #3c4652;
 }

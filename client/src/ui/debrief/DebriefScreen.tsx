@@ -4,6 +4,7 @@ import { KEYS } from '../../state/keys';
 import { type DebriefView, useViewModel, type WorldRect } from '../../state/store';
 import { count, countdownText } from '../format';
 import { Button } from '../kit/Button';
+import { Crumbs } from '../kit/Crumbs';
 import { Medal, TIER_NAMES, TIERS } from '../kit/Medal';
 import { Meter } from '../kit/Meter';
 import { MomentumChart } from './MomentumChart';
@@ -111,12 +112,12 @@ function Actions({ onTryAgain, onChangeDefense, onMissions, onPlayNext }: Omit<D
   return (
     <div className="debrief-actions">
       {tutorial ? (
-        <Button variant="primary" keyHint={KEYS.playNext} onClick={onPlayNext} data-tutorial="next">
+        <Button variant="primary" className="btn-chevron" keyHint={KEYS.playNext} onClick={onPlayNext} data-tutorial="next">
           Play {next?.name ?? 'the next mission'}
         </Button>
       ) : (
         <>
-          <Button variant="primary" keyHint={KEYS.tryAgain} onClick={onTryAgain}>
+          <Button variant="primary" className="btn-chevron" keyHint={KEYS.tryAgain} onClick={onTryAgain}>
             Try again
           </Button>
           <Button keyHint={KEYS.changeDefense} onClick={onChangeDefense}>
@@ -141,6 +142,9 @@ export function DebriefScreen({ onTryAgain, onChangeDefense, onMissions, onPlayN
   const won = d.outcome === 'won';
   return (
     <div className="debrief-page" data-testid="debrief" data-outcome={d.outcome}>
+      <header className="top-bar page-bar">
+        <Crumbs step="Debrief" where={d.mission} />
+      </header>
       <header className="debrief-head">
         <div className="debrief-title">
           <span className="debrief-tag-line muted">

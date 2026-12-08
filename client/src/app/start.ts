@@ -208,6 +208,7 @@ export async function start(): Promise<void> {
     onSettingsChange: applySettings,
     onQuit: () => flow.quit(),
     onTitle: () => flow.toTitle(),
+    onHighlight: (mission) => flow.highlightMission(mission),
     onChoose: (mission) => {
       // A mission of another map plays on its map: the page loads it.
       const map = mapOf(mission);

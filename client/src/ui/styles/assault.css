@@ -125,7 +125,7 @@
 }
 
 .orders .btn[aria-pressed='true'] {
-  background: var(--ink);
+  background: var(--def-bg);
 }
 
 /* Engineers: what they can build, each its name over how long a cell takes. */
@@ -156,27 +156,25 @@
   bottom: var(--edge);
   transform: translateX(-50%);
   display: flex;
-  gap: 6px;
-  padding: 6px;
-  border-radius: var(--radius-lg);
+  gap: 2px;
+  padding: 3px;
 }
 
 .ability {
   position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 3px;
-  width: 76px;
-  height: 64px;
-  padding: 10px 2px 2px;
+  gap: 9px;
+  width: 196px;
+  height: 46px;
+  padding: 0 8px;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: #f6f7f3;
-  color: var(--def);
-  font: 500 11px/1.05 var(--font);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: 13px/1.2 var(--font);
+  text-align: left;
   cursor: pointer;
 }
 
@@ -184,72 +182,100 @@
   background: var(--sunk);
 }
 
+.ability-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  background: var(--def);
+  color: var(--on-ink);
+}
+
+.ability.cooling .ability-icon {
+  background: var(--track);
+  color: var(--ink-2);
+}
+
+.ability-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .ability-name {
-  color: var(--ink);
-  text-align: center;
+  font-weight: 600;
+}
+
+.ability-name,
+.ability-status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ability-status {
+  color: var(--ink-2);
+  font-size: 11.5px;
 }
 
 .ability-key {
-  position: absolute;
-  left: 5px;
-  top: 3px;
+  align-self: flex-start;
+  margin-top: 6px;
 }
 
 .ability-key .kbd {
-  color: #6b756c;
-  font-weight: 700;
-  font-size: 11.5px;
-}
-
-.ability-cost {
-  position: absolute;
-  right: 5px;
-  top: 3px;
-  color: var(--armed);
-  font-weight: 700;
-  font-size: 11.5px;
-}
-
-.ability-assets {
-  position: absolute;
-  right: 5px;
-  top: 3px;
-  color: #6b756c;
-  font-weight: 700;
+  padding: 0 4px;
+  border: 1px solid var(--line-2);
+  border-bottom-width: 2px;
+  border-radius: 3px;
   font-size: 10.5px;
+  font-weight: 600;
+  line-height: 14px;
+}
+
+.ability-charge {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 2px;
+  background: var(--track);
+}
+
+.ability-charge > span {
+  display: block;
+  height: 100%;
+  background: var(--cp);
 }
 
 .ability[aria-pressed='true'] {
-  border: 2px solid var(--armed);
+  border-color: var(--armed-edge);
   background: var(--armed-bg);
-  color: var(--armed);
+}
+
+.ability[aria-pressed='true'] .ability-icon {
+  background: var(--cp);
+  color: var(--on-ink);
 }
 
 .ability.unaffordable {
   opacity: 0.45;
 }
 
-.cooldown {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: conic-gradient(rgb(255 255 255 / 86%) 0 var(--left), rgb(255 255 255 / 35%) var(--left) 100%);
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 700;
-}
-
 .toast {
   left: 50%;
-  bottom: calc(var(--edge) + 64px + 12px + 12px);
+  bottom: calc(var(--edge) + 54px + 12px);
   transform: translateX(-50%);
   max-width: 600px;
   padding: 7px 12px;
+  border: 1px solid var(--line-2);
   border-radius: var(--radius);
-  background: var(--hint-bg);
-  color: #ffb4a8;
+  background: var(--panel);
+  box-shadow: var(--shadow-lift);
+  color: var(--att-ink);
   font-weight: 600;
   pointer-events: none !important;
 }
@@ -434,4 +460,11 @@
 .radio-log .radio-lines {
   max-height: 60vh;
   overflow: auto;
+}
+
+/* A short window: the radio drops its tuning strip, so the column above it keeps its room. */
+@media (height < 860px) {
+  .radio .tuning {
+    display: none;
+  }
 }

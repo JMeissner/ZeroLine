@@ -49,8 +49,8 @@ export type BuildPanelProps = {
   onClear: () => void;
 };
 
-/** Prep, top left: the units and structures for sale (dimmed when too dear), each with its
- * key; what's placed and what it cost; Load example defense (when the mission has one) and
+/** Prep, top left: one panel, the units and the structures for sale under their dividers
+ * (dimmed when too dear), each with its key; what's placed and what it cost; Load example defense (when the mission has one) and
  * Clear (not in the tutorial, whose cards build the defense). */
 export function BuildPanel({ onTool, onLoadExample, onClear }: BuildPanelProps) {
   const mission = useViewModel((vm) => vm.mission);
@@ -64,7 +64,8 @@ export function BuildPanel({ onTool, onLoadExample, onClear }: BuildPanelProps) 
   const { placed } = mission;
   return (
     <Panel label="Build" className="build-panel" data-testid="prep-panel">
-      <span className="panel-heading">Units</span>
+      <span className="build-title">Build</span>
+      <span className="divider">Units</span>
       <div className="palette" role="group" aria-label="Units">
         {mission.units.map((item, i) => (
           <Item
@@ -78,7 +79,7 @@ export function BuildPanel({ onTool, onLoadExample, onClear }: BuildPanelProps) 
           />
         ))}
       </div>
-      <span className="panel-heading">Structures</span>
+      <span className="divider">Structures</span>
       <div className="palette" role="group" aria-label="Structures">
         {mission.structures.map((item, i) => (
           <Item

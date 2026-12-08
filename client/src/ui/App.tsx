@@ -1,8 +1,11 @@
 import type { Speed, View } from '../bridge/protocol';
+import { KEYS } from '../state/keys';
 import { type MissionId, type Settings, type ToolChoice, useViewModel, type WorldRect } from '../state/store';
 import { Briefing } from './Briefing';
 import { DebriefScreen } from './debrief/DebriefScreen';
 import { DebugPanel } from './DebugPanel';
+import { Button } from './kit/Button';
+import { Logo } from './kit/Logo';
 import { AbilityBar } from './hud/AbilityBar';
 import { BridgeButtons } from './hud/BridgeButtons';
 import { BuildPanel } from './hud/BuildPanel';
@@ -14,6 +17,7 @@ import { ObjectivePanel } from './hud/ObjectivePanel';
 import { PaletteCard } from './hud/PaletteCard';
 import { RadioHandset } from './hud/RadioHandset';
 import { RadioLog } from './hud/RadioLog';
+import { MomentumPanel, SectorsPanel } from './hud/SectorsPanel';
 import { SquadPanel } from './hud/SquadPanel';
 import { Toast } from './hud/Toast';
 import { TopBar } from './hud/TopBar';
@@ -38,6 +42,8 @@ export type UiActions = {
   onQuit: () => void;
   onTitle: () => void;
   onChoose: (mission: MissionId) => void;
+  /** Shows a mission's details on the list. */
+  onHighlight: (mission: MissionId) => void;
   onRecover: () => void;
   // Briefing
   onToPrep: () => void;
@@ -70,19 +76,23 @@ export type UiActions = {
 };
 
 /** The battle's HUD (plan M11.1, Decision 7): the top bar; in prep the build panel, the
- * picked item's card and the hint bar; in the assault Blow at each wired bridge, the
- * objective, the selected squad, the abilities, the radio and refusals; the minimap in
- * both, with Intel under it in prep. */
+ * picked item's card, the hint bar and Start the assault; in the assault Blow at each wired
+ * bridge, the objective, the selected squad, the abilities, the radio and refusals; the
+ * minimap in both, with Intel under it in prep and the sectors and the momentum in the
+ * assault. */
 function BattleHud({ actions }: { actions: UiActions }) {
   const phase = useViewModel((vm) => vm.mission?.phase);
   return (
     <div className="hud" data-phase={phase}>
-      <TopBar step="battle" onStart={actions.onStart} onSpeed={actions.onSpeed} onMenu={actions.onPause} />
+      <TopBar step="battle" onSpeed={actions.onSpeed} onMenu={actions.onPause} />
       {phase === 'prep' && (
         <>
           <BuildPanel onTool={actions.onTool} onLoadExample={actions.onLoadExample} onClear={actions.onClear} />
           <PaletteCard />
           <HintBar />
+          <Button variant="primary" className="btn-chevron start-assault" keyHint={KEYS.startAssault} onClick={actions.onStart} data-tutorial="start">
+            Start the assault
+          </Button>
         </>
       )}
       {phase === 'assault' && (
@@ -99,6 +109,12 @@ function BattleHud({ actions }: { actions: UiActions }) {
         <div className="hud-right">
           <Minimap onLook={actions.onLook} />
           {phase === 'prep' && <IntelPanel />}
+          {phase === 'assault' && (
+            <>
+              <SectorsPanel />
+              <MomentumPanel />
+            </>
+          )}
         </div>
       )}
     </div>
@@ -121,7 +137,10 @@ export function App({ actions }: { actions: UiActions }) {
         <>
           {screen.kind === 'loading' && (
             <div className="page loading-screen" data-testid="loading">
-              <span className="brand">ZeroLine</span>
+              <span className="loading-brand">
+                <Logo height={40} />
+                <span className="brand">ZeroLine</span>
+              </span>
               <span className="muted">Loading…</span>
             </div>
           )}
@@ -134,7 +153,7 @@ export function App({ actions }: { actions: UiActions }) {
               onQuit={actions.onQuit}
             />
           )}
-          {screen.kind === 'missions' && <MissionsScreen onBack={actions.onTitle} onPlay={actions.onChoose} />}
+          {screen.kind === 'missions' && <MissionsScreen onBack={actions.onTitle} onPlay={actions.onChoose} onHighlight={actions.onHighlight} />}
           {screen.kind === 'briefing' && <Briefing onToPrep={actions.onToPrep} onBack={actions.onMissions} />}
           {screen.kind === 'battle' && <BattleHud actions={actions} />}
           {screen.kind === 'battle' && screen.overlay === 'pause' && (

@@ -51,7 +51,7 @@ export function Briefing({ onToPrep, onBack }: BriefingProps) {
           )}
         </dl>
         <div className="briefing-actions">
-          <Button variant="primary" keyHint={KEYS.toPrep} disabled={!running} onClick={onToPrep}>
+          <Button variant="primary" className="btn-chevron" keyHint={KEYS.toPrep} disabled={!running} onClick={onToPrep}>
             To prep
           </Button>
           <Button keyHint={KEYS.back} onClick={onBack}>

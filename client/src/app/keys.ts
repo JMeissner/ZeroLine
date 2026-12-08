@@ -54,8 +54,8 @@ export function actionFor(screen: Screen, phase: Phase | undefined, key: string,
     case 'title':
       return screen.overlay === 'settings' ? match(label, ['back']) : match(label, ['continue', 'tutorial', 'missions', 'settings', 'quit']);
     case 'missions':
-      if (key === 'ArrowLeft') return { kind: 'nextCard', by: -1 };
-      if (key === 'ArrowRight') return { kind: 'nextCard', by: 1 };
+      if (key === 'ArrowLeft' || key === 'ArrowUp') return { kind: 'nextCard', by: -1 };
+      if (key === 'ArrowRight' || key === 'ArrowDown') return { kind: 'nextCard', by: 1 };
       return match(label, ['back', 'play']);
     case 'briefing':
       return match(label, ['toPrep', 'back']);

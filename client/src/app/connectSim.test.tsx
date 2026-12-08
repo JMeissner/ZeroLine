@@ -451,7 +451,7 @@ describe('the client wiring', () => {
     expect(screen.getByTestId('assault-clock')).toHaveTextContent('Assault 00:02');
   });
 
-  it('shows the waves, the sectors held and the momentum in the top bar', () => {
+  it('shows the waves in the top bar, and the sectors held and the momentum under the minimap', () => {
     ready();
     const held = { holder: Side.Defender, capture: 0, contested: false, supplied: true, forward: false };
     const lost = { ...held, holder: Side.Attacker };
@@ -459,13 +459,13 @@ describe('the client wiring', () => {
     const bar = screen.getByTestId('top-bar');
     expect(screen.getByTestId('assault-clock')).toHaveTextContent('Assault 00:02');
     expect(bar).toHaveTextContent('Wave 2/4 · next 0:48');
-    expect(bar).toHaveTextContent('1 of 1 held');
+    expect(screen.getByTestId('sectors-held')).toHaveTextContent('1 of 1 held');
     expect(screen.getByTestId('momentum')).toHaveAttribute('data-momentum', '0');
     expect(screen.getByRole('meter', { name: 'Enemy momentum' })).toHaveAttribute('aria-valuenow', '0');
     // A sector falls: the countdown jumps, the meter rises, ▲.
     snapshot(41, [], [], { sectors: [lost], momentum: 0.25, waves: { arrived: 2, total: 4, nextInTicks: 760 } });
     expect(bar).toHaveTextContent('Wave 2/4 · next 0:38');
-    expect(bar).toHaveTextContent('0 of 1 held');
+    expect(screen.getByTestId('sectors-held')).toHaveTextContent('0 of 1 held');
     expect(screen.getByTestId('momentum')).toHaveAttribute('data-momentum', '25');
     expect(screen.getByTestId('momentum')).toHaveTextContent('25% ▲');
     // The last wave in: no countdown.
@@ -549,11 +549,11 @@ describe('the client wiring', () => {
     expect(screen.getByTestId('top-bar')).toHaveTextContent('4/10 CP+1 in 0:08');
     const barrage = screen.getByRole('button', { name: /Artillery barrage/ });
     const air = screen.getByRole('button', { name: /Air strike/ });
-    expect(barrage).toHaveTextContent('13Artillery barrage');
+    expect(barrage).toHaveTextContent('Artillery barrageReady · 3 CP1');
     expect(barrage).not.toHaveClass('unaffordable');
     expect(air).toHaveClass('unaffordable');
     expect(air).toHaveClass('cooling');
-    expect(air).toHaveTextContent('0:13');
+    expect(air).toHaveTextContent('Ready in 0:13 · 5 CP');
   });
 
   it('aims an ability: the hotkey picks it, a click casts it, and the tool goes back to selecting', () => {

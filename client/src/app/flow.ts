@@ -167,6 +167,11 @@ export class Flow {
     this.setHighlight(listed[next]);
   }
 
+  /** A click on a row of the list: highlights that mission. */
+  highlightMission(mission: MissionId): void {
+    if (this.screen.kind === 'missions' && this.deps.listed.includes(mission)) this.setHighlight(mission);
+  }
+
   /** Enter on the list: plays the highlighted card. */
   playHighlighted(): void {
     if (this.screen.kind !== 'missions') return;

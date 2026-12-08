@@ -19,6 +19,8 @@ const CASES: [string, Screen, Phase | undefined, string, boolean, Action | undef
   ['missions Enter', { kind: 'missions' }, undefined, 'Enter', false, { kind: 'play' }],
   ['missions →', { kind: 'missions' }, undefined, 'ArrowRight', false, { kind: 'nextCard', by: 1 }],
   ['missions ←', { kind: 'missions' }, undefined, 'ArrowLeft', false, { kind: 'nextCard', by: -1 }],
+  ['missions ↓', { kind: 'missions' }, undefined, 'ArrowDown', false, { kind: 'nextCard', by: 1 }],
+  ['missions ↑', { kind: 'missions' }, undefined, 'ArrowUp', false, { kind: 'nextCard', by: -1 }],
   ['briefing Enter', { kind: 'briefing', mission: 'm' }, 'prep', 'Enter', false, { kind: 'toPrep' }],
   ['briefing Esc', { kind: 'briefing', mission: 'm' }, 'prep', 'Escape', false, { kind: 'back' }],
   ['prep 1', BATTLE, 'prep', '1', false, { kind: 'slot', index: 0 }],

@@ -18,12 +18,19 @@ export function assetsText(item: AbilityItem): string | undefined {
   return a.ammo === undefined ? `${a.ready}/${a.standing}` : `${a.ready}/${a.standing} · ${a.ammo}`;
 }
 
+/** The tile's second line: ready or the countdown (or why it can't be cast), its buildings
+ * ready of standing with the ammo, and its cost. */
+export function abilityStatus(item: AbilityItem): string {
+  const when = item.blocked ?? (item.readySeconds > 0 ? `Ready in ${countdownText(item.readySeconds)}` : 'Ready');
+  const assets = assetsText(item);
+  return [when, assets, item.cost > 0 ? `${item.cost} CP` : undefined].filter(Boolean).join(' · ');
+}
+
 function Ability({ item, hotkey, points, armed, onPick }: { item: AbilityItem; hotkey: string; points: number; armed: boolean; onPick: () => void }) {
   const affordable = item.cost <= points && item.blocked === undefined;
   const ready = item.readySeconds === 0 && item.blocked === undefined;
   const className = ['ability', affordable ? '' : 'unaffordable', ready ? '' : 'cooling'].filter(Boolean).join(' ');
-  const left = item.cooldown > 0 ? Math.min(1, item.readySeconds / item.cooldown) : 0;
-  const assets = assetsText(item);
+  const charged = item.cooldown > 0 ? 1 - Math.min(1, item.readySeconds / item.cooldown) : 1;
   const cost = item.cost > 0 ? `, ${item.cost} command points` : '';
   const ammo = item.assets?.ammo === undefined ? '' : `, ${item.assets.ammo} left`;
   return (
@@ -39,25 +46,28 @@ function Ability({ item, hotkey, points, armed, onPick }: { item: AbilityItem; h
       data-tutorial={abilityAnchor(item.id)}
       onClick={onPick}
     >
+      <span className="ability-icon">
+        <Icon name={abilityIcon(item.id)} size={18} />
+      </span>
+      <span className="ability-text">
+        <span className="ability-name">{item.name}</span>
+        <span className="ability-status tabular">{abilityStatus(item)}</span>
+      </span>
       <span className="ability-key">
         <Kbd>{hotkey}</Kbd>
       </span>
-      {item.cost > 0 && <span className="ability-cost">{item.cost}</span>}
-      {assets && <span className="ability-assets tabular">{assets}</span>}
-      <Icon name={abilityIcon(item.id)} />
-      <span className="ability-name">{item.name}</span>
       {item.blocked === undefined && item.readySeconds > 0 && (
-        <span className="cooldown" style={{ ['--left' as string]: `${Math.round(left * 100)}%` }}>
-          {countdownText(item.readySeconds)}
+        <span className="ability-charge" aria-hidden="true">
+          <span style={{ width: `${Math.round(charged * 100)}%` }} />
         </span>
       )}
     </button>
   );
 }
 
-/** In the assault, bottom center: one tile per ability with its key, its cost (if it has
- * one), its buildings ready of standing and the ammo left, and its icon; a veil with the
- * countdown while it reloads; amber while it's aimed; dimmed, with the reason as its title,
+/** In the assault, bottom center: one tile per ability with its icon, its name, a line with
+ * ready or the countdown, its buildings ready of standing, the ammo left and its cost (if it
+ * has one), and its key; a bar filling while it reloads; amber while it's aimed; dimmed, with the reason as its title,
  * when there's no building or every gun is empty, or the points don't cover it. The points
  * themselves are in the top bar. */
 export function AbilityBar({ onTool }: AbilityBarProps) {

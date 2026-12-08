@@ -85,7 +85,7 @@ describe('the missions', () => {
 
   it('show each card’s medals and best, and count the medals', () => {
     const onPlay = vi.fn();
-    render(<MissionsScreen onBack={() => {}} onPlay={onPlay} />);
+    render(<MissionsScreen onBack={() => {}} onPlay={onPlay} onHighlight={() => {}} />);
     const [town, bridges] = screen.getAllByTestId('mission-card');
     expect(town).toHaveTextContent('Best: Silver');
     expect(within(town as HTMLElement).getAllByRole('img', { name: /Bronze|Silver/ }).map((m) => m.getAttribute('data-state'))).toEqual(['earned', 'earned']);
@@ -96,12 +96,24 @@ describe('the missions', () => {
   });
 
   it('highlight the last played card (the first without one)', () => {
-    const { rerender } = render(<MissionsScreen onBack={() => {}} onPlay={() => {}} />);
+    const { rerender } = render(<MissionsScreen onBack={() => {}} onPlay={() => {}} onHighlight={() => {}} />);
     expect(screen.getAllByTestId('mission-card')[0]).toHaveClass('highlighted');
     useViewModel.setState({ highlight: 'river-town-bridges' });
-    rerender(<MissionsScreen onBack={() => {}} onPlay={() => {}} />);
+    rerender(<MissionsScreen onBack={() => {}} onPlay={() => {}} onHighlight={() => {}} />);
     expect(screen.getAllByTestId('mission-card')[1]).toHaveClass('highlighted');
     expect(medalsText([CARD], { 'river-town': 'diamond' })).toBe('5 of 5 medals');
+  });
+
+  it('highlight a row on a click, and Start mission plays the highlighted one', () => {
+    const onPlay = vi.fn();
+    const onHighlight = vi.fn();
+    useViewModel.setState({ highlight: 'river-town-bridges' });
+    render(<MissionsScreen onBack={() => {}} onPlay={onPlay} onHighlight={onHighlight} />);
+    fireEvent.click(within(screen.getAllByTestId('mission-card')[0] as HTMLElement).getByRole('button', { name: /^Hold the line/ }));
+    expect(onHighlight).toHaveBeenCalledWith('river-town');
+    expect(screen.getByRole('main', { name: 'Delay and demolish' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Start mission/ }));
+    expect(onPlay).toHaveBeenCalledWith('river-town-bridges');
   });
 });
 
