@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SnapshotLayout } from './protocol';
-import { type StructureView, bearingOf, decodeSnapshot, fogVisible, headingOf, postOf, Side, seatedOf, sideOf, squadSlotOf, visualOf, zonesShown } from './snapshot';
+import { type StructureView, bearingOf, decodeSnapshot, fogVisible, headingOf, mountOf, postOf, Side, seatedOf, sideOf, squadSlotOf, visualOf, zonesShown } from './snapshot';
 import { packSnapshot, TEST_LAYOUT } from './testSnapshots';
 
 describe('decodeSnapshot', () => {
@@ -128,6 +128,7 @@ describe('decodeSnapshot', () => {
     const second = s.words[stride + style] ?? 0;
     expect([visualOf(first), seatedOf(first), squadSlotOf(first)]).toEqual(['pinned', true, 4]);
     expect([visualOf(second), seatedOf(second), sideOf(second)]).toEqual(['routing', false, Side.Attacker]);
+    expect([mountOf(first), mountOf((1 << 13) | (4 << 16)), mountOf((2 << 13) | (1 << 12))]).toEqual(['none', 'settingUp', 'setUp']);
     expect(s.squads.map((q) => [q.status, Math.round(q.morale * 100)])).toEqual([
       ['garrisoned', 62],
       ['routed', 0],
@@ -253,8 +254,8 @@ describe('decodeSnapshot', () => {
   });
 
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 13 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 12.*version 13/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 14 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 13.*version 14/);
   });
 
   it('rejects a truncated snapshot', () => {

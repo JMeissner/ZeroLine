@@ -117,18 +117,18 @@ fn a_mortar_fires_over_a_house_at_what_another_squad_sees() {
         b.build()
     };
     let mut alone = house(false);
-    assert_eq!(lob_for(&mut alone, 20 * 10, |_| {}).shots.len(), 0);
+    assert_eq!(lob_for(&mut alone, 20 * 15, |_| {}).shots.len(), 0);
     let mut spotted = house(true);
-    let run = lob_for(&mut spotted, 20 * 10, |_| {});
-    assert!(!run.shots.is_empty(), "no shell in 10 s");
-    assert!(!run.bursts.is_empty(), "no shell landed in 10 s");
+    let run = lob_for(&mut spotted, 20 * 20, |_| {});
+    assert!(!run.shots.is_empty(), "no shell in 20 s");
+    assert!(!run.bursts.is_empty(), "no shell landed in 20 s");
     assert_eq!(run.mortar_hits, 0, "a shell hurts only where it lands");
 }
 
 #[test]
 fn a_shell_lands_where_it_was_aimed_after_its_flight() {
     let mut w = world(130.0).build();
-    let run = lob_for(&mut w, 20 * 15, |_| {});
+    let run = lob_for(&mut w, 20 * 25, |_| {});
     let flight = Duration::from_seconds(4.0).0;
     assert!(run.shots.len() >= 2, "{} shots", run.shots.len());
     for &(tick, _, to) in &run.shots {
@@ -214,5 +214,35 @@ fn a_mortar_holds_fire_on_the_move() {
             a.desired = Vec2::ZERO;
         }
     };
-    assert_ne!(lob_for(&mut w, 20 * 10, still).shots.len(), 0);
+    assert_ne!(lob_for(&mut w, 20 * 15, still).shots.len(), 0);
+}
+
+#[test]
+fn a_mortar_is_set_up_before_its_first_shell_and_packed_up_to_move() {
+    let mut w = world(130.0).build();
+    let gunner = w
+        .rosters
+        .get(squad_of(&w, Side::Defender, "mortar_team"))
+        .unwrap()
+        .members[0];
+    let set_up = Duration::from_seconds(8.0).0;
+    // Setting up: no shell yet, and it's ready 8 s after it stood still.
+    assert_eq!(lob_for(&mut w, set_up, |_| {}).shots.len(), 0);
+    assert_eq!(w.combat.mount(gunner), Some(Tick(set_up)));
+    // Set up, it aims (3 s) and fires.
+    let first = lob_for(&mut w, 20 * 4, |_| {});
+    assert_eq!(first.shots.len(), 1);
+    assert!(first.shots[0].0 >= set_up + Duration::from_seconds(3.0).0);
+    // Only the gunner sets one up.
+    let others = &w
+        .rosters
+        .get(squad_of(&w, Side::Defender, "mortar_team"))
+        .unwrap()
+        .members[1..];
+    assert!(others.iter().all(|&m| w.combat.mount(m).is_none()));
+    // Moving packs it up.
+    lob_for(&mut w, 1, move |w: &mut World| {
+        w.forces.agents.get_mut(gunner).unwrap().desired = vec2(1.0, 0.0);
+    });
+    assert_eq!(w.combat.mount(gunner), None);
 }

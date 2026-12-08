@@ -100,7 +100,8 @@ Status: done (December 2026, [M16](plans/m16-mortar-at-gun.md)) · Source: desig
 - `mortar_team` (cost 130): one tube served by a crew of three. The unit field `crew: { "kind": "served", "guns": 1 }` lets only the squad's first living soldier fire; the next takes over when he falls, and short-handed it fires `squadSize ÷ alive` times slower.
 - Its `mortar` (300 m, against the barrage's 500) has `trajectory: { "kind": "arc", "minRange": 40, "flight": 4 }`: no line of fire needed, only that its side sees the target; never inside 40 m, never at a squad its own side stands close to (blast radius + scatter), never on the move. A shell is aimed when fired and bursts 4 s later where it was aimed (a `Shell` in `Combat`, then an `Explosion`): a squad that moves gets out from under it. 30 damage in 6 m, high suppression, one shell every 8 s.
 - Tuning (`content/debug/river-town-mortar.defense.json` on the tanks mission, seeds 1–20): at 80 damage every 4 s it killed 79.5 per 100 cp (the MG team 14); at 30 every 8 s it's 9.5, and the defense wins 9 of 20 against the example's 8.
-- On the map: the gunner's dot carries a mortar silhouette; its shells fly on a high arc. The symbol is APP-6's mortar.
+- Its gunner sets the mortar up before the first shell: the weapon field `setUp` (8 s standing still; moving packs it up). Each set-up mortar is a fact, the tick it's ready (`Combat`'s mounts); the snapshot's agent style says "setting up" or "set up".
+- On the map: the gunner carries a mortar silhouette on the move; set up, the mortar stands on the ground in front of him (baseplate, tube toward its target, bipod), faint while he's still setting it up. Its shells fly on a high arc. The symbol is APP-6's mortar.
 - Tests: `combat/tests/mortar.rs`.
 
 ### AT gun
@@ -108,7 +109,7 @@ Status: done (December 2026, [M16](plans/m16-mortar-at-gun.md)) · Source: own i
 **Problem:** every AT weapon could turn to face any threat, and every squad could be moved. There was no strong, fixed point to build a defense around, nor anything that flanking beats.
 **Idea:** a towed gun placed in prep that can't move once placed. Long AT range, and a shield at the front.
 **Built:** a squad that can't move:
-- `at_gun` (one body, the gun and its crew, cost 150, 300 health) with its own `at_gun` weapon (250 m, outranging the tank's 200; 600 damage). The unit field `mobility: { "kind": "emplaced", "arc": 60, "shield": 0.6 }`: it fires only within 60° of where it faces, and its shield is 0.6 cover against fire from inside that arc. Blasts ignore it.
+- `at_gun` (one body, the gun and its crew, 1.3 m radius, cost 150, 300 health) with its own `at_gun` weapon (250 m, outranging the tank's 200; 600 damage). The unit field `mobility: { "kind": "emplaced", "arc": 60, "shield": 0.6 }`: it fires only within 60° of where it faces, and its shield is 0.6 cover against fire from inside that arc. Blasts ignore it.
 - Placed in prep with a drag (`Place` / `DefensePlace` `emplacement { at, toward }`, `SquadOrder::Emplaced`); every order that would move it is refused ("AT gun can't move"), it isn't pushed, it never turns, and broken it falls silent where it stands. Selling it back in prep is how to place it again. It can't be in a setup's squads or an attack wave.
 - Tuning (`content/debug/river-town-at-gun.defense.json` on the tanks mission, seeds 1–20): two guns in place of the example's two AT teams win 9 against 8, with 28 tanks killed against 25 and the same kills per 100 cp.
 - On the map: a carriage with its trails turned by its facing, the shield and barrel by its aim; while it's placed, its field of fire shows as a wedge. The symbol is the anti-armour V on two wheels.

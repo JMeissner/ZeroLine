@@ -15,6 +15,7 @@ mod channel;
 mod fire;
 mod hit_chance;
 mod mines;
+mod mounts;
 mod targets;
 
 pub use hit_chance::{MAX_CHANCE, hit_chance};
@@ -61,6 +62,8 @@ pub struct Combat {
     candidates: SecondaryMap<SquadId, Vec<SquadId>>,
     /// Lobbed shells not yet landed, in the order they were fired.
     shells: Vec<Shell>,
+    /// Per soldier whose weapon is set up or being set up (a mortar), the tick it's ready.
+    mounts: SecondaryMap<AgentId, Tick>,
 }
 
 impl Combat {
@@ -116,9 +119,24 @@ impl Combat {
         self.aims.insert(agent, aim);
     }
 
+    #[cfg(test)]
+    pub fn mount_for_test(&mut self, agent: AgentId, ready_at: Tick) {
+        self.mounts.insert(agent, ready_at);
+    }
+
     /// Every aim, in agent slot order (for the state hash).
     pub fn aims(&self) -> impl Iterator<Item = (AgentId, &Aim)> {
         self.aims.iter()
+    }
+
+    /// When `agent`'s weapon is (or will be) set up, if he has one set up or setting up.
+    pub fn mount(&self, agent: AgentId) -> Option<Tick> {
+        self.mounts.get(agent).copied()
+    }
+
+    /// Every mount, in agent slot order (for the state hash).
+    pub fn mounts(&self) -> impl Iterator<Item = (AgentId, Tick)> + '_ {
+        self.mounts.iter().map(|(id, t)| (id, *t))
     }
 
     /// The lobbed shells in the air, in the order they were fired.
@@ -152,6 +170,9 @@ pub fn fire(
 ) {
     land(&mut combat.shells, content, clock, explosions);
     combat.aims.retain(|id, _| forces.agents.get(id).is_some());
+    combat
+        .mounts
+        .retain(|id, _| forces.agents.get(id).is_some());
     combat
         .candidates
         .retain(|id, _| forces.squads.get(id).is_some());
@@ -190,7 +211,8 @@ pub fn fire(
             .get(id)
             .copied()
             .unwrap_or(Aim::Searching { next_scan: clock });
-        let next = fire::soldier(combat, &field, &mut out, id, agent, aim);
+        let set_up = mounts::mount(&mut combat.mounts, &field, id, agent);
+        let next = fire::soldier(combat, &field, &mut out, id, agent, aim, set_up);
         combat.aims.insert(id, next);
     }
     combat.shells.append(&mut lobbed);

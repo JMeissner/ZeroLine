@@ -74,9 +74,9 @@ export function unitCard(unit: CatalogUnit, weapon: CatalogWeapon | undefined): 
       stats.push(
         { label: 'Lobs', value: 'Over houses and trees' },
         { label: 'Shells land', value: `${seconds(lobbed.flight)} after firing` },
-        { label: 'Sets up', value: 'Fires only standing still' },
       );
     }
+    if (weapon.setUp > 0) stats.push({ label: 'Sets up', value: `${seconds(weapon.setUp)} before it fires` });
     if (unit.crew.kind === 'served') stats.push({ label: 'Fewer crew', value: 'Fires slower' });
     if (weapon.picks === 'valuable') stats.push({ label: 'Picks', value: 'Most valuable squad first' });
   }

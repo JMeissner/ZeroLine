@@ -193,7 +193,7 @@ describe('DeployTool', () => {
       cost: 150,
       mobility: { kind: 'emplaced', arc: 60, shield: 0.6 },
     };
-    const weapon: CatalogWeapon = { id: 'at_gun', name: 'AT gun', range: 250, look: 'shell', damage: 600, interval: 5, penetration: 2, calibre: 'explosive', suppression: 0.4, picks: 'nearest', trajectory: { kind: 'direct' } };
+    const weapon: CatalogWeapon = { id: 'at_gun', name: 'AT gun', range: 250, look: 'shell', damage: 600, interval: 5, penetration: 2, calibre: 'explosive', suppression: 0.4, picks: 'nearest', trajectory: { kind: 'direct' }, setUp: 0 };
     const context = { ...PREP, catalog: { ...CATALOG, units: [...CATALOG.units, gun], weapons: [weapon] } };
     const tool = new DeployTool(2);
     tool.onPointerDown({ x: 20, y: 20 });

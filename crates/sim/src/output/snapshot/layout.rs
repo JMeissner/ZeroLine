@@ -214,7 +214,7 @@ pub struct FogLayout {
 
 impl SnapshotLayout {
     pub const CURRENT: SnapshotLayout = SnapshotLayout {
-        version: 12,
+        version: 13,
         header: HeaderLayout {
             bytes: 104,
             version: 0,

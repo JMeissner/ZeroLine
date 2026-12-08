@@ -24,7 +24,7 @@ const MG: CatalogUnit = {
   strong: ['Infantry', 'Long range'],
   weak: ['Armor', 'Assault squads'],
 };
-const GUN: CatalogWeapon = { id: 'mg', name: 'Machine gun', range: 150, look: 'bullet', damage: 50, interval: 0.25, penetration: 0, calibre: 'small', suppression: 0.2, picks: 'nearest', trajectory: { kind: 'direct' } };
+const GUN: CatalogWeapon = { id: 'mg', name: 'Machine gun', range: 150, look: 'bullet', damage: 50, interval: 0.25, penetration: 0, calibre: 'small', suppression: 0.2, picks: 'nearest', trajectory: { kind: 'direct' }, setUp: 0 };
 const SANDBAGS: CatalogStructure = {
   id: 'sandbags',
   name: 'Sandbag position',
@@ -115,12 +115,14 @@ describe('the prep card', () => {
       look: 'lob',
       blast: { radius: 6, damage: 80, suppression: 0.7, scatter: 15 },
       trajectory: { kind: 'arc', minRange: 40, flight: 4 },
+      setUp: 8,
     };
     const mortar = unitCard({ ...MG, id: 'mortar_team', squadSize: 3, sight: 120, crew: { kind: 'served', guns: 1 } }, tube);
     expect(stat(mortar, 'Squad')).toBe('1 gun, crew of 3');
     expect(stat(mortar, 'Range')).toBe('40 m to 300 m');
     expect(stat(mortar, 'Damage')).toBe('80 per shell');
     expect(stat(mortar, 'Shells land')).toBe('4 s after firing');
+    expect(stat(mortar, 'Sets up')).toBe('8 s before it fires');
     expect(stat(mortar, 'Fewer crew')).toBe('Fires slower');
     expect(stat(mortar, 'Suppression')).toBeUndefined();
     expect(stat(mortar, 'Spotters')).toBe('Needs others to see past 120 m');

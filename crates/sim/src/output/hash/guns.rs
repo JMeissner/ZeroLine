@@ -25,8 +25,12 @@ pub(super) fn hash_trajectory(h: &mut Fnv1a, trajectory: Trajectory) {
     };
 }
 
-/// The shells in the air, in the order they were fired.
+/// The weapons set up or setting up, and the shells in the air, in the order they were fired.
 pub(super) fn hash_shells(h: &mut Fnv1a, combat: &Combat) {
+    for (id, ready_at) in combat.mounts() {
+        use slotmap::Key;
+        h.u64(id.data().as_ffi()).u32(ready_at.0);
+    }
     h.u32(u32::try_from(combat.shells().len()).unwrap_or(u32::MAX));
     for s in combat.shells() {
         h.f32(s.at.x)

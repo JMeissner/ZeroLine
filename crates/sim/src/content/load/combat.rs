@@ -22,6 +22,8 @@ const SHORT_SIGHT: (Scalar, Scalar) = (0.0, 100.0);
 const BLAST_RADIUS: (Scalar, Scalar) = (0.5, 20.0);
 const BLAST_DAMAGE: (Scalar, Scalar) = (0.0, 10_000.0);
 const SCATTER: (Scalar, Scalar) = (0.0, 50.0);
+/// How long a weapon takes to set up, s.
+const SET_UP: (Scalar, Scalar) = (0.0, 120.0);
 /// How long a lobbed shell flies, s.
 const FLIGHT: (Scalar, Scalar) = (0.1, 60.0);
 
@@ -72,6 +74,7 @@ pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) ->
                 r.between("flight", flight, FLIGHT);
             }
         }
+        r.between("setUp", w.set_up, SET_UP);
         r.between_u32("penetration", u32::from(w.penetration), PENETRATION);
         r.between("suppression", w.suppression, UNIT);
         if let Some(b) = w.blast {
@@ -99,6 +102,7 @@ pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) ->
             look: w.look,
             blast: w.blast,
             trajectory: Trajectory::new(w.trajectory),
+            set_up: Duration::from_seconds(w.set_up),
         })
         .collect()
 }

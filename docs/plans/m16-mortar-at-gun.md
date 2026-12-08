@@ -275,4 +275,5 @@ What differs from the decisions above, and why:
 - **The balance suite's single-unit check** (`harness/src/balance.rs`) now includes the mortar team; the AT gun can't hold a zone, which every squad of that defense does.
 - **`content/debug/river-town-tanks.json`** sells both, for the debug defenses above.
 - **Not done:** the slow scenario tests (the harness runs above stand in for them for now), the gun's field of fire while it's selected (only while it's placed), and a mortar sound of its own (it uses the autocannon's).
-
+- **The mortar is set up before it fires** (asked for after the first build): a weapon field `setUp` (8 s), a `mounts` store in `Combat` (per gunner, the tick it's ready; moving packs it up), the snapshot's agent style bits 13–14 (none, setting up, set up; layout v13), and the client's `MountLayer` drawing it on the ground. A team placed in prep sets up in prep, so the battles above didn't change.
+- **The AT gun is drawn larger**: radius 1.3 m (was 1.0) and a barrel of 5 turret radii (was 3.2). Its battles didn't change either.

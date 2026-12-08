@@ -42,7 +42,7 @@ const UNIT_LOOKS: Readonly<Record<string, UnitLook>> = {
   mortar_team: { kind: 'crew', marker: 'mortar' },
   apc: { kind: 'vehicle', hull: { kind: 'box', width: 0.6 }, turret: { shape: 'ring', pivot: -0.08, size: 0.62, barrel: 2.2 } },
   tank: { kind: 'vehicle', hull: { kind: 'chamfered', width: 0.66 }, turret: { shape: 'wedge', pivot: 0.02, size: 0.62, barrel: 4.6 } },
-  at_gun: { kind: 'vehicle', hull: { kind: 'trail', width: 0.8 }, turret: { shape: 'shield', pivot: 0.15, size: 0.7, barrel: 3.2 } },
+  at_gun: { kind: 'vehicle', hull: { kind: 'trail', width: 0.8 }, turret: { shape: 'shield', pivot: 0.15, size: 0.7, barrel: 5 } },
 };
 
 /** The look of a unit by its id: a plain dot for one not in the table. */

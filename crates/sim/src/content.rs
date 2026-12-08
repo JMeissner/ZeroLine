@@ -135,6 +135,8 @@ pub struct Weapon {
     pub blast: Option<WeaponBlastDef>,
     /// How its rounds fly.
     pub trajectory: Trajectory,
+    /// How long its soldier stands still setting it up before it fires (0: it needn't).
+    pub set_up: Duration,
 }
 
 impl Weapon {

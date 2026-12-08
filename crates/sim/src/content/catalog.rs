@@ -241,6 +241,8 @@ pub struct CatalogWeapon {
     pub blast: Option<WeaponBlastDef>,
     /// How its rounds fly: straight, or lobbed (a mortar's, with its minimum range and flight).
     pub trajectory: TrajectoryDef,
+    /// Seconds its soldier sets it up before it fires (0: it needn't).
+    pub set_up: Scalar,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -337,6 +339,7 @@ impl Catalog {
                     picks: w.picks,
                     blast: w.blast,
                     trajectory: w.trajectory.def(),
+                    set_up: w.set_up.seconds(),
                 })
                 .collect(),
             movement_classes: content

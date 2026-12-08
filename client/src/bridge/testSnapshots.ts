@@ -37,7 +37,7 @@ export type TestStrike = Omit<StrikeView, 'origin'> & { origin?: StrikeView['ori
 export type TestStructure = Omit<StructureView, 'asset'> & { asset?: StructureView['asset'] };
 
 export const TEST_LAYOUT: SnapshotLayout = {
-  version: 12,
+  version: 13,
   header: {
     bytes: 104,
     version: 0,

@@ -3,7 +3,7 @@
 use crate::behavior::SquadStatus;
 use crate::core::math::{Scalar, TAU, Vec2, vec2};
 use crate::forces::SquadRef;
-use crate::output::snapshot::{LAYOUT, Snapshot, Visual};
+use crate::output::snapshot::{LAYOUT, Mount, Snapshot, Visual};
 
 /// One agent record, read back (tests, the harness).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -13,6 +13,8 @@ pub struct AgentRecord {
     pub side: u8,
     pub visual: Visual,
     pub seated: bool,
+    /// Whether its weapon is set up (a mortar).
+    pub mount: Mount,
     pub squad_slot: u16,
     /// Where it faces, radians (0–τ, to a 65536th of a turn).
     pub heading: Scalar,
@@ -80,6 +82,7 @@ impl Snapshot {
                 side: style as u8,
                 visual: Visual::from_code(((style >> 8) & 0xf) as u8).expect("a packed visual"),
                 seated: style & (1 << 12) != 0,
+                mount: Mount::from_code(((style >> 13) & 0x3) as u8).expect("a packed mount"),
                 squad_slot: (style >> 16) as u16,
                 heading: turn(facing),
                 bearing: turn(facing >> 16),

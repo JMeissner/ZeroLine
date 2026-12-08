@@ -1,5 +1,5 @@
 import { Graphics, Particle, ParticleContainer, Rectangle, type Renderer, Texture } from 'pixi.js';
-import { squadSlotOf, visualOf } from '../bridge/snapshot';
+import { mountOf, squadSlotOf, visualOf } from '../bridge/snapshot';
 import { type AgentPicture, dotMeters } from './agentPicture';
 import { DOT_STATE, MARKER } from './palette';
 import type { Frame, Layer } from './Layer';
@@ -14,7 +14,8 @@ const FRAME_PAD = 4;
  * The small dark silhouette above each soldier of an MG team, AT team, assault squad or
  * engineer squad (their `UnitLook` is `marked`), and above a crew's gunner (a mortar team's
  * first soldier, `crew`: the snapshot lists agents in the order the sim picks him from,
- * so when he falls the next one shows the tube): one particle per marked agent, from a
+ * so when he falls the next one shows the tube; while he has it set up, it's on the ground
+ * instead, MountLayer's): one particle per marked agent, from a
  * four-frame atlas drawn at startup. It follows its dot and shrinks with it (a pinned
  * soldier's); its color is the map's ink, whatever his side or state (the dot shows those).
  * Hidden while map symbols stand in for the squads (zoomed out).
@@ -64,6 +65,7 @@ export class MarkerLayer implements Layer {
       if (body.look.kind === 'crew') {
         if (manned.has(slot)) continue;
         manned.add(slot);
+        if (mountOf(packed) !== 'none') continue;
       } else if (body.look.kind !== 'marked') continue;
       const p = this.particle(n);
       const marker = body.look.marker;

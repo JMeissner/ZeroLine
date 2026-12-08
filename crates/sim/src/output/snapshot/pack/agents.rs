@@ -10,11 +10,12 @@ use slotmap::SecondaryMap;
 use crate::behavior::Stance;
 use crate::combat::{Aim, Combat};
 use crate::content::Content;
+use crate::core::clock::Tick;
 use crate::core::ids::{AgentId, SquadId};
 use crate::core::math::{Scalar, TAU, Vec2, wrap_angle};
 use crate::forces::{Agent, Agents as AgentStore, Side, Squad, SquadRef};
 use crate::output::snapshot::pack::{Sources, float, word};
-use crate::output::snapshot::{View, Visual};
+use crate::output::snapshot::{Mount, View, Visual};
 
 /// What the viewer sees of one squad.
 #[derive(Clone, Copy, Default)]
@@ -72,7 +73,8 @@ pub(super) fn agents(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> Agen
             float(bytes, v);
         }
         let seated = matches!(stance, Stance::Seated { .. });
-        word(bytes, style(agent, squad, seated, src.content));
+        let mount = mount(src.combat.mount(id), src.clock);
+        word(bytes, style(agent, squad, seated, mount, src.content));
         word(bytes, facing(id, agent, &forces.agents, src.combat));
         let Some(s) = out.seen.entry(agent.squad) else {
             continue;
@@ -85,12 +87,25 @@ pub(super) fn agents(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> Agen
     out
 }
 
-/// Side in bits 0–7, visual state in bits 8–11, seated in bit 12, the squad's slot index in
-/// bits 16–31 (so the client can highlight a squad).
-fn style(agent: &Agent, squad: &Squad, seated: bool, content: &Content) -> u32 {
+/// Side in bits 0–7, visual state in bits 8–11, seated in bit 12, the mount in bits 13–14,
+/// the squad's slot index in bits 16–31 (so the client can highlight a squad).
+fn style(agent: &Agent, squad: &Squad, seated: bool, mount: Mount, content: &Content) -> u32 {
     let slot = SquadRef::of(agent.squad).index & 0xffff;
     let visual = visual(agent, squad, content) as u32;
-    u32::from(squad.side as u8) | (visual << 8) | (u32::from(seated) << 12) | (slot << 16)
+    u32::from(squad.side as u8)
+        | (visual << 8)
+        | (u32::from(seated) << 12)
+        | ((mount as u32) << 13)
+        | (slot << 16)
+}
+
+/// A soldier's mount, from the tick it's (or will be) ready.
+fn mount(ready_at: Option<Tick>, now: Tick) -> Mount {
+    match ready_at {
+        None => Mount::None,
+        Some(t) if now < t => Mount::SettingUp,
+        Some(_) => Mount::SetUp,
+    }
 }
 
 /// Routing outranks pinned, and pinned outranks suppressed.

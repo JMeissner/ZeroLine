@@ -29,6 +29,7 @@ import { FrameMeter, type FrameStats } from './frameMeter';
 import type { MapLook } from './ground/look';
 import { IntelLayer } from './IntelLayer';
 import { MarkerLayer } from './MarkerLayer';
+import { MountLayer } from './MountLayer';
 import { ObjectiveLayer } from './ObjectiveLayer';
 import { DebriefLayer } from './DebriefLayer';
 import { DeploymentLayer } from './DeploymentLayer';
@@ -91,7 +92,7 @@ type Shown = {
 /**
  * The battlefield canvas. Owns the Pixi app and the camera; draws its layers in order
  * (terrain, structures, territory, deployment area, zones, fog, the enemy's plan, wrecks,
- * agents: dots, their markers, vehicles; map symbols zoomed out; strikes and shells,
+ * mortars set up, agents: dots, their markers, vehicles; map symbols zoomed out; strikes and shells,
  * effects, planes and drones, overlay, the debrief's marks)
  * under the camera, clipped to the map's bounds (its smoothed curves run a little past
  * them; planes and drones slide in over the edge). Nothing is drawn before
@@ -253,6 +254,7 @@ export class Renderer {
       ['approaches', approaches],
       ['intel', intel],
       ['wrecks', wrecks],
+      ['mounts', new MountLayer(this.picture)],
       ['agents', this.agents],
       ['markers', this.markers],
       ['vehicles', this.vehicles],

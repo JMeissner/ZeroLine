@@ -268,6 +268,14 @@ export function seatedOf(style: number): boolean {
   return ((style >>> 12) & 1) === 1;
 }
 
+/** Whether the agent's weapon is set up (a mortar): not at all, being set up, or set up. */
+export type Mount = 'none' | 'settingUp' | 'setUp';
+const MOUNTS: readonly Mount[] = ['none', 'settingUp', 'setUp'];
+
+export function mountOf(style: number): Mount {
+  return MOUNTS[(style >>> 13) & 0x3] ?? 'none';
+}
+
 const TURN = Math.PI * 2;
 
 /** Where the agent faces, in radians (0–2π; 0 is +x, π/2 is +y), from its facing word. */

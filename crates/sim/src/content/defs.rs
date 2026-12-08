@@ -261,6 +261,15 @@ pub struct WeaponDef {
     /// How its rounds fly: straight, or lobbed over cover (a mortar).
     #[serde(default, skip_serializing_if = "TrajectoryDef::is_direct")]
     pub trajectory: TrajectoryDef,
+    /// Seconds its soldier stands still setting it up before it fires (a mortar); moving
+    /// packs it up again. 0 (the default): it fires as it is.
+    #[serde(default, rename = "setUp", skip_serializing_if = "is_zero")]
+    pub set_up: Scalar,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if takes a reference
+fn is_zero(v: &Scalar) -> bool {
+    *v == 0.0
 }
 
 /// Where a weapon's shell bursts and what the burst does: an `Explosion` like an impact's,

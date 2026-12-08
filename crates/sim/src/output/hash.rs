@@ -501,5 +501,6 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
             None => h.u8(0),
         };
         guns::hash_trajectory(h, wp.trajectory);
+        h.u32(wp.set_up.0);
     }
 }

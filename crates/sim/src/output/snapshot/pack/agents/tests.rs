@@ -63,3 +63,29 @@ fn an_engaging_agent_points_at_its_target_and_otherwise_ahead() {
     let r = jeep_record(&w);
     assert_eq!(r.bearing, r.heading);
 }
+
+#[test]
+fn a_soldiers_record_says_whether_his_weapon_is_set_up() {
+    assert_eq!(mount(None, Tick(50)), Mount::None);
+    assert_eq!(mount(Some(Tick(60)), Tick(50)), Mount::SettingUp);
+    assert_eq!(mount(Some(Tick(60)), Tick(60)), Mount::SetUp);
+    let mut w = TestWorld::shipped()
+        .squad(
+            "mortar_team",
+            Side::Defender,
+            SquadOrder::Hold,
+            &[at(10.0, 25.0), at(12.0, 25.0), at(14.0, 25.0)],
+        )
+        .build();
+    let gunner = w.forces.agents.iter().next().unwrap().0;
+    w.combat.mount_for_test(gunner, Tick(100));
+    let mounts = |w: &World| -> Vec<Mount> {
+        crate::output::snapshot(w, View::All)
+            .agents()
+            .map(|a| a.mount)
+            .collect()
+    };
+    assert_eq!(mounts(&w), [Mount::SettingUp, Mount::None, Mount::None]);
+    w.clock = Tick(100);
+    assert_eq!(mounts(&w), [Mount::SetUp, Mount::None, Mount::None]);
+}

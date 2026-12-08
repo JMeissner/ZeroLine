@@ -8,7 +8,7 @@
 //!
 //! A lobbed shell (`Trajectory::Arc`) needs no line of fire and no cover counts against it:
 //! it's a `Shell` that lands where it was aimed (off it on a miss) after its flight. A mortar
-//! fires only standing still and never nearer than its minimum range. An emplaced gun fires
+//! fires only once it's set up (`mounts`) and never nearer than its minimum range. An emplaced gun fires
 //! only within its traverse. In a served crew only the first soldiers fire (`Crew::fires`),
 //! slower as the crew falls.
 
@@ -56,7 +56,8 @@ pub(super) struct Out<'a> {
 
 /// One soldier's tick: fire if his weapon is ready and his target still valid, find a new
 /// target if he has none (or lost it), or keep waiting. A soldier who is pinned, or whose
-/// squad is routed, keeps his head down: he drops his aim and starts no shot.
+/// squad is routed, keeps his head down: he drops his aim and starts no shot; so does one
+/// whose weapon isn't set up (`set_up`, from `mounts::mount`).
 ///
 /// When his shot comes due at a target of a kind his weapon doesn't prefer while his squad
 /// has a candidate of the kind it does (an AT soldier aimed at a rifleman, and a car in
@@ -70,13 +71,13 @@ pub(super) fn soldier(
     id: AgentId,
     me: &Agent,
     aim: Aim,
+    set_up: bool,
 ) -> Aim {
     let Some(squad) = f.forces.squads.get(me.squad) else {
         return Aim::Searching { next_scan: f.clock };
     };
     let unit = f.content.unit(squad.unit);
-    // A mortar isn't fired on the move, and only the gunners of a served crew fire.
-    let set_up = f.content.weapon(unit.weapon).trajectory.needs_line() || !me.moving();
+    // Only the gunners of a served crew fire.
     if squad.state.routed()
         || f.content.combat().pinned(me.suppression)
         || !set_up
@@ -224,7 +225,7 @@ fn aim_at(f: &Field<'_>, me: &Agent, target: AgentId) -> Aim {
 
 /// Whether `me` (agent `id`) fires his squad's weapon: always, unless it's a served crew's,
 /// whose first living members man its guns.
-fn mans_gun(f: &Field<'_>, id: AgentId, me: &Agent, unit: &Unit) -> bool {
+pub(super) fn mans_gun(f: &Field<'_>, id: AgentId, me: &Agent, unit: &Unit) -> bool {
     unit.crew == Crew::All
         || f.rosters
             .get(me.squad)

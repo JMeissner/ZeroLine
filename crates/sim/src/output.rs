@@ -12,7 +12,7 @@ pub use hash::state_hash;
 pub use snapshot::{
     AbilityLayout, AbilityRecord, AgentLayout, AgentRecord, CommandRecord, DestructibleLayout,
     DestructibleRecord, EffectLayout, EffectRecord, FogLayout, HeaderLayout, INCOMING_TICKS,
-    IncomingLayout, IncomingRecord, NO_CLOCK, NO_WAVE, SectorLayout, SectorRecord, Snapshot,
+    IncomingLayout, IncomingRecord, Mount, NO_CLOCK, NO_WAVE, SectorLayout, SectorRecord, Snapshot,
     SnapshotLayout, Sources, SquadLayout, SquadPost, SquadRecord, StrikeLayout, StrikeRecord,
     StructureLayout, StructureRecord, View, Visual, ZoneLayout, ZoneRecord, pack, side_of,
 };
