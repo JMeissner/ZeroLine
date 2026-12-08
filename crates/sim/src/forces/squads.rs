@@ -71,6 +71,8 @@ pub enum SquadOrder {
     /// by piece, each cell in order (engineers; `construction::work` counts the work). Done,
     /// hold where it stands.
     Construct { from: Cell, to: Cell },
+    /// Stand at `at` (m) facing `toward`, for good: an emplaced gun, placed in prep.
+    Emplaced { at: Vec2, toward: Vec2 },
 }
 
 /// How a squad goes to the zone it's ordered to hold.
@@ -111,7 +113,8 @@ impl SquadOrder {
             | SquadOrder::Garrison { .. }
             | SquadOrder::HoldZone { .. }
             | SquadOrder::Wire { .. }
-            | SquadOrder::Construct { .. } => None,
+            | SquadOrder::Construct { .. }
+            | SquadOrder::Emplaced { .. } => None,
         }
     }
 

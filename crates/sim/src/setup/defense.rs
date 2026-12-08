@@ -64,6 +64,8 @@ pub enum DefensePlace {
     Assault { at: Vec2 },
     /// Wire the bridge with this name.
     Wire { bridge: String },
+    /// An emplaced gun (an AT gun) at a point (m), facing `toward`.
+    Emplacement { at: Vec2, toward: Vec2 },
 }
 
 /// A structure (an id from `structures.json`): a line between two cells, or a piece with

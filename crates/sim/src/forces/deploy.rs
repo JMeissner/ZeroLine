@@ -2,7 +2,8 @@
 //! zone spawns on its slots in its share (squads already in the zone then walk to their
 //! narrower shares; squads bought into it in the same tick all spawn on their final
 //! shares); one sent into a building spawns around a door and walks in; one sent to a
-//! point or a bridge (a setup's defense) spawns around the point, or the bridge's end.
+//! point or a bridge (a setup's defense) spawns around the point, or the bridge's end. An
+//! emplaced gun spawns on its point, facing the way it was placed.
 
 use crate::content::Content;
 use crate::core::events::{Deploy, EventQueue};
@@ -34,9 +35,10 @@ pub fn deploy(
         let placeable = match d.order {
             SquadOrder::HoldZone { zone, .. } => zones.find(zone).is_some(),
             SquadOrder::Garrison { building } => map.intact_building(building).is_some(),
-            SquadOrder::MoveTo { .. } | SquadOrder::Assault { .. } | SquadOrder::Wire { .. } => {
-                true
-            }
+            SquadOrder::MoveTo { .. }
+            | SquadOrder::Assault { .. }
+            | SquadOrder::Wire { .. }
+            | SquadOrder::Emplaced { .. } => true,
             SquadOrder::Hold | SquadOrder::Construct { .. } => false,
         };
         if placeable {
@@ -69,6 +71,13 @@ pub fn deploy(
                 map.cell_at(point)
                     .map_or_else(Vec::new, |cell| around(map, content, d.unit, cell, rng))
             }
+            SquadOrder::Emplaced { at, .. } => map.cell_at(at).map_or_else(Vec::new, |cell| {
+                let mut points = around(map, content, d.unit, cell, rng);
+                if let Some(first) = points.first_mut() {
+                    *first = at;
+                }
+                points
+            }),
             SquadOrder::Hold | SquadOrder::Construct { .. } => unreachable!("not deployed"),
         };
         if points.is_empty() {
@@ -76,15 +85,26 @@ pub fn deploy(
             forces.squads.remove(squad);
             continue;
         }
-        spawn(forces, squad, &points, unit.health, rng);
+        let facing = match d.order {
+            SquadOrder::Emplaced { at, toward } => Some((toward - at).angle()),
+            _ => None,
+        };
+        spawn(forces, squad, &points, unit.health, facing, rng);
     }
 }
 
-fn spawn(forces: &mut Forces, squad: SquadId, points: &[Vec2], health: f32, rng: &mut Rng) {
+/// Spawns a soldier on each point, facing `facing` (an emplaced gun) or a random way.
+fn spawn(
+    forces: &mut Forces,
+    squad: SquadId,
+    points: &[Vec2],
+    health: f32,
+    facing: Option<f32>,
+    rng: &mut Rng,
+) {
     for &p in points {
-        forces
-            .agents
-            .spawn(Agent::new(squad, p, rng.angle(), health));
+        let heading = facing.unwrap_or_else(|| rng.angle());
+        forces.agents.spawn(Agent::new(squad, p, heading, health));
     }
 }
 

@@ -43,7 +43,7 @@ export class MissionTracker {
       const unit = catalog.units[i];
       if (!unit) return [];
       const card = unitCard(unit, catalog.weapons[unit.weapon]);
-      return [{ index: i, id: unit.id, name: unit.name, cost: unit.cost, price: String(unit.cost), soldiers: unit.squadSize, shape: 'squad' as const, card }];
+      return [{ index: i, id: unit.id, name: unit.name, cost: unit.cost, price: String(unit.cost), soldiers: unit.squadSize, shape: unit.mobility.kind === 'emplaced' ? ('gun' as const) : ('squad' as const), card }];
     });
     this.structures = catalog.mission.structures.flatMap((i) => {
       const s = catalog.structures[i];

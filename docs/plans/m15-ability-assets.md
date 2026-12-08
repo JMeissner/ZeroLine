@@ -4,7 +4,7 @@
 
 Today, abilities come from nowhere. `useAbility` checks the phase, ownership, the target's shape and place, the cooldown and the command points, with "no sight or range check" (`orders/abilities.rs`). The cooldown is one `ready_at` per side and ability (`abilities.rs`). The sim has no guns and no aircraft: the shells, the plane and the drone are only drawn by the client (`render/flights.ts`). Nothing on the map can stop an ability, so the only answer to a barrage is to be somewhere else.
 
-M15 builds the first iteration of [Abilities come from assets on the map](../ideas.md#abilities-come-from-assets-on-the-map). Each ability gets a building that has to be placed, can be found, and can be destroyed:
+M15 builds the first iteration of [Abilities come from assets on the map](../implemented-ideas.md#abilities-come-from-assets-on-the-map). Each ability gets a building that has to be placed, can be found, and can be destroyed:
 
 | Ability | Asset | Limits |
 |---|---|---|

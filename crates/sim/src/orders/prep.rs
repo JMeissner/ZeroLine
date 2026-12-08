@@ -50,6 +50,9 @@ pub(super) fn deploy_to(
     if !r.mission.sells_unit(unit) {
         return Err(format!("{} isn't available here", def.name));
     }
+    if def.mobility.emplaced() {
+        return Err(format!("Place the {} facing a way", def.name));
+    }
     if let SquadOrder::Wire { bridge } = order {
         crate::orders::can_wire(r.content, unit, bridge, r.map)?;
     }

@@ -1,12 +1,23 @@
 import { Container, Graphics } from 'pixi.js';
 import type { Catalog, TickEvents } from '../bridge/protocol';
-import { BLAST_MS, channelRun, Effects, FLIGHT_MS, IMPACT_MS, MARK_MS, tracerSegment } from './effects';
+import { BLAST_MS, channelRun, Effects, IMPACT_MS, LOB_APEX_M, lobFall, MARK_MS, tracerSegment } from './effects';
 import type { Frame, Layer } from './Layer';
-import { BLAST, BULLET_FLASH, DEATH_MARK, HIT_FLASH, MISS_PUFF, TRACER } from './palette';
+import {
+  AIRCRAFT_SHADOW,
+  AIRCRAFT_SHADOW_ALPHA,
+  BLAST,
+  BULLET_FLASH,
+  DEATH_MARK,
+  HIT_FLASH,
+  MISS_PUFF,
+  SHELL,
+  SHELL_PX,
+  TRACER,
+} from './palette';
 import { leavesWreck } from './wrecks';
 
 /** Tracer lengths by look, m. */
-const TRACER_M = { bullet: 6, shell: 5, rocket: 3 } as const;
+const TRACER_M = { bullet: 6, shell: 5, rocket: 3, lob: 0 } as const;
 /** Line widths in screen px, constant at every zoom. */
 const TRACER_PX = 1.5;
 const ROCKET_PX = 2.5;
@@ -20,8 +31,9 @@ const CHANNEL_M = 1.6;
 /** How often the (slowly fading) death marks are redrawn, ms. */
 const MARK_REDRAW_MS = 500;
 
-/** Shots, blasts and deaths: tracers flying to their targets, flashes, puffs, rings, blasts
- * running along trenches, marks (a vehicle leaves a wreck instead: WreckLayer). */
+/** Shots, blasts and deaths: tracers flying to their targets, a mortar's shells on their
+ * arcs, flashes, puffs, rings, blasts running along trenches, marks (a vehicle leaves a wreck
+ * instead: WreckLayer). */
 export class EffectLayer implements Layer {
   readonly container = new Container();
   private readonly marks = new Graphics();
@@ -35,6 +47,7 @@ export class EffectLayer implements Layer {
       catalog.weapons.map((w) => w.look),
       Math.random,
       (unit) => leavesWreck(catalog.units, unit),
+      catalog.weapons.map((w) => (w.trajectory.kind === 'arc' ? w.trajectory.flight * 1000 : undefined)),
     );
     this.container.addChild(this.marks, this.live);
   }
@@ -53,6 +66,16 @@ export class EffectLayer implements Layer {
 
     const g = this.live.clear();
     for (const t of this.effects.tracers) {
+      if (t.look === 'lob') {
+        // A mortar's shell: its shadow runs along the ground, the shell rises and falls over
+        // it, bigger the higher it is. Where it lands, the sim's explosion takes over.
+        const fall = lobFall(t, now);
+        if (!fall) continue;
+        g.circle(fall.shadow.x, fall.shadow.y, (SHELL_PX.shadow / 2) * px).fill({ color: AIRCRAFT_SHADOW, alpha: AIRCRAFT_SHADOW_ALPHA });
+        const size = 1 + (0.6 * fall.lift) / LOB_APEX_M;
+        g.circle(fall.body.x, fall.body.y, (SHELL_PX.width / 2) * size * px).fill({ color: SHELL });
+        continue;
+      }
       const segment = tracerSegment(t, now, TRACER_M[t.look]);
       if (segment) {
         const width = (t.look === 'rocket' ? ROCKET_PX : TRACER_PX) * px;
@@ -64,7 +87,7 @@ export class EffectLayer implements Layer {
         g.stroke({ width, color: TRACER, alpha: 0.9 });
         continue;
       }
-      const since = now - t.startMs - FLIGHT_MS[t.look];
+      const since = now - t.startMs - t.flightMs;
       if (since < 0 || since > IMPACT_MS) continue;
       const fade = 1 - since / IMPACT_MS;
       const bullet = t.look === 'bullet';

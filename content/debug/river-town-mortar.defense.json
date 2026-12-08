@@ -1,0 +1,316 @@
+{
+  "zones": [
+    {
+      "area": {
+        "x": 185,
+        "y": 20,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 188,
+        "y": 92,
+        "width": 2,
+        "height": 16
+      }
+    },
+    {
+      "area": {
+        "x": 186,
+        "y": 138,
+        "width": 2,
+        "height": 12
+      }
+    },
+    {
+      "area": {
+        "x": 176,
+        "y": 162,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 170,
+        "y": 98,
+        "width": 6,
+        "height": 2
+      }
+    },
+    {
+      "area": {
+        "x": 140,
+        "y": 96,
+        "width": 6,
+        "height": 4
+      }
+    },
+    {
+      "area": {
+        "x": 64,
+        "y": 90,
+        "width": 2,
+        "height": 12
+      }
+    },
+    {
+      "area": {
+        "x": 150,
+        "y": 96,
+        "width": 4,
+        "height": 4
+      }
+    }
+  ],
+  "squads": [
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 0
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 0
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 1
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 1
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 2
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 2
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 3
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 3
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 4
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 4
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 5
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 5
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Town hall"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 6
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Mill"
+      }
+    },
+    {
+      "unit": "mortar_team",
+      "to": {
+        "kind": "zone",
+        "zone": 7
+      }
+    }
+  ],
+  "structures": [
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 186,
+        "y": 20
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 186,
+        "y": 24
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 186,
+        "y": 28
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 189,
+        "y": 92
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 189,
+        "y": 96
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 189,
+        "y": 100
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 189,
+        "y": 104
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 187,
+        "y": 138
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 187,
+        "y": 142
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 187,
+        "y": 146
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 177,
+        "y": 162
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 177,
+        "y": 166
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 177,
+        "y": 170
+      },
+      "turned": true
+    },
+    {
+      "structure": "minefield",
+      "at": {
+        "x": 190,
+        "y": 96
+      }
+    },
+    {
+      "structure": "artillery_gun",
+      "at": {
+        "x": 30,
+        "y": 60
+      }
+    },
+    {
+      "structure": "drone_station",
+      "at": {
+        "x": 30,
+        "y": 104
+      }
+    },
+    {
+      "structure": "air_control_post",
+      "at": {
+        "x": 20,
+        "y": 96
+      }
+    }
+  ]
+}

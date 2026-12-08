@@ -430,4 +430,6 @@ fn a_pinned_target_is_harder_to_hit() {
     assert!(prone < open * (1.0 - cover / 2.0), "{prone} vs {open}");
 }
 
+mod at_gun;
+mod mortar;
 mod sniper;

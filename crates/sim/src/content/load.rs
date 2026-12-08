@@ -13,7 +13,10 @@ mod territory;
 mod tests;
 
 use crate::content::defs::{ContentDef, Cost, MovementClassDef, SteeringDef};
-use crate::content::{BehaviorRules, CombatRules, Content, MovementClass, TerritoryRules, Unit};
+use crate::content::defs::{CrewDef, MobilityDef};
+use crate::content::{
+    BehaviorRules, CombatRules, Content, Crew, Mobility, MovementClass, TerritoryRules, Unit,
+};
 use crate::core::ids::{MovementClassId, WeaponDefId};
 use crate::core::math::Scalar;
 use crate::map::GroundKind;
@@ -26,6 +29,10 @@ const ARMOR: (u32, u32) = (0, 3);
 const SIGHT: (Scalar, Scalar) = (1.0, 500.0);
 const NERVE: (Scalar, Scalar) = (0.1, 10.0);
 const COVER_SEARCH: (Scalar, Scalar) = (0.0, 30.0);
+/// An emplaced gun's traverse, degrees (a whole turn at most).
+const ARC: (Scalar, Scalar) = (1.0, 360.0);
+/// The cover a gun's shield gives from the front: never all of it.
+const SHIELD: (Scalar, Scalar) = (0.0, 0.9);
 /// What a unit or a structure may cost.
 const PRICE: (u32, u32) = (0, 100_000);
 
@@ -274,6 +281,16 @@ fn units(def: &ContentDef, problems: &mut Vec<ContentProblem>) -> Vec<Unit> {
         if weapon.is_none() {
             r.push(format!("unknown weapon \"{}\"", unit.weapon));
         }
+        if let MobilityDef::Emplaced { arc, shield } = unit.mobility {
+            r.between("mobility arc", arc, ARC);
+            r.between("mobility shield", shield, SHIELD);
+            if unit.garrison || unit.wires || unit.builds {
+                r.push("an emplaced unit can't garrison, wire or build: it never moves".into());
+            }
+        }
+        if let CrewDef::Served { guns } = unit.crew {
+            r.between_u32("crew guns", guns, (1, unit.squad_size.max(1)));
+        }
         seen.push(&unit.id);
         units.push(Unit {
             id: unit.id.clone(),
@@ -291,6 +308,8 @@ fn units(def: &ContentDef, problems: &mut Vec<ContentProblem>) -> Vec<Unit> {
             garrison: unit.garrison,
             wires: unit.wires,
             builds: unit.builds,
+            mobility: Mobility::new(unit.mobility),
+            crew: Crew::new(unit.crew),
             cost: unit.cost,
             role: unit.role.clone(),
             strong: unit.strong.clone(),

@@ -73,7 +73,7 @@ function Squad({ s, onHold, onArm, onTool }: { s: SquadSelection } & SquadPanelP
           </>
         )}
       </div>
-      {s.own && (
+      {s.own && s.moves && (
         <div className="orders" role="group" aria-label="Orders">
           <Button keyHint={KEYS.hold} onClick={onHold}>
             Hold

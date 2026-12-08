@@ -444,6 +444,15 @@ fn groups(
         if group.count == 0 {
             return Err(FieldError::new(field("count"), "must be at least 1"));
         }
+        if content.unit(unit).mobility.emplaced() {
+            return Err(FieldError::new(
+                field("unit"),
+                format!(
+                    "{} is placed facing a way: put it in start.defense",
+                    content.unit(unit).name
+                ),
+            ));
+        }
         let Some(kind) = map.ground_kind_at(group.at) else {
             return Err(FieldError::new(
                 field("at"),
@@ -485,6 +494,12 @@ fn groups(
             SquadOrder::Wire { bridge } => {
                 crate::orders::can_wire(content, unit, bridge, map)
                     .map_err(|problem| FieldError::new(field("order.bridge"), problem))?;
+            }
+            SquadOrder::Emplaced { .. } => {
+                return Err(FieldError::new(
+                    field("order"),
+                    "an emplaced gun is placed in start.defense",
+                ));
             }
             SquadOrder::Hold | SquadOrder::MoveTo { .. } | SquadOrder::Assault { .. } => {}
         }

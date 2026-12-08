@@ -72,6 +72,13 @@ describe('the hint bar', () => {
     expect(screen.getByTestId('notice')).toHaveTextContent('Outside your deployment area');
     expect(screen.getByTestId('notice')).toHaveClass('refused');
   });
+
+  it('tells how to place a gun facing a way', () => {
+    const gun = { index: 9, id: 'at_gun', name: 'AT gun', cost: 150, price: '150', soldiers: 1, shape: 'gun' as const, card: NO_CARD };
+    useViewModel.setState({ mission: { ...MISSION, units: [...MISSION.units, gun] }, tool: { kind: 'deploy', unit: 9 }, notice: undefined, selection: undefined });
+    render(<HintBar />);
+    expect(screen.getByTestId('notice')).toHaveTextContent('AT gun · press where it stands, drag the way it faces');
+  });
 });
 
 const PICTURE: MapPicture = { width: 320, height: 200, cellSize: 2, ground: 'data:,', sectors: ['M0 0h1v1h-1z', 'M1 0h1v1h-1z'], borders: [] };

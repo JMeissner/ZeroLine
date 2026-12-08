@@ -320,3 +320,45 @@ fn a_slanted_line_reports_as_drawn_and_what_is_left_of_a_sold_one_as_its_runs() 
         [run(&runs[0]), run(&runs[2]), line((8, 10), (12, 12))]
     );
 }
+
+#[test]
+fn an_at_gun_in_a_defense_is_placed_facing_its_way_and_reported_the_same() {
+    let gun = DefenseSquad {
+        unit: "at_gun".into(),
+        to: DefensePlace::Emplacement {
+            at: vec2(40.0, 20.0),
+            toward: vec2(50.0, 20.0),
+        },
+    };
+    let defense = Defense {
+        zones: Vec::new(),
+        squads: vec![gun],
+        structures: Vec::new(),
+    };
+    let mut with_gun = setup(defense.clone());
+    if let Start::Prep(prep) = &mut with_gun.start {
+        prep.units.push("at_gun".into());
+    }
+    let sim = Sim::new(&shipped_content_def(), &map(), &with_gun, 1).unwrap();
+    assert_eq!(sim.budget(), 1000 - 150);
+    let (_, agent) = sim.forces().agents.iter().next().unwrap();
+    assert_eq!(agent.pos, vec2(40.0, 20.0));
+    assert!(agent.heading.abs() < 1e-6);
+    assert_eq!(sim.defense(), defense);
+    // A point isn't enough for it.
+    let mut pointed = defense.clone();
+    pointed.squads[0].to = DefensePlace::Point {
+        at: vec2(40.0, 20.0),
+    };
+    let mut setup = setup(pointed);
+    if let Start::Prep(prep) = &mut setup.start {
+        prep.units.push("at_gun".into());
+    }
+    let error = Sim::new(&shipped_content_def(), &map(), &setup, 1)
+        .err()
+        .unwrap();
+    assert!(
+        error.to_string().contains("Place the AT gun facing a way"),
+        "{error}"
+    );
+}

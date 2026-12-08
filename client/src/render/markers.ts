@@ -12,7 +12,7 @@ const MARKER_HEIGHT = 0.7;
 /** The gap between the dot's top and the marker's bottom, in dot diameters. */
 const MARKER_GAP = 0.15;
 
-export const MARKERS: readonly Marker[] = ['mg', 'launcher', 'smg', 'spade', 'scope'];
+export const MARKERS: readonly Marker[] = ['mg', 'launcher', 'smg', 'spade', 'scope', 'mortar'];
 
 /** Where a marker's center sits relative to its dot's center (`dy`, m; up is negative), and
  * its scale from atlas px to m, for a dot `dotMeters` across. */
@@ -47,6 +47,8 @@ function bar(x0: number, y0: number, x1: number, y1: number, width: number): Pol
  * - **smg**: a short gun with a straight magazine pointing down (0.6 of the width).
  * - **spade**: a D-grip at the back, a thin handle, a broad blade (0.8 of the width).
  * - **scope**: a long, thin rifle with a telescope on top and no bipod.
+ * - **mortar**: a thick tube standing steeply up to the right from its baseplate, held by a
+ *   bipod (0.56 of the width).
  */
 export function silhouette(marker: Marker): Polygon[] {
   switch (marker) {
@@ -87,6 +89,14 @@ export function silhouette(marker: Marker): Polygon[] {
         box(30, 13.5, 64, 15.5), // barrel
         box(16, 5, 34, 9.5), // telescope
         box(22, 9.5, 26, 12), // its mount
+      ];
+    case 'mortar':
+      return [
+        box(14, 24, 32, 28), // baseplate
+        bar(20, 23, 46, 5, 7), // tube
+        box(46, 2, 50, 6), // its muzzle
+        bar(36, 12, 32, 27, 3), // bipod legs
+        bar(36, 12, 46, 27, 3),
       ];
   }
 }

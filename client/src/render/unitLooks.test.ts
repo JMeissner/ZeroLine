@@ -11,6 +11,8 @@ describe('unit looks', () => {
     expect(lookOf('assault_squad')).toEqual({ kind: 'marked', marker: 'smg' });
     expect(lookOf('engineers')).toEqual({ kind: 'marked', marker: 'spade' });
     expect(lookOf('sniper_team')).toEqual({ kind: 'marked', marker: 'scope' });
+    expect(lookOf('mortar_team')).toEqual({ kind: 'crew', marker: 'mortar' });
+    expect(lookOf('at_gun').kind).toBe('vehicle');
     expect(lookOf('rifle_squad')).toEqual(PLAIN);
   });
 

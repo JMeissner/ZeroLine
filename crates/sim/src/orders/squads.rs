@@ -10,12 +10,17 @@ use crate::orders::{Place, Reads, Writes, can_garrison, own, prep_now};
 use crate::zones::{Zone, ZoneRef, Zones};
 
 /// A place that passed its checks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Target {
     Zone(ZoneId),
     NewZone(CellArea),
     Building(DestructibleId),
+    Emplacement { at: Vec2, toward: Vec2 },
 }
+
+/// How far from its point the place an emplaced gun faces must be, m: a click without a
+/// drag gives no direction.
+const FACING: f32 = 0.5;
 
 /// Sends an own squad to `to`, in either phase. In prep, `to` must be in the deployment
 /// area; in the assault it may be anywhere.
@@ -87,6 +92,14 @@ pub(super) fn check(
     r: &Reads<'_>,
     zones: &Zones,
 ) -> Result<Target, String> {
+    let def = r.content.unit(unit);
+    let emplacement = matches!(to, Place::Emplacement { .. });
+    if def.mobility.emplaced() && !emplacement {
+        return Err(format!("Place the {} facing a way", def.name));
+    }
+    if emplacement && !def.mobility.emplaced() {
+        return Err(format!("{} isn't placed facing a way", def.name));
+    }
     match to {
         Place::Zone { zone } => {
             let (id, z) = zones.lookup(zone).ok_or("no such zone")?;
@@ -113,6 +126,13 @@ pub(super) fn check(
             }
             Ok(Target::Building(building))
         }
+        Place::Emplacement { at, toward } => {
+            if !(at.is_finite() && toward.is_finite() && (toward - at).length() >= FACING) {
+                return Err("Drag toward where it faces".into());
+            }
+            check_point(at, unit, prep, r)?;
+            Ok(Target::Emplacement { at, toward })
+        }
     }
 }
 
@@ -124,6 +144,7 @@ pub(super) fn settle(target: Target, side: Side, zones: &mut Zones) -> SquadOrde
             SquadOrder::hold_zone(ZoneRef::of(zones.insert(Zone { side, area })))
         }
         Target::Building(building) => SquadOrder::Garrison { building },
+        Target::Emplacement { at, toward } => SquadOrder::Emplaced { at, toward },
     }
 }
 

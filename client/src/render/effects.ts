@@ -1,9 +1,13 @@
 // Short-lived battlefield effects from presentation events: tracers, impacts, blasts and
 // death marks. Pure (no Pixi), so timing and caps are testable; EffectLayer draws them.
 import type { Look, TickEvents, Vec2 } from '../bridge/protocol';
+import { arcApex, type Fall, shellArc } from './flights';
 
-/** How long a tracer flies, by the weapon's look, ms. */
-export const FLIGHT_MS: Record<Look, number> = { bullet: 150, shell: 220, rocket: 450 };
+/** How long a tracer flies, by the weapon's look, ms. A lobbed shell flies its weapon's own
+ * flight (`Effects`' `flights`); this is only its fallback. */
+export const FLIGHT_MS: Record<Look, number> = { bullet: 150, shell: 220, rocket: 450, lob: 4000 };
+/** The highest a lobbed shell's arc rises, m. */
+export const LOB_APEX_M = 60;
 /** How long a hit's flash or a miss's puff shows after the tracer lands, ms. */
 export const IMPACT_MS = 250;
 export const BLAST_MS = 600;
@@ -26,6 +30,8 @@ export type Tracer = {
   look: Look;
   hit: boolean;
   startMs: number;
+  /** How long it flies, ms. */
+  flightMs: number;
 };
 
 export type Blast = { at: Vec2; radius: number; startMs: number };
@@ -43,11 +49,13 @@ export class Effects {
   readonly marks: Mark[] = [];
 
   /** `wrecked(unit)`: whether a dead soldier of that unit leaves a wreck (drawn by
-   * WreckLayer) instead of a mark. */
+   * WreckLayer) instead of a mark. `flights`: by weapon, how long its shell flies, ms (a
+   * mortar's; the others fly their look's `FLIGHT_MS`). */
   constructor(
     private readonly looks: readonly Look[],
     private readonly random: Random = Math.random,
     private readonly wrecked: (unit: number) => boolean = () => false,
+    private readonly flights: readonly (number | undefined)[] = [],
   ) {}
 
   /**
@@ -60,17 +68,21 @@ export class Effects {
       const startMs = nowMs - (tick - 1 - step.tick) * tickMs;
       for (const e of step.events) {
         switch (e.kind) {
-          case 'shot':
+          case 'shot': {
+            const look = this.looks[e.weapon] ?? 'bullet';
             this.tracers.push({
               from: e.from,
               to: e.to,
-              impact: e.hit ? e.to : this.near(e.to),
+              // A lobbed shell lands where the sim says; its blast is the sim's explosion.
+              impact: e.hit || look === 'lob' ? e.to : this.near(e.to),
               side: e.side === 'defender' ? 0 : 1,
-              look: this.looks[e.weapon] ?? 'bullet',
+              look,
               hit: e.hit,
               startMs,
+              flightMs: this.flights[e.weapon] ?? FLIGHT_MS[look],
             });
             break;
+          }
           case 'explosion':
             this.blasts.push({ at: e.at, radius: e.radius, startMs });
             break;
@@ -93,7 +105,7 @@ export class Effects {
 
   /** Drops what has finished by `nowMs`. */
   expire(nowMs: number): void {
-    drop(this.tracers, (t) => nowMs - t.startMs > FLIGHT_MS[t.look] + IMPACT_MS);
+    drop(this.tracers, (t) => nowMs - t.startMs > t.flightMs + IMPACT_MS);
     drop(this.blasts, (b) => nowMs - b.startMs > BLAST_MS);
     drop(this.channels, (c) => nowMs - c.startMs > CHANNEL_MS);
     drop(this.marks, (m) => nowMs - m.startMs > MARK_MS);
@@ -120,7 +132,7 @@ function drop<T>(list: T[], done: (item: T) => boolean): void {
 
 /** A tracer's head and tail at `nowMs`, or undefined once it has landed. */
 export function tracerSegment(t: Tracer, nowMs: number, lengthM: number): { head: Vec2; tail: Vec2 } | undefined {
-  const progress = (nowMs - t.startMs) / FLIGHT_MS[t.look];
+  const progress = (nowMs - t.startMs) / t.flightMs;
   if (progress < 0 || progress >= 1) return undefined;
   const dx = t.to.x - t.from.x;
   const dy = t.to.y - t.from.y;
@@ -128,6 +140,14 @@ export function tracerSegment(t: Tracer, nowMs: number, lengthM: number): { head
   const head = { x: t.from.x + dx * progress, y: t.from.y + dy * progress };
   const back = Math.min(lengthM, distance * progress) / distance;
   return { head, tail: { x: head.x - dx * back, y: head.y - dy * back } };
+}
+
+/** Where a lobbed shell is at `nowMs` on its arc from the mortar onto where it lands, or
+ * undefined before it's fired and once it has landed. */
+export function lobFall(t: Tracer, nowMs: number): Fall | undefined {
+  const fraction = (nowMs - t.startMs) / t.flightMs;
+  if (fraction < 0 || fraction >= 1) return undefined;
+  return shellArc(t.from, t.to, arcApex(t.from, t.to, LOB_APEX_M), fraction);
 }
 
 /** How far a blast has run along its stretch of trench at `nowMs` (its head), and how faded it

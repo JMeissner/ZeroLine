@@ -13,6 +13,9 @@
 // - heavy (weapons): sector 2's "H" at the bottom (`GR.M2.HEAVY`), on the infantry cross.
 // APP-6 has no assault infantry: ours keeps the cross with a bar on top. Its sniper is a
 // text modifier; ours is the cross with a small reticle on top. A tank is plain armour.
+// - mortar: the upward arrow on a small ring (`GR.IC.MORTAR`);
+// - anti-armour gun: the anti-armour V over a towed gun's two wheels (APP-6 draws a towed
+//   weapon with wheels under its icon).
 import type { CatalogClass, CatalogUnit } from '../bridge/protocol';
 
 /** The box every symbol is drawn in, in px at size 1. */
@@ -41,6 +44,8 @@ export const UNIT_MARKS: Readonly<Record<string, string>> = {
   apc: `M7.6 5.2L16.4 10.8M16.4 5.2L7.6 10.8${ARMOUR}`,
   sniper_team: `${INFANTRY}M9.5 3.5h5M12 1.5v4`,
   tank: ARMOUR,
+  mortar_team: 'M12 2.5V10.5M9.5 5L12 2.5L14.5 5M13.5 12A1.5 1.5 0 1 1 10.5 12A1.5 1.5 0 1 1 13.5 12',
+  at_gun: 'M1 15L12 1.3L23 15M10 13A1 1 0 1 1 8 13A1 1 0 1 1 10 13M16 13A1 1 0 1 1 14 13A1 1 0 1 1 16 13',
 };
 
 export type Movement = 'foot' | 'vehicle';

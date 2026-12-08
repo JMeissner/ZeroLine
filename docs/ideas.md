@@ -75,29 +75,12 @@ Status: new · Size: M · Source: own idea
 ### Counter-battery
 Status: new · Size: M · Source: own idea, design-research §C.2
 **Idea:** enemy guns show their position on the map for a few seconds each time they fire. A drone plus a barrage there silences them for a while.
-**Notes:** spends scarce abilities on their artillery instead of their infantry. Needs enemy artillery that stands on the map, not only an ability. Could be one of the [Dynamic secondary objectives](#dynamic-secondary-objectives).
+**Notes:** spends scarce abilities on their artillery instead of their infantry. The enemy's guns now stand on the map ([Abilities come from assets](implemented-ideas.md#abilities-come-from-assets-on-the-map)); what's missing is that firing reveals them. Could be one of the [Dynamic secondary objectives](#dynamic-secondary-objectives).
 
 ### Craters
 Status: new · Size: S · Source: own idea
 **Idea:** every big impact leaves a crater that gives cover. The battlefield changes the longer you shell it.
 **Notes:** shelling a field in front of your line also gives the enemy cover to advance through. A new kind of ground (`crater`) written by impacts above some damage. How long do craters last, and how many can one cell take? Drawn as a mark on the ground.
-
-### Abilities come from assets on the map
-Status: picked ([M15](implementation-plan.md#m15-ability-assets), first iteration: guns, drone station, air control post, air entries) · Size: L · Source: own idea
-**Problem:** abilities come from nowhere. Nothing on the map can stop them, so the only counter to an enemy barrage is to be somewhere else.
-**Idea:** each ability comes from a real asset on the map: artillery guns placed in prep, an airfield, a drone team for the recon drone. An ability can only be cast when one of its assets is:
-1. **in range** of the target, and
-2. **ready**: not reloading or rearming.
-
-That adds a layer of countering. Find the enemy's airfield and bomb it, and their air strikes stop, so they have to put AA around it. [Counter-battery](#counter-battery) gets a real target on the map to shell.
-**Notes:**
-- Many existing ideas fit into it: [Counter-battery](#counter-battery), [Rocket launcher truck](#rocket-launcher-truck) (an asset that moves after firing), [AA team](#aa-team) and [SPAAG](#spaag) (to guard an asset), [Command post](#command-post), [Forward observer](#forward-observer) (an asset that sees for the guns), [Fighter cover](#fighter-cover), [Decoys](#decoys) (fake guns), [Camouflage](#camouflage) (hiding the guns).
-- The cooldown moves from the ability to the asset: more guns, more barrages. Ready is stored as a fact (`ready_at: Tick`), and "reloading" is derived from it. A destroyed asset is gone; a damaged one could rearm slower.
-- Range forces a choice: guns near the front reach deep but are easy to find and hit, guns far back are safe but reach less.
-- Where are the big assets? An airfield doesn't fit on a small map. It could stand off the map with a marked spot at the edge (a flight path, an approach the AA can cover), or be a smaller asset such as a helipad.
-- Costs: does placing an asset cost prep budget and each cast cost command points, or only one of them?
-- The enemy gets the same rules. Its assets are hidden by fog until found, by your recon drone or scouts, as yours are by its [Enemy recon before the assault](#enemy-recon-before-the-assault). The commander needs to score your assets as targets and guard its own.
-- Readability: show each ability's assets and their range when you pick it, and a ready timer per asset.
 
 ---
 
@@ -168,7 +151,7 @@ Status: new · Size: S · Source: own idea
 
 ### Guided shell
 Status: new · Size: S · Source: own idea
-**Idea:** a single artillery shell that hits exactly where you aim, with a small area and a long delay. It's one of the few ways to kill a [Bunker](#bunker) or an [AT gun](#at-gun).
+**Idea:** a single artillery shell that hits exactly where you aim, with a small area and a long delay. It's one of the few ways to kill a [Bunker](#bunker) or an [AT gun](implemented-ideas.md#at-gun).
 **Notes:** precision against volume. It's the opposite of the barrage. Only content: one `impact` with `"place": "center"`, which exists already. Killing a bunker also needs structure damage per weapon, as in the Bunker entry.
 
 ### Humvee
@@ -201,11 +184,6 @@ Status: new · Size: S · Source: own idea
 **Idea:** fast, fragile enemy recon.
 **Notes:** they're how [Enemy recon before the assault](#enemy-recon-before-the-assault) would arrive. A single MG in the right spot keeps your line hidden.
 
-### AT gun
-Status: new · Size: S · Source: own idea
-**Idea:** a towed gun placed in prep that can't move once placed. Long AT range, and a shield at the front.
-**Notes:** the strongest AT there is, in one direction only. Flank it or shell it. Its facing is set when it's placed, like the [Bunker](#bunker)'s sight cone. A unit that can't move, or a structure with a crew?
-
 ### Bridge layer
 Status: new · Size: S · Source: own idea
 **Idea:** an enemy vehicle that lays a short bridge in seconds. It's the fast version of the [Enemy combat engineers](#enemy-combat-engineers)' pontoon.
@@ -225,11 +203,6 @@ Status: new · Size: S · Source: own idea
 Status: new · Size: S · Source: own idea
 **Idea:** when a vehicle is destroyed, its crew climbs out as a small infantry squad.
 **Notes:** readability and drama. The same mechanism lets the APC's riders and the [Fast reaction force](#fast-reaction-force) survive a hit. Crew squads have poor morale and should head home.
-
-### Mortar team
-Status: new · Size: M · Source: design-research §F
-**Idea:** a small team that fires in an arc over cover, houses and forest, onto targets that it or another squad can see. Shells hit an area and suppress.
-**Notes:** has a minimum range, and the shells take time to land. Does it pick its own targets, or does the player aim it like an ability? Close to the artillery barrage: what makes it different (it's on the map, it can be overrun, no cooldown)?
 
 ### Forward observer
 Status: new · Size: M · Source: own idea

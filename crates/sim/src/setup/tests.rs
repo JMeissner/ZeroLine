@@ -130,6 +130,12 @@ fn errors_name_the_group_and_field() {
         "setup.start.squads[1].at: (25, 1) is outside the map"
     );
 
+    squads[1] = group("at_gun", vec2(1.0, 1.0), 1);
+    assert_eq!(
+        error(&battle(squads.clone())),
+        "setup.start.squads[1].unit: AT gun is placed facing a way: put it in start.defense"
+    );
+
     squads[1] = group("apc", vec2(9.0, 1.0), 1);
     assert_eq!(
         error(&battle(squads.clone())),
@@ -253,6 +259,10 @@ fn the_attack_is_checked() {
     assert_eq!(
         check(&|a| a.waves[0].groups[0].count = 0),
         "setup.attack.waves[0].groups[0].count: must be at least 1"
+    );
+    assert_eq!(
+        check(&|a| a.waves[0].groups[0].unit = "at_gun".into()),
+        "setup.attack.waves[0].groups[0].unit: AT gun never moves: it can't attack"
     );
     assert_eq!(
         check(&|a| a.waves[0].groups[0].count = 1000),

@@ -29,10 +29,10 @@ const MAP: MapDef = {
 };
 const CATALOG: Catalog = {
   units: [
-    { id: 'apc', name: 'APC', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false, wires: false, builds: false, cost: 250, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
-    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, builds: false, cost: 100, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'apc', name: 'APC', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false, wires: false, builds: false, mobility: { kind: 'mobile' }, crew: { kind: 'all' }, cost: 250, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, builds: false, mobility: { kind: 'mobile' }, crew: { kind: 'all' }, cost: 100, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
   ],
-  weapons: [{ id: 'autocannon', name: 'Autocannon', range: 140, look: 'shell', damage: 60, interval: 1, penetration: 1, calibre: 'explosive', suppression: 0.15, picks: 'nearest' }],
+  weapons: [{ id: 'autocannon', name: 'Autocannon', range: 140, look: 'shell', damage: 60, interval: 1, penetration: 1, calibre: 'explosive', suppression: 0.15, picks: 'nearest', trajectory: { kind: 'direct' } }],
   movementClasses: [
     { id: 'foot', name: 'On foot' },
     { id: 'vehicle', name: 'Vehicle' },

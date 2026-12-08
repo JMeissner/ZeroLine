@@ -6,6 +6,7 @@ use crate::core::ids::UnitDefId;
 use crate::testing::{TestContent, shipped_content_def};
 mod abilities;
 mod doctrines;
+mod guns;
 
 fn messages(def: &ContentDef) -> Vec<String> {
     match Content::load(def) {
@@ -18,7 +19,7 @@ fn messages(def: &ContentDef) -> Vec<String> {
 fn the_shipped_content_parses_and_is_valid() {
     let def = shipped_content_def();
     let content = Content::load(&def).expect("content/*.json is valid");
-    assert_eq!(content.units().count(), 8);
+    assert_eq!(content.units().count(), 10);
     let armor = content.unit_id("apc").unwrap();
     assert_eq!(content.class_of(armor).id, "vehicle");
     assert!(!content.class_of(armor).passable(GroundKind::Ford));

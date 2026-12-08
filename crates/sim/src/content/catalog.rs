@@ -4,8 +4,9 @@
 use serde::Serialize;
 
 use crate::content::{
-    AbilityLook, AmmoDef, ApproachDef, Calibre, ChannelDef, Content, Look, Picks, ReachDef,
-    StructureEffect, StructureKind, StructureShape, StructureShapeDef, TargetDef, WeaponBlastDef,
+    AbilityLook, AmmoDef, ApproachDef, Calibre, ChannelDef, Content, CrewDef, Look, MobilityDef,
+    Picks, ReachDef, StructureEffect, StructureKind, StructureShape, StructureShapeDef, TargetDef,
+    TrajectoryDef, WeaponBlastDef,
 };
 use crate::core::clock::Duration;
 use crate::core::math::Scalar;
@@ -238,6 +239,8 @@ pub struct CatalogWeapon {
     /// Where its shell bursts, if it does.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub blast: Option<WeaponBlastDef>,
+    /// How its rounds fly: straight, or lobbed (a mortar's, with its minimum range and flight).
+    pub trajectory: TrajectoryDef,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -263,6 +266,10 @@ pub struct CatalogUnit {
     pub wires: bool,
     /// Whether it can build structures during the assault.
     pub builds: bool,
+    /// Whether it moves, or is placed facing a way and stays (with its arc and shield).
+    pub mobility: MobilityDef,
+    /// Who fires its weapon.
+    pub crew: CrewDef,
     pub cost: u32,
     /// m/s on open ground.
     pub speed: Scalar,
@@ -305,6 +312,8 @@ impl Catalog {
                     garrison: u.garrison,
                     wires: u.wires,
                     builds: u.builds,
+                    mobility: u.mobility.def(),
+                    crew: u.crew.def(),
                     cost: u.cost,
                     speed: u.speed,
                     nerve: u.nerve,
@@ -327,6 +336,7 @@ impl Catalog {
                     suppression: w.suppression,
                     picks: w.picks,
                     blast: w.blast,
+                    trajectory: w.trajectory.def(),
                 })
                 .collect(),
             movement_classes: content
@@ -498,7 +508,13 @@ mod tests {
         assert_eq!(json["structures"][1]["on"][2], "bridge");
         assert_eq!(json["mission"]["budget"], 1500);
         assert_eq!(json["mission"]["player"], "defender");
-        assert_eq!(json["mission"]["units"].as_array().unwrap().len(), 8);
+        assert_eq!(json["mission"]["units"].as_array().unwrap().len(), 10);
+        assert_eq!(json["units"][0]["mobility"]["kind"], "mobile");
+        assert_eq!(json["units"][9]["mobility"]["arc"], 60.0);
+        assert_eq!(json["units"][8]["crew"]["guns"], 1);
+        assert_eq!(json["weapons"][0]["trajectory"]["kind"], "direct");
+        assert_eq!(json["weapons"][8]["trajectory"]["minRange"], 40.0);
+        assert_eq!(json["weapons"][8]["look"], "lob");
         assert_eq!(json["mission"]["waves"], 0);
         assert_eq!(json["mission"]["waveInterval"], 60.0);
         assert_eq!(json["mission"]["doctrine"], serde_json::Value::Null);

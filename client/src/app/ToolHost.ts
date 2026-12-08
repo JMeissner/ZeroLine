@@ -269,6 +269,7 @@ export class ToolHost {
           name: this.names.name(squad.ref, unitName),
           sector: sector === undefined ? undefined : this.map.sectors[sector]?.name,
           next: this.active instanceof SelectTool ? this.active.nextOrder() : 'advance',
+          moves: unit?.mobility.kind !== 'emplaced',
           side: squad.side === Side.Attacker ? 'attacker' : 'defender',
           status: squad.status,
           alive: squad.alive,
@@ -353,6 +354,8 @@ function markShape(shape: Shape): MarkShape {
       return { kind: 'circle', center: shape.center, radius: shape.radius, blocked };
     case 'corridor':
       return { kind: 'corridor', from: shape.from, to: shape.to, width: shape.width, blocked };
+    case 'arc':
+      return { kind: 'arc', center: shape.center, toward: shape.toward, arc: shape.arc, range: shape.range, blocked };
     case 'order':
       return { kind: 'order', from: shape.from, to: shape.to, order: shape.order, bridge: shape.bridge, zone: shape.zone, blocked };
   }

@@ -5,7 +5,7 @@ import { type MissionView, type SelectionView, type ToolState, useViewModel } fr
 export function selectedText(s: SelectionView): string {
   switch (s.kind) {
     case 'squad':
-      return `${s.name} · click a zone or building, or drag a zone · Delete sells it`;
+      return s.moves ? `${s.name} · click a zone or building, or drag a zone · Delete sells it` : `${s.name} · Delete sells it`;
     case 'zone':
       return `Zone · ${s.squads === 1 ? '1 squad' : `${s.squads} squads`} · Delete erases it`;
     case 'structure':
@@ -17,7 +17,9 @@ export function selectedText(s: SelectionView): string {
 export function toolHint(tool: ToolState, mission: MissionView): { name: string; how: string } | undefined {
   switch (tool.kind) {
     case 'deploy': {
-      const name = mission.units.find((u) => u.index === tool.unit)?.name ?? 'Squad';
+      const unit = mission.units.find((u) => u.index === tool.unit);
+      const name = unit?.name ?? 'Squad';
+      if (unit?.shape === 'gun') return { name, how: 'press where it stands, drag the way it faces' };
       return { name, how: 'drag on the map to draw its zone, or click a zone or building' };
     }
     case 'build': {

@@ -42,6 +42,21 @@ Status: done (December 2026, commit a5f6f3a) · Source: own idea
 **Idea:** seeing into a wood is harder than seeing out of it. A soldier in the trees sees the open ground in front of him at full range, while one in the open sees only a short way in.
 **Built:** two combat rules in `content/combat.json`: `seeOut` (10 m) and `muzzleFlash` (3 s). Soldiers in a wood's fringe see out at full range; from the open, sight stops at the tree line. Line of fire stays symmetric, so a fringe soldier who fires can be fired back at, and each shot shows his position to the enemy for the muzzle flash's time. Builds on forest as short sight instead of a wall (commit 34c5ecf, also from playtest 1). Details: [architecture.md §4.8](architecture.md#48-map-vision-and-movement), tested in [the woods-edge matchup](../crates/sim/src/tests/matchups.rs).
 
+### Abilities come from assets on the map
+Status: done, first iteration (December 2026, [M15](implementation-plan.md#m15-ability-assets), commit 7304176) · Source: own idea
+**Problem:** abilities came from nowhere. Nothing on the map could stop them, so the only counter to an enemy barrage was to be somewhere else.
+**Idea:** each ability comes from a real asset on the map: artillery guns placed in prep, a drone team for the recon drone, a post for the air strike. An ability can only be cast when one of its assets is in range of the target and ready (not reloading or out of ammo). That adds a layer of countering: kill the enemy's guns and their barrage stops. The cooldown moves from the ability to the asset, so more guns mean more barrages. The enemy gets the same rules, with its assets hidden by fog until found.
+**Built:**
+- Three structures, each one asset: `artillery_gun` (3×3), `drone_station` (3×3) and `air_control_post` (4×4), bought in prep and rebuilt by engineers in the assault. A destroyed one takes its casts away.
+- An ability lists its `assets` in `content/abilities.json`: `reach` (`anywhere` or `within { range }`) and `ammo` (`unlimited` or `rounds { count }`). The gun reaches 500 m and holds 5 barrages, reloading in 65 s; the station and the post only enable their ability. Each asset's `ready_at` and `fired` are stored, and "reloading" and "ammo left" are derived. A cast picks the asset with the most ammo, then the nearest, and a refusal says why ("Build an Artillery gun first", "Out of range of your guns", "Artillery gun ready in 0:12").
+- Command points are gone from the three abilities; assets, reload and ammo are the limits. Missions make `commandPoints` optional.
+- The air strike's plane flies in from an **air entry**, a named point at the map's edge (`"kind": "airEntry"` in `maps-src`), then turns in along the dragged run. Its first bomb falls when it arrives.
+- The enemy has guns too: a mission places them for the attacker (`abilities.<side>.assets`), hidden by fog, and the commander's `bombard` only aims where a usable gun reaches. Shells leave their gun on an arc, and enemy shells come out of the fog.
+- Readability: the ability bar shows ready assets, the next ready time and the barrage's ammo; picking an ability highlights its assets and draws each gun's range.
+- Details and what differed from the plan: [plans/m15-ability-assets.md](plans/m15-ability-assets.md), *As built*.
+
+**Not built yet** (still open in [ideas.md](ideas.md)): the commander hunting and guarding assets, firing that reveals a gun ([Counter-battery](ideas.md#counter-battery)), [AA team](ideas.md#aa-team) and [SPAAG](ideas.md#spaag) guarding an asset, resupply for empty guns, range for the drone and the post, picking the gun by hand, placing assets in the editor, and an air search radar. [Decoys](ideas.md#decoys), [Camouflage](ideas.md#camouflage), [Forward observer](ideas.md#forward-observer), [Command post](ideas.md#command-post), [Fighter cover](ideas.md#fighter-cover) and [Rocket launcher truck](ideas.md#rocket-launcher-truck) build on it.
+
 ---
 
 ## Units, structures and abilities
@@ -76,6 +91,28 @@ Status: done (December 2026) · Source: own idea
 - Drawn as a wider hull than the APC's with a longer barrel (the turret look has a `barrel` length now), and the plain armour symbol. It keeps the APC's 1.5 m radius: the largest body in the content sizes the spatial hash, and a wider tank would have changed every battle.
 - A unit for both sides, but in no shipped mission yet: `content/debug/river-town-tanks.json` (River town's *Hold the line* with tanks in place of APCs, and tanks for sale) is for `harness battle`. There, River town's example defense, made for APCs, wins 3 of 12 seeds.
 - Tests: `tests/tanks.rs`.
+
+### Mortar team
+Status: done (December 2026, [M16](plans/m16-mortar-at-gun.md)) · Source: design-research §F
+**Problem:** nothing on the map could reach squads behind a house or in a wood: every weapon needed a clear line of fire, and only the artillery barrage (an ability, aimed by hand) fired over cover.
+**Idea:** a small team that fires in an arc over cover, houses and forest, onto targets that it or another squad can see. Shells hit an area and suppress.
+**Built:** a squad that fires by itself, one shell at a time:
+- `mortar_team` (cost 130): one tube served by a crew of three. The unit field `crew: { "kind": "served", "guns": 1 }` lets only the squad's first living soldier fire; the next takes over when he falls, and short-handed it fires `squadSize ÷ alive` times slower.
+- Its `mortar` (300 m, against the barrage's 500) has `trajectory: { "kind": "arc", "minRange": 40, "flight": 4 }`: no line of fire needed, only that its side sees the target; never inside 40 m, never at a squad its own side stands close to (blast radius + scatter), never on the move. A shell is aimed when fired and bursts 4 s later where it was aimed (a `Shell` in `Combat`, then an `Explosion`): a squad that moves gets out from under it. 30 damage in 6 m, high suppression, one shell every 8 s.
+- Tuning (`content/debug/river-town-mortar.defense.json` on the tanks mission, seeds 1–20): at 80 damage every 4 s it killed 79.5 per 100 cp (the MG team 14); at 30 every 8 s it's 9.5, and the defense wins 9 of 20 against the example's 8.
+- On the map: the gunner's dot carries a mortar silhouette; its shells fly on a high arc. The symbol is APP-6's mortar.
+- Tests: `combat/tests/mortar.rs`.
+
+### AT gun
+Status: done (December 2026, [M16](plans/m16-mortar-at-gun.md)) · Source: own idea
+**Problem:** every AT weapon could turn to face any threat, and every squad could be moved. There was no strong, fixed point to build a defense around, nor anything that flanking beats.
+**Idea:** a towed gun placed in prep that can't move once placed. Long AT range, and a shield at the front.
+**Built:** a squad that can't move:
+- `at_gun` (one body, the gun and its crew, cost 150, 300 health) with its own `at_gun` weapon (250 m, outranging the tank's 200; 600 damage). The unit field `mobility: { "kind": "emplaced", "arc": 60, "shield": 0.6 }`: it fires only within 60° of where it faces, and its shield is 0.6 cover against fire from inside that arc. Blasts ignore it.
+- Placed in prep with a drag (`Place` / `DefensePlace` `emplacement { at, toward }`, `SquadOrder::Emplaced`); every order that would move it is refused ("AT gun can't move"), it isn't pushed, it never turns, and broken it falls silent where it stands. Selling it back in prep is how to place it again. It can't be in a setup's squads or an attack wave.
+- Tuning (`content/debug/river-town-at-gun.defense.json` on the tanks mission, seeds 1–20): two guns in place of the example's two AT teams win 9 against 8, with 28 tanks killed against 25 and the same kills per 100 cp.
+- On the map: a carriage with its trails turned by its facing, the shield and barrel by its aim; while it's placed, its field of fire shows as a wedge. The symbol is the anti-armour V on two wheels.
+- Tests: `combat/tests/at_gun.rs`, `orders/tests/emplaced.rs`, `tests/defense.rs`.
 
 ### AT mines
 Status: done (December 2026) · Source: own idea

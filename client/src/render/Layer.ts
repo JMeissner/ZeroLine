@@ -30,6 +30,9 @@ export type MarkShape =
   | { kind: 'line'; from: Cell; to: Cell; blocked: boolean }
   | { kind: 'circle'; center: Vec2; radius: number; blocked: boolean }
   | { kind: 'corridor'; from: Vec2; to: Vec2; width: number; blocked: boolean }
+  /** An emplaced gun's field of fire: `arc` degrees wide around `center` → `toward`, `range`
+   * m deep. */
+  | { kind: 'arc'; center: Vec2; toward: Vec2; arc: number; range: number; blocked: boolean }
   /** The order a click would give the selected squad: an arrow, the bridge it'd wire, and
    * where its zone would go with it. */
   | {

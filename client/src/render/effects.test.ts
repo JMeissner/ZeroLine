@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PresentationEvent, TickEvents } from '../bridge/protocol';
-import { BLAST_MS, CHANNEL_MS, CHANNEL_RUN, channelRun, Effects, FLIGHT_MS, IMPACT_MS, MAX_TRACERS, tracerSegment } from './effects';
+import { BLAST_MS, CHANNEL_MS, CHANNEL_RUN, channelRun, Effects, FLIGHT_MS, IMPACT_MS, LOB_APEX_M, lobFall, MAX_TRACERS, tracerSegment } from './effects';
 
 const shot = (hit: boolean, weapon = 0): PresentationEvent => ({
   kind: 'shot',
@@ -80,6 +80,24 @@ describe('tracerSegment', () => {
     // Just fired: the tail doesn't reach back past the shooter.
     expect(tracerSegment(t, 1, 6)?.tail.x).toBeGreaterThanOrEqual(0);
     expect(tracerSegment(t, FLIGHT_MS.bullet, 6)).toBeUndefined();
+  });
+});
+
+describe('a lobbed shell', () => {
+  it("flies its weapon's flight on an arc and lands where the sim aimed it, miss or not", () => {
+    const e = new Effects(['bullet', 'lob'], () => 0.5, () => false, [undefined, 4000]);
+    e.add([{ tick: 0, events: [shot(false, 1)] }], 1, 50, 0);
+    const t = e.tracers[0];
+    if (!t) throw new Error('no tracer');
+    expect(t.flightMs).toBe(4000);
+    expect(t.impact).toEqual({ x: 100, y: 0 });
+    const top = lobFall(t, 2000);
+    expect(top?.shadow).toEqual({ x: 50, y: 0 });
+    expect(top?.lift).toBeCloseTo(Math.min(LOB_APEX_M, 30));
+    expect(lobFall(t, 3999)?.lift).toBeLessThan(1);
+    expect(lobFall(t, 4000)).toBeUndefined();
+    e.expire(4000 + IMPACT_MS + 1);
+    expect(e.tracers).toEqual([]);
   });
 });
 

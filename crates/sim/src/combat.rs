@@ -7,6 +7,8 @@
 //! line of fire, and fires at it until it dies or one of those stops being true. Each shot
 //! pushes a `Hit` (`damage` 0 on a miss: near misses suppress) and a `Shot` event; a shell
 //! that bursts (a weapon's `blast`) also an `Explosion` where it lands.
+//! A lobbed shell (a mortar's, `Trajectory::Arc`) flies over cover at what its side sees and
+//! hits nobody when fired: it's a `Shell` in the air, an `Explosion` where it lands.
 //! `explode` turns blasts into hits.
 
 mod channel;
@@ -24,11 +26,11 @@ use slotmap::SecondaryMap;
 use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::events::{Blast, BlastArea, Cause, Collapse, EventQueue, Explosion, Fired, Hit};
-use crate::core::ids::{AgentId, SquadId};
-use crate::core::math::Scalar;
+use crate::core::ids::{AgentId, SquadId, WeaponDefId};
+use crate::core::math::{Scalar, Vec2};
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
-use crate::forces::{Forces, Rosters, SquadRef};
+use crate::forces::{Forces, Rosters, Side, SquadRef};
 use crate::map::Map;
 use crate::output::PresentationEvent;
 use crate::vision::Vision;
@@ -42,11 +44,23 @@ pub enum Aim {
     Engaging { target: AgentId, next_shot: Tick },
 }
 
+/// A lobbed shell in the air: it bursts at `at` (where it was aimed) at `lands_at`, with its
+/// weapon's blast.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shell {
+    pub at: Vec2,
+    pub lands_at: Tick,
+    pub weapon: WeaponDefId,
+    pub side: Side,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Combat {
     aims: SecondaryMap<AgentId, Aim>,
     /// Per squad, its candidate enemy squads, best first.
     candidates: SecondaryMap<SquadId, Vec<SquadId>>,
+    /// Lobbed shells not yet landed, in the order they were fired.
+    shells: Vec<Shell>,
 }
 
 impl Combat {
@@ -107,14 +121,20 @@ impl Combat {
         self.aims.iter()
     }
 
+    /// The lobbed shells in the air, in the order they were fired.
+    pub fn shells(&self) -> &[Shell] {
+        &self.shells
+    }
+
     /// Every squad's candidates, in squad slot order (for the state hash).
     pub fn all_candidates(&self) -> impl Iterator<Item = (SquadId, &[SquadId])> {
         self.candidates.iter().map(|(id, c)| (id, c.as_slice()))
     }
 }
 
-/// One tick of fire: forget the dead, let the squads due for it rank their candidates,
-/// then let every soldier aim or fire, in store order (so rng draws are in a fixed order).
+/// One tick of fire: land the shells due, forget the dead, let the squads due for it rank
+/// their candidates, then let every soldier aim or fire, in store order (so rng draws are in
+/// a fixed order).
 #[allow(clippy::too_many_arguments)] // the stores firing reads, spelled out (architecture §3)
 pub fn fire(
     combat: &mut Combat,
@@ -130,6 +150,7 @@ pub fn fire(
     explosions: &mut EventQueue<Explosion>,
     out: &mut EventQueue<PresentationEvent>,
 ) {
+    land(&mut combat.shells, content, clock, explosions);
     combat.aims.retain(|id, _| forces.agents.get(id).is_some());
     combat
         .candidates
@@ -154,11 +175,13 @@ pub fn fire(
         combat.candidates.insert(id, list);
     }
 
+    let mut lobbed = Vec::new();
     let mut out = fire::Out {
         rng,
         hits,
         fired,
         explosions,
+        shells: &mut lobbed,
         events: out,
     };
     for (id, agent) in forces.agents.iter() {
@@ -167,9 +190,41 @@ pub fn fire(
             .get(id)
             .copied()
             .unwrap_or(Aim::Searching { next_scan: clock });
-        let next = fire::soldier(combat, &field, &mut out, agent, aim);
+        let next = fire::soldier(combat, &field, &mut out, id, agent, aim);
         combat.aims.insert(id, next);
     }
+    combat.shells.append(&mut lobbed);
+}
+
+/// Every shell due by `clock` bursts where it was aimed, with its weapon's blast, in the
+/// order they were fired; the rest stay in the air.
+fn land(
+    shells: &mut Vec<Shell>,
+    content: &Content,
+    clock: Tick,
+    explosions: &mut EventQueue<Explosion>,
+) {
+    shells.retain(|s| {
+        if s.lands_at > clock {
+            return true;
+        }
+        if let Some(b) = content.weapon(s.weapon).blast {
+            explosions.push(Explosion {
+                area: BlastArea::Circle {
+                    at: s.at,
+                    radius: b.radius,
+                },
+                damage: b.damage,
+                suppression: b.suppression,
+                structure_damage: 0.0,
+                from: Blast::Weapon {
+                    weapon: s.weapon.0,
+                    side: s.side,
+                },
+            });
+        }
+        false
+    });
 }
 
 /// Each blast hits every agent in its area once, friend or foe (positions from the start of

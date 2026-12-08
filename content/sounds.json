@@ -76,6 +76,8 @@
     "shot:autocannon": "autocannon",
     "shot:sniper_rifle": "rifle",
     "shot:tank_gun": "at-launcher",
+    "shot:mortar": "autocannon",
+    "shot:at_gun": "at-launcher",
 
     "explosion:artillery_barrage": "shell",
     "explosion:air_strike": "bomb",
@@ -87,6 +89,7 @@
 
     "killed:apc": "vehicle",
     "killed:tank": "vehicle",
+    "killed:at_gun": "vehicle",
     "killed": null,
 
     "squadBroke:own": "broke",

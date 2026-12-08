@@ -15,6 +15,8 @@ const MG: CatalogUnit = {
   garrison: true,
   wires: false,
   builds: false,
+  mobility: { kind: 'mobile' },
+  crew: { kind: 'all' },
   cost: 120,
   speed: 1.2,
   nerve: 1,
@@ -22,7 +24,7 @@ const MG: CatalogUnit = {
   strong: ['Infantry', 'Long range'],
   weak: ['Armor', 'Assault squads'],
 };
-const GUN: CatalogWeapon = { id: 'mg', name: 'Machine gun', range: 150, look: 'bullet', damage: 50, interval: 0.25, penetration: 0, calibre: 'small', suppression: 0.2, picks: 'nearest' };
+const GUN: CatalogWeapon = { id: 'mg', name: 'Machine gun', range: 150, look: 'bullet', damage: 50, interval: 0.25, penetration: 0, calibre: 'small', suppression: 0.2, picks: 'nearest', trajectory: { kind: 'direct' } };
 const SANDBAGS: CatalogStructure = {
   id: 'sandbags',
   name: 'Sandbag position',
@@ -100,5 +102,32 @@ describe('the prep card', () => {
     expect(stat(tank, 'Hurts armor')).toBe('Yes');
     expect(stat(tank, 'Shells burst')).toBe('4 m around');
     expect(stat(unitCard({ ...MG, armor: 1 }, { ...GUN, penetration: 1 }), 'Hurts armor')).toBe('Light only');
+  });
+
+  it('tells a mortar team it lobs one gun over cover, and an AT gun that it never moves', () => {
+    const tube: CatalogWeapon = {
+      ...GUN,
+      id: 'mortar',
+      range: 300,
+      damage: 0,
+      suppression: 0,
+      interval: 4,
+      look: 'lob',
+      blast: { radius: 6, damage: 80, suppression: 0.7, scatter: 15 },
+      trajectory: { kind: 'arc', minRange: 40, flight: 4 },
+    };
+    const mortar = unitCard({ ...MG, id: 'mortar_team', squadSize: 3, sight: 120, crew: { kind: 'served', guns: 1 } }, tube);
+    expect(stat(mortar, 'Squad')).toBe('1 gun, crew of 3');
+    expect(stat(mortar, 'Range')).toBe('40 m to 300 m');
+    expect(stat(mortar, 'Damage')).toBe('80 per shell');
+    expect(stat(mortar, 'Shells land')).toBe('4 s after firing');
+    expect(stat(mortar, 'Fewer crew')).toBe('Fires slower');
+    expect(stat(mortar, 'Suppression')).toBeUndefined();
+    expect(stat(mortar, 'Spotters')).toBe('Needs others to see past 120 m');
+    const gun = unitCard({ ...MG, id: 'at_gun', squadSize: 1, mobility: { kind: 'emplaced', arc: 60, shield: 0.6 } }, { ...GUN, penetration: 2 });
+    expect(stat(gun, 'Squad')).toBe('1 gun');
+    expect(stat(gun, 'Speed')).toBe('Never moves once placed');
+    expect(stat(gun, 'Aims')).toBe('Only 60° ahead');
+    expect(stat(gun, 'Shield')).toBe('Covers it from the front');
   });
 });

@@ -1168,7 +1168,9 @@
    "mg_team",
    "at_team",
    "engineers",
-   "sniper_team"
+   "sniper_team",
+   "mortar_team",
+   "at_gun"
   ],
   "structures": [
    "sandbags",

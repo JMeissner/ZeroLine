@@ -48,7 +48,9 @@ export type Hint = 'ok' | 'blocked';
 export type OrderKind = 'advance' | 'assault' | 'wire' | 'send' | 'build';
 
 /** A shape a tool draws while it's used: a zone being dragged, a structure's footprint, an
- * ability's circle under the pointer, its corridor (m), or the order a click would give the
+ * ability's circle under the pointer, its corridor (m), an emplaced gun's field of fire
+ * (`arc`: from `center` toward `toward`, `arc` degrees wide, `range` m deep), or the order a
+ * click would give the
  * selected squad (an arrow from it to the pointer; `bridge`: the bridge it would wire;
  * `zone`: where its zone would go with it). */
 export type Shape =
@@ -56,6 +58,7 @@ export type Shape =
   | { kind: 'line'; from: Cell; to: Cell; hint: Hint }
   | { kind: 'circle'; center: Vec2; radius: number; hint: Hint }
   | { kind: 'corridor'; from: Vec2; to: Vec2; width: number; hint: Hint }
+  | { kind: 'arc'; center: Vec2; toward: Vec2; arc: number; range: number; hint: Hint }
   | { kind: 'order'; from: Vec2; to: Vec2; order: OrderKind; bridge: number | undefined; zone: CellArea | undefined; hint: Hint };
 
 /** What an ability tool shows besides its shape (plan M15, Decision 11): the player's

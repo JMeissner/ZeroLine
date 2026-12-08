@@ -177,7 +177,8 @@ fn no_defender_unit_is_useless_or_dominant() {
     // A defense of one unit at the example's cost doesn't beat the example.
     let (_, example_results) = fight(&example(TOWN, false));
     let defense: Defense = load_json(&root().join(EXAMPLE)).unwrap();
-    for unit in ["rifle_squad", "mg_team", "at_team"] {
+    // Not the AT gun: it can't hold a zone, and the defense's squads all do.
+    for unit in ["rifle_squad", "mg_team", "at_team", "mortar_team"] {
         let a = example(TOWN, false);
         let mut battle = a.battle(&a.files().unwrap(), &[]).unwrap();
         let Start::Prep(prep) = &mut battle.setup.start else {
@@ -201,6 +202,7 @@ fn single(defense: &Defense, unit: &str, budget: u32) -> Defense {
         "rifle_squad" => 100,
         "mg_team" | "artillery_gun" => 120,
         "at_team" => 110,
+        "mortar_team" => 130,
         "sandbags" => 20,
         "minefield" => 80,
         "drone_station" => 60,

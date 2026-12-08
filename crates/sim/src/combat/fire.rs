@@ -2,13 +2,21 @@
 //! when his weapon is ready. Every shot is a `Hit` (0 damage on a miss), a `Fired` (his
 //! muzzle flash, for `vision`) and a `Shot`; a shell that bursts is also an `Explosion`, at
 //! its target on a hit and within the weapon's `scatter` of it on a miss. The
-//! target's cover (plus `proneCover` if he's pinned) lowers both the hit chance and the
-//! suppression the shot causes.
+//! target's cover (plus `proneCover` if he's pinned, and his shield if he's an emplaced gun
+//! and the shot comes from in front of it) lowers both the hit chance and the suppression the
+//! shot causes.
+//!
+//! A lobbed shell (`Trajectory::Arc`) needs no line of fire and no cover counts against it:
+//! it's a `Shell` that lands where it was aimed (off it on a miss) after its flight. A mortar
+//! fires only standing still and never nearer than its minimum range. An emplaced gun fires
+//! only within its traverse. In a served crew only the first soldiers fire (`Crew::fires`),
+//! slower as the crew falls.
 
+use crate::combat::Shell;
 use crate::combat::hit_chance::hit_chance;
 use crate::combat::targets::range_bonus;
 use crate::combat::{Aim, Combat};
-use crate::content::{Content, Picks};
+use crate::content::{Content, Crew, Picks, Trajectory, Unit, Weapon};
 use crate::core::clock::{Duration, Tick};
 use crate::core::events::{Blast, BlastArea, Cause, EventQueue, Explosion, Fired, Hit};
 use crate::core::ids::AgentId;
@@ -41,6 +49,8 @@ pub(super) struct Out<'a> {
     pub hits: &'a mut EventQueue<Hit>,
     pub fired: &'a mut EventQueue<Fired>,
     pub explosions: &'a mut EventQueue<Explosion>,
+    /// The shells lobbed this tick.
+    pub shells: &'a mut Vec<Shell>,
     pub events: &'a mut EventQueue<PresentationEvent>,
 }
 
@@ -57,15 +67,21 @@ pub(super) fn soldier(
     combat: &Combat,
     f: &Field<'_>,
     out: &mut Out<'_>,
+    id: AgentId,
     me: &Agent,
     aim: Aim,
 ) -> Aim {
-    let routed = f
-        .forces
-        .squads
-        .get(me.squad)
-        .is_some_and(|s| s.state.routed());
-    if routed || f.content.combat().pinned(me.suppression) {
+    let Some(squad) = f.forces.squads.get(me.squad) else {
+        return Aim::Searching { next_scan: f.clock };
+    };
+    let unit = f.content.unit(squad.unit);
+    // A mortar isn't fired on the move, and only the gunners of a served crew fire.
+    let set_up = f.content.weapon(unit.weapon).trajectory.needs_line() || !me.moving();
+    if squad.state.routed()
+        || f.content.combat().pinned(me.suppression)
+        || !set_up
+        || !mans_gun(f, id, me, unit)
+    {
         return Aim::Searching { next_scan: f.clock };
     }
     match aim {
@@ -206,21 +222,37 @@ fn aim_at(f: &Field<'_>, me: &Agent, target: AgentId) -> Aim {
     }
 }
 
+/// Whether `me` (agent `id`) fires his squad's weapon: always, unless it's a served crew's,
+/// whose first living members man its guns.
+fn mans_gun(f: &Field<'_>, id: AgentId, me: &Agent, unit: &Unit) -> bool {
+    unit.crew == Crew::All
+        || f.rosters
+            .get(me.squad)
+            .and_then(|r| r.members.iter().position(|&m| m == id))
+            .is_some_and(|place| unit.crew.fires(place))
+}
+
 /// The distance to `target` if `me` may fire at it: alive, in one of his squad's
-/// candidates, in range, seen by his side, and with a clear line of fire.
+/// candidates, in range (and not inside a mortar's minimum range), within an emplaced gun's
+/// traverse, seen by his side, and with a clear line of fire unless his weapon lobs.
 fn valid(combat: &Combat, f: &Field<'_>, me: &Agent, target: AgentId) -> Option<Scalar> {
     let t = f.forces.agents.get(target)?;
     let candidates = combat.candidates.get(me.squad)?;
     if !candidates.contains(&t.squad) {
         return None;
     }
-    let unit = unit_of(f, me);
+    let unit = f.content.unit(unit_of(f, me));
+    let weapon = f.content.weapon(unit.weapon);
     let side = f.forces.squads.get(me.squad)?.side;
-    let range = f.content.weapon_of(unit).range * range_bonus(f.map, f.content, me.pos);
-    let distance = (t.pos - me.pos).length();
+    let range = weapon.range * range_bonus(f.map, f.content, me.pos);
+    let toward = t.pos - me.pos;
+    let distance = toward.length();
     let clear = distance <= range
+        && distance >= weapon.trajectory.min_range()
+        && unit.mobility.bears(me.heading, toward)
         && f.vision.sees(side, t.pos)
-        && line_clear(f.map.ground(), &f.content.combat().sight, me.pos, t.pos);
+        && (!weapon.trajectory.needs_line()
+            || line_clear(f.map.ground(), &f.content.combat().sight, me.pos, t.pos));
     clear.then_some(distance)
 }
 
@@ -228,6 +260,9 @@ fn shoot(f: &Field<'_>, out: &mut Out<'_>, me: &Agent, target: AgentId, distance
     let unit = unit_of(f, me);
     let weapon_id = f.content.unit(unit).weapon;
     let weapon = f.content.weapon(weapon_id);
+    if let Trajectory::Arc { flight, .. } = weapon.trajectory {
+        return lob(f, out, me, target, distance, flight);
+    }
     let rules = f.content.combat();
     let t = f.forces.agents.get(target).expect("validated target");
     let mut cover = f
@@ -236,6 +271,13 @@ fn shoot(f: &Field<'_>, out: &mut Out<'_>, me: &Agent, target: AgentId, distance
         .map_or(0.0, |k| rules.cover(k, weapon.calibre));
     if rules.pinned(t.suppression) {
         cover += rules.suppression.prone_cover;
+    }
+    if let Some(them) = f.forces.squads.get(t.squad) {
+        cover += f
+            .content
+            .unit(them.unit)
+            .mobility
+            .shield(t.heading, me.pos - t.pos);
     }
     let p = hit_chance(weapon, distance, cover, me.suppression, me.moving(), rules);
     let hit = out.rng.chance(p);
@@ -285,16 +327,76 @@ fn shoot(f: &Field<'_>, out: &mut Out<'_>, me: &Agent, target: AgentId, distance
         side,
         hit,
     });
+    Aim::Engaging {
+        target,
+        next_shot: next_shot(f, out, me, weapon),
+    }
+}
+
+/// Lobs a shell at `target`: it lands on him on a hit, within the blast's `scatter` of where
+/// he stands now on a miss, `flight` from now. Cover doesn't count (it falls on top of it);
+/// the blast's cover does, when it lands.
+fn lob(
+    f: &Field<'_>,
+    out: &mut Out<'_>,
+    me: &Agent,
+    target: AgentId,
+    distance: Scalar,
+    flight: Duration,
+) -> Aim {
+    let weapon_id = f.content.unit(unit_of(f, me)).weapon;
+    let weapon = f.content.weapon(weapon_id);
+    let t = f.forces.agents.get(target).expect("validated target");
+    let p = hit_chance(
+        weapon,
+        distance,
+        0.0,
+        me.suppression,
+        false,
+        f.content.combat(),
+    );
+    let hit = out.rng.chance(p);
+    let scatter = weapon.blast.map_or(0.0, |b| b.scatter);
+    let at = if hit {
+        t.pos
+    } else {
+        t.pos + Vec2::from_angle(out.rng.angle()) * out.rng.range_f32(0.0, scatter)
+    };
+    let side = f.forces.squads.get(me.squad).expect("live squad").side;
+    out.shells.push(Shell {
+        at,
+        lands_at: f.clock + flight,
+        weapon: weapon_id,
+        side,
+    });
+    out.fired.push(Fired { side, at: me.pos });
+    out.events.push(PresentationEvent::Shot {
+        from: me.pos,
+        to: at,
+        weapon: weapon_id.0,
+        side,
+        hit,
+    });
+    Aim::Engaging {
+        target,
+        next_shot: next_shot(f, out, me, weapon),
+    }
+}
+
+/// When `me` fires next: his weapon's interval, longer while he's suppressed and while his
+/// served crew is short of hands, with a little jitter.
+fn next_shot(f: &Field<'_>, out: &mut Out<'_>, me: &Agent, weapon: &Weapon) -> Tick {
+    let rules = f.content.combat();
+    let unit = f.content.unit(unit_of(f, me));
+    let alive = f.rosters.get(me.squad).map_or(1, |r| r.members.len());
     #[allow(clippy::cast_precision_loss)] // intervals are a few hundred ticks at most
     let gap = weapon.interval.0 as Scalar
         * (1.0 + rules.suppression.fire_rate * me.suppression)
+        * unit.crew.slowdown(unit.squad_size, alive)
         * out.rng.range_f32(JITTER.0, JITTER.1);
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let gap = Duration(((gap + 0.5) as u32).max(1));
-    Aim::Engaging {
-        target,
-        next_shot: f.clock + gap,
-    }
+    f.clock + gap
 }
 
 fn unit_of(f: &Field<'_>, me: &Agent) -> crate::core::ids::UnitDefId {

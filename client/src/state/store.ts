@@ -114,8 +114,9 @@ export type PaletteItem = {
   price: string;
   /** Soldiers per squad (a unit); 0 for a structure. */
   soldiers: number;
-  /** How it's placed: a squad (in a zone or building), a structure's piece, or a line. */
-  shape: 'squad' | 'fixed' | 'line';
+  /** How it's placed: a squad (in a zone or building), a gun (at a point, facing a way), a
+   * structure's piece, or a line. */
+  shape: 'squad' | 'gun' | 'fixed' | 'line';
   card: CardView;
 };
 
@@ -193,6 +194,8 @@ export type SquadSelection = {
   suppression: number;
   /** What a click on open ground orders it to do. */
   next: 'advance' | 'assault';
+  /** Whether it can be ordered anywhere at all (an AT gun, once placed, can't). */
+  moves: boolean;
   /** What it can build now (engineers of the viewer's, in the assault): each line structure
    * the mission has and how long this squad takes per cell, s. */
   builds: BuildOption[];

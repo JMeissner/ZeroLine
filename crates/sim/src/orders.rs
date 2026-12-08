@@ -103,6 +103,7 @@ fn apply_one(
     if r.phase.resolved() {
         return Err("The battle is over".into());
     }
+    movable(&command.order, r, w)?;
     match command.order {
         Order::DebugMoveSquad { squad, to } => {
             move_to(squad, to, r, w.squads, |to| SquadOrder::MoveTo { to })?;
@@ -189,6 +190,40 @@ fn own(side: Side, player: Side, what: &str) -> Result<(), String> {
     } else {
         Err(format!("Not your {what}"))
     }
+}
+
+/// Fails if `order` would move an emplaced squad: an AT gun never moves once placed (only
+/// selling it back in prep takes it away).
+fn movable(order: &Order, r: &Reads<'_>, w: &Writes<'_>) -> Result<(), String> {
+    let squad = match *order {
+        Order::DebugMoveSquad { squad, .. }
+        | Order::DebugAssault { squad, .. }
+        | Order::DebugGarrison { squad, .. }
+        | Order::Advance { squad, .. }
+        | Order::Assault { squad, .. }
+        | Order::Send { squad, .. }
+        | Order::Relocate { squad, .. }
+        | Order::Construct { squad, .. }
+        | Order::Work { squad, .. }
+        | Order::Wire { squad, .. } => squad,
+        Order::DebugDemolish { .. }
+        | Order::Deploy { .. }
+        | Order::Withdraw { .. }
+        | Order::EraseZone { .. }
+        | Order::Build { .. }
+        | Order::RemoveStructure { .. }
+        | Order::UseAbility { .. }
+        | Order::Blow { .. }
+        | Order::StartAssault => return Ok(()),
+    };
+    let Some(s) = w.squads.find(squad).and_then(|id| w.squads.get(id)) else {
+        return Ok(()); // the order itself says there's no such squad
+    };
+    let unit = r.content.unit(s.unit);
+    if unit.mobility.emplaced() {
+        return Err(format!("{} can't move", unit.name));
+    }
+    Ok(())
 }
 
 /// Orders `squad` to a point: `to` must be on ground its class can enter.

@@ -17,7 +17,7 @@ import {
   STRIKE_FILL_ALPHA,
   STRIKE_TINT,
 } from './palette';
-import { closingRadius, corners, corridorPolygon, dashedArcs, dashedPath } from './strikes';
+import { closingRadius, corners, corridorPolygon, dashedArcs, dashedPath, wedgePolygon } from './strikes';
 
 /** The simulation's fixed rate: the catalog's warning is in seconds. */
 const TICKS_PER_SECOND = 20;
@@ -184,6 +184,10 @@ export class StrikeLayer implements Layer {
     } else if (shape.kind === 'corridor') {
       const polygon = corridorPolygon(shape.from, shape.to, shape.width);
       if (polygon.length > 0) g.poly(polygon).fill({ color, alpha: 0.12 }).stroke({ width: LINE_PX * px, color });
+    } else if (shape.kind === 'arc') {
+      g.poly(wedgePolygon(shape.center, shape.toward, shape.arc, shape.range))
+        .fill({ color, alpha: 0.12 })
+        .stroke({ width: LINE_PX * px, color });
     }
   }
 }

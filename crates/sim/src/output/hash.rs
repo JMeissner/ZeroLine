@@ -14,13 +14,14 @@ use crate::world::World;
 
 mod abilities;
 mod commander;
+mod guns;
 mod objectives;
 use crate::zones::ZoneRef;
 
 /// A hash of the full simulation state, for native-vs-WASM determinism checks.
 /// Derived stores (the spatial hash, rosters, the ground and sight grids, flow fields,
 /// squad statuses, occupancy) are left out; everything they come from is in, and so are the
-/// fog and its muzzle flashes, the aims, the squads' states and morale and the stances, which depend on earlier
+/// fog and its muzzle flashes, the aims and the shells in the air, the squads' states and morale and the stances, which depend on earlier
 /// ticks; and the phase, the budget, the zones, the structures, each sector's control, the
 /// momentum and the wave clock, and the enemy commander (its rng, its push, its picture);
 /// each side's command points, the strikes in flight, the cooldowns and the effects; each
@@ -94,6 +95,7 @@ pub fn state_hash(w: &World) -> u64 {
             h.u32(SquadRef::of(c).index).u32(SquadRef::of(c).version);
         }
     }
+    guns::hash_shells(&mut h, &w.combat);
     for side in [Side::Defender, Side::Attacker] {
         let fog = w.vision.fog(side);
         for &word in fog.current.words().iter().chain(fog.next.words()) {
@@ -126,6 +128,8 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
             .u8(u8::from(u.wires))
             .u8(u8::from(u.builds))
             .u32(u.cost);
+        guns::hash_mobility(h, u.mobility);
+        guns::hash_crew(h, u.crew);
     }
     hash_structure_defs(h, content);
     let c = content.combat();
@@ -298,6 +302,9 @@ fn hash_order(h: &mut Fnv1a, order: SquadOrder) {
         }
         SquadOrder::Wire { bridge } => h.u8(5).u16(bridge.0),
         SquadOrder::Construct { from, to } => h.u8(6).u32(from.x).u32(from.y).u32(to.x).u32(to.y),
+        SquadOrder::Emplaced { at, toward } => {
+            h.u8(7).f32(at.x).f32(at.y).f32(toward.x).f32(toward.y)
+        }
     };
 }
 
@@ -478,6 +485,7 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
                 Look::Bullet => 0,
                 Look::Rocket => 1,
                 Look::Shell => 2,
+                Look::Lob => 3,
             })
             .u8(match wp.picks {
                 Picks::Nearest => 0,
@@ -492,5 +500,6 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
                 .f32(b.scatter),
             None => h.u8(0),
         };
+        guns::hash_trajectory(h, wp.trajectory);
     }
 }

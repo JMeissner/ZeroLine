@@ -38,24 +38,46 @@ function nerveText(nerve: number): string {
   return nerve > NERVE_BRAVE ? 'Brave' : 'Steady';
 }
 
+/** How many it is: its vehicles or soldiers, or a crew's guns and hands. */
+function squadText(unit: CatalogUnit): string {
+  if (unit.mobility.kind === 'emplaced') return `${unit.squadSize} ${unit.squadSize === 1 ? 'gun' : 'guns'}`;
+  if (unit.crew.kind === 'served') return `${unit.crew.guns} ${unit.crew.guns === 1 ? 'gun' : 'guns'}, crew of ${unit.squadSize}`;
+  return `${unit.squadSize} ${unit.armor > 0 ? 'vehicles' : 'soldiers'}`;
+}
+
 export function unitCard(unit: CatalogUnit, weapon: CatalogWeapon | undefined): CardView {
-  const armored = unit.armor > 0;
   const stats = [
-    { label: 'Squad', value: `${unit.squadSize} ${armored ? 'vehicles' : 'soldiers'}` },
+    { label: 'Squad', value: squadText(unit) },
     { label: 'Cost', value: String(unit.cost) },
-    { label: 'Speed', value: `${decimal(unit.speed)} m/s` },
+    { label: 'Speed', value: unit.mobility.kind === 'emplaced' ? 'Never moves once placed' : `${decimal(unit.speed)} m/s` },
     { label: 'Armor', value: armorText(unit.armor) },
   ];
+  if (unit.mobility.kind === 'emplaced') {
+    stats.push(
+      { label: 'Aims', value: `Only ${Math.round(unit.mobility.arc)}° ahead` },
+      { label: 'Shield', value: 'Covers it from the front' },
+    );
+  }
   if (weapon) {
+    const lobbed = weapon.trajectory.kind === 'arc' ? weapon.trajectory : undefined;
+    const damage = lobbed && weapon.blast ? `${Math.round(weapon.blast.damage)} per shell` : `${Math.round(weapon.damage)} per hit`;
     stats.push(
       { label: 'Weapon', value: weapon.name },
-      { label: 'Range', value: meters(weapon.range) },
-      { label: 'Damage', value: `${Math.round(weapon.damage)} per hit` },
+      { label: 'Range', value: lobbed ? `${meters(lobbed.minRange)} to ${meters(weapon.range)}` : meters(weapon.range) },
+      { label: 'Damage', value: damage },
       { label: 'Fires', value: `every ${seconds(weapon.interval)}` },
       { label: 'Hurts armor', value: hurtsArmorText(weapon.penetration) },
-      { label: 'Suppression', value: suppressionText(weapon) },
     );
+    if (!lobbed) stats.push({ label: 'Suppression', value: suppressionText(weapon) });
     if (weapon.blast) stats.push({ label: 'Shells burst', value: `${meters(weapon.blast.radius)} around` });
+    if (lobbed) {
+      stats.push(
+        { label: 'Lobs', value: 'Over houses and trees' },
+        { label: 'Shells land', value: `${seconds(lobbed.flight)} after firing` },
+        { label: 'Sets up', value: 'Fires only standing still' },
+      );
+    }
+    if (unit.crew.kind === 'served') stats.push({ label: 'Fewer crew', value: 'Fires slower' });
     if (weapon.picks === 'valuable') stats.push({ label: 'Picks', value: 'Most valuable squad first' });
   }
   stats.push({ label: 'Sight', value: meters(unit.sight) });

@@ -5,7 +5,8 @@
 //! y-only parts, then stays put. An agent already on such ground (a blown bridge, a
 //! building it just left) may only move to cells no farther from passable ground. The map
 //! edge is impassable too. A soldier seated in a building may also walk on that building's
-//! cells, and isn't pushed apart from others.
+//! cells, and isn't pushed apart from others. An emplaced gun never moves: others are pushed
+//! off it, it isn't pushed.
 
 pub mod costs;
 pub mod escape;
@@ -47,6 +48,10 @@ pub fn move_agents(
             .get(agent.squad)
             .expect("agents belong to live squads");
         let unit = content.unit(squad.unit);
+        if unit.mobility.emplaced() {
+            agent.prev_pos = agent.pos;
+            continue;
+        }
         // A fast body pushes as hard as it moves, or an arriving vehicle drives into a crowd.
         let strength = steering.separation_strength.max(unit.speed);
         let inside = match stances.get(id) {

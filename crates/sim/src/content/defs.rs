@@ -8,6 +8,7 @@
 mod abilities;
 mod behavior;
 mod doctrines;
+mod guns;
 mod structures;
 mod territory;
 
@@ -21,6 +22,7 @@ pub use behavior::{
 pub use doctrines::{
     AttackDef, BombardDef, CommitDef, DoctrineDef, PlanDef, ResistanceDef, StagingDef, WeightsDef,
 };
+pub use guns::{CrewDef, MobilityDef, TrajectoryDef};
 pub use structures::{
     BlastDef, ChannelDef, LineLength, OrdersDef, StructureDef, StructureEffectDef,
     StructureShapeDef, ZoneDef,
@@ -88,6 +90,12 @@ pub struct UnitDef {
     /// Whether the squad can build structures during the assault (engineers).
     #[serde(default)]
     pub builds: bool,
+    /// Whether it moves, or is placed facing a way and stays (an AT gun).
+    #[serde(default, skip_serializing_if = "MobilityDef::is_mobile")]
+    pub mobility: MobilityDef,
+    /// Who fires its weapon: every soldier, or a few guns that the rest serve (a mortar).
+    #[serde(default, skip_serializing_if = "CrewDef::is_all")]
+    pub crew: CrewDef,
     /// What one squad costs in prep (and, later, to the enemy and as reinforcements).
     pub cost: u32,
     /// What it's for, in one short sentence (the prep card). The simulation doesn't read it.
@@ -250,6 +258,9 @@ pub struct WeaponDef {
     /// within `scatter` m of it on a miss. Without it, a shot hits only its target.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blast: Option<WeaponBlastDef>,
+    /// How its rounds fly: straight, or lobbed over cover (a mortar).
+    #[serde(default, skip_serializing_if = "TrajectoryDef::is_direct")]
+    pub trajectory: TrajectoryDef,
 }
 
 /// Where a weapon's shell bursts and what the burst does: an `Explosion` like an impact's,
@@ -369,6 +380,8 @@ pub enum Look {
     Bullet,
     Rocket,
     Shell,
+    /// A mortar's shell, high on an arc for its whole flight.
+    Lob,
 }
 
 /// How seeing and fighting work: the same for every unit (`content/combat.json`).

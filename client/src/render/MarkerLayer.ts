@@ -12,7 +12,9 @@ const FRAME_PAD = 4;
 
 /**
  * The small dark silhouette above each soldier of an MG team, AT team, assault squad or
- * engineer squad (their `UnitLook` is `marked`): one particle per marked agent, from a
+ * engineer squad (their `UnitLook` is `marked`), and above a crew's gunner (a mortar team's
+ * first soldier, `crew`: the snapshot lists agents in the order the sim picks him from,
+ * so when he falls the next one shows the tube): one particle per marked agent, from a
  * four-frame atlas drawn at startup. It follows its dot and shrinks with it (a pinned
  * soldier's); its color is the map's ink, whatever his side or state (the dot shows those).
  * Hidden while map symbols stand in for the squads (zoomed out).
@@ -54,10 +56,15 @@ export class MarkerLayer implements Layer {
     const { words } = snapshot;
     const { stride, style } = snapshot.fields;
     let n = 0;
+    const manned = new Set<number>();
     for (let i = 0; i < snapshot.agentCount; i++) {
       const packed = words[i * stride + style] ?? 0;
-      const body = picture.body(squadSlotOf(packed));
-      if (body.look.kind !== 'marked') continue;
+      const slot = squadSlotOf(packed);
+      const body = picture.body(slot);
+      if (body.look.kind === 'crew') {
+        if (manned.has(slot)) continue;
+        manned.add(slot);
+      } else if (body.look.kind !== 'marked') continue;
       const p = this.particle(n);
       const marker = body.look.marker;
       if (this.shown[n] !== marker) {

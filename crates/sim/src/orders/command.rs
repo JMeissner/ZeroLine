@@ -121,7 +121,7 @@ pub enum Target {
 }
 
 /// Where a squad is sent.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub enum Place {
@@ -131,6 +131,8 @@ pub enum Place {
     NewZone { area: CellArea },
     /// Into a building.
     Building { building: DestructibleId },
+    /// At the point `at` (m), facing `toward`: an emplaced gun, which stays there.
+    Emplacement { at: Vec2, toward: Vec2 },
 }
 
 /// One entry of a command log: apply `command` in the step that starts at `tick`.

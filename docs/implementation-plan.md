@@ -235,7 +235,7 @@ Run playtests with 3–5 people on all three maps, starting with the tutorial. C
 **Done when:** the success criterion of the slice is met, or the playtest findings are written down with a decision on what to change.
 
 ### M15: Ability assets
-The first iteration of [Abilities come from assets on the map](ideas.md#abilities-come-from-assets-on-the-map). Each ability comes from a building on the map:
+The first iteration of [Abilities come from assets on the map](implemented-ideas.md#abilities-come-from-assets-on-the-map). Each ability comes from a building on the map:
 - the artillery barrage from an **Artillery gun**, which has a range, a reload and 5 barrages of ammo;
 - the recon drone from a **Drone station**;
 - the air strike from an **Air control post**. Its plane flies in from an **air entry** at the map's edge, where AA can stand later.
@@ -251,6 +251,20 @@ Both sides follow these rules. The enemy's guns are placed by the mission and hi
 - `npm run check` passes.
 
 **Plan:** [plans/m15-ability-assets.md](plans/m15-ability-assets.md)
+**Status:** implemented, 2026-12-08 (see the plan's *As built*). The user's checks: `npm run check`, `test:slow`, `test:river`, `test:balance`, `test:determinism`, `test:e2e`.
+
+### M16: Mortar team and AT gun
+Two new defender units, sold in prep:
+- the **Mortar team** ([Mortar team](implemented-ideas.md#mortar-team)): one tube served by a crew of three. It fires by itself, one shell at a time, over cover at enemies its side sees. It has a minimum range, a shell flight time and less range than the artillery barrage;
+- the **AT gun** ([AT gun](implemented-ideas.md#at-gun)): placed in prep facing a direction and never moves again. It fires only inside its front arc, and a shield covers it from the front.
+
+**Done when:**
+- The player buys both in prep and places the AT gun with a facing.
+- The mortar shells what the other squads spot, holds fire inside its minimum range, near its own squads and while it moves, and fires slower as its crew falls.
+- The AT gun holds a road against tanks from the front and dies when flanked or shelled.
+- `npm run check` passes.
+
+**Plan:** [plans/m16-mortar-at-gun.md](plans/m16-mortar-at-gun.md)
 **Status:** implemented, 2026-12-08 (see the plan's *As built*). The user's checks: `npm run check`, `test:slow`, `test:river`, `test:balance`, `test:determinism`, `test:e2e`.
 
 ---

@@ -10,7 +10,7 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 
 | File | Holds |
 |---|---|
-| `units.json` | The unit definitions: a list of `{ id, name, squadSize, speed, movement, radius, health, armor, sight, weapon, nerve, cover, garrison, cost }` |
+| `units.json` | The unit definitions: a list of `{ id, name, squadSize, speed, movement, radius, health, armor, sight, weapon, nerve, cover, garrison, mobility?, crew?, cost }` |
 | `weapons.json` | The weapons units carry: range, rate, accuracy, damage, penetration, suppression |
 | `movement.json` | Movement classes (a cost per kind of ground) and steering tuning |
 | `combat.json` | How seeing and fighting work: what blocks sight, cover per ground, hills, suppression, blasts |
@@ -123,6 +123,8 @@ Entries are named by `id`: `snake_case`, unique within the file. Other files ref
 | `cover` | How far a soldier looks for a spot with cover when his squad stops, m. 0: he doesn't (vehicles) | 0–30 |
 | `garrison` | Whether the squad can be ordered into a building | |
 | `wires` | Whether the squad can wire a bridge for demolition (engineers). Default false | |
+| `mobility` | `{ "kind": "mobile" }` (the default), or `{ "kind": "emplaced", arc, shield }`: placed in prep at a point facing a way (`Place` `emplacement`, a defense's `{ "kind": "emplacement", at, toward }`) and never moved again: every order that would move it is refused, it's never pushed, and broken it falls silent where it stands. It fires only within `arc`° of where it faces (the whole traverse), and its `shield` is cover against weapon fire from inside that arc (blasts ignore it: flank it or shell it). It can't garrison, wire or build, nor be in a setup's squads or an attack wave (the AT gun, `at_gun`) | arc 1–360, shield 0–0.9 |
+| `crew` | `{ "kind": "all" }` (the default: every soldier carries the weapon), or `{ "kind": "served", guns }`: only the squad's first `guns` living soldiers fire it, the rest serve it, the next takes over when a gunner falls, and it fires `squadSize ÷ alive` times slower short-handed (the mortar team: one tube, a crew of three) | guns 1–`squadSize` |
 | `cost` | What one squad costs in prep (and, later, the enemy's and reinforcements) | 0–100,000 |
 
 Units don't have a side; a mission says which side each squad fights on.
@@ -142,8 +144,9 @@ Units don't have a side; a mission says which side each squad fights on.
 | `prefers` | `infantry` or `armor`: what it picks first; every squad of that kind comes before any of the other | |
 | `picks` | `nearest` (the default) or `valuable`: among the squads of the kind it prefers, the nearest first, or the one worth most per soldier first (its unit's `cost ÷ squadSize`: an AT team before an MG team before riflemen), then the nearest. A soldier aimed at a squad worth less turns to the better one when his next shot comes due | |
 | `calibre` | `small` (rifles, MGs), `heavy` (heavy MGs, snipers) or `explosive` (cannon, rockets): which of `combat.json`'s `cover` tables its target gets | |
-| `look` | `bullet`, `rocket` or `shell`: how the client draws its shots | |
+| `look` | `bullet`, `rocket`, `shell` or `lob` (a mortar's shell, high on an arc for its flight): how the client draws its shots | |
 | `blast` | Optional `{ radius, damage, suppression, scatter }`: its shell bursts where it lands, on the target on a hit and up to `scatter` m off it on a miss, as a blast on everyone within `radius` (friends too, `blastCover` and trench channels as for an impact). The direct hit still does `damage`. It wears down no structure | radius 0.5–20 m, damage 0–10,000, suppression 0–1, scatter 0–50 m |
+| `trajectory` | `{ "kind": "direct" }` (the default), or `{ "kind": "arc", minRange, flight }`: lobbed (the mortar). It needs no line of fire, only that its side sees the target, never fires nearer than `minRange` m, nor at a squad its own side stands within `blast.radius + blast.scatter` of, nor while its soldier moves. A hit lands on the target's spot when fired, a miss within `scatter` of it; the shell is in the air for `flight` s and then does only its `blast`: it needs one, and its `damage` and `suppression` must be 0. Cover doesn't lower its hit chance (the blast's cover still counts) | minRange 0 to below `range`, flight 0.1–60 s |
 
 **Hit chance** = `lerp(near, far, distance / range) × (1 − cover) × (1 − suppression.accuracy × shooter's suppression) × movingAccuracy if the shooter moves`, at most 0.95. `cover` is the target's ground's cover against the weapon's calibre, plus `suppression.proneCover` if the target is pinned. A shot's suppression is `weapon suppression × (1 − cover)`, hit or miss: cover stops near misses too (and a ford, exposed, rattles more). The time between shots grows with the shooter's suppression (`× (1 + suppression.fireRate × s)`) and varies by ±15 %, so volleys don't line up. A pinned soldier, or one whose squad is routed, starts no shot.
 

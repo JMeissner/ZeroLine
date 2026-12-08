@@ -72,6 +72,13 @@ pub fn place_defense(
                 };
                 prep::deploy_to(unit, order, side, r, w).map_err(fail)?;
             }
+            DefensePlace::Emplacement { at, toward } => {
+                let to = Place::Emplacement {
+                    at: *at,
+                    toward: *toward,
+                };
+                prep::deploy(unit, to, side, r, w).map_err(fail)?;
+            }
         }
     }
     for (i, s) in defense.structures.iter().enumerate() {

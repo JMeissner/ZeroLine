@@ -7,7 +7,7 @@
 //! - Holding a zone: the zone (a multi-cell goal: its cells), headed for its middle.
 //! - Moving or assaulting: its order's target.
 //! - Wiring: the bridge's end nearer its side's home.
-//! - Holding: nowhere.
+//! - Holding, or an emplaced gun (whatever its state: it never moves): nowhere.
 //!
 //! `objective` is where it's headed even while it's stopped (holding at its target, or in
 //! contact on the way): flow fields and slots stay put through a pause. `destination` is
@@ -35,6 +35,9 @@ pub fn objective(
     map: &Map,
     content: &Content,
 ) -> Option<Destination> {
+    if content.unit(squad.unit).mobility.emplaced() {
+        return None;
+    }
     if let Some(to) = squad.state.rally() {
         let point = match to {
             Rally::Sector(sector) => map.rally_point(sector),
@@ -43,7 +46,7 @@ pub fn objective(
         return to_point(point, map);
     }
     match squad.order {
-        SquadOrder::Hold => None,
+        SquadOrder::Hold | SquadOrder::Emplaced { .. } => None,
         SquadOrder::HoldZone { zone, .. } => {
             let (id, z) = zones.lookup(zone)?;
             let (min, max) = crate::zones::bounds(z.area, map.cell_size());

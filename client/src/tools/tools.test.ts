@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalog, DestructibleDef } from '../bridge/protocol';
+import type { Catalog, CatalogUnit, CatalogWeapon, DestructibleDef } from '../bridge/protocol';
 import { Side, type SquadView, type StructureView, type ZoneView } from '../bridge/snapshot';
 import { BuildTool } from './BuildTool';
 import { DeployTool } from './DeployTool';
@@ -31,8 +31,8 @@ const HOUSE: DestructibleDef = { kind: 'building', name: 'House', area: { x: 20,
 
 const CATALOG: Catalog = {
   units: [
-    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, builds: false, cost: 100, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
-    { id: 'engineers', name: 'Engineers', squadSize: 6, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 120, weapon: 0, garrison: true, wires: true, builds: true, cost: 90, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, builds: false, mobility: { kind: 'mobile' }, crew: { kind: 'all' }, cost: 100, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'engineers', name: 'Engineers', squadSize: 6, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 120, weapon: 0, garrison: true, wires: true, builds: true, mobility: { kind: 'mobile' }, crew: { kind: 'all' }, cost: 90, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
   ],
   weapons: [],
   movementClasses: [],
@@ -181,6 +181,35 @@ describe('DeployTool', () => {
     tool.onPointerMove({ x: 98, y: 14 }, PREP);
     expect(tool.preview().shape?.hint).toBe('ok');
     tool.onPointerMove({ x: 98, y: 14 }, { ...PREP, budget: 99 });
+    expect(tool.preview().shape?.hint).toBe('blocked');
+  });
+
+  it('places an AT gun where the drag starts, facing the way it goes, its field of fire shown', () => {
+    const gun: CatalogUnit = {
+      ...CATALOG.units[0]!,
+      id: 'at_gun',
+      squadSize: 1,
+      weapon: 0,
+      cost: 150,
+      mobility: { kind: 'emplaced', arc: 60, shield: 0.6 },
+    };
+    const weapon: CatalogWeapon = { id: 'at_gun', name: 'AT gun', range: 250, look: 'shell', damage: 600, interval: 5, penetration: 2, calibre: 'explosive', suppression: 0.4, picks: 'nearest', trajectory: { kind: 'direct' } };
+    const context = { ...PREP, catalog: { ...CATALOG, units: [...CATALOG.units, gun], weapons: [weapon] } };
+    const tool = new DeployTool(2);
+    tool.onPointerDown({ x: 20, y: 20 });
+    // Too short to face anywhere: nothing.
+    tool.onPointerMove({ x: 20.2, y: 20 }, context);
+    expect(tool.preview().shape).toBeUndefined();
+    expect(tool.onPointerUp({ x: 20.2, y: 20 }, context)).toEqual([]);
+    tool.onPointerDown({ x: 20, y: 20 });
+    tool.onPointerMove({ x: 30, y: 20 }, context);
+    expect(tool.preview().shape).toEqual({ kind: 'arc', center: { x: 20, y: 20 }, toward: { x: 30, y: 20 }, arc: 60, range: 250, hint: 'ok' });
+    expect(tool.onPointerUp({ x: 30, y: 20 }, context)).toEqual([
+      { player: 0, order: { kind: 'deploy', unit: 2, to: { kind: 'emplacement', at: { x: 20, y: 20 }, toward: { x: 30, y: 20 } } } },
+    ]);
+    // Out of the deployment area, it's blocked.
+    tool.onPointerDown({ x: 150, y: 20 });
+    tool.onPointerMove({ x: 160, y: 20 }, context);
     expect(tool.preview().shape?.hint).toBe('blocked');
   });
 });

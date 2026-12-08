@@ -23,5 +23,13 @@
   { "id": "tank_gun", "name": "Tank gun", "range": 200, "interval": 5, "aim": 2,
     "accuracy": { "near": 0.7, "far": 0.3 }, "damage": 500, "penetration": 2, "suppression": 0.4,
     "calibre": "explosive", "prefers": "armor", "look": "shell",
-    "blast": { "radius": 4, "damage": 70, "suppression": 0.6, "scatter": 10 } }
+    "blast": { "radius": 4, "damage": 70, "suppression": 0.6, "scatter": 10 } },
+  { "id": "mortar", "name": "Mortar", "range": 300, "interval": 8, "aim": 3,
+    "accuracy": { "near": 0.5, "far": 0.15 }, "damage": 0, "penetration": 0, "suppression": 0,
+    "calibre": "explosive", "prefers": "infantry", "look": "lob",
+    "trajectory": { "kind": "arc", "minRange": 40, "flight": 4 },
+    "blast": { "radius": 6, "damage": 30, "suppression": 0.7, "scatter": 15 } },
+  { "id": "at_gun", "name": "AT gun", "range": 250, "interval": 5, "aim": 2,
+    "accuracy": { "near": 0.8, "far": 0.4 }, "damage": 600, "penetration": 2, "suppression": 0.4,
+    "calibre": "explosive", "prefers": "armor", "look": "shell" }
 ]

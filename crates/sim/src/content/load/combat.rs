@@ -1,8 +1,8 @@
 //! Checks of weapons (`weapons.json`) and the combat rules (`combat.json`).
 
-use crate::content::Weapon;
-use crate::content::defs::{Calibre, CombatDef, WeaponDef};
+use crate::content::defs::{Calibre, CombatDef, TrajectoryDef, WeaponDef};
 use crate::content::load::{ContentProblem, ContentSubject, Report};
+use crate::content::{Trajectory, Weapon};
 use crate::core::clock::{Duration, TICK_SECONDS};
 use crate::core::math::Scalar;
 use crate::map::GroundKind;
@@ -22,6 +22,8 @@ const SHORT_SIGHT: (Scalar, Scalar) = (0.0, 100.0);
 const BLAST_RADIUS: (Scalar, Scalar) = (0.5, 20.0);
 const BLAST_DAMAGE: (Scalar, Scalar) = (0.0, 10_000.0);
 const SCATTER: (Scalar, Scalar) = (0.0, 50.0);
+/// How long a lobbed shell flies, s.
+const FLIGHT: (Scalar, Scalar) = (0.1, 60.0);
 
 pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) -> Vec<Weapon> {
     let mut seen: Vec<&str> = Vec::new();
@@ -48,7 +50,28 @@ pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) ->
                 w.accuracy.far, w.accuracy.near
             ));
         }
-        r.positive("damage", w.damage);
+        match w.trajectory {
+            TrajectoryDef::Direct => r.positive("damage", w.damage),
+            TrajectoryDef::Arc { min_range, flight } => {
+                // A lobbed shell does only its blast: a hit or miss is where it lands.
+                if w.blast.is_none() {
+                    r.push("a weapon with an arc trajectory needs a blast".into());
+                }
+                if w.damage != 0.0 || w.suppression != 0.0 {
+                    r.push(
+                        "a weapon with an arc trajectory does only its blast: damage and suppression must be 0"
+                            .into(),
+                    );
+                }
+                if !(min_range.is_finite() && min_range >= 0.0 && min_range < w.range) {
+                    r.push(format!(
+                        "minRange must be at least 0 and below the range ({}), got {min_range}",
+                        w.range
+                    ));
+                }
+                r.between("flight", flight, FLIGHT);
+            }
+        }
         r.between_u32("penetration", u32::from(w.penetration), PENETRATION);
         r.between("suppression", w.suppression, UNIT);
         if let Some(b) = w.blast {
@@ -75,6 +98,7 @@ pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) ->
             calibre: w.calibre,
             look: w.look,
             blast: w.blast,
+            trajectory: Trajectory::new(w.trajectory),
         })
         .collect()
 }

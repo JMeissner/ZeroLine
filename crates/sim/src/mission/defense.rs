@@ -64,6 +64,7 @@ pub fn report_defense(r: &DefenseReads<'_>) -> Defense {
             SquadOrder::Wire { bridge } => DefensePlace::Wire {
                 bridge: r.map.destructible(bridge).name.clone(),
             },
+            SquadOrder::Emplaced { at, toward } => DefensePlace::Emplacement { at, toward },
             SquadOrder::Hold | SquadOrder::Construct { .. } => DefensePlace::Point { at: centroid },
         }
     };

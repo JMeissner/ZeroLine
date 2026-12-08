@@ -36,7 +36,7 @@ impl SquadState {
     /// The state a new squad starts in, for its order.
     pub fn starting(order: SquadOrder) -> SquadState {
         match order {
-            SquadOrder::Hold => SquadState::Holding,
+            SquadOrder::Hold | SquadOrder::Emplaced { .. } => SquadState::Holding,
             SquadOrder::MoveTo { .. }
             | SquadOrder::Garrison { .. }
             | SquadOrder::HoldZone {
@@ -135,7 +135,7 @@ pub fn next_state(state: SquadState, c: &SquadContext, rules: &BehaviorRules) ->
 /// read like moving to a point; holding a zone approached by assault, like an assault.
 fn ordered(state: SquadState, c: &SquadContext, rules: &BehaviorRules) -> SquadState {
     match c.order {
-        SquadOrder::Hold => SquadState::Holding,
+        SquadOrder::Hold | SquadOrder::Emplaced { .. } => SquadState::Holding,
         SquadOrder::MoveTo { .. }
         | SquadOrder::Assault { .. }
         | SquadOrder::HoldZone { .. }

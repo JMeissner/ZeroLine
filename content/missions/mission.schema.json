@@ -406,6 +406,28 @@
             "kind",
             "bridge"
           ]
+        },
+        {
+          "description": "An emplaced gun (an AT gun) at a point (m), facing `toward`.",
+          "type": "object",
+          "properties": {
+            "at": {
+              "$ref": "#/$defs/Vec2"
+            },
+            "kind": {
+              "type": "string",
+              "const": "emplacement"
+            },
+            "toward": {
+              "$ref": "#/$defs/Vec2"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "at",
+            "toward"
+          ]
         }
       ]
     },
@@ -879,6 +901,28 @@
             "kind",
             "from",
             "to"
+          ]
+        },
+        {
+          "description": "Stand at `at` (m) facing `toward`, for good: an emplaced gun, placed in prep.",
+          "type": "object",
+          "properties": {
+            "at": {
+              "$ref": "#/$defs/Vec2"
+            },
+            "kind": {
+              "type": "string",
+              "const": "emplaced"
+            },
+            "toward": {
+              "$ref": "#/$defs/Vec2"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "at",
+            "toward"
           ]
         }
       ]

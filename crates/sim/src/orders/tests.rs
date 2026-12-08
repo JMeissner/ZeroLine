@@ -12,6 +12,7 @@ mod advance;
 mod budget;
 mod debug;
 mod demolition;
+mod emplaced;
 mod lines;
 mod relocate;
 

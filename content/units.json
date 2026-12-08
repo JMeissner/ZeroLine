@@ -30,5 +30,13 @@
   { "id": "tank", "name": "Tank", "squadSize": 1, "speed": 4.5, "movement": "vehicle", "radius": 1.5,
     "health": 1200, "armor": 2, "sight": 150, "weapon": "tank_gun",
     "nerve": 2.5, "cover": 0, "garrison": false, "cost": 400,
-    "role": "Heavy armor. Its shells burst among infantry.", "strong": ["Infantry", "Vehicles"], "weak": ["AT teams", "AT mines"] }
+    "role": "Heavy armor. Its shells burst among infantry.", "strong": ["Infantry", "Vehicles"], "weak": ["AT teams", "AT mines"] },
+  { "id": "mortar_team", "name": "Mortar team", "squadSize": 3, "speed": 1.2, "movement": "foot", "radius": 0.4,
+    "health": 100, "armor": 0, "sight": 120, "weapon": "mortar",
+    "nerve": 1.0, "cover": 8, "garrison": false, "crew": { "kind": "served", "guns": 1 }, "cost": 130,
+    "role": "Shells what your other squads see, over houses and trees.", "strong": ["Infantry in cover", "Pinning"], "weak": ["Close range", "Moving"] },
+  { "id": "at_gun", "name": "AT gun", "squadSize": 1, "speed": 0.5, "movement": "foot", "radius": 1.0,
+    "health": 300, "armor": 0, "sight": 160, "weapon": "at_gun",
+    "nerve": 3.0, "cover": 0, "garrison": false, "mobility": { "kind": "emplaced", "arc": 60, "shield": 0.6 }, "cost": 150,
+    "role": "Kills tanks at long range, in the direction it faces.", "strong": ["Armor", "Long range"], "weak": ["Flanks", "Shelling"] }
 ]

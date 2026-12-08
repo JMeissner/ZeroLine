@@ -10,6 +10,7 @@ const RIFLES: SquadSelection = {
   name: 'Rifle squad 1',
   sector: 'Old town',
   next: 'advance',
+  moves: true,
   side: 'defender',
   status: 'inContact',
   alive: 7,

@@ -19,6 +19,23 @@ export function corridorPolygon(from: Point, to: Point, width: number): number[]
   return [from.x + nx, from.y + ny, to.x + nx, to.y + ny, to.x - nx, to.y - ny, from.x - nx, from.y - ny];
 }
 
+/** How many straight pieces a wedge's curved edge is drawn with. */
+const WEDGE_STEPS = 16;
+
+/** A wedge `arc` degrees wide around the way from `center` to `toward`, `range` m deep: an
+ * emplaced gun's field of fire, as a flat polygon `[x0, y0, …]` (the center, then its curved
+ * edge from one side to the other). */
+export function wedgePolygon(center: Point, toward: Point, arc: number, range: number): number[] {
+  const facing = Math.atan2(toward.y - center.y, toward.x - center.x);
+  const half = (Math.min(arc, 360) * Math.PI) / 360;
+  const out = [center.x, center.y];
+  for (let i = 0; i <= WEDGE_STEPS; i++) {
+    const a = facing - half + (2 * half * i) / WEDGE_STEPS;
+    out.push(center.x + Math.cos(a) * range, center.y + Math.sin(a) * range);
+  }
+  return out;
+}
+
 /** The arcs of a dashed circle: `[start, end]` angles (rad), `dashes` dashes with gaps as
  * long. */
 export function dashedArcs(dashes: number): [number, number][] {

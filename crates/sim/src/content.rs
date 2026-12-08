@@ -9,6 +9,7 @@ mod abilities;
 mod catalog;
 pub mod defs;
 mod doctrines;
+mod guns;
 mod load;
 mod sight;
 mod structures;
@@ -26,17 +27,18 @@ pub use defs::{
 };
 pub use defs::{
     Accuracy, BehaviorDef, BlastDef, BreakDef, BuildDef, Calibre, CascadeDef, ChannelDef,
-    CombatDef, ContactDef, ContentDef, Cost, CoverSearchDef, DemolitionDef, FallBackDef,
-    GroundCosts, HillDef, Impassable, LineLength, Look, MoraleDef, MovementClassDef, MovementDef,
-    OrdersDef, PerCalibre, PerGround, Picks, Prefers, RoutDef, Sight, SteeringDef, StructureDef,
-    StructureEffectDef, StructureShapeDef, SuppressionDef, UnitDef, WeaponBlastDef, WeaponDef,
-    WireDef, ZoneDef,
+    CombatDef, ContactDef, ContentDef, Cost, CoverSearchDef, CrewDef, DemolitionDef, FallBackDef,
+    GroundCosts, HillDef, Impassable, LineLength, Look, MobilityDef, MoraleDef, MovementClassDef,
+    MovementDef, OrdersDef, PerCalibre, PerGround, Picks, Prefers, RoutDef, Sight, SteeringDef,
+    StructureDef, StructureEffectDef, StructureShapeDef, SuppressionDef, TrajectoryDef, UnitDef,
+    WeaponBlastDef, WeaponDef, WireDef, ZoneDef,
 };
 pub use defs::{
     AttackDef, BombardDef, CommitDef, DoctrineDef, PlanDef, ResistanceDef, StagingDef, WeightsDef,
 };
 pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 pub use doctrines::{Bombard, DoctrineTuning, Plan, Probing};
+pub use guns::{Crew, Mobility, Trajectory, Traverse};
 pub use load::{ContentProblem, ContentSubject};
 pub use sight::SightRules;
 pub use structures::{Channel, ClassSet, Mines, StructureEffect, StructureKind, StructureShape};
@@ -88,6 +90,10 @@ pub struct Unit {
     pub wires: bool,
     /// Whether the squad can build structures during the assault.
     pub builds: bool,
+    /// Whether it moves, or stands where it was placed (an AT gun).
+    pub mobility: Mobility,
+    /// Who fires its weapon.
+    pub crew: Crew,
     pub cost: u32,
     /// The prep card's words: what it's for, good against, beaten by.
     pub role: String,
@@ -127,6 +133,8 @@ pub struct Weapon {
     pub look: Look,
     /// Where its shell bursts, if it does.
     pub blast: Option<WeaponBlastDef>,
+    /// How its rounds fly.
+    pub trajectory: Trajectory,
 }
 
 impl Weapon {

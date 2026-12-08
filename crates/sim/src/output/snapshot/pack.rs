@@ -352,6 +352,7 @@ fn post_word(order: SquadOrder) -> u32 {
         | SquadOrder::MoveTo { .. }
         | SquadOrder::Assault { .. }
         | SquadOrder::Wire { .. }
-        | SquadOrder::Construct { .. } => 0,
+        | SquadOrder::Construct { .. }
+        | SquadOrder::Emplaced { .. } => 0,
     }
 }

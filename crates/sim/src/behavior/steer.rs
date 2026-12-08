@@ -153,8 +153,12 @@ pub fn steer(
     }
 }
 
-/// The velocity an agent (the `k`-th of his squad) wants, before turning.
+/// The velocity an agent (the `k`-th of his squad) wants, before turning. An emplaced gun
+/// wants none, so it never turns from the way it was placed.
 fn wanted(agent: &Agent, k: usize, stance: Stance, plan: &Plan<'_>, g: &Ground<'_>) -> Vec2 {
+    if plan.unit.mobility.emplaced() {
+        return Vec2::ZERO;
+    }
     let (map, pos) = (g.map, agent.pos);
     let Some(cell) = map.cell_at(pos) else {
         return Vec2::ZERO;

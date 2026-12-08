@@ -111,14 +111,29 @@ export class VehicleLayer implements Layer {
   }
 
   /** A rounded box with a darker band at the front (+x), so the direction reads even
-   * without a turret; or a tank's: a body with a chamfered nose, a darker glacis plate at
-   * the front and the engine deck's grille at the back. */
+   * without a turret; a tank's: a body with a chamfered nose, a darker glacis plate at the
+   * front and the engine deck's grille at the back; or a gun's carriage: two wheels on an
+   * axle ahead of the middle, and its trail legs spread behind to their spades. */
   private hullTexture(look: HullLook): Texture {
     const cached = this.hulls.get(look);
     if (cached) return cached;
     const w = HULL_PX * look.width;
     const g = new Graphics();
-    if (look.kind === 'box') {
+    if (look.kind === 'trail') {
+      const axle = MARGIN_PX + HULL_PX * 0.62;
+      const [top, bottom, mid] = [MARGIN_PX + 1, MARGIN_PX + w - 1, MARGIN_PX + w / 2];
+      const back = MARGIN_PX + 2;
+      const legs = [
+        [axle, mid - 3, back, top + 2],
+        [axle, mid + 3, back, bottom - 2],
+      ];
+      for (const [x0, y0, x1, y1] of legs) {
+        g.moveTo(x0 ?? 0, y0 ?? 0).lineTo(x1 ?? 0, y1 ?? 0).stroke({ width: 5, color: EDGE, cap: 'round' });
+        g.moveTo(x0 ?? 0, y0 ?? 0).lineTo(x1 ?? 0, y1 ?? 0).stroke({ width: 3, color: 0xffffff, cap: 'round' });
+      }
+      g.rect(axle - 2, top + 6, 4, w - 14).fill(EDGE);
+      for (const y of [top, bottom - 9]) g.roundRect(axle - 7, y, 14, 9, 3).fill(0xffffff).stroke({ width: 2, color: EDGE });
+    } else if (look.kind === 'box') {
       g.roundRect(MARGIN_PX, MARGIN_PX, HULL_PX, w, w * 0.18)
         .fill(0xffffff)
         .rect(MARGIN_PX + HULL_PX * 0.8, MARGIN_PX + 2, HULL_PX * 0.13, w - 4)
@@ -145,8 +160,9 @@ export class VehicleLayer implements Layer {
   }
 
   /** A turret with a black barrel `look.barrel` radii long along +x from its pivot, the
-   * pivot `MARGIN_PX + TURRET_RING_PX` from the left and in the middle: a ring, or a wedge
-   * with a commander's hatch and a fume extractor partway along its gun. */
+   * pivot `MARGIN_PX + TURRET_RING_PX` from the left and in the middle: a ring, a wedge
+   * with a commander's hatch and a fume extractor partway along its gun, or a shield plate
+   * bent forward around the gun with a muzzle brake at its end. */
   private turretTexture(look: TurretLook): Texture {
     const key = turretKey(look);
     const cached = this.turrets.get(key);
@@ -158,6 +174,14 @@ export class VehicleLayer implements Layer {
     if (look.shape === 'ring') {
       g.circle(c, c, r).fill(0xffffff).stroke({ width: 2.5, color: EDGE });
       g.rect(c, c - 0.14 * r, barrel, 0.28 * r).fill(BARREL);
+    } else if (look.shape === 'shield') {
+      g.rect(c - 0.5 * r, c - 0.12 * r, barrel + 0.5 * r, 0.24 * r).fill(BARREL); // the gun
+      g.rect(c + barrel - 0.35 * r, c - 0.2 * r, 0.35 * r, 0.4 * r).fill(BARREL); // its muzzle brake
+      // The shield: a plate bent forward at the gun, its wings swept back.
+      const [x, nose, thick, wing] = [c + 0.1 * r, 0.3 * r, 0.15 * r, 0.95 * r];
+      g.poly([x - thick, c - wing, x + nose - thick, c, x - thick, c + wing, x + thick, c + wing, x + nose + thick, c, x + thick, c - wing])
+        .fill(0xffffff)
+        .stroke({ width: 2, color: EDGE });
     } else {
       const wedge = WEDGE.map((v) => c + v * r);
       g.poly(wedge).fill(0xffffff).stroke({ width: 2.5, color: EDGE });

@@ -153,6 +153,12 @@ pub fn waves(
             if group.count == 0 {
                 return Err(FieldError::new(field("count"), "must be at least 1"));
             }
+            if content.unit(unit).mobility.emplaced() {
+                return Err(FieldError::new(
+                    field("unit"),
+                    format!("{} never moves: it can't attack", content.unit(unit).name),
+                ));
+            }
             let Some(entry) = map.entries.iter().position(|e| e.name == group.from) else {
                 return Err(FieldError::new(
                     field("from"),
