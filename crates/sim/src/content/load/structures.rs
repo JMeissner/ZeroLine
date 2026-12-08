@@ -1,10 +1,13 @@
 //! Checks of the structures (`structures.json`) and the order limits (`orders.json`).
 
 use crate::content::defs::{
-    LineLength, MovementClassDef, OrdersDef, StructureDef, StructureEffectDef, StructureShapeDef,
+    ChannelDef, LineLength, MovementClassDef, OrdersDef, StandDef, StructureDef,
+    StructureEffectDef, StructureShapeDef,
 };
 use crate::content::load::{ContentProblem, ContentSubject, Report};
-use crate::content::{Channel, ClassSet, Mines, StructureEffect, StructureKind, StructureShape};
+use crate::content::{
+    Channel, ClassSet, Mines, Stand, StructureEffect, StructureKind, StructureShape,
+};
 use crate::core::clock::{Duration, TICK_SECONDS};
 use crate::core::ids::MovementClassId;
 use crate::core::math::{Scalar, cos};
@@ -23,6 +26,8 @@ const HP: (Scalar, Scalar) = (1.0, 10_000.0);
 const WORK: (Scalar, Scalar) = (1.0, 10_000.0);
 const CHANNEL_REACH: (Scalar, Scalar) = (1.0, 200.0);
 const TURN: (Scalar, Scalar) = (0.0, 180.0);
+/// How far behind a line's middle a soldier stands, m: inside its cell on every map.
+const STAND_DISTANCE: (Scalar, Scalar) = (0.0, 0.9);
 /// The longest side a zone may be allowed to have, m.
 const ZONE_SIDE: Scalar = 400.0;
 
@@ -77,30 +82,23 @@ pub(super) fn structures(
                 ground,
                 hp,
                 channel,
+                stand,
             } => {
                 r.between("hp", *hp, HP);
                 let kind = GroundKind::from_name(ground).filter(|k| STRUCTURE_GROUND.contains(k));
                 if kind.is_none() {
                     r.push(format!("unknown ground \"{ground}\""));
                 }
-                let channel = channel.map(|c| {
-                    r.between("channel reach", c.reach, CHANNEL_REACH);
-                    r.between("channel carry", c.carry, UNIT);
-                    r.between("channel turn", c.turn, TURN);
-                    Channel {
-                        reach: c.reach,
-                        carry: c.carry,
-                        turn: c.turn,
-                        min_cos: cos(c.turn.to_radians()),
-                    }
-                });
+                let channel = channel.map(|c| channel_of(c, &mut r));
                 if channel.is_some() && !matches!(shape, StructureShape::Line { .. }) {
                     r.push("only a line carries a blast along it (channel)".into());
                 }
+                let stand = stand_of(*stand, shape, &mut r);
                 StructureEffect::Ground {
                     ground: kind.unwrap_or(GroundKind::Sandbags),
                     hp: *hp,
                     channel,
+                    stand,
                 }
             }
             StructureEffectDef::Mines {
@@ -199,5 +197,32 @@ pub(super) fn orders(o: OrdersDef, problems: &mut Vec<ContentProblem>) {
         r.push(format!(
             "zone minSide ({min}) must not be above maxSide ({max})"
         ));
+    }
+}
+
+/// Where a soldier stands in a structure, checked: behind only a line.
+fn stand_of(stand: StandDef, shape: StructureShape, r: &mut Report<'_>) -> Stand {
+    match stand {
+        StandDef::In => Stand::In,
+        StandDef::Behind { distance } => {
+            r.between("stand distance", distance, STAND_DISTANCE);
+            if !matches!(shape, StructureShape::Line { .. }) {
+                r.push("only a line has a side to stand behind (stand)".into());
+            }
+            Stand::Behind { distance }
+        }
+    }
+}
+
+/// How a blast runs along a line, checked.
+fn channel_of(c: ChannelDef, r: &mut Report<'_>) -> Channel {
+    r.between("channel reach", c.reach, CHANNEL_REACH);
+    r.between("channel carry", c.carry, UNIT);
+    r.between("channel turn", c.turn, TURN);
+    Channel {
+        reach: c.reach,
+        carry: c.carry,
+        turn: c.turn,
+        min_cos: cos(c.turn.to_radians()),
     }
 }

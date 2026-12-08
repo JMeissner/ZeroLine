@@ -1,16 +1,15 @@
 import { Container, Graphics } from 'pixi.js';
-import type { Catalog, MapDef } from '../bridge/protocol';
+import type { MapDef } from '../bridge/protocol';
 import { type DestructibleView, type Snapshot, sameSquad } from '../bridge/snapshot';
 import { buildBars } from './building';
 import { arrowPolygon, dashes } from './intel';
 import type { Frame, Layer, MarkShape } from './Layer';
-import { BUILD_BAR, BUILD_BAR_BACK, HOLDER_TINT, ORDER_LINE, PREVIEW_BLOCKED, PREVIEW_OK, RANGE_RING, SELECTION, SIGHT_RING } from './palette';
+import { BUILD_BAR, BUILD_BAR_BACK, HOLDER_TINT, ORDER_LINE, PREVIEW_BLOCKED, PREVIEW_OK, SELECTION } from './palette';
 
 /** Line widths and sizes in screen px, constant at every zoom. */
 const LINE_PX = 2;
 const RING_PX = 18;
 const MARKER_PX = 6;
-const REACH_PX = 1;
 const HELD_PX = 2;
 const FULL_PX = 4;
 const ARROW_PX = 3;
@@ -26,9 +25,9 @@ const ASSAULT_ARROW = 0xff5a46;
 
 /**
  * Buildings someone holds: an outline in the holder's color, thicker when full. And the
- * selected squad: a ring around its centroid, a line to where it's really going (its
- * order's target, its building, or the rally point when it falls back), and its sight and
- * weapon range circles (from the catalog). And the order a click would give it: an arrow
+ * selected squad: a ring around its centroid and a line to where it's really going (its
+ * order's target, its building, or the rally point when it falls back); its sight and
+ * weapon range are the reach layer's. And the order a click would give it: an arrow
  * to the pointer (the side's color for an advance, a chevroned red one for an assault),
  * with the bridge outlined for engineers that would wire it, and where the squad's zone
  * would go with it. Over each squad of engineers at work, a bar for the cell it digs.
@@ -37,10 +36,7 @@ export class OverlayLayer implements Layer {
   readonly container = new Container();
   private readonly graphics = new Graphics();
 
-  constructor(
-    private readonly catalog: Catalog,
-    private readonly map: MapDef,
-  ) {
+  constructor(private readonly map: MapDef) {
     this.container.addChild(this.graphics);
   }
 
@@ -54,10 +50,6 @@ export class OverlayLayer implements Layer {
     const squad = selected && snapshot?.squads.find((s) => sameSquad(s.ref, selected));
     if (!squad) return;
     const { centroid, target } = squad;
-    const unit = this.catalog.units[squad.unit];
-    const range = unit && this.catalog.weapons[unit.weapon]?.range;
-    if (unit) g.circle(centroid.x, centroid.y, unit.sight).stroke({ width: REACH_PX * px, color: SIGHT_RING, alpha: 0.6 });
-    if (range) g.circle(centroid.x, centroid.y, range).stroke({ width: REACH_PX * px, color: RANGE_RING, alpha: 0.8 });
     g.circle(centroid.x, centroid.y, RING_PX * px).stroke({ width: LINE_PX * px, color: SELECTION });
     if (squad.status === 'holding' || squad.status === 'unknown') return;
     g.moveTo(centroid.x, centroid.y)

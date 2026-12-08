@@ -21,6 +21,7 @@ fn update(w: &mut World) {
         &w.map,
         &w.content,
         &w.zones,
+        &w.mission.home,
     );
 }
 
@@ -155,4 +156,37 @@ fn posts_stay_put_while_the_squad_holds_and_vehicles_do_not_search() {
         stances(&w),
         w.forces.squads.iter().next().unwrap().1
     );
+}
+
+#[test]
+fn a_line_of_sandbags_holds_one_soldier_a_cell_whoever_his_squad_and_he_stands_behind_it() {
+    // Sandbags along row 10, columns 10–13 (y 20–22 m); home is south of them (y 30 m).
+    let soldiers = [at(21.0, 26.0), at(23.0, 26.0), at(25.0, 26.0)];
+    let mut w = TestWorld::shipped()
+        .map(TestMap::open(30, 30))
+        .structure("sandbags", Side::Defender, 10, 10)
+        .squad("rifle_squad", Side::Defender, SquadOrder::Hold, &soldiers)
+        .squad("rifle_squad", Side::Defender, SquadOrder::Hold, &soldiers)
+        .build();
+    update(&mut w);
+    let posts: Vec<Vec2> = stances(&w)
+        .into_iter()
+        .map(|s| match s {
+            Stance::Posted { post } => post,
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    let cells: Vec<Cell> = posts.iter().map(|&p| w.map.cell_at(p).unwrap()).collect();
+    let mut distinct = cells.clone();
+    distinct.sort();
+    distinct.dedup();
+    assert_eq!(distinct.len(), cells.len(), "{cells:?}");
+    let behind: Vec<&Vec2> = posts
+        .iter()
+        .filter(|p| w.map.ground_kind_at(**p) == Some(crate::map::GroundKind::Sandbags))
+        .collect();
+    assert_eq!(behind.len(), 4, "{posts:?}");
+    for p in behind {
+        assert!((p.y - 21.7).abs() < 1e-4, "{p:?}");
+    }
 }

@@ -203,6 +203,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &w.map,
             &w.content,
             &w.zones,
+            &w.mission.home,
         );
     });
     profile::span!("movement::flow_fields::update", {

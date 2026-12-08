@@ -334,6 +334,7 @@ fn behavior(c: &mut Criterion, contact: &Sim, content: &Content, rosters: &Roste
                         map,
                         content,
                         contact.zones(),
+                        contact.home(),
                     );
                 },
                 BatchSize::SmallInput,

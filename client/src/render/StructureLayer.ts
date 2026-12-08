@@ -26,6 +26,11 @@ const MINE_EVERY = 2;
 const MINE_RADIUS = 0.45;
 const AT_MINE_EVERY = 3;
 const AT_MINE_RADIUS = 0.85;
+/** Sandbags: a wall this thick (m) down the middle of its cells, of bags this long; the
+ * soldiers behind it stand 0.7 m from its middle (`stand` in structures.json), a dot's
+ * radius clear of it. */
+const SANDBAG_WALL = 0.6;
+const SANDBAG_LENGTH = 0.7;
 
 /** How a structure is drawn, by its catalog id. */
 export type StructureLook = 'sandbags' | 'roadblock' | 'trench' | 'mines' | 'atMines' | 'gun' | 'station' | 'post';
@@ -77,7 +82,8 @@ export function pieceCells(s: StructureView): Cell[] {
 }
 
 /**
- * Structures: sandbags as a brown strip, a roadblock as a dark bar with stripes, a trench as
+ * Structures: sandbags as a thin wall of bags down the middle of its cells (soldiers crouch
+ * behind it), a roadblock as a dark bar with stripes, a trench as
  * dug earth between rims, each along its line at any angle; a minefield as a dotted area, an
  * AT field with fewer, bigger dots (the viewer's own only: the sim never sends the enemy's);
  * an ability's building (plan M15) is `AssetLayer`'s. A site engineers are building shows
@@ -163,9 +169,22 @@ export class StructureLayer implements Layer {
   private drawLine(g: Graphics, look: Exclude<StructureLook, FieldLook | BuildingLook>, a: Vec2, b: Vec2, caps: [boolean, boolean]): void {
     const cs = this.map.cellSize;
     switch (look) {
-      case 'sandbags':
-        this.strip(g, a, b).fill(SANDBAGS).stroke({ width: 0.3, color: SANDBAGS_EDGE });
+      case 'sandbags': {
+        this.strip(g, a, b, SANDBAG_WALL / 2).fill(SANDBAGS).stroke({ width: 0.15, color: SANDBAGS_EDGE });
+        // A seam between each two bags, along the wall from half a cell before `a`.
+        const span = Math.hypot(b.x - a.x, b.y - a.y);
+        const [ux, uy] = span > 0 ? [(b.x - a.x) / span, (b.y - a.y) / span] : [1, 0];
+        const length = span + cs;
+        const h = SANDBAG_WALL / 2;
+        const bags = Math.max(1, Math.round(length / SANDBAG_LENGTH));
+        for (let i = 1; i < bags; i++) {
+          const d = (i * length) / bags - cs / 2;
+          const c = { x: a.x + ux * d, y: a.y + uy * d };
+          g.moveTo(c.x - uy * h, c.y + ux * h).lineTo(c.x + uy * h, c.y - ux * h);
+        }
+        g.stroke({ width: 0.08, color: SANDBAGS_EDGE });
         break;
+      }
       case 'trench':
         // Dug earth between light rims; a line's ends rounded, so joints read as one trench.
         this.strip(g, a, b).fill(TRENCH).stroke({ width: 0.4, color: TRENCH_RIM });
@@ -217,16 +236,18 @@ export class StructureLayer implements Layer {
     return this.strip(g, this.centre(a), this.centre(b));
   }
 
-  /** The strip one cell wide from `a` to `b` (m), out past each by half a cell. */
-  private strip(g: Graphics, a: Vec2, b: Vec2): Graphics {
+  /** The strip from `a` to `b` (m), out past each by half a cell; `across` m to each side
+   * of the line (half a cell: one cell wide). */
+  private strip(g: Graphics, a: Vec2, b: Vec2, across = this.map.cellSize / 2): Graphics {
     const length = Math.hypot(b.x - a.x, b.y - a.y);
     const [ux, uy] = length > 0 ? [(b.x - a.x) / length, (b.y - a.y) / length] : [1, 0];
     const h = this.map.cellSize / 2;
+    const w = across;
     return g.poly([
-      a.x - ux * h - uy * h, a.y - uy * h + ux * h,
-      b.x + ux * h - uy * h, b.y + uy * h + ux * h,
-      b.x + ux * h + uy * h, b.y + uy * h - ux * h,
-      a.x - ux * h + uy * h, a.y - uy * h - ux * h,
+      a.x - ux * h - uy * w, a.y - uy * h + ux * w,
+      b.x + ux * h - uy * w, b.y + uy * h + ux * w,
+      b.x + ux * h + uy * w, b.y + uy * h - ux * w,
+      a.x - ux * h + uy * w, a.y - uy * h - ux * w,
     ]);
   }
 

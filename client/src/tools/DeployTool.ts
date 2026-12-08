@@ -1,41 +1,58 @@
 import { type Command, PLAYER, type Place, type Vec2 } from '../bridge/protocol';
-import { cellOf, dragArea, everyCell, isDrag } from './geometry';
+import { areaCenter, cellOf, dragArea, everyCell, isDrag } from './geometry';
 import { destructibleAt, zoneAt } from './hitTest';
-import { NO_PREVIEW, type Shape, type Tool, type ToolContext, type ToolPreview } from './Tool';
+import { NO_PREVIEW, type Placing, type Shape, type Tool, type ToolContext, type ToolPreview } from './Tool';
 
 /** The shortest drag that gives an emplaced gun a facing, m (the sim's minimum). */
 export const FACING_M = 0.5;
 
 /** Prep: buys a squad of one unit. Drag to draw a new zone for it; click in an own zone to
  * add it there, or on a standing building to garrison it. An emplaced gun (the AT gun) is
- * placed instead: press where it stands and drag the way it faces, its field of fire shown. */
+ * placed instead: press where it stands and drag the way it faces, its field of fire shown.
+ * Where the squad would stand (the pointer, a new zone's middle, the gun) is `placing`, so
+ * its sight and range are ringed before it's bought. */
 export class DeployTool implements Tool {
   readonly kind = 'deploy';
   private drag: { from: Vec2; to: Vec2 } | undefined;
   private shape: Shape | undefined;
+  private placing: Placing | undefined;
 
   constructor(readonly unit: number) {}
 
   onPointerDown(at: Vec2): Command[] {
     this.drag = { from: at, to: at };
+    this.placing = this.at(at, undefined);
     return [];
   }
 
   onPointerMove(at: Vec2, context: ToolContext): void {
-    if (!this.drag) return;
+    if (!this.drag) {
+      this.placing = this.at(at, undefined);
+      return;
+    }
     this.drag.to = at;
     const { from } = this.drag;
     if (emplaced(this.unit, context)) {
-      this.shape = faced(from, at) ? this.arcShape(from, at, context) : undefined;
+      const facing = faced(from, at);
+      this.shape = facing ? this.arcShape(from, at, context) : undefined;
+      this.placing = this.at(from, facing ? at : undefined);
       return;
     }
-    this.shape = isDrag(from, at, context.cellSize) ? this.zoneShape(from, at, context) : undefined;
+    if (isDrag(from, at, context.cellSize)) {
+      this.shape = this.zoneShape(from, at, context);
+      const area = dragArea(from, at, context.cellSize, context.mapWidth, context.mapHeight);
+      this.placing = this.at(areaCenter(area, context.cellSize), undefined);
+      return;
+    }
+    this.shape = undefined;
+    this.placing = this.at(from, undefined);
   }
 
   onPointerUp(at: Vec2, context: ToolContext): Command[] {
     const drag = this.drag;
     this.drag = undefined;
     this.shape = undefined;
+    this.placing = this.at(at, undefined);
     if (!drag) return [];
     const to = this.place(drag.from, at, context);
     return to ? [{ player: PLAYER, order: { kind: 'deploy', unit: this.unit, to } }] : [];
@@ -45,6 +62,7 @@ export class DeployTool implements Tool {
     if (key === 'Escape') {
       this.drag = undefined;
       this.shape = undefined;
+      this.placing = undefined;
     }
     return [];
   }
@@ -52,7 +70,11 @@ export class DeployTool implements Tool {
   update(): void {}
 
   preview(): ToolPreview {
-    return { ...NO_PREVIEW, shape: this.shape };
+    return { ...NO_PREVIEW, shape: this.shape, placing: this.placing };
+  }
+
+  private at(at: Vec2, toward: Vec2 | undefined): Placing {
+    return { kind: 'unit', unit: this.unit, at, toward };
   }
 
   private place(from: Vec2, to: Vec2, context: ToolContext): Place | undefined {

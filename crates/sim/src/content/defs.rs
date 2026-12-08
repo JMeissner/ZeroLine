@@ -24,7 +24,7 @@ pub use doctrines::{
 };
 pub use guns::{CrewDef, MobilityDef, TrajectoryDef};
 pub use structures::{
-    BlastDef, ChannelDef, LineLength, OrdersDef, StructureDef, StructureEffectDef,
+    BlastDef, ChannelDef, LineLength, OrdersDef, StandDef, StructureDef, StructureEffectDef,
     StructureShapeDef, ZoneDef,
 };
 pub use territory::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};

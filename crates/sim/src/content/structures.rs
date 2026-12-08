@@ -50,8 +50,19 @@ pub enum StructureEffect {
         ground: GroundKind,
         hp: Scalar,
         channel: Option<Channel>,
+        stand: Stand,
     },
     Mines(Mines),
+}
+
+/// Where a soldier taking cover in a structure stands, validated.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Stand {
+    /// In the middle of its cell (a trench).
+    #[default]
+    In,
+    /// Behind its line, on his own home's side, `distance` m from the line's middle.
+    Behind { distance: Scalar },
 }
 
 /// How a blast runs along a line structure, validated.
@@ -253,6 +264,14 @@ impl StructureKind {
     pub fn channel(&self) -> Option<&Channel> {
         match &self.effect {
             StructureEffect::Ground { channel, .. } => channel.as_ref(),
+            StructureEffect::Mines(_) => None,
+        }
+    }
+
+    /// Where a soldier taking cover in it stands, if it changes the ground.
+    pub fn stand(&self) -> Option<Stand> {
+        match self.effect {
+            StructureEffect::Ground { stand, .. } => Some(stand),
             StructureEffect::Mines(_) => None,
         }
     }

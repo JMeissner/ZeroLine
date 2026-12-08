@@ -77,9 +77,11 @@ export const SCORCH = 0x2a241c;
 /** A gun's smoke as it fires. */
 export const GUN_SMOKE = 0xc9c3b6;
 export const DEATH_MARK = 0x1a1612;
-/** The selected squad's sight and weapon range circles. */
+/** A squad's sight and weapon range rings (`ReachLayer`), and how strongly the ground its
+ * weapons cover is tinted. */
 export const SIGHT_RING = 0x1f5fd1;
 export const RANGE_RING = 0xc46a00;
+export const REACH_FILL_ALPHA = 0.1;
 /** Zones by side (defender, attacker): outline and fill (the selected one brighter). */
 export const ZONE_TINT = SIDE_TINT;
 export const ZONE_FILL_ALPHA = 0.12;

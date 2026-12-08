@@ -494,3 +494,32 @@ fn a_trench_stops_small_arms_far_better_than_shells_and_other_ground_stops_all_a
     assert!(trench.channel().is_some());
     assert!(rules.blast_cover(GroundKind::Trench).abs() < 1e-6);
 }
+
+#[test]
+fn soldiers_stand_behind_sandbags_and_in_a_trench_and_only_a_line_has_a_behind() {
+    use crate::content::{Stand, StandDef, StructureEffectDef};
+    let content = crate::testing::shipped_content();
+    let stand = |id| content.structure(content.structure_id(id).unwrap()).stand();
+    assert!(matches!(stand("sandbags"), Some(Stand::Behind { .. })));
+    assert_eq!(stand("trench"), Some(Stand::In));
+    let mut def = TestContent::new().build();
+    for s in &mut def.structures {
+        if let StructureEffectDef::Ground { stand, .. } = &mut s.effect {
+            *stand = StandDef::Behind { distance: 2.0 };
+        }
+    }
+    let problems = messages(&def);
+    assert!(
+        problems.contains(
+            &"structure \"sandbags\": stand distance must be between 0 and 0.9, got 2".to_owned()
+        ),
+        "{problems:?}"
+    );
+    assert!(
+        problems.contains(
+            &"structure \"artillery_gun\": only a line has a side to stand behind (stand)"
+                .to_owned()
+        ),
+        "{problems:?}"
+    );
+}

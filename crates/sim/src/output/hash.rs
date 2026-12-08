@@ -2,7 +2,9 @@
 
 use crate::behavior::{SquadState, Stance};
 use crate::combat::Aim;
-use crate::content::{Calibre, Content, Look, Picks, Prefers, StructureEffect, StructureShape};
+use crate::content::{
+    Calibre, Content, Look, Picks, Prefers, Stand, StructureEffect, StructureShape,
+};
 use crate::core::hash::Fnv1a;
 use crate::core::ids::FrontId;
 use crate::forces::{Side, SquadOrder, SquadRef};
@@ -444,11 +446,16 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
                 ground,
                 hp,
                 channel,
+                stand,
             } => {
                 h.u8(0).u8(ground as u8).f32(hp);
                 match channel {
                     Some(c) => h.u8(1).f32(c.reach).f32(c.carry).f32(c.min_cos),
                     None => h.u8(0),
+                };
+                match stand {
+                    Stand::In => h.u8(0),
+                    Stand::Behind { distance } => h.u8(1).f32(distance),
                 };
             }
             StructureEffect::Mines(m) => {

@@ -66,6 +66,10 @@ pub enum StructureEffectDef {
         hp: Scalar,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         channel: Option<ChannelDef>,
+        /// Where a soldier taking cover in it stands: in its cells (a trench, the default),
+        /// or behind its line (sandbags).
+        #[serde(default, skip_serializing_if = "StandDef::is_in")]
+        stand: StandDef,
     },
     /// Mines that go off under enemy soldiers.
     Mines {
@@ -79,6 +83,25 @@ pub enum StructureEffectDef {
         triggered_by: Vec<String>,
         blast: BlastDef,
     },
+}
+
+/// Where a soldier taking cover in a structure stands, one to a cell.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum StandDef {
+    /// In the middle of its cell (a trench).
+    #[default]
+    In,
+    /// Behind its line, on the side of his own home: `distance` m from the line's middle
+    /// (sandbags).
+    Behind { distance: Scalar },
+}
+
+impl StandDef {
+    pub fn is_in(&self) -> bool {
+        matches!(self, StandDef::In)
+    }
 }
 
 /// How a blast that lands in a line structure runs along it: down the line to both ends and

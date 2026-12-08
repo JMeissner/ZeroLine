@@ -75,8 +75,15 @@ export type Aim = {
  * reload and ammo left (none: unlimited). */
 export type AimAsset = { at: Vec2; half: number; range: number | undefined; usable: boolean; readyInTicks: number; ammo: number | undefined };
 
+/** What a click would put down, and where, so the battlefield can ring how far it sees and
+ * fires: a squad of `unit` at `at` (an emplaced gun facing `toward`, once the drag gives it
+ * a way), or a structure centered at `at`. */
+export type Placing =
+  | { kind: 'unit'; unit: number; at: Vec2; toward: Vec2 | undefined }
+  | { kind: 'structure'; structure: number; at: Vec2 };
+
 /** What a tool shows while active. */
-export type ToolPreview = { selection: Selection | undefined; shape: Shape | undefined; aim?: Aim | undefined };
+export type ToolPreview = { selection: Selection | undefined; shape: Shape | undefined; aim?: Aim | undefined; placing?: Placing | undefined };
 
 export type ToolKind = 'select' | 'deploy' | 'build' | 'construct' | 'demolish' | 'ability';
 

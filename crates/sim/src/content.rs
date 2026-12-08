@@ -29,9 +29,9 @@ pub use defs::{
     Accuracy, BehaviorDef, BlastDef, BreakDef, BuildDef, Calibre, CascadeDef, ChannelDef,
     CombatDef, ContactDef, ContentDef, Cost, CoverSearchDef, CrewDef, DemolitionDef, FallBackDef,
     GroundCosts, HillDef, Impassable, LineLength, Look, MobilityDef, MoraleDef, MovementClassDef,
-    MovementDef, OrdersDef, PerCalibre, PerGround, Picks, Prefers, RoutDef, Sight, SteeringDef,
-    StructureDef, StructureEffectDef, StructureShapeDef, SuppressionDef, TrajectoryDef, UnitDef,
-    WeaponBlastDef, WeaponDef, WireDef, ZoneDef,
+    MovementDef, OrdersDef, PerCalibre, PerGround, Picks, Prefers, RoutDef, Sight, StandDef,
+    SteeringDef, StructureDef, StructureEffectDef, StructureShapeDef, SuppressionDef,
+    TrajectoryDef, UnitDef, WeaponBlastDef, WeaponDef, WireDef, ZoneDef,
 };
 pub use defs::{
     AttackDef, BombardDef, CommitDef, DoctrineDef, PlanDef, ResistanceDef, StagingDef, WeightsDef,
@@ -41,7 +41,9 @@ pub use doctrines::{Bombard, DoctrineTuning, Plan, Probing};
 pub use guns::{Crew, Mobility, Trajectory, Traverse};
 pub use load::{ContentProblem, ContentSubject};
 pub use sight::SightRules;
-pub use structures::{Channel, ClassSet, Mines, StructureEffect, StructureKind, StructureShape};
+pub use structures::{
+    Channel, ClassSet, Mines, Stand, StructureEffect, StructureKind, StructureShape,
+};
 pub use territory::TerritoryRules;
 
 use crate::core::clock::{Duration, TICK_SECONDS};

@@ -37,6 +37,7 @@ import { DeploymentLayer } from './DeploymentLayer';
 import { type Layer, type Marks, NO_MARKS } from './Layer';
 import { alphaAt } from './interpolate';
 import { OverlayLayer } from './OverlayLayer';
+import { ReachLayer } from './ReachLayer';
 import { StrikeLayer } from './StrikeLayer';
 import { StructureLayer } from './StructureLayer';
 import { SymbolLayer } from './SymbolLayer';
@@ -93,7 +94,7 @@ type Shown = {
 /**
  * The battlefield canvas. Owns the Pixi app and the camera; draws its layers in order
  * (terrain, structures, territory, deployment area, zones, fog, the enemy's plan, wrecks,
- * mortars set up, agents: dots, their markers, vehicles; map symbols zoomed out; strikes and shells,
+ * the player's sight and fire ranges, mortars set up, agents: dots, their markers, vehicles; map symbols zoomed out; strikes and shells,
  * effects, planes and drones, overlay, the debrief's marks)
  * under the camera, clipped to the map's bounds (its smoothed curves run a little past
  * them; planes and drones slide in over the edge). Nothing is drawn before
@@ -255,6 +256,8 @@ export class Renderer {
       ['approaches', approaches],
       ['intel', intel],
       ['wrecks', wrecks],
+      // Over the fog (it's what the player plans by), under the units it rings.
+      ['reach', new ReachLayer(catalog, map.cellSize)],
       // Over the fog, as the units are: the sim sends only the ones the viewer knows of.
       ['assets', new AssetLayer(this.app.renderer, map, catalog)],
       ['mounts', new MountLayer(this.picture)],
@@ -267,7 +270,7 @@ export class Renderer {
       ['effects', effects],
       // Over the fog and the blasts: they fly.
       ['flights', flights],
-      ['overlay', new OverlayLayer(catalog, map)],
+      ['overlay', new OverlayLayer(map)],
       ['debrief', debrief],
     ];
     const layers = named.map(([, layer]) => layer);

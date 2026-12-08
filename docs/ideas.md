@@ -40,7 +40,32 @@ First round (December 2026, tester 1, River town). Still open:
 ### Ammo and reloading
 Status: parked · Size: M · Source: [implementation-plan.md, Dropped](implementation-plan.md#ammo--reloading)
 **Idea:** limited ammo per soldier, refilled by supply and a resupply ability.
-**Notes:** revisit if fights drag on or defenses never wear down.
+**Notes:** revisit if fights drag on or defenses never wear down. How the ammo gets there: [Logistics](#logistics).
+
+#### Logistics
+Status: new · Size: L · Source: own idea, design-research §B.2 (supply), §B.3 (attrition), §B.6 (resupply helicopter), §C.1 (protect the enabler)
+**Problem:** ammo alone only makes a defense run dry. Today the artillery gun's 5 barrages are all it will ever fire, and "supplied" (M7) only speeds up rallying. Nothing has to reach the front, so there's nothing to protect behind it and nothing to cut off.
+**Idea:** everything that fires or is used up draws from a stock, and the stock is carried there. It runs on its own: the player builds the network and sets priorities, the trucks and helicopters do the rest.
+- **What needs supplies:** squads (ammo), artillery guns (shells), AT teams and AT guns (rockets, rounds), vehicles (ammo, and fuel later), the drone station and air control post (sorties). Engineers need materials to build or wire during the battle. A gun that's resupplied can keep firing past its 5 barrages.
+- **The network:**
+  - **Base:** set by the mission at the side's home or an entry. It never runs out, and it's where every chain starts.
+  - **Depot:** placed in prep, in the rear. Holds a large stock, filled from the base. Losing it hurts the whole sector, and the enemy commander scores it as a target (*Infiltrator*).
+  - **FOB:** placed in prep, near the line. Holds a small stock, filled from a depot, and resupplies squads and guns within its radius directly. Close to the fight, so the first thing to be overrun.
+- **The carriers:**
+  - **Trucks:** drive the roads between base, depots and FOBs, and from FOBs to guns. Cheap and carry the most, but slow and easy to ambush. A blown bridge or a lost sector cuts their route, and they drive around it if they can.
+  - **Helicopters:** fly straight from a depot or FOB with a helipad. Fast, carry little, AA can shoot them down. They reach a cut-off pocket that trucks can't.
+  - **Airdrops:** a plane from the map's air entry drops crates at a spot. No route needed, but the crates scatter and can land in enemy ground, where they're lost or taken. The last resort for an encircled position.
+- **On its own:** each consumer holds a stock with a threshold. Below it, it asks for supplies. Each tick the dispatcher answers the open requests in priority order from the nearest node with stock and a free carrier: trucks if the route is open, a helicopter if not, an airdrop if neither. The player only places depots and FOBs, sets a priority per depot or sector ("guns first", "North crossing first"), and can mark a road closed. No order per truck.
+- **Both sides:** the enemy has the same network from its entries, and its guns are resupplied by convoys through the fog. Ambushing a convoy or shelling a depot silences its artillery for a while. This replaces the fixed ammo dial of the enemy's guns.
+**Notes:**
+- Depends on [Ammo and reloading](#ammo-and-reloading) for squads; guns and the other assets could come first, since they already count `fired` (M15).
+- Store facts, derive the rest: a gun keeps `fired` and adds `delivered`, and "ammo left" is `count + delivered − fired`. A node's stock is written only by the logistics system; consumers ask through an event (`EventQueue<SupplyRequest>`), and a carrier is an entity with a load and a route, not a flag on the node. Dispatch walks requests and carriers in slot order (no `HashMap` iteration).
+- Rules stay data: stock sizes, thresholds, loads, speeds and radii in `content/logistics.json`; the base per mission; no `if mission == …`. Priorities and closed roads are `Command`s, so the AI can set them too.
+- Should M7's `supplied` become "a FOB or depot can reach it", or stay the border search? One meaning would be easier to read.
+- Per-soldier ammo at 3,000 agents: a stock per squad, split when firing, may be cheaper than one per soldier. Check with `harness profile`.
+- Readability: routes as faint lines, trucks and helicopters on the map, stock pips on depots, FOBs and guns, a mark on squads low on ammo, and a radio line when a convoy is lost or a route is cut.
+- Open: does everything start full at the assault? Can trucks be captured, or only destroyed? Is a lost depot's stock destroyed or taken (a snowball for the attacker)? Does the base have a throughput limit, so the network, not the base, is the bottleneck?
+- Overlaps: the resupply drop in [More abilities](#more-abilities) becomes the airdrop carrier; [Airlift](#airlift) shares the helicopter; a supply drop off target is one of the [Dynamic secondary objectives](#dynamic-secondary-objectives).
 
 ### Reinforcements in the assault
 Status: parked · Size: M · Source: [implementation-plan.md, Dropped](implementation-plan.md#reinforcements-in-the-assault)
@@ -92,7 +117,7 @@ Status: parked · Size: S · Source: [implementation-plan.md, Dropped](implement
 
 ### More abilities
 Status: new · Size: M each · Source: design-research §F
-**Idea:** helicopter, resupply drop. Paratroopers and the APC reserve have their own entries: [Paratroopers](#paratroopers), [Fast reaction force](#fast-reaction-force).
+**Idea:** helicopter, resupply drop (now a carrier in [Logistics](#logistics)). Paratroopers and the APC reserve have their own entries: [Paratroopers](#paratroopers), [Fast reaction force](#fast-reaction-force).
 
 ### Paratroopers
 Status: new · Size: M · Source: own idea, design-research §B.6

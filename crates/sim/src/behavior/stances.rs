@@ -5,6 +5,8 @@
 //! stance: it's derived from suppression. Who holds a building, and how full it is, is
 //! derived from the stances (`Occupancy`), never stored.
 
+use std::collections::BTreeSet;
+
 use slotmap::SecondaryMap;
 
 use crate::behavior::arrival;
@@ -14,7 +16,7 @@ use crate::content::Content;
 use crate::core::grid::{Cell, CellRect};
 use crate::core::ids::{AgentId, DestructibleId, SquadId};
 use crate::core::math::Vec2;
-use crate::forces::{Forces, Rosters, Side, Squad, SquadOrder, Squads};
+use crate::forces::{Forces, PerSide, Rosters, Side, Squad, SquadOrder, Squads};
 use crate::map::{Map, seats};
 use crate::zones::Zones;
 
@@ -23,8 +25,9 @@ pub enum Stance {
     /// Follows the squad's movement.
     #[default]
     Free,
-    /// Stands at a spot with cover while the squad is stopped: the center of the cell the
-    /// cover search picked, or where he stood if that's his own cell.
+    /// Stands at a spot with cover while the squad is stopped, in the cell the cover search
+    /// picked (`cover::spot`): its fortification's spot, or where he stood if that's his
+    /// own cell, or its center.
     Posted { post: Vec2 },
     /// Sits in a building, at one of its seats (`Map::seats`).
     Seated { building: DestructibleId, seat: u8 },
@@ -248,11 +251,13 @@ fn may_sit(squad: &Squad, building: DestructibleId, map: &Map) -> bool {
 ///   that enemy, if it's nearer than his own: a garrison refills the wall it's fighting from.
 /// - A soldier of a garrisoning squad standing next to its building takes the lowest free
 ///   seat.
-/// - A free soldier of a stopped squad picks a post with cover (`cover::post`), and keeps
-///   it until the squad moves again. A soldier of a squad holding its zone looks for it
-///   around his slot (`arrival::shares`), so the line the player drew is the line that
-///   fights; when his slot moves (a squad joined the zone, or left it), he leaves a post
-///   that's now out of its reach and picks a new one.
+/// - A free soldier of a stopped squad picks a post with cover (`cover::post`), a cell no
+///   one else has, and keeps it until the squad moves again. A soldier of a squad holding
+///   its zone looks for it around his slot (`arrival::shares`), in his share, so the line
+///   the player drew is the line that fights, or in a fortification in reach of it; when
+///   his slot moves (a squad joined the zone, or left it), he leaves a post that's now out
+///   of its reach and picks a new one.
+#[allow(clippy::too_many_arguments)] // the stores stances read, spelled out (architecture §3)
 pub fn update_agents(
     stances: &mut Stances,
     forces: &Forces,
@@ -261,6 +266,7 @@ pub fn update_agents(
     map: &Map,
     content: &Content,
     zones: &Zones,
+    home: &PerSide<Vec2>,
 ) {
     stances
         .stances
@@ -272,12 +278,14 @@ pub fn update_agents(
         };
         let keep = match stances.get(id) {
             Stance::Free => true,
-            // A soldier holding a zone keeps his post only inside his share.
+            // A soldier holding a zone keeps his post only while it's in reach of his slot.
             Stance::Posted { post } => {
+                let radius = content.unit(squad.unit).cover_search;
                 squad.state.stopped()
-                    && slots.get(id).is_none_or(|&(_, share)| {
-                        map.cell_at(post)
-                            .is_some_and(|c| crate::map::structures::contains(share, c))
+                    && slots.get(id).is_none_or(|&(at, share)| {
+                        map.cell_at(post).is_some_and(|c| {
+                            cover::reaches(map, radius, Some(share), at, c).is_some()
+                        })
                     })
             }
             Stance::Seated { building, .. } => may_sit(squad, building, map),
@@ -298,13 +306,13 @@ pub fn update_agents(
         map,
         content,
     );
-    let mut posts: SecondaryMap<SquadId, Vec<Cell>> = SecondaryMap::new();
-    for (id, a) in forces.agents.iter() {
+    // One soldier to a cell, whoever's.
+    let mut taken: BTreeSet<Cell> = BTreeSet::new();
+    for (id, _) in forces.agents.iter() {
         if let Stance::Posted { post } = stances.get(id)
             && let Some(cell) = map.cell_at(post)
-            && let Some(e) = posts.entry(a.squad)
         {
-            e.or_default().push(cell);
+            taken.insert(cell);
         }
     }
     for (id, a) in forces.agents.iter() {
@@ -338,22 +346,12 @@ pub fn update_agents(
             per_meter: content.behavior().cover_distance,
             within: slot.map(|(_, share)| share),
         };
-        let Some(taken) = posts
-            .entry(a.squad)
-            .map(slotmap::secondary::Entry::or_default)
-        else {
-            continue;
-        };
         // Holding its zone: around his slot. Otherwise (and in contact on the way): where
         // he stands.
         let around = slot.map_or(a.pos, |(at, _)| at);
-        if let Some(cell) = cover::post(&search, around, taken) {
-            taken.push(cell);
-            let post = if map.cell_at(around) == Some(cell) {
-                around
-            } else {
-                map.cell_center(cell)
-            };
+        if let Some(cell) = cover::post(&search, around, &taken) {
+            taken.insert(cell);
+            let post = cover::spot(map, content, cell, around, *home.of(squad.side));
             stances.set(id, Stance::Posted { post });
         }
     }

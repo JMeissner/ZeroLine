@@ -156,6 +156,19 @@ describe('DeployTool', () => {
     expect(tool.preview().shape).toBeUndefined();
   });
 
+  it('places the squad where it would stand, so its reach is shown: the pointer, a dragged zone’s middle', () => {
+    const tool = new DeployTool(0);
+    expect(tool.preview().placing).toBeUndefined();
+    tool.onPointerMove({ x: 11, y: 21 }, PREP);
+    expect(tool.preview().placing).toEqual({ kind: 'unit', unit: 0, at: { x: 11, y: 21 }, toward: undefined });
+    tool.onPointerDown({ x: 11, y: 21 });
+    tool.onPointerMove({ x: 31, y: 24 }, PREP);
+    // The zone is cells 5–15 across and 10–12 down, of 2 m.
+    expect(tool.preview().placing).toEqual({ kind: 'unit', unit: 0, at: { x: 21, y: 23 }, toward: undefined });
+    tool.onKey('Escape');
+    expect(tool.preview().placing).toBeUndefined();
+  });
+
   it('sends a zone for a click in one, a building for a click on one, and treats a tiny drag as a click', () => {
     const tool = new DeployTool(0);
     tool.onPointerDown({ x: 20, y: 61 });
@@ -239,6 +252,16 @@ describe('BuildTool', () => {
     // A cell off the sandbags' end (23, 40): the cell shown is the end a drag goes on from.
     tool.onPointerMove({ x: 49, y: 79 }, PREP);
     expect(tool.preview().shape).toMatchObject({ area: { x: 23, y: 40, width: 1, height: 1 } });
+  });
+
+  it('places a fixed piece where it would stand, and a line nowhere', () => {
+    const mines = new BuildTool(1);
+    mines.onPointerMove({ x: 11, y: 11 }, PREP);
+    // A 6 × 4 footprint round cell (5, 5): cells 3–8 across, 4–7 down.
+    expect(mines.preview().placing).toEqual({ kind: 'structure', structure: 1, at: { x: 12, y: 12 } });
+    const sandbags = new BuildTool(0);
+    sandbags.onPointerMove({ x: 11, y: 11 }, PREP);
+    expect(sandbags.preview().placing).toBeUndefined();
   });
 
   it('lays no line with a click: only a drag does', () => {

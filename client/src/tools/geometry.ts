@@ -34,6 +34,11 @@ export function footprintAt(at: Vec2, width: number, height: number, cellSize: n
   return { x: c.x - Math.floor((width - 1) / 2), y: c.y - Math.floor((height - 1) / 2), width, height };
 }
 
+/** The middle of `area`, m. */
+export function areaCenter(area: CellArea, cellSize: number): Vec2 {
+  return { x: (area.x + area.width / 2) * cellSize, y: (area.y + area.height / 2) * cellSize };
+}
+
 /** Where a zone of `area`'s size goes when its squad is sent to `to`: centered on `to`'s
  * cell and moved inside the map (`width × height` cells), as the sim's `relocate` does. */
 export function relocatedArea(area: CellArea, to: Vec2, cellSize: number, width: number, height: number): CellArea {

@@ -1,8 +1,8 @@
 import { lineCells } from '../bridge/lines';
 import { type Cell, type CellArea, type Command, type Layout, PLAYER, type SquadRef, type Vec2 } from '../bridge/protocol';
-import { cellOf, everyCell, footprintAt, isDrag } from './geometry';
+import { areaCenter, cellOf, everyCell, footprintAt, isDrag } from './geometry';
 import { cheapest, type Line, lineAlong, lineEndNear, structureSize } from './structures';
-import { type Modifiers, NO_PREVIEW, type Shape, type Tool, type ToolContext, type ToolKind, type ToolPreview } from './Tool';
+import { type Modifiers, NO_PREVIEW, type Placing, type Shape, type Tool, type ToolContext, type ToolKind, type ToolPreview } from './Tool';
 
 /** Who builds: the budget in prep (at once), or a squad of engineers in the assault (for free,
  * cell by cell). */
@@ -19,7 +19,8 @@ type Plan = { kind: 'piece'; area: CellArea; turned: boolean; cost: number } | (
  * bounds and the budget, paid per cell; a drag that starts at the end of one of the player's
  * lines of the same kind goes on from it. A click lays nothing. In the assault, for a squad of
  * engineers, it lays a line out for them to build instead: free, anywhere the enemy doesn't
- * hold (the sim says). */
+ * hold (the sim says). A fixed piece is `placing` where it'd stand, so an ability's building
+ * has its reach ringed before it's bought. */
 export class BuildTool implements Tool {
   private turned = false;
   private snap = false;
@@ -27,6 +28,7 @@ export class BuildTool implements Tool {
   private press: Vec2 | undefined;
   private plan: Plan | undefined;
   private shape: Shape | undefined;
+  private placing: Placing | undefined;
 
   constructor(
     readonly structure: number,
@@ -89,7 +91,7 @@ export class BuildTool implements Tool {
   }
 
   preview(): ToolPreview {
-    return { ...NO_PREVIEW, shape: this.shape };
+    return { ...NO_PREVIEW, shape: this.shape, placing: this.placing };
   }
 
   /** The piece under the pointer, as turned; for a line, the line a drag lays, or the cell
@@ -114,6 +116,7 @@ export class BuildTool implements Tool {
   private refresh(context: ToolContext): void {
     const plan = this.planAt(context);
     this.plan = plan;
+    this.placing = plan?.kind === 'piece' ? { kind: 'structure', structure: this.structure, at: areaCenter(plan.area, context.cellSize) } : undefined;
     if (!plan) {
       this.shape = undefined;
       return;
