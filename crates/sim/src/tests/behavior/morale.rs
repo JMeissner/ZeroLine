@@ -200,3 +200,78 @@ fn a_shaken_squad_falls_back_firing() {
     assert!(moved >= 5.0, "fell back {moved} m");
     assert!(fired > 0, "it never fired while falling back");
 }
+
+/// Battles over many seeds, seconds each: `npm run test:slow` (`test:fast` skips them).
+mod slow {
+    use super::*;
+    use crate::orders::{Command, Order, Target};
+
+    /// A column of eight rifle squads marching west along y = `MID`, each in file (10
+    /// soldiers 2 m apart, 5 m between squads), with the defender's gun in reach.
+    fn column(seed: u64) -> World {
+        let mut t = TestWorld::shipped()
+            .seed(seed)
+            .map(TestMap::open(250, 40))
+            .home(Side::Attacker, vec2(498.0, MID))
+            .abilities(Side::Defender, &["artillery_barrage"], (10, 5.0, 10))
+            .structure("artillery_gun", Side::Defender, 0, 0);
+        for i in 0..8u8 {
+            let x0 = 150.0 + Scalar::from(i) * 25.0;
+            let file: Vec<Vec2> = (0..10u8)
+                .map(|k| vec2(x0 + 2.0 * Scalar::from(k), MID))
+                .collect();
+            t = t.squad(
+                "rifle_squad",
+                Side::Attacker,
+                SquadOrder::MoveTo {
+                    to: vec2(10.0, MID),
+                },
+                &file,
+            );
+        }
+        t.build()
+    }
+
+    #[test]
+    fn a_barrage_on_a_marching_column_turns_back_only_squads_it_hurts_badly() {
+        // Without support about two in three of the squads that lost men turned back.
+        let (mut hurt, mut turned) = (0, 0);
+        for seed in 1..=SEEDS {
+            let mut w = column(seed);
+            let ids = squads_of(&w, Side::Attacker);
+            // Its middle, where the column will be once the 8 s warning is over.
+            let cast = Command::new(Order::UseAbility {
+                ability: w.content.ability_id("artillery_barrage").unwrap(),
+                target: Target::Point {
+                    at: vec2(240.0, MID),
+                },
+            });
+            let mut shaken = vec![false; ids.len()];
+            for tick in 0..40 * TICKS_PER_SECOND {
+                let now = if tick == 0 {
+                    vec![cast.clone()]
+                } else {
+                    Vec::new()
+                };
+                step(&mut w, &now);
+                for (i, &s) in ids.iter().enumerate() {
+                    shaken[i] |= state(&w, s).is_some_and(SquadState::shaken);
+                }
+            }
+            for (i, &s) in ids.iter().enumerate() {
+                let lost = w.forces.agents.of_squad(s).count() < 10;
+                assert!(
+                    lost || !shaken[i],
+                    "seed {seed}: an unhurt squad turned back"
+                );
+                hurt += usize::from(lost);
+                turned += usize::from(shaken[i]);
+            }
+        }
+        assert!(hurt >= 60, "the barrages hurt {hurt} squads");
+        assert!(
+            2 * turned <= hurt,
+            "{turned} of {hurt} hurt squads turned back"
+        );
+    }
+}

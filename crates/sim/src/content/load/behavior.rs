@@ -9,6 +9,8 @@ const RATE: (Scalar, Scalar) = (0.0, 10.0);
 const UNIT: (Scalar, Scalar) = (0.0, 1.0);
 const CASCADE_RADIUS: (Scalar, Scalar) = (0.0, 500.0);
 const ROUT_SPEED: (Scalar, Scalar) = (0.5, 3.0);
+const SUPPORT_FULL: (Scalar, Scalar) = (1.0, 1000.0);
+const OUTNUMBERED: (Scalar, Scalar) = (1.0, 5.0);
 
 pub(super) fn behavior(b: &BehaviorDef, problems: &mut Vec<ContentProblem>) {
     let mut r = Report {
@@ -23,6 +25,10 @@ pub(super) fn behavior(b: &BehaviorDef, problems: &mut Vec<ContentProblem>) {
     r.between("morale garrison", m.garrison, UNIT);
     r.between("cascade radius", m.cascade.radius, CASCADE_RADIUS);
     r.between("cascade shock", m.cascade.shock, UNIT);
+    r.between("support radius", m.support.radius, CASCADE_RADIUS);
+    r.between("support full", m.support.full, SUPPORT_FULL);
+    r.between("support steady", m.support.steady, UNIT);
+    r.between("support outnumbered", m.support.outnumbered, OUTNUMBERED);
 
     let (breaks, fall_back, rally) = (b.breaking.below, b.fall_back.below, b.rally);
     if !(breaks.is_finite() && breaks > 0.0) {

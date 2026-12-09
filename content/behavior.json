@@ -5,7 +5,8 @@
     "recovery": 0.03,
     "calm": 0.15,
     "garrison": 0.6,
-    "cascade": { "radius": 40, "shock": 0.15 }
+    "cascade": { "radius": 40, "shock": 0.15 },
+    "support": { "radius": 60, "full": 40, "steady": 0.5, "outnumbered": 1.5 }
   },
   "fallBack": { "below": 0.45, "seconds": 8 },
   "break": { "below": 0.2 },

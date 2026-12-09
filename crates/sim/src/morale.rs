@@ -4,8 +4,9 @@
 //! suppression (`suppression` per second at full suppression), and once for any friendly
 //! squad that broke within `cascade.radius` of it this tick (`cascade.shock`). Losses are
 //! divided by the unit's `nerve`, and × `garrison` while some of its soldiers sit in a
-//! building. While its mean suppression is below `calm` it recovers `recovery` per second;
-//! a squad falling back or routed recovers only once it's out of the fight (no enemy squad
+//! building, and × its support (`support.rs`): steadier among many friends, shakier where the
+//! enemy outnumbers its side. While its mean suppression is below `calm` it recovers
+//! `recovery` per second; a squad falling back or routed recovers only once it's out of the fight (no enemy squad
 //! in its sights), so a broken squad runs before it rallies. Recovery is × `supply.supplied`
 //! for a squad whose centroid stands in a sector its side holds and that's supplied, and ×
 //! `supply.cut` anywhere else (an enemy sector, or an own sector that's cut off): supply
@@ -42,6 +43,7 @@ pub fn update(
     let rules = content.behavior();
     let supply = content.territory();
     let supplied = territory.supplied(map);
+    let support = support::factors(squads, rosters, &rules.support);
     let mut dead: SecondaryMap<SquadId, u32> = SecondaryMap::new();
     for d in deaths {
         if let Some(n) = dead.entry(d.squad) {
@@ -73,6 +75,7 @@ pub fn update(
         if garrisoned {
             loss *= rules.garrison;
         }
+        loss *= support.get(id).copied().unwrap_or(1.0);
         let fighting = squad.state.shaken() && !combat.candidates(id).is_empty();
         let in_supply = centroid.is_some_and(|c| {
             let sector = map.sectors.sector_at(c);
@@ -92,6 +95,8 @@ pub fn update(
         squad.morale = (squad.morale - loss + gain).clamp(0.0, 1.0);
     }
 }
+
+mod support;
 
 #[cfg(test)]
 mod tests;

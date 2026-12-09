@@ -231,7 +231,7 @@ behavior::steer               headings and desired velocities, from states and s
 combat::fire                  aims, candidates; Hit, Shot
 combat::explode               blasts → Hit
 forces::apply_hits            health, suppression; Death
-morale::update                morale, from deaths, suppression and this tick's Broke (the cascade)
+morale::update                morale, from deaths, suppression and this tick's Broke (the cascade), × support (friends and enemies near)
 forces::despawn_dead          removes the dead; Killed, SquadDestroyed
 movement::move_agents         positions
 then: spatial hash and rosters rebuilt, clock advanced, presentation events collected

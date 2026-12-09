@@ -30,7 +30,7 @@ pub use defs::{
     CombatDef, ContactDef, ContentDef, Cost, CoverSearchDef, CrewDef, DemolitionDef, FallBackDef,
     GroundCosts, HillDef, Impassable, LineLength, Look, MobilityDef, MoraleDef, MovementClassDef,
     MovementDef, OrdersDef, PerCalibre, PerGround, Picks, Prefers, RoutDef, Sight, StandDef,
-    SteeringDef, StructureDef, StructureEffectDef, StructureShapeDef, SuppressionDef,
+    SteeringDef, StructureDef, StructureEffectDef, StructureShapeDef, SupportDef, SuppressionDef,
     TrajectoryDef, UnitDef, WeaponBlastDef, WeaponDef, WireDef, ZoneDef,
 };
 pub use defs::{
@@ -234,6 +234,7 @@ pub struct BehaviorRules {
     pub calm: Scalar,
     pub garrison: Scalar,
     pub cascade: CascadeDef,
+    pub support: SupportDef,
     pub fall_back: Scalar,
     pub fall_back_for: Duration,
     pub breaks: Scalar,
@@ -254,6 +255,7 @@ impl BehaviorRules {
             calm: def.morale.calm,
             garrison: def.morale.garrison,
             cascade: def.morale.cascade,
+            support: def.morale.support,
             fall_back: def.fall_back.below,
             fall_back_for: Duration::from_seconds(def.fall_back.seconds),
             breaks: def.breaking.below,

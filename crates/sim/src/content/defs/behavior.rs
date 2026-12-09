@@ -37,6 +37,24 @@ pub struct MoraleDef {
     /// Losses of a squad with soldiers in a building are × this.
     pub garrison: Scalar,
     pub cascade: CascadeDef,
+    pub support: SupportDef,
+}
+
+/// The soldiers around a squad: friends steady it, an enemy that outnumbers its side there
+/// shakes it. Both scale all its losses.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct SupportDef {
+    /// m, from the squad's centroid to other squads' centroids.
+    pub radius: Scalar,
+    /// Soldiers of other friendly squads (not shaken) that give full support.
+    pub full: Scalar,
+    /// Losses × this at full support.
+    pub steady: Scalar,
+    /// Losses × up to this when the enemy's soldiers (not routed) outnumber the squad's and
+    /// its friends': × enemies ÷ friends, at least 1.
+    pub outnumbered: Scalar,
 }
 
 /// A friendly squad breaking nearby.

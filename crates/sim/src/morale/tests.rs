@@ -12,7 +12,8 @@ use proptest::prelude::*;
 const BRAVE: Scalar = 2.0;
 
 /// Three squads of four soldiers: two defenders 20 m apart, an attacker 30 m from the first;
-/// a fourth, a defender 100 m away. The second defender has nerve 2.
+/// a fourth, a defender 100 m away. The second defender has nerve 2. Support is off (its
+/// own tests are below).
 fn world() -> World {
     let four =
         |x: f32, y: f32| -> Vec<Vec2> { (0u8..4).map(|i| vec2(x + f32::from(i), y)).collect() };
@@ -24,6 +25,8 @@ fn world() -> World {
             brave.name = "Brave".into();
             brave.nerve = BRAVE;
             c.units.push(brave);
+            c.behavior.morale.support.steady = 1.0;
+            c.behavior.morale.support.outnumbered = 1.0;
         })
         .squad(
             "soldier",
@@ -210,6 +213,111 @@ fn a_break_shocks_friends_nearby_once() {
     );
     let m = morale(&w);
     assert!((1.0 - m[1] - (drain + b.cascade.shock) / BRAVE).abs() < 1e-6);
+}
+
+/// `world`'s first defender (10, 10) under full suppression, with support as shipped and
+/// `squads` more around it: (side, x, y, soldiers). Returns its morale lost in one tick.
+fn lost_with(squads: &[(Side, f32, f32, u8)]) -> Scalar {
+    let mut t = TestWorld::new().map(TestMap::open(120, 60)).squad(
+        "soldier",
+        Side::Defender,
+        SquadOrder::Hold,
+        &[vec2(10.0, 10.0)],
+    );
+    for &(side, x, y, n) in squads {
+        let men: Vec<Vec2> = (0..n).map(|i| vec2(x + f32::from(i) * 0.5, y)).collect();
+        t = t.squad("soldier", side, SquadOrder::Hold, &men);
+    }
+    let mut w = t.build();
+    suppress(&mut w, 1.0);
+    run(&mut w, &[], &[]);
+    1.0 - morale(&w)[0]
+}
+
+#[test]
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // `full` is a small count
+fn friends_around_steady_a_squad_and_an_enemy_that_outnumbers_it_shakes_it() {
+    let w = TestWorld::new().build();
+    let b = w.content.behavior().clone();
+    let s = b.support;
+    let alone = lost_with(&[]);
+    assert!((alone - b.suppression).abs() < 1e-6, "{alone}");
+    // Half of `full` soldiers in friends within reach: halfway to `steady`.
+    let half = (s.full / 2.0) as u8;
+    let some = lost_with(&[(Side::Defender, 30.0, 10.0, half)]);
+    let expected = b.suppression * (1.0 - (1.0 - s.steady) * Scalar::from(half) / s.full);
+    assert!((some - expected).abs() < 1e-6, "{some} vs {expected}");
+    // Twice `full` in two squads: no steadier than `full`.
+    let many = lost_with(&[
+        (Side::Defender, 30.0, 10.0, half * 2),
+        (Side::Defender, 10.0, 30.0, half * 2),
+    ]);
+    assert!((many - b.suppression * s.steady).abs() < 1e-6, "{many}");
+    // Friends beyond `radius` don't count.
+    let far = lost_with(&[(Side::Defender, 10.0 + s.radius + 5.0, 10.0, half * 2)]);
+    assert!((far - alone).abs() < 1e-6, "{far}");
+    // Two enemies to one: × 2, but at most `outnumbered`.
+    let two = lost_with(&[(Side::Attacker, 30.0, 10.0, 2)]);
+    assert!(
+        (two - b.suppression * 2.0_f32.min(s.outnumbered)).abs() < 1e-6,
+        "{two}"
+    );
+    let swamped = lost_with(&[(Side::Attacker, 30.0, 10.0, 20)]);
+    assert!(
+        (swamped - b.suppression * s.outnumbered).abs() < 1e-6,
+        "{swamped}"
+    );
+}
+
+#[test]
+fn shaken_friends_give_no_support_and_routed_enemies_no_fright() {
+    let mut w = TestWorld::new()
+        .map(TestMap::open(120, 60))
+        .squad(
+            "soldier",
+            Side::Defender,
+            SquadOrder::Hold,
+            &[vec2(10.0, 10.0)],
+        )
+        .squad(
+            "soldier",
+            Side::Defender,
+            SquadOrder::Hold,
+            &[vec2(20.0, 10.0); 1],
+        )
+        .squad(
+            "soldier",
+            Side::Attacker,
+            SquadOrder::Hold,
+            &[vec2(30.0, 10.0), vec2(31.0, 10.0)],
+        )
+        .build();
+    let s = ids(&w);
+    let since = w.clock;
+    let rally = crate::territory::Rally::Home;
+    w.forces.squads.get_mut(s[1]).unwrap().state =
+        crate::behavior::SquadState::FallingBack { since, to: rally };
+    w.forces.squads.get_mut(s[2]).unwrap().state =
+        crate::behavior::SquadState::Routed { since, to: rally };
+    suppress(&mut w, 1.0);
+    run(&mut w, &[], &[]);
+    let b = w.content.behavior().clone();
+    assert!((1.0 - morale(&w)[0] - b.suppression).abs() < 1e-6);
+}
+
+#[test]
+fn a_depleted_squad_facing_many_loses_the_most() {
+    let rules = crate::content::SupportDef {
+        radius: 60.0,
+        full: 40.0,
+        steady: 0.5,
+        outnumbered: 1.5,
+    };
+    assert!((support::factor(0.0, 10.0, 0.0, &rules) - 1.0).abs() < 1e-6);
+    assert!((support::factor(40.0, 10.0, 0.0, &rules) - 0.5).abs() < 1e-6);
+    // A depleted attack: 3 left, 5 friends, 20 enemies: × 20 / 8, capped at 1.5, × 0.9375.
+    let f = support::factor(5.0, 3.0, 20.0, &rules);
+    assert!((f - 1.5 * (1.0 - 0.5 * 5.0 / 40.0)).abs() < 1e-6, "{f}");
 }
 
 proptest! {
