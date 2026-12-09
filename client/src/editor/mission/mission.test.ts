@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MissionSetup } from '../../bridge/protocol';
 import { newMap } from '../doc/newMap';
 import type { EditorContext } from '../tools/Tool';
-import { addGroup, addWave, arrivals, cycleTerritory, removeWave, setAttack, setObjectiveKind, toggleDemolish, toggleDeploy, toggleKeep } from './edits';
+import { addGroup, addWave, arrivals, cycleTerritory, removeWave, setAttack, setObjectiveKind, setPrep, toggleDemolish, toggleDeploy, toggleKeep } from './edits';
 import { MissionTool } from './MissionTool';
 import { renamedBy, renameInMission } from './rename';
 import { shiftMission } from './shift';
@@ -40,6 +40,14 @@ describe('mission edits', () => {
     const demolish = setObjectiveKind(MISSION, 'demolish');
     expect(toggleDemolish(demolish, 'Old bridge').objective).toMatchObject({ kind: 'demolish', bridges: ['Old bridge'], keep: ['West'] });
     expect(setObjectiveKind(MISSION, 'none')).not.toHaveProperty('objective');
+  });
+
+  it('drop the limit of a structure taken off sale', () => {
+    const sold = setPrep(MISSION, { structures: ['artillery_gun', 'drone_station'] });
+    const limited: MissionSetup = sold.start.kind === 'prep' ? { ...sold, start: { ...sold.start, limits: { artillery_gun: 2, drone_station: 1 } } } : sold;
+    expect(setPrep(limited, { structures: ['artillery_gun'] }).start).toMatchObject({ limits: { artillery_gun: 2 } });
+    expect(setPrep(limited, { structures: [] }).start).not.toHaveProperty('limits');
+    expect(setPrep(limited, { budget: 5 }).start).toMatchObject({ budget: 5, limits: { artillery_gun: 2, drone_station: 1 } });
   });
 
   it('add and remove waves and groups, and say when each arrives', () => {

@@ -43,6 +43,7 @@ pub(super) fn construct(
         return Err("The enemy holds that ground".into());
     }
     prep::clear_of(structure, &footprint, r, w)?;
+    prep::within_limit(structure, side, r, w)?;
     for (piece, _) in kind.pieces(footprint) {
         w.events.build.push(Build {
             def: structure,

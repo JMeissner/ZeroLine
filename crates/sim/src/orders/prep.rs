@@ -103,6 +103,7 @@ pub(super) fn build(
         return Err("Outside your deployment area".into());
     }
     clear_of(structure, &footprint, r, w)?;
+    within_limit(structure, side, r, w)?;
     w.economy.spend(kind.cost_of(&footprint))?;
     for (piece, _) in kind.pieces(footprint) {
         w.events.build.push(Build {
@@ -195,6 +196,37 @@ pub(super) fn clear_of(
         Some(def) => Err(format!("Overlaps {}", r.content.structure(def).name)),
         None => Ok(()),
     }
+}
+
+/// Fails if `side` already has as many of `structure` as the mission allows: built, sites
+/// and bought this tick count; one sold back or given up this tick doesn't.
+pub(super) fn within_limit(
+    structure: StructureDefId,
+    side: Side,
+    r: &Reads<'_>,
+    w: &Writes<'_>,
+) -> Result<(), String> {
+    let Some(most) = r.mission.limit(structure) else {
+        return Ok(());
+    };
+    let clearing = |id| w.events.clear.iter().any(|c: &Clear| c.structure == id);
+    let standing = r
+        .map
+        .structures()
+        .iter()
+        .filter(|(id, s)| s.def == structure && s.side == side && !clearing(*id))
+        .count();
+    let bought = w
+        .events
+        .build
+        .iter()
+        .filter(|b| b.def == structure && b.side == side)
+        .count();
+    if standing + bought >= most as usize {
+        let name = &r.content.structure(structure).name;
+        return Err(format!("{name} limit reached ({most})"));
+    }
+    Ok(())
 }
 
 /// Whether two lines that share `shared` only meet at a joint: an end of each on or next to

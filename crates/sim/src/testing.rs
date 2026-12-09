@@ -369,6 +369,7 @@ fn test_mission(
         deploy,
         units: content.units().map(|(id, _)| id).collect(),
         structures: content.structures().map(|(id, _)| id).collect(),
+        limits: Vec::new(),
         home,
         starting: PerSide {
             defender: Vec::new(),

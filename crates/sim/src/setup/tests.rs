@@ -47,6 +47,7 @@ fn prep() -> Prep {
         deploy: vec!["Sector W".into()],
         units: vec!["rifle_squad".into(), "mg_team".into()],
         structures: vec!["sandbags".into()],
+        limits: std::collections::BTreeMap::new(),
         defense: crate::setup::Defense::default(),
     }
 }
@@ -353,6 +354,16 @@ fn a_prep_mission_is_checked() {
     assert_eq!(m.opens, Phase::Prep);
     assert!(m.can_deploy(crate::map::cell_rect(crate::testing::rect(0, 0, 6, 2))));
     assert!(!m.can_deploy(crate::map::cell_rect(crate::testing::rect(5, 0, 2, 1))));
+    assert_eq!(m.limits, []);
+    // Limits read from JSON and resolve to the structures for sale.
+    let mut p = prep();
+    p.structures.push("artillery_gun".into());
+    p.limits = serde_json::from_str(r#"{ "artillery_gun": 3 }"#).unwrap();
+    let (m, _) = mission(p).validate(&shipped_content(), &map()).unwrap();
+    let gun = shipped_content().structure_id("artillery_gun").unwrap();
+    assert_eq!(m.limits, [(gun, 3)]);
+    assert_eq!(m.limit(gun), Some(3));
+    assert_eq!(m.limit(StructureDefId(0)), None);
 
     let mut p = prep();
     p.deploy = vec!["Sector W".into(), "Old Town".into()];
@@ -377,6 +388,28 @@ fn a_prep_mission_is_checked() {
     assert_eq!(
         error(&mission(p)),
         "setup.start.structures[1]: unknown structure \"wall\""
+    );
+    let limited = |id: &str, most: u32| {
+        let mut p = prep();
+        p.structures.push("artillery_gun".into());
+        p.limits.insert(id.into(), most);
+        error(&mission(p))
+    };
+    assert_eq!(
+        limited("wall", 2),
+        "setup.start.limits.wall: unknown structure \"wall\""
+    );
+    assert_eq!(
+        limited("drone_station", 2),
+        "setup.start.limits.drone_station: drone_station isn't for sale: add it to start.structures"
+    );
+    assert_eq!(
+        limited("sandbags", 2),
+        "setup.start.limits.sandbags: sandbags is a line: only a structure of one piece can have a limit"
+    );
+    assert_eq!(
+        limited("artillery_gun", 0),
+        "setup.start.limits.artillery_gun: must be at least 1 (to sell none, leave it out of start.structures)"
     );
     let mut p = prep();
     p.budget = 5_000_000;

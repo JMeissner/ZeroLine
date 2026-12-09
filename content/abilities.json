@@ -3,7 +3,7 @@
     "target": { "kind": "area", "radius": 25 },
     "look": "shells",
     "assets": { "structures": ["artillery_gun"],
-                "reach": { "kind": "within", "range": 500 },
+                "reach": { "kind": "within", "range": 1000 },
                 "ammo": { "kind": "rounds", "count": 5 } },
     "approach": { "kind": "asset" },
     "steps": [

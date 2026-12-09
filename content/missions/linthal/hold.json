@@ -1181,6 +1181,11 @@
    "artillery_gun",
    "drone_station",
    "air_control_post"
-  ]
+  ],
+  "limits": {
+   "artillery_gun": 3,
+   "drone_station": 3,
+   "air_control_post": 3
+  }
  }
 }

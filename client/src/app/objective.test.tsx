@@ -30,6 +30,7 @@ const CATALOG = {
     deploy: [0],
     units: [],
     structures: [],
+    limits: [],
     waves: 1,
     waveInterval: 60,
     abilities: {

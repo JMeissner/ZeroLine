@@ -17,6 +17,7 @@ Run every command from the repository root (`export PATH="$HOME/.cargo/bin:$PATH
    - `territory`: every sector named once, `defender` or `attacker`. A doctrine needs the attacker to hold one (it stages there).
    - `home`: each side's rear, on ground every unit can stand on (not water, a ford, a building).
    - `start.deploy`: the defender's sectors the player may build in; `units`, `structures` for sale; `budget`.
+   - `start.limits`: how many of each ability building (`artillery_gun`, `drone_station`, `air_control_post`) the player may have; scale with the map (River town and Practice field 2, Linthal 3, Hochdorf 4). The gun reaches 1,000 m: in the example defense, put the buildings in the rear, the guns where they still reach the line and the enemy's nearest staging points, out of reach of the enemy's guns.
    - `attack`: `doctrine` (`steamroller`) or none (then every group needs a `moveTo` or `assault` order), `interval` (s between waves at momentum 0), `waves[].groups[]` of `{ unit, count, from: <entry name> }`.
    - `objective`: `holdTheLine { keep, seconds }` or `demolish { bridges, keep, seconds }` (bridges by name: a road's crossings are `<road> bridge`, `<road> bridge 2`, …), with a `score`.
    - `briefing`: `name` (≤ 40 characters) and `text` (≤ 400).

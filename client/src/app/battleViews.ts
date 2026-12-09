@@ -45,10 +45,23 @@ export class MissionTracker {
       const card = unitCard(unit, catalog.weapons[unit.weapon]);
       return [{ index: i, id: unit.id, name: unit.name, cost: unit.cost, price: String(unit.cost), soldiers: unit.squadSize, shape: unit.mobility.kind === 'emplaced' ? ('gun' as const) : ('squad' as const), card }];
     });
+    const limits = new Map(catalog.mission.limits);
     this.structures = catalog.mission.structures.flatMap((i) => {
       const s = catalog.structures[i];
       if (!s) return [];
-      return [{ index: i, id: s.id, name: s.name, cost: cheapest(s), price: priceText(s, cellSize), soldiers: 0, shape: s.shape.kind, card: structureCard(s, cellSize, catalog.movementClasses) }];
+      const most = limits.get(i);
+      const limit = most === undefined ? {} : { limit: { most, have: 0 } };
+      return [{ index: i, id: s.id, name: s.name, cost: cheapest(s), price: priceText(s, cellSize), soldiers: 0, shape: s.shape.kind, card: structureCard(s, cellSize, catalog.movementClasses), ...limit }];
+    });
+  }
+
+  /** The structures for sale, each limited one with how many the viewer has now. */
+  private limited(snapshot: Snapshot): PaletteItem[] {
+    const viewer = snapshot.viewer === 'all' ? Side.Defender : snapshot.viewer;
+    return this.structures.map((item) => {
+      if (!item.limit) return item;
+      const have = snapshot.structures.filter((s) => s.side === viewer && s.def === item.index).length;
+      return have === item.limit.have ? item : { ...item, limit: { most: item.limit.most, have } };
     });
   }
 
@@ -71,7 +84,7 @@ export class MissionTracker {
       budget: snapshot.budget,
       total: this.total,
       units: this.units,
-      structures: this.structures,
+      structures: this.limited(snapshot),
       assaultSeconds: seconds,
       zones: snapshot.zones.length,
       momentum: snapshot.momentum,
@@ -88,6 +101,7 @@ export class MissionTracker {
       shown.zones === next.zones &&
       shown.momentum === next.momentum &&
       JSON.stringify(shown.waves) === JSON.stringify(next.waves) &&
+      shown.structures.every((s, i) => s.limit?.have === next.structures[i]?.limit?.have) &&
       JSON.stringify(shown.placed) === JSON.stringify(next.placed);
     if (same) return undefined;
     this.shown = next;

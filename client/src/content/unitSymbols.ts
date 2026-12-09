@@ -20,6 +20,8 @@
 // - artillery gun: field artillery's solid dot (`GR.IC.FIELD ARTILLERY`);
 // - drone station: the unmanned aerial vehicle's chevron (`GR.IC.UNMANNED AERIAL VEHICLE`);
 // - air control post: fixed-wing aviation's bow tie (`GR.IC.AVIATION FIXED WING`).
+// Above the frame, the echelon (`ECHELON_MARKS`): dots for a squad, section and platoon, bars
+// for a company and battalion, as APP-6 draws them.
 import type { CatalogClass, CatalogUnit } from '../bridge/protocol';
 
 /** The box every symbol is drawn in, in px at size 1. */
@@ -57,6 +59,46 @@ export const ASSET_MARKS: Readonly<Record<string, string>> = {
   artillery_gun: 'M14.2 8A2.2 2.2 0 1 1 9.8 8A2.2 2.2 0 1 1 14.2 8Z',
   drone_station: 'M6.13 5.76L12 8.56L17.87 5.76V6.88L12 10.38L6.13 6.88Z',
   air_control_post: 'M6.13 5.9L12 8L17.87 5.9V10.1L12 8L6.13 10.1Z',
+};
+
+/** APP-6's echelons (field B) that a map symbol can stand for: how many squads it groups. */
+export type Echelon = 'squad' | 'section' | 'platoon' | 'company' | 'battalion';
+
+/** How far the echelon marks reach above the box, in its units. */
+export const ECHELON_TOP = 5.2;
+
+/** `n` filled dots, centered above the frame. */
+function dots(n: number): string {
+  const r = 1.7;
+  const y = -2.9;
+  return Array.from({ length: n }, (_, i) => {
+    const x = round(12 + (i - (n - 1) / 2) * 4.4);
+    return `M${round(x + r)} ${y}A${r} ${r} 0 1 1 ${round(x - r)} ${y}A${r} ${r} 0 1 1 ${round(x + r)} ${y}Z`;
+  }).join('');
+}
+
+/** `n` upright bars, centered above the frame, filled. */
+function bars(n: number): string {
+  const half = 0.8;
+  return Array.from({ length: n }, (_, i) => {
+    const x = 12 + (i - (n - 1) / 2) * 3.4;
+    return `M${round(x - half)} ${-ECHELON_TOP}H${round(x + half)}V-0.6H${round(x - half)}Z`;
+  }).join('');
+}
+
+function round(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
+/** The echelon marks that sit above the frame (APP-6 field B), filled, in the symbol's box:
+ * y below 0 is above it, up to `ECHELON_TOP`. A squad is one dot, a section two, a platoon
+ * three; a company is a bar, a battalion two. */
+export const ECHELON_MARKS: Readonly<Record<Echelon, string>> = {
+  squad: dots(1),
+  section: dots(2),
+  platoon: dots(3),
+  company: bars(1),
+  battalion: bars(2),
 };
 
 export type Movement = 'foot' | 'vehicle';

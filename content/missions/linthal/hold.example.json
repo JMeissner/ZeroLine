@@ -1190,22 +1190,22 @@
   {
    "structure": "artillery_gun",
    "at": {
-    "x": 595,
-    "y": 253
+    "x": 322,
+    "y": 283
    }
   },
   {
    "structure": "artillery_gun",
    "at": {
-    "x": 403,
-    "y": 355
+    "x": 330,
+    "y": 330
    }
   },
   {
    "structure": "drone_station",
    "at": {
-    "x": 499,
-    "y": 301
+    "x": 270,
+    "y": 380
    }
   },
   {

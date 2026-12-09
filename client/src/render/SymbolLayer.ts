@@ -1,10 +1,10 @@
 import { Container, Graphics, GraphicsPath, Matrix, Rectangle, type Renderer, Sprite, Text, type Texture } from 'pixi.js';
 import type { Catalog } from '../bridge/protocol';
 import { sameRef, type Side, type Snapshot } from '../bridge/snapshot';
-import { ASSET_MARKS, ENEMY_MARK, FRAME, markOf, movementOf, SYMBOL_BOX } from '../content/unitSymbols';
+import { ASSET_MARKS, type Echelon, ECHELON_MARKS, ENEMY_MARK, FRAME, markOf, movementOf, SYMBOL_BOX } from '../content/unitSymbols';
 import type { Frame, Layer } from './Layer';
 import { INK, LABEL_HALO, SYMBOL_EDGE, SYMBOL_FILL, SYMBOL_SELECTED_EDGE, SYMBOL_SELECTED_FILL } from './palette';
-import { SYMBOL_H, SYMBOL_W, symbolAlpha, symbolStacks } from './symbols';
+import { ECHELON_DOTS_MAX, ECHELON_H, echelonOf, SYMBOL_H, SYMBOL_W, symbolAlpha, symbolStacks } from './symbols';
 import { flagSide } from './territory';
 
 /** Textures are drawn this many times sharper than their screen size. */
@@ -15,9 +15,11 @@ const DRAW_SCALE = SYMBOL_W / SYMBOL_BOX.width;
 
 /**
  * Map symbols when zoomed out (`symbols.ts`): a NATO symbol per unit type in each stack,
- * the same size on screen at every zoom, fading in below 4.4 px/m; a type with more than one
- * squad there shows its count at the frame's right. A selected squad's symbol is darker.
- * Textures (one per unit, side, frame and selection) are drawn from the shared table
+ * the same size on screen at every zoom, fading in below 4.4 px/m. Above each frame, its
+ * echelon (APP-6), in ink for both sides: a dot per squad up to three, then bars; a type
+ * with more than three squads there shows its count at the frame's right too. A selected
+ * squad's symbol is darker.
+ * Textures (one per unit, side, frame, echelon and selection) are drawn from the shared table
  * (`content/unitSymbols.ts`) when first needed; sprites and labels are pooled. `drawn`
  * counts the squads' symbols drawn (the canvas's `data-symbols`). The ability buildings
  * (artillery, drone station, air control post) show theirs too, on their middles, so they're
@@ -54,11 +56,11 @@ export class SymbolLayer implements Layer {
         for (const entry of stack.entries) {
           const selected = entry.squads.some((r) => sameRef(r, marks.squad));
           const sprite = this.sprite(n++);
-          sprite.texture = this.texture(entry.unit, entry.side, stack.own, selected);
+          sprite.texture = this.texture(entry.unit, entry.side, stack.own, echelonOf(entry.squads.length), selected);
           sprite.anchor.set(0);
-          sprite.position.set(stack.anchor.x + entry.box.dx * px, stack.anchor.y + entry.box.dy * px);
+          sprite.position.set(stack.anchor.x + entry.box.dx * px, stack.anchor.y + (entry.box.dy - ECHELON_H) * px);
           sprite.scale.set(px);
-          if (entry.squads.length > 1) {
+          if (entry.squads.length > ECHELON_DOTS_MAX) {
             const label = this.count(c++);
             label.text = String(entry.squads.length);
             label.position.set(stack.anchor.x + (entry.box.dx + SYMBOL_W + 2) * px, stack.anchor.y + (entry.box.dy + SYMBOL_H / 2) * px);
@@ -145,10 +147,11 @@ export class SymbolLayer implements Layer {
     return label;
   }
 
-  /** The symbol of `unit` for `side`, in its own frame or the enemy's, selected or not:
-   * drawn once, `SYMBOL_W × SYMBOL_H` px. */
-  private texture(unit: number, side: Side, own: boolean, selected: boolean): Texture {
-    const key = `${unit}:${side}:${own ? 'own' : 'enemy'}:${selected ? 1 : 0}`;
+  /** The symbol of `unit` for `side`, in its own frame or the enemy's, under `echelon`'s
+   * marks, selected or not: drawn once, `SYMBOL_W × (ECHELON_H + SYMBOL_H)` px, the frame's
+   * box at the bottom. */
+  private texture(unit: number, side: Side, own: boolean, echelon: Echelon, selected: boolean): Texture {
+    const key = `${unit}:${side}:${own ? 'own' : 'enemy'}:${echelon}:${selected ? 1 : 0}`;
     const cached = this.textures.get(key);
     if (cached) return cached;
     const def = this.catalog.units[unit];
@@ -160,8 +163,13 @@ export class SymbolLayer implements Layer {
     // context transform doesn't scale stroke widths: so the matrices are written out, and
     // the widths scaled by hand.
     const g = new Graphics();
-    const dy = (SYMBOL_H - SYMBOL_BOX.height * DRAW_SCALE) / 2;
+    const dy = ECHELON_H + (SYMBOL_H - SYMBOL_BOX.height * DRAW_SCALE) / 2;
     g.setTransform(new Matrix(DRAW_SCALE, 0, 0, DRAW_SCALE, 0, dy));
+    // In ink for both sides, on a light halo, so the marks read apart from the soldiers' dots
+    // under them.
+    const echelonMarks = new GraphicsPath(ECHELON_MARKS[echelon]);
+    g.path(echelonMarks).stroke({ width: 2, color: LABEL_HALO, join: 'round' });
+    g.path(echelonMarks).fill(INK);
     g.path(new GraphicsPath(own ? FRAME.own : FRAME.enemy)).fill(fill).stroke({ width: 1.5 * DRAW_SCALE, color: edge, join: 'miter' });
     if (own) {
       g.path(mark).stroke({ width: 1.3 * DRAW_SCALE, color: edge });
@@ -170,7 +178,7 @@ export class SymbolLayer implements Layer {
       g.setTransform(new Matrix(s, 0, 0, s, ENEMY_MARK.x * DRAW_SCALE, dy + ENEMY_MARK.y * DRAW_SCALE));
       g.path(mark).stroke({ width: 2.6 * s, color: edge });
     }
-    const texture = this.renderer.generateTexture({ target: g, frame: new Rectangle(0, 0, SYMBOL_W, SYMBOL_H), resolution: RESOLUTION, antialias: true });
+    const texture = this.renderer.generateTexture({ target: g, frame: new Rectangle(0, 0, SYMBOL_W, ECHELON_H + SYMBOL_H), resolution: RESOLUTION, antialias: true });
     g.destroy();
     this.textures.set(key, texture);
     return texture;

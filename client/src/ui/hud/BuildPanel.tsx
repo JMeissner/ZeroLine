@@ -27,12 +27,28 @@ function Item({
   onPick: () => void;
   kind: 'unit' | 'structure';
 }) {
+  const { limit } = item;
+  const full = limit !== undefined && limit.have >= limit.most;
   return (
-    <button type="button" className="palette-item" aria-pressed={active} disabled={item.cost > budget} onClick={onPick} data-tutorial={paletteAnchor(item.id)}>
+    <button
+      type="button"
+      className="palette-item"
+      aria-pressed={active}
+      disabled={item.cost > budget || full}
+      title={full ? `All ${limit.most} placed` : undefined}
+      onClick={onPick}
+      data-tutorial={paletteAnchor(item.id)}
+    >
       {kind === 'unit' ? <UnitSymbol unit={item.id} side="defender" /> : <Swatch id={item.id} />}
       <span className="palette-name">
         <b>{item.name}</b>
         {kind === 'unit' && <span className="muted"> {item.soldiers}</span>}
+        {limit && (
+          <span className="muted tabular" data-testid={`limit-${item.id}`}>
+            {' '}
+            {limit.have}/{limit.most}
+          </span>
+        )}
       </span>
       <span className="palette-cost tabular">{item.price}</span>
       <span className="palette-key">

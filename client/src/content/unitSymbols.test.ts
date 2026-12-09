@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import units from '../../../content/units.json';
 import type { CatalogClass, CatalogUnit } from '../bridge/protocol';
-import { markOf, movementOf, UNIT_MARKS } from './unitSymbols';
+import { ECHELON_MARKS, ECHELON_TOP, markOf, movementOf, UNIT_MARKS } from './unitSymbols';
 
 describe('unit symbols', () => {
   it('gives every unit in content its own mark, so a new unit gets one on purpose', () => {
@@ -19,6 +19,19 @@ describe('unit symbols', () => {
     expect(oval).not.toBe(cross);
     // The APC is mechanized infantry: the cross inside the oval.
     expect(UNIT_MARKS.apc?.endsWith(oval)).toBe(true);
+  });
+
+  it('puts the echelon marks above the frame, centered, each one different', () => {
+    for (const path of Object.values(ECHELON_MARKS)) {
+      // The points: M x y, the arcs' end points, H x and V y.
+      const xs = [...path.matchAll(/(?:M|0 1 1 |H)(-?[\d.]+)/g)].map((m) => Number(m[1]));
+      const ys = [...path.matchAll(/(?:M-?[\d.]+ |0 1 1 -?[\d.]+ |V)(-?[\d.]+)/g)].map((m) => Number(m[1]));
+      expect(xs.length).toBeGreaterThan(0);
+      expect(Math.min(...ys)).toBeGreaterThanOrEqual(-ECHELON_TOP);
+      expect(Math.max(...ys)).toBeLessThan(0);
+      expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(12, 0);
+    }
+    expect(new Set(Object.values(ECHELON_MARKS)).size).toBe(Object.keys(ECHELON_MARKS).length);
   });
 
   it('reads how a unit moves from its movement class', () => {

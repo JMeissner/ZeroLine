@@ -109,8 +109,15 @@ export function setAttack(m: MissionSetup, fields: { doctrine: string | 'none' }
   return { ...m, attack: { ...rest, ...(fields.doctrine === 'none' ? {} : { doctrine: fields.doctrine }) } };
 }
 
+/** A structure taken off sale loses its limit too. */
 export function setPrep(m: MissionSetup, fields: Partial<Pick<Prep, 'budget' | 'units' | 'structures'>>): MissionSetup {
-  return withPrep(m, (p) => ({ ...p, ...fields }));
+  return withPrep(m, (p) => {
+    const next = { ...p, ...fields };
+    const { limits, ...rest } = next;
+    if (!limits) return next;
+    const kept = Object.fromEntries(Object.entries(limits).filter(([id]) => next.structures.includes(id)));
+    return Object.keys(kept).length === 0 ? rest : { ...rest, limits: kept };
+  });
 }
 
 /** Seconds after the assault starts that each wave arrives, at momentum 0. */

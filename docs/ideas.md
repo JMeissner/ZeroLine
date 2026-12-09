@@ -415,6 +415,9 @@ Status: new · Size: L · Source: own idea
 ### Co-op
 Status: new · Size: L · Source: design-research §B.8
 **Idea:** two players against the AI.
+**Notes:**
+- **Planning on the map during prep:** both players can draw on the map (lines, arrows, areas) and delete their own drawings, and place planning symbols for units, friendly and enemy. These symbols look clearly different from the in-game APP-6 symbols (for example hand-drawn, in a marker color), so a plan never reads as an order: a planning symbol is where a unit *should* go, an APP-6 symbol is where a unit *is* or has been ordered.
+- The planning marks are not game state: they never become `Command`s and the sim never sees them. They only travel between the two players.
 
 ### Saved best tiers
 Status: new · Size: S · Source: [plans/m10-objectives-flow.md](plans/m10-objectives-flow.md)

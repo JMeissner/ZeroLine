@@ -51,6 +51,7 @@ const CATALOG: Catalog = {
     deploy: [0],
     units: [0],
     structures: [0],
+    limits: [],
     waves: 0,
     waveInterval: 60,
     abilities: {

@@ -74,7 +74,15 @@ pub fn describe(file: &str, setup: &MissionSetup, map: &MapDef, content: &Conten
                 })
                 .collect();
             let _ = writeln!(out, "  units: {}", list(&units));
-            let _ = writeln!(out, "  structures: {}", list(&prep.structures));
+            let structures: Vec<String> = prep
+                .structures
+                .iter()
+                .map(|s| match prep.limits.get(s) {
+                    Some(most) => format!("{s} (at most {most})"),
+                    None => s.clone(),
+                })
+                .collect();
+            let _ = writeln!(out, "  structures: {}", list(&structures));
             if !prep.defense.is_empty() {
                 let _ = writeln!(
                     out,

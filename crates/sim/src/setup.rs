@@ -23,6 +23,7 @@ pub use starter::{StarterGroup, StarterTemplate, starter};
 
 use crate::mission::CommanderKind;
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -96,6 +97,11 @@ pub struct Prep {
     pub units: Vec<String>,
     /// Structure ids for sale.
     pub structures: Vec<String>,
+    /// The most of a structure for sale the player may have at once, by id (`{
+    /// "artillery_gun": 4 }`); one not named is limited only by the budget.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional, type = "Record<string, number>"))]
+    pub limits: BTreeMap<String, u32>,
     /// What's placed before the first tick, paid from the budget; nothing by default.
     #[serde(default, skip_serializing_if = "Defense::is_empty")]
     pub defense: Defense,
@@ -328,6 +334,7 @@ fn assault_mission(player: Side, home: PerSide<Vec2>, map: &Map) -> Mission {
         ),
         units: Vec::new(),
         structures: Vec::new(),
+        limits: Vec::new(),
         home,
         starting: PerSide {
             defender: Vec::new(),
@@ -392,6 +399,7 @@ fn prep_mission(
         })?;
         structures.push(s);
     }
+    let limits = limits(&prep.limits, &structures, content)?;
     let grid = map.sectors.grid();
     let cells = grid
         .as_slice()
@@ -405,6 +413,7 @@ fn prep_mission(
         deploy: Grid::from_cells(grid.width(), grid.height(), grid.cell_size(), cells),
         deploy_sectors,
         units,
+        limits,
         structures,
         home,
         starting: PerSide {
@@ -422,6 +431,47 @@ fn prep_mission(
         briefing: None,
         objective: None,
     })
+}
+
+/// The prep's limits, resolved, in the order of `sold`: each names a structure for sale of
+/// one piece (a limit counts pieces), and at least one of it (a structure the player may
+/// not have isn't sold).
+fn limits(
+    limits: &BTreeMap<String, u32>,
+    sold: &[StructureDefId],
+    content: &Content,
+) -> Result<Vec<(StructureDefId, u32)>, FieldError> {
+    for (id, &most) in limits {
+        let field = format!("start.limits.{id}");
+        let Some(s) = content.structure_id(id) else {
+            return Err(FieldError::new(field, format!("unknown structure \"{id}\"")));
+        };
+        if !sold.contains(&s) {
+            return Err(FieldError::new(
+                field,
+                format!("{id} isn't for sale: add it to start.structures"),
+            ));
+        }
+        if matches!(
+            content.structure(s).shape,
+            crate::content::StructureShape::Line { .. }
+        ) {
+            return Err(FieldError::new(
+                field,
+                format!("{id} is a line: only a structure of one piece can have a limit"),
+            ));
+        }
+        if most == 0 {
+            return Err(FieldError::new(
+                field,
+                "must be at least 1 (to sell none, leave it out of start.structures)",
+            ));
+        }
+    }
+    Ok(sold
+        .iter()
+        .filter_map(|&s| limits.get(&content.structure(s).id).map(|&most| (s, most)))
+        .collect())
 }
 
 /// Checks each group and resolves its unit. `path` is where the list is (`start.squads`).

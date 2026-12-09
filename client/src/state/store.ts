@@ -118,6 +118,9 @@ export type PaletteItem = {
    * structure's piece, or a line. */
   shape: 'squad' | 'gun' | 'fixed' | 'line';
   card: CardView;
+  /** A structure the mission limits: the most the player may have, and how many they have
+   * (built or a site). */
+  limit?: { most: number; have: number };
 };
 
 /** The card shown next to the palette while an item is picked: what it's for, its

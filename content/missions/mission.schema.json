@@ -974,6 +974,15 @@
               "type": "string",
               "const": "prep"
             },
+            "limits": {
+              "description": "The most of a structure for sale the player may have at once, by id (`{\n\"artillery_gun\": 4 }`); one not named is limited only by the budget.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0
+              }
+            },
             "structures": {
               "description": "Structure ids for sale.",
               "type": "array",

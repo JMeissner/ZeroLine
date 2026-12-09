@@ -162,6 +162,9 @@ pub struct CatalogMission {
     pub units: Vec<u16>,
     /// Indices into `structures`: the structures for sale.
     pub structures: Vec<u16>,
+    /// The most of a structure for sale the player may have at once: `[index into
+    /// structures, most]`, for those that have a limit.
+    pub limits: Vec<(u16, u32)>,
     /// How many waves the attack has.
     pub waves: u32,
     /// Seconds between waves at momentum 0.
@@ -364,6 +367,7 @@ impl Catalog {
                 deploy: mission.deploy_sectors.iter().map(|s| s.0).collect(),
                 units: mission.units.iter().map(|u| u.0).collect(),
                 structures: mission.structures.iter().map(|s| s.0).collect(),
+                limits: mission.limits.iter().map(|&(s, most)| (s.0, most)).collect(),
                 waves: u32::try_from(mission.waves.len()).unwrap_or(u32::MAX),
                 wave_interval: mission.interval.seconds(),
                 doctrine: match mission.commander {

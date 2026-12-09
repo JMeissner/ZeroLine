@@ -58,6 +58,7 @@
     "units": ["rifle_squad", "mg_team", "at_team", "engineers", "sniper_team",
               "mortar_team", "at_gun"],
     "structures": ["sandbags", "roadblock", "minefield", "trench", "at_mines",
-                   "artillery_gun", "drone_station", "air_control_post"]
+                   "artillery_gun", "drone_station", "air_control_post"],
+    "limits": { "artillery_gun": 2, "drone_station": 2, "air_control_post": 2 }
   }
 }

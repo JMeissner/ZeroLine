@@ -70,6 +70,7 @@ fn setup() -> MissionSetup {
             deploy: vec!["Sector W".into()],
             units: vec!["rifle_squad".into()],
             structures: Vec::new(),
+            limits: std::collections::BTreeMap::new(),
             defense: crate::setup::Defense::default(),
         }),
     }

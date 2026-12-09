@@ -27,6 +27,10 @@ pub struct StarterTemplate {
     pub units: Vec<String>,
     /// Structure ids for sale.
     pub structures: Vec<String>,
+    /// The most of a structure for sale the player may have at once (`Prep::limits`).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    #[cfg_attr(feature = "ts", tsify(optional, type = "Record<string, number>"))]
+    pub limits: std::collections::BTreeMap<String, u32>,
     /// The enemy commander's (`doctrines.json`). On a map where every sector has an entry
     /// there's no ground to stage on: the waves assault the defender's home instead.
     pub doctrine: String,
@@ -142,6 +146,7 @@ pub fn starter(map: &Map, t: &StarterTemplate) -> MissionSetup {
             deploy: defender_names,
             units: t.units.clone(),
             structures: t.structures.clone(),
+            limits: t.limits.clone(),
             defense: crate::setup::Defense::default(),
         }),
     }

@@ -125,6 +125,9 @@ pub struct Mission {
     pub deploy: Grid<bool>,
     pub units: Vec<UnitDefId>,
     pub structures: Vec<StructureDefId>,
+    /// The most of a structure for sale the player may have at once (built or a site), in
+    /// `structures`' order; one not listed has no limit but the budget.
+    pub limits: Vec<(StructureDefId, u32)>,
     /// Each side's rear: where its shaken squads go when it holds no safe sector.
     pub home: PerSide<Vec2>,
     /// The sectors each side holds at the start: supply's sources.
@@ -198,6 +201,15 @@ impl Mission {
 
     pub fn sells_structure(&self, structure: StructureDefId) -> bool {
         self.structures.contains(&structure)
+    }
+
+    /// The most of `structure` the player may have at once; `None` when only the budget
+    /// limits it.
+    pub fn limit(&self, structure: StructureDefId) -> Option<u32> {
+        self.limits
+            .iter()
+            .find(|(s, _)| *s == structure)
+            .map(|&(_, most)| most)
     }
 
     /// Whether `side` may use `ability`.

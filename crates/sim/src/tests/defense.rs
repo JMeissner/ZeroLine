@@ -77,6 +77,7 @@ fn setup(defense: Defense) -> MissionSetup {
             deploy: vec!["Sector W".into()],
             units: vec!["rifle_squad".into(), "mg_team".into(), "engineers".into()],
             structures: vec!["sandbags".into()],
+            limits: std::collections::BTreeMap::new(),
             defense,
         }),
         ..MissionSetup::assault(

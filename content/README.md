@@ -312,7 +312,7 @@ What a side can call in during the assault. Both sides use the same definitions;
 [ { "id": "artillery_barrage", "name": "Artillery barrage", "cost": 0, "cooldown": 65,
     "target": { "kind": "area", "radius": 25 }, "look": "shells",
     "assets": { "structures": ["artillery_gun"],
-                "reach": { "kind": "within", "range": 500 },
+                "reach": { "kind": "within", "range": 1000 },
                 "ammo": { "kind": "rounds", "count": 5 } },
     "approach": { "kind": "asset" },
     "steps": [
@@ -390,7 +390,7 @@ A mission names the player's side, each side's home, who holds which sector at t
     "attacker": { "use": ["artillery_barrage"],
                   "assets": [{ "structure": "artillery_gun", "at": { "x": 308, "y": 110 } }] } }
   ```
-- `"kind": "prep"`: the player buys a defense with `budget`, then starts the assault. `deploy` names the sectors (by name, from the map) where the player may deploy and build; `units` and `structures` (ids) are for sale. Nothing is placed at the start: everything the player has, they bought.
+- `"kind": "prep"`: the player buys a defense with `budget`, then starts the assault. `deploy` names the sectors (by name, from the map) where the player may deploy and build; `units` and `structures` (ids) are for sale. Nothing is placed at the start: everything the player has, they bought. `limits` (optional) caps a structure of one piece the player may have at once, built or a site, whether bought in prep or laid out by engineers: `"limits": { "artillery_gun": 4, "drone_station": 4, "air_control_post": 4 }`. A limit names a structure for sale and is at least 1; one not named is limited only by the budget. The order at the cap is refused with `Artillery gun limit reached (4)`, and the palette shows `have/most`.
 - `defense` (in `"kind": "prep"`, optional): what's placed before the first tick, as if the player had bought it, through the same checks and paid from the budget; everything in it sells back in prep. The sim reports the defense standing at the assault's start in this format, and a retry starts from it:
 
   ```json

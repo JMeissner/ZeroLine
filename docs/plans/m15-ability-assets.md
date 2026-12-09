@@ -138,3 +138,12 @@ What differs from the decisions above, and why:
 - **The editor** sets a side's air entries and command points (now optional); placing a side's assets is done in the JSON for now.
 - **The client:** each building has its own look, and the player's carry a reload ring and ammo pips; the ability bar shows `ready/standing · ammo` and, greyed, the sim's reason; aiming rings each building (green ready, amber with its countdown), dashes each gun's reach, draws the plane's way in with its turn, and blocks the pointer where no ready, loaded gun reaches; the player's air entries show in prep and while the air strike is aimed. Shells fly on an arc from their gun (an enemy's only over ground the viewer sees), the own gun flashes, the plane comes from its air entry and turns in, the drone leaves from its station and lands back on it.
 - **Not done:** the plan's open *Later* items, and placing assets in the editor.
+
+## Since (2026-12-09): fewer guns, further back
+
+The guns reached only 500 m, so on Hochdorf and Linthal the example defenses stood them, and the drone station, on the defense line. Now:
+
+- **The barrage reaches 1,000 m.** The defender's guns stand in the rear and still reach the line and the enemy's nearest staging points; the enemy's stand in its rear too (Hochdorf's moved back to the east end of Kleiner Grund, about where they reach what they did before).
+- **Missions limit the buildings** (`start.limits`, per structure of one piece): the player may have at most so many, built or a site, bought in prep or laid out by engineers. Hochdorf 4 of each, Linthal 3, River town, its bridges mission and Practice field 2; the starter 2. The palette shows `have/most`. This is a building block for resupply.
+- **The example defenses** keep two guns, a station and a post: Hochdorf's guns at cells (690, 300) and (690, 600), the station at (600, 450); Linthal's guns at (322, 283) and (330, 330), the station at (270, 380). Both are out of reach of the enemy's guns.
+- Balance after the change is still to measure (`test:slow`, `test:river`, `test:balance`): the enemy's barrage reaches deeper too.
