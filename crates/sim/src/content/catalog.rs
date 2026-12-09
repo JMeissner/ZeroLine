@@ -5,8 +5,8 @@ use serde::Serialize;
 
 use crate::content::{
     AbilityLook, AmmoDef, ApproachDef, Calibre, ChannelDef, Content, CrewDef, Look, MobilityDef,
-    Picks, ReachDef, StructureEffect, StructureKind, StructureShape, StructureShapeDef, TargetDef,
-    TrajectoryDef, WeaponBlastDef,
+    Picks, ReachDef, Salvo, SalvoDef, StructureEffect, StructureKind, StructureShape,
+    StructureShapeDef, TargetDef, TrajectoryDef, WeaponBlastDef,
 };
 use crate::core::clock::Duration;
 use crate::core::math::Scalar;
@@ -54,6 +54,9 @@ pub struct CatalogStructure {
     /// it can't be built then.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub work: Option<Scalar>,
+    /// How far it sees for its side once it stands, m; none if it doesn't.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sight: Option<Scalar>,
 }
 
 /// What a structure does, for the prep card.
@@ -246,6 +249,9 @@ pub struct CatalogWeapon {
     pub trajectory: TrajectoryDef,
     /// Seconds its soldier sets it up before it fires (0: it needn't).
     pub set_up: Scalar,
+    /// Its salvo (rounds, then seconds to reload), if it fires in salvos.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub salvo: Option<SalvoDef>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -343,6 +349,7 @@ impl Catalog {
                     blast: w.blast,
                     trajectory: w.trajectory.def(),
                     set_up: w.set_up.seconds(),
+                    salvo: w.salvo.map(Salvo::def),
                 })
                 .collect(),
             movement_classes: content
@@ -367,7 +374,11 @@ impl Catalog {
                 deploy: mission.deploy_sectors.iter().map(|s| s.0).collect(),
                 units: mission.units.iter().map(|u| u.0).collect(),
                 structures: mission.structures.iter().map(|s| s.0).collect(),
-                limits: mission.limits.iter().map(|&(s, most)| (s.0, most)).collect(),
+                limits: mission
+                    .limits
+                    .iter()
+                    .map(|&(s, most)| (s.0, most))
+                    .collect(),
                 waves: u32::try_from(mission.waves.len()).unwrap_or(u32::MAX),
                 wave_interval: mission.interval.seconds(),
                 doctrine: match mission.commander {
@@ -440,6 +451,7 @@ fn catalog_structure(s: &StructureKind) -> CatalogStructure {
         on: s.allowed().map(|k| k.name().to_owned()).collect(),
         role: s.role.clone(),
         work: s.work.map(Duration::seconds),
+        sight: s.sight,
     }
 }
 
@@ -515,7 +527,7 @@ mod tests {
         assert_eq!(json["structures"][1]["on"][2], "bridge");
         assert_eq!(json["mission"]["budget"], 1500);
         assert_eq!(json["mission"]["player"], "defender");
-        assert_eq!(json["mission"]["units"].as_array().unwrap().len(), 10);
+        assert_eq!(json["mission"]["units"].as_array().unwrap().len(), 14);
         assert_eq!(json["units"][0]["mobility"]["kind"], "mobile");
         assert_eq!(json["units"][9]["mobility"]["arc"], 60.0);
         assert_eq!(json["units"][8]["crew"]["guns"], 1);

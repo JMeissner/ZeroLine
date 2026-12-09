@@ -29,16 +29,16 @@ pub use defs::{
     Accuracy, BehaviorDef, BlastDef, BreakDef, BuildDef, Calibre, CascadeDef, ChannelDef,
     CombatDef, ContactDef, ContentDef, Cost, CoverSearchDef, CrewDef, DemolitionDef, FallBackDef,
     GroundCosts, HillDef, Impassable, LineLength, Look, MobilityDef, MoraleDef, MovementClassDef,
-    MovementDef, OrdersDef, PerCalibre, PerGround, Picks, Prefers, RoutDef, Sight, StandDef,
-    SteeringDef, StructureDef, StructureEffectDef, StructureShapeDef, SupportDef, SuppressionDef,
-    TrajectoryDef, UnitDef, WeaponBlastDef, WeaponDef, WireDef, ZoneDef,
+    MovementDef, OrdersDef, PerCalibre, PerGround, Picks, Prefers, RoutDef, SalvoDef, Sight,
+    StandDef, SteeringDef, StructureDef, StructureEffectDef, StructureShapeDef, SupportDef,
+    SuppressionDef, TrajectoryDef, UnitDef, WeaponBlastDef, WeaponDef, WireDef, ZoneDef,
 };
 pub use defs::{
     AttackDef, BombardDef, CommitDef, DoctrineDef, PlanDef, ResistanceDef, StagingDef, WeightsDef,
 };
 pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 pub use doctrines::{Bombard, DoctrineTuning, Plan, Probing};
-pub use guns::{Crew, Mobility, Trajectory, Traverse};
+pub use guns::{Crew, Mobility, Salvo, Trajectory, Traverse};
 pub use load::{ContentProblem, ContentSubject};
 pub use sight::SightRules;
 pub use structures::{
@@ -139,6 +139,8 @@ pub struct Weapon {
     pub trajectory: Trajectory,
     /// How long its soldier stands still setting it up before it fires (0: it needn't).
     pub set_up: Duration,
+    /// Its salvo, if it fires in salvos.
+    pub salvo: Option<Salvo>,
 }
 
 impl Weapon {

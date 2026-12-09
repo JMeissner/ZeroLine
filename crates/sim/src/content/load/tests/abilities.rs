@@ -65,7 +65,7 @@ fn the_shipped_abilities_parse_and_compile() {
         [Beat {
             at: Duration(80),
             action: Action::Reveal {
-                radius: 60.0,
+                radius: 100.0,
                 lasts: Duration(400)
             }
         }]

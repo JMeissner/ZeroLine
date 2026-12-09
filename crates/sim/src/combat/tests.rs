@@ -432,4 +432,5 @@ fn a_pinned_target_is_harder_to_hit() {
 
 mod at_gun;
 mod mortar;
+mod salvo;
 mod sniper;

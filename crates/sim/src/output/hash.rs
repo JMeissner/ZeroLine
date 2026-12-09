@@ -431,7 +431,8 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
     for (_, s) in content.structures() {
         h.bytes(s.id.as_bytes())
             .u32(s.cost)
-            .u32(s.work.map_or(0, |w| w.0));
+            .u32(s.work.map_or(0, |w| w.0))
+            .f32(s.sight.unwrap_or(0.0));
         match s.shape {
             StructureShape::Fixed { width, height } => h.u8(0).u32(width).u32(height),
             StructureShape::Line { length } => {
@@ -447,8 +448,12 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
                 hp,
                 channel,
                 stand,
+                crushed_by,
             } => {
                 h.u8(0).u8(ground as u8).f32(hp);
+                for class in crushed_by.iter() {
+                    h.u8(class.0);
+                }
                 match channel {
                     Some(c) => h.u8(1).f32(c.reach).f32(c.carry).f32(c.min_cos),
                     None => h.u8(0),
@@ -509,5 +514,9 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
         };
         guns::hash_trajectory(h, wp.trajectory);
         h.u32(wp.set_up.0);
+        match wp.salvo {
+            Some(s) => h.u8(1).u32(s.rounds).u32(s.reload.0),
+            None => h.u8(0),
+        };
     }
 }

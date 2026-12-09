@@ -27,6 +27,10 @@ pub struct StructureDef {
     /// then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub work: Option<Scalar>,
+    /// How far it sees, m, for the side that built it, once it stands: an observation post.
+    /// Without it, it sees nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sight: Option<Scalar>,
 }
 
 /// A structure's footprint in cells, unturned (a turned one swaps width and height).
@@ -70,6 +74,10 @@ pub enum StructureEffectDef {
         /// or behind its line (sandbags).
         #[serde(default, skip_serializing_if = "StandDef::is_in")]
         stand: StandDef,
+        /// The movement classes (`movement.json`) that flatten it by driving over it:
+        /// `["vehicle"]` for barbed wire. A piece a soldier of one of them stands on is gone.
+        #[serde(rename = "crushedBy", default, skip_serializing_if = "Vec::is_empty")]
+        crushed_by: Vec<String>,
     },
     /// Mines that go off under enemy soldiers.
     Mines {

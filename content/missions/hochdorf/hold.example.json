@@ -1474,6 +1474,33 @@
     "x": 15,
     "y": 379
    }
+  },
+  {
+   "structure": "observation_post",
+   "at": {
+    "x": 930,
+    "y": 495
+   },
+   "turned": false
+  },
+  {
+   "structure": "observation_post",
+   "at": {
+    "x": 930,
+    "y": 695
+   },
+   "turned": false
+  },
+  {
+   "structure": "barbed_wire",
+   "from": {
+    "x": 950,
+    "y": 410
+   },
+   "to": {
+    "x": 950,
+    "y": 445
+   }
   }
  ]
 }

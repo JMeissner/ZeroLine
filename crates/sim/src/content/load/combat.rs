@@ -2,7 +2,7 @@
 
 use crate::content::defs::{Calibre, CombatDef, TrajectoryDef, WeaponDef};
 use crate::content::load::{ContentProblem, ContentSubject, Report};
-use crate::content::{Trajectory, Weapon};
+use crate::content::{Salvo, Trajectory, Weapon};
 use crate::core::clock::{Duration, TICK_SECONDS};
 use crate::core::math::Scalar;
 use crate::map::GroundKind;
@@ -24,6 +24,9 @@ const BLAST_DAMAGE: (Scalar, Scalar) = (0.0, 10_000.0);
 const SCATTER: (Scalar, Scalar) = (0.0, 50.0);
 /// How long a weapon takes to set up, s.
 const SET_UP: (Scalar, Scalar) = (0.0, 120.0);
+/// A salvo's rounds, and its reload, s.
+const ROUNDS: (u32, u32) = (1, 100);
+const RELOAD: (Scalar, Scalar) = (0.1, 600.0);
 /// How long a lobbed shell flies, s.
 const FLIGHT: (Scalar, Scalar) = (0.1, 60.0);
 
@@ -75,6 +78,16 @@ pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) ->
             }
         }
         r.between("setUp", w.set_up, SET_UP);
+        if let Some(s) = w.salvo {
+            r.between_u32("salvo rounds", s.rounds, ROUNDS);
+            r.between("salvo reload", s.reload, RELOAD);
+            if s.reload <= w.interval {
+                r.push(format!(
+                    "salvo reload ({} s) must be longer than the interval ({} s)",
+                    s.reload, w.interval
+                ));
+            }
+        }
         r.between_u32("penetration", u32::from(w.penetration), PENETRATION);
         r.between("suppression", w.suppression, UNIT);
         if let Some(b) = w.blast {
@@ -103,6 +116,7 @@ pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) ->
             blast: w.blast,
             trajectory: Trajectory::new(w.trajectory),
             set_up: Duration::from_seconds(w.set_up),
+            salvo: w.salvo.map(Salvo::new),
         })
         .collect()
 }

@@ -232,6 +232,89 @@ fn on_launch_the_reserve_stays_and_armor_and_assault_squads_go() {
 }
 
 #[test]
+fn an_unarmored_vehicle_goes_in_and_is_never_the_reserve() {
+    // The Humvee's MG outranges the rifles, but a car can't hold a house: it goes.
+    let mut w = world(&[("rifle_squad", 3), ("humvee", 1)], |_| {}).build();
+    let mut log = Log::default();
+    assert!(run_until(&mut w, &mut log, 150 * SECOND, |_, l| !l
+        .attacking()
+        .is_empty()));
+    let goal = w.map.rally_point(log.attacking()[0].1);
+    let (rifle, humvee) = (
+        w.content.unit_id("rifle_squad").unwrap(),
+        w.content.unit_id("humvee").unwrap(),
+    );
+    let squads = attackers(&w);
+    assert!(
+        squads
+            .iter()
+            .any(|a| a.1 == humvee && a.2 == SquadOrder::Assault { to: goal }),
+        "{squads:?}"
+    );
+    // A reserve of 0.25 × 4 = 1 rifle squad, holding the zone.
+    let held = squads
+        .iter()
+        .filter(|a| a.1 == rifle && matches!(a.2, SquadOrder::HoldZone { .. }))
+        .count();
+    assert_eq!(held, 1);
+    assert!(log.rejected.is_empty(), "{:?}", log.rejected);
+}
+
+/// The order of the attacker's only squad of `unit`.
+fn order_of(w: &World, unit: &str) -> (SquadRef, SquadOrder) {
+    let id = w.content.unit_id(unit).unwrap();
+    attackers(w)
+        .into_iter()
+        .find(|a| a.1 == id)
+        .map(|a| (a.0, a.2))
+        .unwrap()
+}
+
+#[test]
+fn a_rocket_truck_fires_from_behind_the_push_and_scoots_after_each_salvo() {
+    let mut w = world(&[("rifle_squad", 3), ("rocket_truck", 1)], |_| {}).build();
+    let mut log = Log::default();
+    assert!(run_until(&mut w, &mut log, 150 * SECOND, |_, l| !l
+        .attacking()
+        .is_empty()));
+    let goal = w.map.rally_point(log.attacking()[0].1);
+    let (truck, order) = order_of(&w, "rocket_truck");
+    // Not in with the assault, nor held as reserve: off to a spot of its own, behind.
+    let SquadOrder::MoveTo { to: spot } = order else {
+        panic!("{order:?}");
+    };
+    assert!((spot - goal).length() > 60.0, "{spot:?} near {goal:?}");
+    // Its salvo spent: at the next decision it drives off to another spot.
+    run(&mut w, &mut log, 10 * SECOND);
+    assert_eq!(
+        order_of(&w, "rocket_truck").1,
+        SquadOrder::MoveTo { to: spot }
+    );
+    let id = w.forces.squads.find(truck).unwrap();
+    let gunner = w.rosters.get(id).unwrap().members[0];
+    let since = w.clock;
+    w.combat.launcher_for_test(
+        gunner,
+        crate::combat::Launcher::Reloading {
+            since,
+            until: crate::core::clock::Tick(since.0 + 45 * SECOND),
+        },
+    );
+    run(&mut w, &mut log, SECOND);
+    let SquadOrder::MoveTo { to: next } = order_of(&w, "rocket_truck").1 else {
+        panic!("no longer moving to a spot");
+    };
+    assert_ne!(next, spot);
+    // Once: the rest of the reload it stays on its way there.
+    run(&mut w, &mut log, 5 * SECOND);
+    assert_eq!(
+        order_of(&w, "rocket_truck").1,
+        SquadOrder::MoveTo { to: next }
+    );
+    assert!(log.rejected.is_empty(), "{:?}", log.rejected);
+}
+
+#[test]
 fn the_reserve_is_committed_at_the_capture_and_a_taken_sector_stages_the_next_push() {
     let mut w = world(&[("rifle_squad", 4)], |_| {}).build();
     let mut log = Log::default();

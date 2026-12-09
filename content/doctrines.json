@@ -10,6 +10,7 @@
     "memory": 60,
     "tie": 0.1,
     "weights": { "weakness": 0.3, "depth": 0.3, "reach": 0.3, "persistence": 0.6 },
+    "fireSupport": { "standoff": 0.8, "scoot": 80 },
     "bombard": { "ability": "artillery_barrage", "min": 4, "clear": 1.5 } },
   { "id": "broad_front", "name": "Broad front",
     "plan": { "kind": "steamroller", "axes": 3 },
@@ -23,6 +24,7 @@
     "memory": 60,
     "tie": 0.1,
     "weights": { "weakness": 0.2, "depth": 0.6, "reach": 0.6, "persistence": 0.6 },
+    "fireSupport": { "standoff": 0.8, "scoot": 80 },
     "bombard": { "ability": "artillery_barrage", "min": 4, "clear": 1.5 } },
   { "id": "recon_in_force", "name": "Recon in force",
     "plan": { "kind": "probe", "width": 3, "squads": 2, "time": 50,
@@ -37,5 +39,6 @@
     "memory": 120,
     "tie": 0.1,
     "weights": { "weakness": 0.2, "depth": 1.2, "reach": 0.4, "persistence": 0 },
+    "fireSupport": { "standoff": 0.8, "scoot": 80 },
     "bombard": { "ability": "artillery_barrage", "min": 4, "clear": 1.5 } }
 ]

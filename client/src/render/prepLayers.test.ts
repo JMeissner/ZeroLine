@@ -25,6 +25,8 @@ describe('the prep layers', () => {
     expect(lookOf('sandbags')).toBe('sandbags');
     expect(lookOf('roadblock')).toBe('roadblock');
     expect(lookOf('minefield')).toBe('mines');
+    expect(lookOf('dragons_teeth')).toBe('teeth');
+    expect(lookOf('barbed_wire')).toBe('wire');
     expect(lookOf(undefined)).toBe('sandbags');
   });
 

@@ -8,6 +8,7 @@
 //! and the ground grid is re-derived from it.
 
 mod build;
+mod crush;
 pub mod def;
 mod demolish;
 mod destructibles;
@@ -19,6 +20,7 @@ mod terrain;
 mod validate;
 
 pub use build::build;
+pub use crush::crush;
 pub use def::{
     AirEntryDef, CellArea, DestructibleDef, EntryDef, LegendEntry, MapDef, RallyPointDef,
     SectorDef, StagingPointDef,

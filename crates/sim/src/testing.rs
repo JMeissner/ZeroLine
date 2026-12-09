@@ -484,6 +484,7 @@ pub fn place(w: &mut World, id: &str, side: Side, x: u32, y: u32) {
 pub fn commander_reads(w: &World) -> crate::ai::Reads<'_> {
     crate::ai::Reads {
         forces: &w.forces,
+        combat: &w.combat,
         rosters: &w.rosters,
         zones: &w.zones,
         vision: &w.vision,

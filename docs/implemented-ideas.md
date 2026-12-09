@@ -125,3 +125,58 @@ Status: done (December 2026) · Source: own idea
 - Engineers can lay it during the assault, for free, like a trench (15 soldier-seconds a cell, about a minute for a full squad). The field arms only when its last cell is down; blasts don't wear down a field being laid. Engineers build fixed shapes too now, not only lines.
 - Fewer, bigger amber dots than the minefield; the card says who sets it off. The ledger counts kills per mine structure.
 - In every *Hold the line* mission (not the tutorial). Tests: `combat/mines.rs`, `construction/tests.rs`.
+
+### Humvee
+Status: done (December 2026) · Source: own idea
+**Idea:** a lightly armored vehicle with an MG. It's fast, but rifle fire can destroy it (`armor: 0`, more health than a soldier).
+**Built:**
+- `humvee`: one fast car (8 m/s, 300 hp, `armor: 0`) with a heavy MG (`hmg`, 160 m, heavy calibre). Rifles hurt it; it sets off AT mines and flattens barbed wire.
+- Attacker only for now, in Linthal's and Hochdorf's waves. Carrying troops is still open ([Fast reaction force](ideas.md#fast-reaction-force)).
+- The commander's reserve is now units that can `garrison`, so a car is never held back with the line infantry (`ai/push.rs`); probes may take it.
+
+### Rocket launcher truck
+Status: done (December 2026) · Source: own idea
+**Idea:** fires a heavy salvo, then drives off before you can strike back ("shoot and scoot").
+**Built:**
+- `rocket_truck` with `rockets`: an arc weapon (450 m, minimum 120 m, 15 s to set up) that fires in salvos: a weapon's new `salvo { rounds, reload }`, 8 rockets 0.6 s apart, then 45 s to reload (`combat/salvos.rs`; the gunner's salvo is a fact, firing or reloading).
+- Fire support (`ai/push/support.rs`): squads whose weapon lobs don't go in. From the launch each drives to a spot `fireSupport.standoff` × its range back from the target, and when it starts reloading it drives `scoot` m across to another ("shoot and scoot"). Probes never take them.
+- Enemy only, in the second half of Linthal's and Hochdorf's waves. Counter-battery is still open.
+
+### Forward observer
+Status: done (December 2026) · Source: own idea
+**Idea:** a small team with no real weapon. Abilities cast at a spot the observer can see land faster and spread less. If the observer dies, your strikes there become slow and inaccurate.
+**Built:**
+- `forward_observer`: two soldiers with carbines who see 260 m, past every other unit (120–160 m) and short of the observation post. Snipers, mortars and guns fire at what their side sees, so it spots for them; in a house it sees from every seat.
+- No ability bonus: strikes don't land faster or tighter near it. That part stays open with [Pre-registered fire](ideas.md#pre-registered-fire).
+- For sale in Linthal and Hochdorf.
+
+### Militia
+Status: done (December 2026) · Source: own idea
+**Idea:** large, cheap squads with poor aim and morale that break early.
+**Built:**
+- `militia`: squads of 12 with an old rifle (`militia_rifle`: 110 m, poor aim), nerve 0.6 and cost 45. They break early, but they count in each other's morale support.
+- Both sides: for sale in Linthal and Hochdorf, and in their waves in place of some rifle squads.
+
+### Dragon's teeth
+Status: done (December 2026) · Source: own idea
+**Idea:** concrete blocks that stop tanks and vehicles. Infantry walks through.
+**Built:**
+- `dragons_teeth`: a line (4 a cell) of the new ground `teeth`: impassable for vehicles, 1.3 for infantry, cover 0.2. 3,000 hp, so shelling barely scratches it.
+- Engineers lay it in the assault (21 soldier-seconds a cell: 3.5 s for a squad of six). Clearing it with engineers is still open.
+- For sale in Linthal and Hochdorf.
+
+### Barbed wire
+Status: done (December 2026) · Source: own idea
+**Idea:** infantry nearly stops at it, but vehicles drive straight over and flatten it.
+**Built:**
+- `barbed_wire`: a line (2 a cell) of the new ground `barbed_wire`: infantry crawl through at a fifth of their speed (both sides'), no cover (soldiers never go out to it for cover), 1.2 for vehicles. 40 hp: one shell cuts it.
+- A structure's `crushedBy` lists the movement classes that flatten it: a vehicle standing on a piece removes it (`map/crush.rs`, through the sold-back `Clear` that `map::build` applies).
+- Engineers lay it in the assault (15 soldier-seconds a cell: 2.5 s for a squad of six). For sale in Linthal and Hochdorf.
+
+### Observation post
+Status: done (December 2026) · Source: own idea
+**Idea:** a tower that sees further and spots the enemy gathering earlier, so you get the massing report sooner. The enemy shells it first.
+**Built:**
+- `observation_post`: a 2 × 2 tower (cost 90, 150 hp) on the ground `post`. A structure's new `sight` makes it see on its own for its side once it stands: 350 m from its middle, over its own walls (`vision.rs`, `cast_towers`). Shelled to 0, it sees no more.
+- The client draws it from above with its sight ring, like a squad's. Limited per mission (Linthal 3, Hochdorf 4).
+- The enemy doesn't aim its shelling at it yet: it shells only soldiers it sees.

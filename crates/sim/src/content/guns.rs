@@ -2,9 +2,33 @@
 //! traverse and shield, and a crew that serves its guns. Pure rules over facts the caller
 //! passes in; nothing here is stored per squad.
 
-use crate::content::defs::{CrewDef, MobilityDef, TrajectoryDef};
+use crate::content::defs::{CrewDef, MobilityDef, SalvoDef, TrajectoryDef};
 use crate::core::clock::Duration;
 use crate::core::math::{self, Scalar, Vec2};
+
+/// A weapon that fires in salvos, validated: `rounds` shots, then `reload` before the next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Salvo {
+    pub rounds: u32,
+    pub reload: Duration,
+}
+
+impl Salvo {
+    pub fn new(def: SalvoDef) -> Salvo {
+        Salvo {
+            rounds: def.rounds.max(1),
+            reload: Duration(Duration::from_seconds(def.reload).0.max(1)),
+        }
+    }
+
+    /// As written in `weapons.json` (for the catalog).
+    pub fn def(self) -> SalvoDef {
+        SalvoDef {
+            rounds: self.rounds,
+            reload: self.reload.seconds(),
+        }
+    }
+}
 
 /// How a weapon's rounds fly.
 #[derive(Clone, Copy, Debug, PartialEq)]

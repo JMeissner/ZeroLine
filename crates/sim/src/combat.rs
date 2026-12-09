@@ -9,6 +9,7 @@
 //! that bursts (a weapon's `blast`) also an `Explosion` where it lands.
 //! A lobbed shell (a mortar's, `Trajectory::Arc`) flies over cover at what its side sees and
 //! hits nobody when fired: it's a `Shell` in the air, an `Explosion` where it lands.
+//! A weapon that fires in salvos (a rocket truck's) reloads after each (`salvos`).
 //! `explode` turns blasts into hits.
 
 mod channel;
@@ -16,10 +17,12 @@ mod fire;
 mod hit_chance;
 mod mines;
 mod mounts;
+mod salvos;
 mod targets;
 
 pub use hit_chance::{MAX_CHANCE, hit_chance};
 pub use mines::mines;
+pub use salvos::Launcher;
 pub use targets::MAX_CANDIDATES;
 
 use slotmap::SecondaryMap;
@@ -64,6 +67,8 @@ pub struct Combat {
     shells: Vec<Shell>,
     /// Per soldier whose weapon is set up or being set up (a mortar), the tick it's ready.
     mounts: SecondaryMap<AgentId, Tick>,
+    /// Per gunner of a weapon that fires in salvos (a rocket truck), where his salvo stands.
+    launchers: SecondaryMap<AgentId, Launcher>,
 }
 
 impl Combat {
@@ -120,6 +125,11 @@ impl Combat {
     }
 
     #[cfg(test)]
+    pub fn launcher_for_test(&mut self, agent: AgentId, launcher: Launcher) {
+        self.launchers.insert(agent, launcher);
+    }
+
+    #[cfg(test)]
     pub fn mount_for_test(&mut self, agent: AgentId, ready_at: Tick) {
         self.mounts.insert(agent, ready_at);
     }
@@ -132,6 +142,16 @@ impl Combat {
     /// When `agent`'s weapon is (or will be) set up, if he has one set up or setting up.
     pub fn mount(&self, agent: AgentId) -> Option<Tick> {
         self.mounts.get(agent).copied()
+    }
+
+    /// When `agent`'s reload started and when it ends, if he's reloading his salvo at `clock`.
+    pub fn reloading(&self, agent: AgentId, clock: Tick) -> Option<(Tick, Tick)> {
+        salvos::reloading(&self.launchers, agent, clock)
+    }
+
+    /// Every launcher, in agent slot order (for the state hash).
+    pub fn launchers(&self) -> impl Iterator<Item = (AgentId, Launcher)> + '_ {
+        self.launchers.iter().map(|(id, l)| (id, *l))
     }
 
     /// Every mount, in agent slot order (for the state hash).
@@ -174,6 +194,9 @@ pub fn fire(
         .mounts
         .retain(|id, _| forces.agents.get(id).is_some());
     combat
+        .launchers
+        .retain(|id, _| forces.agents.get(id).is_some());
+    combat
         .candidates
         .retain(|id, _| forces.squads.get(id).is_some());
 
@@ -197,12 +220,15 @@ pub fn fire(
     }
 
     let mut lobbed = Vec::new();
+    // Lent to the soldiers for the tick: `soldier` reads the rest of `combat` meanwhile.
+    let mut launchers = std::mem::take(&mut combat.launchers);
     let mut out = fire::Out {
         rng,
         hits,
         fired,
         explosions,
         shells: &mut lobbed,
+        launchers: &mut launchers,
         events: out,
     };
     for (id, agent) in forces.agents.iter() {
@@ -215,6 +241,7 @@ pub fn fire(
         let next = fire::soldier(combat, &field, &mut out, id, agent, aim, set_up);
         combat.aims.insert(id, next);
     }
+    combat.launchers = launchers;
     combat.shells.append(&mut lobbed);
 }
 

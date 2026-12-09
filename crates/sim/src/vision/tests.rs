@@ -347,3 +347,57 @@ fn a_soldier_who_fires_is_seen_by_the_enemy_for_the_muzzle_flash() {
     );
     assert!(w.vision.flashes(Side::Attacker).is_empty(), "forgotten");
 }
+
+/// An open field 250 cells (500 m) long, with an observation post for the defender at
+/// cells (10, 10)–(11, 11) (its middle at 22 m, 22 m) and nobody on the map.
+fn a_tower() -> World {
+    TestWorld::shipped()
+        .map(TestMap::open(250, 30))
+        .structure("observation_post", Side::Defender, 10, 10)
+        .build()
+}
+
+#[test]
+fn an_observation_post_sees_far_on_its_own_and_only_for_its_side() {
+    let mut w = a_tower();
+    for _ in 0..VISION_PERIOD {
+        step(&mut w, &[]);
+    }
+    // 350 m out from its middle, past any squad's sight; not 400 m out.
+    assert!(w.vision.sees(Side::Defender, at(22.0 + 340.0, 22.0)));
+    assert!(!w.vision.sees(Side::Defender, at(22.0 + 400.0, 22.0)));
+    // Over its own walls, every way round.
+    assert!(w.vision.sees(Side::Defender, at(2.0, 22.0)));
+    assert!(w.vision.sees(Side::Defender, at(22.0, 2.0)));
+    assert!(!w.vision.sees(Side::Attacker, at(60.0, 22.0)));
+}
+
+#[test]
+fn an_observation_post_worn_down_sees_no_more() {
+    use crate::core::events::{Blast, BlastArea, Explosion};
+    let mut w = a_tower();
+    w.events.explosions.push(Explosion {
+        area: BlastArea::Circle {
+            at: at(22.0, 22.0),
+            radius: 3.0,
+        },
+        damage: 0.0,
+        suppression: 0.0,
+        structure_damage: 500.0,
+        from: Blast::Demolition,
+    });
+    crate::map::demolish(
+        &mut w.map,
+        &w.content,
+        &crate::core::events::EventQueue::default(),
+        &mut w.events.map_changed,
+        &mut w.events.explosions,
+        &mut w.events.collapses,
+        &mut w.events.out,
+    );
+    assert_eq!(w.map.structures().len(), 0);
+    for _ in 0..2 * VISION_PERIOD {
+        step(&mut w, &[]);
+    }
+    assert!(!w.vision.sees(Side::Defender, at(200.0, 22.0)));
+}

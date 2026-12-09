@@ -11,7 +11,8 @@
 //! What comes next is the doctrine's to decide.
 //!
 //! A unit goes only to a target its movement class can cross into (armor not over a ford);
-//! otherwise it waits in the staging zone.
+//! otherwise it waits in the staging zone. Squads whose weapon lobs (a mortar, a rocket
+//! truck) don't go in: from the launch they fire in support from behind (`support`).
 
 use crate::ai::scoring;
 use crate::ai::view::{CommanderView, OwnSquad};
@@ -172,7 +173,13 @@ pub fn advance(
                 // Late, and nobody made it to the zone: the push goes from where it is.
                 here = squads.iter().collect();
             }
-            Turn::Goes(launch(tuning, view, &here, target, staging, out).unwrap_or(push))
+            match launch(tuning, view, &here, target, staging, out) {
+                Some(launched) => {
+                    support::orders(tuning, view, squads, target, staging, out);
+                    Turn::Goes(launched)
+                }
+                None => Turn::Goes(push),
+            }
         }
         Push::Attacking { target, .. } if view.sector(target).holder == view.side() => {
             Turn::Over(Over::Taken)
@@ -201,6 +208,7 @@ pub fn advance(
                 out.reports.push(Report::Regrouping);
                 return Turn::Over(Over::Spent { target });
             }
+            support::orders(tuning, view, squads, target, staging, out);
             let commit =
                 reserve == Reserve::Held && view.sector(target).capture >= tuning.commit_capture;
             if !commit {
@@ -267,6 +275,7 @@ fn launch(
     let (mut can, cannot): (Vec<&OwnSquad>, Vec<&OwnSquad>) = here
         .iter()
         .copied()
+        .filter(|s| !support::supports(view, s))
         .partition(|s| scoring::reaches(view, view.unit(s.unit).movement, target));
     if can.is_empty() {
         return None;
@@ -275,12 +284,12 @@ fn launch(
     #[allow(clippy::cast_sign_loss)] // a share of a small count
     let reserve =
         ((tuning.reserve * here.len() as Scalar).round() as usize).saturating_sub(cannot.len());
-    // The reserve: line infantry (unarmored, the longest reach) nearest the center;
-    // armor and short-range assault squads go first.
+    // The reserve: line infantry (squads that can hold a house, the longest reach) nearest
+    // the center; vehicles and short-range assault squads go first.
     can.sort_by(|a, b| {
         let (ua, ub) = (view.unit(a.unit), view.unit(b.unit));
-        ua.armored()
-            .cmp(&ub.armored())
+        ub.garrison
+            .cmp(&ua.garrison)
             .then(
                 view.weapon_range(b.unit)
                     .total_cmp(&view.weapon_range(a.unit)),
@@ -294,7 +303,7 @@ fn launch(
     let held = can
         .iter()
         .take(reserve)
-        .filter(|s| !view.unit(s.unit).armored())
+        .filter(|s| view.unit(s.unit).garrison)
         .count()
         .min(can.len() - 1);
     let goal = view.rally_point(target);
@@ -318,4 +327,5 @@ pub fn assault(squad: SquadRef, to: Vec2) -> Command {
 }
 
 pub mod bombard;
+pub mod support;
 pub mod zones;

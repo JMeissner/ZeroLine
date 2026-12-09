@@ -14,6 +14,15 @@ describe('unit looks', () => {
     expect(lookOf('mortar_team')).toEqual({ kind: 'crew', marker: 'mortar' });
     expect(lookOf('at_gun').kind).toBe('vehicle');
     expect(lookOf('rifle_squad')).toEqual(PLAIN);
+    expect(lookOf('forward_observer')).toEqual({ kind: 'marked', marker: 'binoculars' });
+    expect(lookOf('militia')).toEqual(PLAIN);
+  });
+
+  it('draws the Humvee as a Humvee with a ring and the rocket truck as a truck with a rack', () => {
+    const humvee = lookOf('humvee');
+    const truck = lookOf('rocket_truck');
+    expect(humvee.kind === 'vehicle' && [humvee.hull.kind, humvee.turret?.shape]).toEqual(['humvee', 'ring']);
+    expect(truck.kind === 'vehicle' && [truck.hull.kind, truck.turret?.shape]).toEqual(['truck', 'rack']);
   });
 
   it('draws a unit it does not know as a plain dot', () => {

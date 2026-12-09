@@ -142,6 +142,7 @@ export class AssetLayer implements Layer {
     d.root.alpha = alpha;
     d.turret.visible = false;
     d.drone.visible = false;
+    d.body.visible = building !== 'tower';
     if (site) {
       const cs = this.map.cellSize;
       ground.rect(s.area.x * cs, s.area.y * cs, s.area.width * cs, s.area.height * cs).stroke({ width: 0.3, color: SITE, alpha: 0.7 });
@@ -195,6 +196,24 @@ export class AssetLayer implements Layer {
         this.sandbags(ground, at, BUILDING_M.pit.post, facing, groundAlpha, false);
         this.body(d.body, this.hull('command', COMMAND), BUILDING_M.post.vehicle.length, facing, tint, { x: 0, y: 0 });
         break;
+      case 'tower': {
+        // From above: its four legs splayed to the footprint's corners, the cabin on top, and
+        // the cross of its roof.
+        const half = (Math.min(s.area.width, s.area.height) * this.map.cellSize) / 2;
+        const { cabin, leg } = BUILDING_M.tower;
+        for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+          ground.moveTo(at.x + x * cabin, at.y + y * cabin).lineTo(at.x + x * (half - leg), at.y + y * (half - leg));
+        }
+        ground.stroke({ width: leg, color: EDGE, alpha: groundAlpha });
+        ground.rect(at.x - cabin, at.y - cabin, 2 * cabin, 2 * cabin).fill({ color: tint, alpha: groundAlpha }).stroke({ width: 0.2, color: EDGE, alpha: groundAlpha });
+        ground
+          .moveTo(at.x - cabin, at.y - cabin)
+          .lineTo(at.x + cabin, at.y + cabin)
+          .moveTo(at.x + cabin, at.y - cabin)
+          .lineTo(at.x - cabin, at.y + cabin)
+          .stroke({ width: 0.12, color: EDGE, alpha: groundAlpha });
+        break;
+      }
     }
   }
 

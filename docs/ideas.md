@@ -126,7 +126,7 @@ Status: new · Size: M · Source: own idea, design-research §B.6
 
 ### Fast reaction force
 Status: new · Size: M · Source: own idea, design-research §B.6 (reserve deploy)
-**Idea:** an ability that drives a force to a chosen spot in vehicles such as [Humvees](#humvee). The vehicles are fast, but AT teams can destroy them on the way.
+**Idea:** an ability that drives a force to a chosen spot in vehicles such as [Humvees](implemented-ideas.md#humvee). The vehicles are fast, but AT teams can destroy them on the way.
 **Notes:** depends on the Humvee and on infantry riding in vehicles (mount, drive, dismount). Where does it come from: a map edge, an own rally point? Does it drive by road and the shortest route, or along a path the player draws? What happens to the riders when a vehicle is hit?
 
 ### Incendiary strike
@@ -179,11 +179,6 @@ Status: new · Size: S · Source: own idea
 **Idea:** a single artillery shell that hits exactly where you aim, with a small area and a long delay. It's one of the few ways to kill a [Bunker](#bunker) or an [AT gun](implemented-ideas.md#at-gun).
 **Notes:** precision against volume. It's the opposite of the barrage. Only content: one `impact` with `"place": "center"`, which exists already. Killing a bunker also needs structure damage per weapon, as in the Bunker entry.
 
-### Humvee
-Status: new · Size: S · Source: own idea
-**Idea:** a lightly armored vehicle with an MG. It's fast, but rifle fire can destroy it (`armor: 0`, more health than a soldier).
-**Notes:** carries the [Fast reaction force](#fast-reaction-force). A cheaper, faster, weaker option next to the APC.
-
 ### SPAAG
 Status: new · Size: M · Source: own idea
 **Idea:** a self-propelled AA gun. Fast-firing guns that shred helicopters and drones, and infantry in the open as well. Thin armor.
@@ -196,13 +191,8 @@ Status: new · Size: M · Source: own idea
 
 ### Mine-clearing vehicle
 Status: new · Size: M · Source: own idea
-**Idea:** an enemy vehicle that fires a line charge to clear a lane through minefields and [Barbed wire](#barbed-wire).
+**Idea:** an enemy vehicle that fires a line charge to clear a lane through minefields and [Barbed wire](implemented-ideas.md#barbed-wire).
 **Notes:** the clearest tell there is: when it appears, the real push comes there. Your AT must kill it before it reaches your mines. The commander needs to know where your mines are (seen or guessed) to send it.
-
-### Rocket launcher truck
-Status: new · Size: M · Source: own idea
-**Idea:** fires a heavy salvo, then drives off before you can strike back ("shoot and scoot").
-**Notes:** [Counter-battery](#counter-battery) becomes a race: recon drone up in advance, strike ready. An enemy unit that stands on the map, not only an ability.
 
 ### Motorcycle scouts
 Status: new · Size: S · Source: own idea
@@ -229,16 +219,6 @@ Status: new · Size: S · Source: own idea
 **Idea:** when a vehicle is destroyed, its crew climbs out as a small infantry squad.
 **Notes:** readability and drama. The same mechanism lets the APC's riders and the [Fast reaction force](#fast-reaction-force) survive a hit. Crew squads have poor morale and should head home.
 
-### Forward observer
-Status: new · Size: M · Source: own idea
-**Idea:** a small team with no real weapon. Abilities cast at a spot the observer can see land faster and spread less. If the observer dies, your strikes there become slow and inaccurate.
-**Notes:** abilities then depend on where your units stand. The enemy commander can score observers as targets. Overlaps with [Pre-registered fire](#pre-registered-fire): pick one, or let them add up?
-
-### Militia
-Status: new · Size: S · Source: own idea
-**Idea:** large, cheap squads with poor aim and morale that break early.
-**Notes:** bodies are cheap but they break fast. They're good for holding a town while your good squads hold the key points. Bad in the open. Only content: a new unit in `units.json`.
-
 ### AA team
 Status: new · Size: S · Source: own idea, design-research §F (AA gun)
 **Idea:** shoots at enemy helicopters, paratrooper transports and air strikes. Each plane it fires at may abort, or its bombs land off target.
@@ -254,25 +234,10 @@ Status: new · Size: M · Source: own idea, design-research §F
 **Idea:** a structure that rifle fire and artillery can't harm. Only tanks and air strikes can destroy it. The squad inside sees less (a narrow firing slit).
 **Notes:** needs a way for weapons to say what they can damage (a per-weapon value against structures, or armor on the structure). Is it a garrison like a building, with squads moving in and out? Sight could be a cone facing a direction set when it's placed.
 
-### Dragon's teeth
-Status: new · Size: S · Source: own idea
-**Idea:** concrete blocks that stop tanks and vehicles. Infantry walks through.
-**Notes:** the roadblock already stops vehicles but slows infantry (2.5×). Dragon's teeth would slow infantry less, give little cover and be hard to destroy (artillery can't hurt them, engineers can clear them). Cheaper per meter than a roadblock, to close a whole field and not only a road.
-
-### Barbed wire
-Status: new · Size: S · Source: own idea
-**Idea:** infantry nearly stops at it, but vehicles drive straight over and flatten it.
-**Notes:** the mirror image of [Dragon's teeth](#dragons-teeth). A mixed attack forces you to use both. A new kind of ground with a high cost for foot and that a vehicle crossing destroys. "Wire" already means rigging a bridge for demolition, so name the ground `barbed_wire`.
-
 ### Decoys
 Status: new · Size: S · Source: own idea
 **Idea:** cheap fake sandbag positions and dummy tanks. The enemy commander sees them as real defenders, so it scores targets and aims its shelling at them.
 **Notes:** this works on the AI's fog-filtered `CommanderView`: you fool it instead of outshooting it. Does a recon pass by the enemy see through them? A decoy is unmasked once enemy infantry gets close.
-
-### Observation post
-Status: new · Size: S · Source: own idea
-**Idea:** a tower that sees further and spots the enemy gathering earlier, so you get the massing report sooner. The enemy shells it first.
-**Notes:** needs a squad inside, or does it see on its own? Sight bonus like hills (`combat.json` `hill.sight`).
 
 ### Aid station
 Status: new · Size: M · Source: own idea, design-research §1 (Medivac)
@@ -321,7 +286,7 @@ Status: new · Size: M · Source: own idea
 ### Armored thrust
 Status: new · Size: M · Source: own idea
 **Idea:** vehicles race along the roads and bypass any sector that resists. Infantry follows later to clear what was bypassed.
-**Notes:** *tell:* vehicles gathering at road entries. *Counter:* AT teams and [Dragon's teeth](#dragons-teeth) placed deep, not only at the front. In scoring: high `depth`, low `weakness`, and candidates beyond the next sector, which today's scoring doesn't allow. Needs the [Tank](implemented-ideas.md#tank) in a mission, or more vehicles.
+**Notes:** *tell:* vehicles gathering at road entries. *Counter:* AT teams and [Dragon's teeth](implemented-ideas.md#dragons-teeth) placed deep, not only at the front. In scoring: high `depth`, low `weakness`, and candidates beyond the next sector, which today's scoring doesn't allow. Needs the [Tank](implemented-ideas.md#tank) in a mission, or more vehicles.
 
 ### Cooldown hunter
 Status: new · Size: M · Source: own idea

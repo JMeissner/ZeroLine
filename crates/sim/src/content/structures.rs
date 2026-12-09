@@ -25,6 +25,9 @@ pub struct StructureKind {
     pub role: String,
     /// Soldier-ticks of work per cell to build it during the assault; none if it can't be.
     pub work: Option<Duration>,
+    /// How far it sees for its side once it stands, m (an observation post); none if it
+    /// doesn't.
+    pub sight: Option<Scalar>,
 }
 
 /// A structure's footprint in cells, unturned, validated.
@@ -44,13 +47,15 @@ pub enum StructureShape {
 /// What a structure does, validated.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum StructureEffect {
-    /// Its cells become this ground (`Sandbags`, `Roadblock`, `Trench`, `Post`). Blasts wear down
-    /// its `hp`; with a `channel`, a blast landing on it runs along it.
+    /// Its cells become this ground (`Sandbags`, `Roadblock`, `Trench`, `Post`, …). Blasts
+    /// wear down its `hp`; with a `channel`, a blast landing on it runs along it; a soldier of
+    /// a class in `crushed_by` standing on a piece flattens it (barbed wire under a vehicle).
     Ground {
         ground: GroundKind,
         hp: Scalar,
         channel: Option<Channel>,
         stand: Stand,
+        crushed_by: ClassSet,
     },
     Mines(Mines),
 }
@@ -281,6 +286,14 @@ impl StructureKind {
         match self.effect {
             StructureEffect::Ground { hp, .. } => Some(hp),
             StructureEffect::Mines(_) => None,
+        }
+    }
+
+    /// Whether a soldier of this movement class flattens it by standing on it.
+    pub fn crushed_by(&self, class: MovementClassId) -> bool {
+        match self.effect {
+            StructureEffect::Ground { crushed_by, .. } => crushed_by.contains(class),
+            StructureEffect::Mines(_) => false,
         }
     }
 

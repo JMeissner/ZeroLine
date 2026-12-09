@@ -27,8 +27,9 @@ export type Art = { g: Graphics; frame: Rectangle };
 /** A rounded box with a darker band at the front (+x), so the direction reads even without a
  * turret; a tank's: a body with a chamfered nose, a darker glacis plate at the front and the
  * engine deck's grille at the back; or a gun's carriage: two wheels on an axle ahead of the
- * middle, and its trail legs spread behind to their spades. `HULL_PX` long, from
- * `MARGIN_PX`. */
+ * middle, and its trail legs spread behind to their spades; a truck: a cab and a flat bed;
+ * or a Humvee: its wheels at the sides, the hood, windshield, roof and bed.
+ * `HULL_PX` long, from `MARGIN_PX`. */
 export function hullArt(look: HullLook): Art {
   const w = HULL_PX * look.width;
   const g = new Graphics();
@@ -46,6 +47,35 @@ export function hullArt(look: HullLook): Art {
     }
     g.rect(axle - 2, top + 6, 4, w - 14).fill(EDGE);
     for (const y of [top, bottom - 9]) g.roundRect(axle - 7, y, 14, 9, 3).fill(0xffffff).stroke({ width: 2, color: EDGE });
+  } else if (look.kind === 'humvee') {
+    // From above, nose to +x: the four wheels showing past the body's sides; the body; the
+    // long hood with its grille at the front; the windshield's dark band; the cabin roof;
+    // and the short open bed at the back.
+    const length = HULL_PX;
+    const [x0, top, bottom] = [MARGIN_PX, MARGIN_PX, MARGIN_PX + w];
+    const wheel = { length: length * 0.18, depth: 3 };
+    for (const at of [0.1, 0.7]) {
+      for (const y of [top, bottom - wheel.depth]) g.roundRect(x0 + length * at, y, wheel.length, wheel.depth, 1).fill(EDGE);
+    }
+    const body = { top: top + 2, height: w - 4 };
+    g.roundRect(x0, body.top, length, body.height, w * 0.12).fill(0xffffff).stroke({ width: 2.5, color: EDGE });
+    // The hood, front 36 %, a shade darker, its grille slats across the nose.
+    g.roundRect(x0 + length * 0.64, body.top + 1.5, length * 0.34, body.height - 3, w * 0.08).fill(FRONT_BAND);
+    for (let i = 0; i < 4; i++) g.rect(x0 + length * 0.955, body.top + 3 + i * ((body.height - 6) / 4), 1.6, (body.height - 6) / 4 - 1).fill(EDGE);
+    // The windshield, then the cabin roof behind it.
+    g.rect(x0 + length * 0.58, body.top + 2.5, length * 0.06, body.height - 5).fill(BARREL);
+    g.roundRect(x0 + length * 0.3, body.top + 2.5, length * 0.28, body.height - 5, 2).stroke({ width: 1.5, color: EDGE });
+    // The bed: its tailgate and side rails.
+    g.rect(x0 + 2, body.top + 2.5, length * 0.26, body.height - 5).stroke({ width: 1.2, color: EDGE });
+  } else if (look.kind === 'truck') {
+    // The cab at the front (+x), a gap, and the flat bed behind it.
+    const cab = HULL_PX * 0.26;
+    const bed = HULL_PX * 0.68;
+    g.roundRect(MARGIN_PX + HULL_PX - cab, MARGIN_PX + 1, cab, w - 2, w * 0.2)
+      .fill(0xffffff)
+      .stroke({ width: 2.5, color: EDGE });
+    g.rect(MARGIN_PX + HULL_PX - cab * 0.45, MARGIN_PX + 3, cab * 0.3, w - 6).fill(FRONT_BAND);
+    g.rect(MARGIN_PX, MARGIN_PX, bed, w).fill(0xffffff).stroke({ width: 2.5, color: EDGE });
   } else if (look.kind === 'box') {
     g.roundRect(MARGIN_PX, MARGIN_PX, HULL_PX, w, w * 0.18)
       .fill(0xffffff)
@@ -70,14 +100,24 @@ export function hullArt(look: HullLook): Art {
 
 /** A turret with a black barrel `look.barrel` radii long along +x from its pivot, the pivot
  * `TURRET_PIVOT_PX` from the left and in the middle: a ring, a wedge with a commander's hatch
- * and a fume extractor partway along its gun, or a shield plate bent forward around the gun
- * with a muzzle brake at its end. */
+ * and a fume extractor partway along its gun, a shield plate bent forward around the gun
+ * with a muzzle brake at its end, or a rack of launch tubes. */
 export function turretArt(look: TurretLook): Art {
   const g = new Graphics();
   const r = TURRET_RING_PX;
   const c = MARGIN_PX + r;
   const barrel = look.barrel * r;
-  if (look.shape === 'ring') {
+  if (look.shape === 'rack') {
+    // A box of launch tubes from just behind the pivot to `barrel` radii ahead of it, the
+    // tubes' black mouths in rows at its front.
+    const [x0, x1, half] = [c - r, c + barrel, 0.9 * r];
+    g.rect(x0, c - half, x1 - x0, 2 * half).fill(0xffffff).stroke({ width: 2, color: EDGE });
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 2; col++) {
+        g.circle(x1 - 0.22 * r - col * 0.4 * r, c - half + (row + 0.5) * (half / 2), 0.15 * r).fill(BARREL);
+      }
+    }
+  } else if (look.shape === 'ring') {
     g.circle(c, c, r).fill(0xffffff).stroke({ width: 2.5, color: EDGE });
     g.rect(c, c - 0.14 * r, barrel, 0.28 * r).fill(BARREL);
   } else if (look.shape === 'shield') {

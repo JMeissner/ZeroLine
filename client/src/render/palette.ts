@@ -98,6 +98,10 @@ export const MINES = 0xd05a44;
 export const AT_MINES = 0xe0a030;
 export const TRENCH = 0x3b2f22;
 export const TRENCH_RIM = 0xa48b62;
+/** Dragon's teeth: pale concrete blocks with a dark edge; barbed wire: a dark grey coil. */
+export const TEETH = 0xc9c6bd;
+export const TEETH_EDGE = 0x5c5a54;
+export const WIRE = 0x3e3e3c;
 /** An ability's building (plan M15, `AssetLayer`): the ground it stands on, in the map's own
  * colors (a gun's pit inside its ring of sandbags, a drone station's concrete pad and its
  * landing ring), under the gun or vehicle in its side's color as the units are drawn; a site

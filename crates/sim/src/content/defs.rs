@@ -21,7 +21,8 @@ pub use behavior::{
     SupportDef,
 };
 pub use doctrines::{
-    AttackDef, BombardDef, CommitDef, DoctrineDef, PlanDef, ResistanceDef, StagingDef, WeightsDef,
+    AttackDef, BombardDef, CommitDef, DoctrineDef, FireSupportDef, PlanDef, ResistanceDef,
+    StagingDef, WeightsDef,
 };
 pub use guns::{CrewDef, MobilityDef, TrajectoryDef};
 pub use structures::{
@@ -151,6 +152,10 @@ pub struct PerGround<T> {
     pub roadblock: T,
     pub trench: T,
     pub post: T,
+    pub teeth: T,
+    /// Named as the ground is everywhere else (`"barbed_wire"`), not camel-cased.
+    #[serde(rename = "barbed_wire")]
+    pub barbed_wire: T,
 }
 
 /// A movement cost per kind of ground.
@@ -173,6 +178,8 @@ impl<T: Copy> PerGround<T> {
             GroundKind::Roadblock => self.roadblock,
             GroundKind::Trench => self.trench,
             GroundKind::Post => self.post,
+            GroundKind::Teeth => self.teeth,
+            GroundKind::BarbedWire => self.barbed_wire,
         }
     }
 }
@@ -266,6 +273,19 @@ pub struct WeaponDef {
     /// packs it up again. 0 (the default): it fires as it is.
     #[serde(default, rename = "setUp", skip_serializing_if = "is_zero")]
     pub set_up: Scalar,
+    /// Fires in salvos (a rocket truck): `rounds` shots `interval` apart, then `reload`
+    /// seconds before the next salvo. Without it, every shot is `interval` after the last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub salvo: Option<SalvoDef>,
+}
+
+/// A weapon's salvo: how many rounds, and the seconds it takes to reload after the last.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct SalvoDef {
+    pub rounds: u32,
+    pub reload: Scalar,
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if takes a reference

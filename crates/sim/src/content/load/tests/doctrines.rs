@@ -72,7 +72,8 @@ fn a_plan_reads_from_json_and_defaults_to_one_axis() {
         "id": "s", "name": "S", "period": 1,
         "staging": { "min": 1, "max": 2, "size": 40 }, "launch": 0.5, "reserve": 0.2,
         "commit": { "capture": 0.3 }, "spent": 0.3, "attack": { "max": 100 }, "memory": 60,
-        "tie": 0.1, "weights": { "weakness": 1, "depth": 1, "reach": 1, "persistence": 1 }
+        "tie": 0.1, "weights": { "weakness": 1, "depth": 1, "reach": 1, "persistence": 1 },
+        "fireSupport": { "standoff": 0.8, "scoot": 80 }
     }))
     .expect("a steamroller");
     assert_eq!(one.plan, PlanDef::Steamroller { axes: 1 });

@@ -256,6 +256,7 @@ impl Sim {
             &w.commander,
             &ai::Reads {
                 forces: &w.forces,
+                combat: &w.combat,
                 rosters: &w.rosters,
                 zones: &w.zones,
                 vision: &w.vision,

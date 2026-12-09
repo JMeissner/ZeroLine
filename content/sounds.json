@@ -78,6 +78,9 @@
     "shot:tank_gun": "at-launcher",
     "shot:mortar": "autocannon",
     "shot:at_gun": "at-launcher",
+    "shot:militia_rifle": "rifle",
+    "shot:hmg": "mg",
+    "shot:rockets": "autocannon",
 
     "explosion:artillery_barrage": "shell",
     "explosion:air_strike": "bomb",
@@ -90,6 +93,8 @@
     "killed:apc": "vehicle",
     "killed:tank": "vehicle",
     "killed:at_gun": "vehicle",
+    "killed:humvee": "vehicle",
+    "killed:rocket_truck": "vehicle",
     "killed": null,
 
     "squadBroke:own": "broke",
@@ -152,6 +157,8 @@
     "firefight":          { "category": "ambient", "file": "loops/firefight.ogg", "gain": 0.95, "fadeSeconds": 1.5 },
     "unit:apc":           { "category": "ambient", "file": "loops/engine.ogg", "gain": 0.62, "fadeSeconds": 1 },
     "unit:tank":          { "category": "ambient", "file": "loops/engine.ogg", "gain": 0.8, "fadeSeconds": 1 },
+    "unit:humvee":        { "category": "ambient", "file": "loops/engine.ogg", "gain": 0.5, "fadeSeconds": 1 },
+    "unit:rocket_truck":  { "category": "ambient", "file": "loops/engine.ogg", "gain": 0.6, "fadeSeconds": 1 },
     "strike:recon_drone": { "category": "ambient", "file": "loops/drone.ogg", "gain": 0.41, "fadeSeconds": 1 },
     "effect:reveal":      { "category": "ambient", "file": "loops/drone.ogg", "gain": 0.29, "fadeSeconds": 2 }
   },

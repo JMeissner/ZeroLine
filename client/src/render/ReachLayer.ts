@@ -56,6 +56,10 @@ export class ReachLayer implements Layer {
         this.dashed(lines, c.center, c.reach, c.emphasis, AIM_RANGE, ALPHA[c.emphasis].reach, px);
         continue;
       }
+      if (c.kind === 'tower') {
+        this.dashed(lines, c.center, c.sight, c.emphasis, SIGHT_RING, ALPHA[c.emphasis].sight, px);
+        continue;
+      }
       const width = (c.emphasis === 'firm' ? FIRM_PX : FAINT_PX) * px;
       const alpha = ALPHA[c.emphasis];
       const { center, fire } = c;
@@ -89,6 +93,7 @@ export class ReachLayer implements Layer {
 function keyOf(c: Coverage): string {
   const at = `${Math.round(c.center.x * 2)},${Math.round(c.center.y * 2)},${c.emphasis}`;
   if (c.kind === 'building') return `b${at},${c.reach}`;
+  if (c.kind === 'tower') return `t${at},${c.sight}`;
   const { fire } = c;
   const aim = fire.kind === 'wedge' ? `w${Math.round(Math.atan2(fire.toward.y - c.center.y, fire.toward.x - c.center.x) * 100)},${fire.arc}` : 'r';
   return `s${at},${c.sight},${fire.range},${c.minRange},${aim}`;

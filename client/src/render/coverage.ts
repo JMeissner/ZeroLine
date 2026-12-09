@@ -14,14 +14,16 @@ export type Emphasis = 'faint' | 'firm';
 export type Fire = { kind: 'round'; range: number } | { kind: 'wedge'; toward: Vec2; arc: number; range: number };
 
 /** One thing's reach around `center`, m: a squad's sight, its fire, and the ground too near
- * for its weapon (0: none); or how far an ability's building reaches. */
+ * for its weapon (0: none); how far an ability's building reaches; or how far a tower (an
+ * observation post) sees. */
 export type Coverage =
   | { kind: 'squad'; center: Vec2; sight: number; fire: Fire; minRange: number; emphasis: Emphasis }
-  | { kind: 'building'; center: Vec2; reach: number; emphasis: Emphasis };
+  | { kind: 'building'; center: Vec2; reach: number; emphasis: Emphasis }
+  | { kind: 'tower'; center: Vec2; sight: number; emphasis: Emphasis };
 
 /**
  * What to ring: in prep, each of the player's squads and of its buildings that reach only
- * so far (an artillery gun); later, only the selected one. And what's being placed, where
+ * so far (an artillery gun) or see (an observation post); later, only the selected one. And what's being placed, where
  * it would stand. An emplaced gun's fire is its wedge, the way its soldier faces. A
  * building's ring is left to an ability tool's aim while one is picked, which draws it too.
  */
@@ -47,11 +49,13 @@ export function coverage(snapshot: Snapshot | undefined, marks: Marks, catalog: 
       for (const s of snapshot.structures) {
         const selected = sameRef(s.ref, marks.structure);
         if (s.side !== viewer || (!prep && !selected)) continue;
-        const reach = structureReach(catalog, s.def);
-        if (reach === undefined) continue;
         const { x, y, width, height } = s.area;
         const center = { x: (x + width / 2) * cellSize, y: (y + height / 2) * cellSize };
-        out.push({ kind: 'building', center, reach, emphasis: selected ? 'firm' : 'faint' });
+        const emphasis = selected ? 'firm' : 'faint';
+        const sight = catalog.structures[s.def]?.sight;
+        if (sight !== undefined) out.push({ kind: 'tower', center, sight, emphasis });
+        const reach = structureReach(catalog, s.def);
+        if (reach !== undefined) out.push({ kind: 'building', center, reach, emphasis });
       }
     }
   }
@@ -65,6 +69,8 @@ function placed(placing: MarkPlacing, catalog: Catalog): Coverage | undefined {
     const reach = unitReach(catalog, placing.unit);
     return reach && squadCoverage(placing.at, reach, placing.toward, 'firm');
   }
+  const sight = catalog.structures[placing.structure]?.sight;
+  if (sight !== undefined) return { kind: 'tower', center: placing.at, sight, emphasis: 'firm' };
   const reach = structureReach(catalog, placing.structure);
   return reach === undefined ? undefined : { kind: 'building', center: placing.at, reach, emphasis: 'firm' };
 }

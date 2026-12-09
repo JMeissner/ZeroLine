@@ -170,7 +170,7 @@ fn a_strike_is_in_both_views_and_an_effect_only_in_its_sides() {
     let own: Vec<EffectRecord> = snapshot(&w, View::of(Side::Defender)).effects().collect();
     assert_eq!(own.len(), 1);
     assert_eq!((own[0].kind, own[0].side), (1, Side::Defender));
-    assert_eq!((own[0].at, own[0].radius), (vec2(40.0, 2.0), 60.0));
+    assert_eq!((own[0].at, own[0].radius), (vec2(40.0, 2.0), 100.0));
     assert_eq!(snapshot(&w, View::of(Side::Attacker)).effects().count(), 0);
     assert_eq!(snapshot(&w, View::All).effects().count(), 1);
 }

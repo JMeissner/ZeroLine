@@ -1,7 +1,7 @@
 //! The validated doctrines (`doctrines.json`), with times in ticks.
 
 use crate::content::Content;
-use crate::content::defs::{DoctrineDef, PlanDef, ResistanceDef, WeightsDef};
+use crate::content::defs::{DoctrineDef, FireSupportDef, PlanDef, ResistanceDef, WeightsDef};
 use crate::core::clock::Duration;
 use crate::core::ids::{AbilityDefId, DoctrineId};
 use crate::core::math::Scalar;
@@ -26,6 +26,8 @@ pub struct DoctrineTuning {
     pub memory: Duration,
     pub tie: Scalar,
     pub weights: WeightsDef,
+    /// Where squads that lob their rounds fire from, and how far they scoot.
+    pub fire_support: FireSupportDef,
     pub bombard: Option<Bombard>,
 }
 
@@ -97,6 +99,7 @@ impl DoctrineTuning {
             memory: Duration::from_seconds(def.memory),
             tie: def.tie,
             weights: def.weights,
+            fire_support: def.fire_support,
             bombard: def.bombard.as_ref().and_then(|b| {
                 Some(Bombard {
                     ability: ability(&b.ability)?,

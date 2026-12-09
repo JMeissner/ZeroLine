@@ -19,7 +19,7 @@ fn messages(def: &ContentDef) -> Vec<String> {
 fn the_shipped_content_parses_and_is_valid() {
     let def = shipped_content_def();
     let content = Content::load(&def).expect("content/*.json is valid");
-    assert_eq!(content.units().count(), 10);
+    assert_eq!(content.units().count(), 14);
     let armor = content.unit_id("apc").unwrap();
     assert_eq!(content.class_of(armor).id, "vehicle");
     assert!(!content.class_of(armor).passable(GroundKind::Ford));
@@ -29,6 +29,28 @@ fn the_shipped_content_parses_and_is_valid() {
             .cost(GroundKind::Ford),
         Some(2.5)
     );
+}
+
+#[test]
+fn dragons_teeth_stop_vehicles_and_barbed_wire_stops_infantry() {
+    let content = Content::load(&shipped_content_def()).unwrap();
+    let class = |unit: &str| content.class_of(content.unit_id(unit).unwrap());
+    let (foot, vehicle) = (class("rifle_squad"), class("humvee"));
+    assert!(!vehicle.passable(GroundKind::Teeth));
+    assert_eq!(foot.cost(GroundKind::Teeth), Some(1.3));
+    assert_eq!(foot.cost(GroundKind::BarbedWire), Some(5.0));
+    assert!(vehicle.cost(GroundKind::BarbedWire) < foot.cost(GroundKind::BarbedWire));
+    let wire = content.structure(content.structure_id("barbed_wire").unwrap());
+    let (foot_id, vehicle_id) = (
+        content
+            .unit(content.unit_id("rifle_squad").unwrap())
+            .movement,
+        content.unit(content.unit_id("humvee").unwrap()).movement,
+    );
+    assert!(wire.crushed_by(vehicle_id));
+    assert!(!wire.crushed_by(foot_id));
+    let teeth = content.structure(content.structure_id("dragons_teeth").unwrap());
+    assert!(!teeth.crushed_by(vehicle_id));
 }
 
 #[test]

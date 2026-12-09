@@ -35,8 +35,9 @@ export function ammoPips(ammo: number | undefined, rounds: number | undefined): 
 }
 
 /** An ability's building, by what it's drawn as: an artillery gun in its pit, a drone
- * station's truck and pad, an air control post's command vehicle in its ring of sandbags. */
-export type Building = 'gun' | 'station' | 'post';
+ * station's truck and pad, an air control post's command vehicle in its ring of sandbags;
+ * or an observation post's tower, seen from above. */
+export type Building = 'gun' | 'station' | 'post' | 'tower';
 
 /** Which building a structure is, by its catalog id; none for the rest. */
 export function buildingOf(id: string | undefined): Building | undefined {
@@ -47,6 +48,8 @@ export function buildingOf(id: string | undefined): Building | undefined {
       return 'station';
     case 'air_control_post':
       return 'post';
+    case 'observation_post':
+      return 'tower';
     default:
       return undefined;
   }
@@ -63,6 +66,7 @@ export const BUILDING_M = {
   gun: { length: 4.2, width: 0.8, pivot: 0.12, shield: 0.75, barrel: 4.4 },
   station: { truck: { at: -1.7, length: 2.8, width: 0.5 }, ring: { at: 1.0, radius: 1.5 }, drone: 2.6 },
   post: { vehicle: { length: 4.2, width: 0.55 } },
+  tower: { cabin: 1.1, leg: 0.25 },
   pit: { gun: 2.9, post: 3.7, gap: 0.9 },
 } as const;
 

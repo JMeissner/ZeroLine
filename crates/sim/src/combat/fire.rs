@@ -10,10 +10,12 @@
 //! it's a `Shell` that lands where it was aimed (off it on a miss) after its flight. A mortar
 //! fires only once it's set up (`mounts`) and never nearer than its minimum range. An emplaced gun fires
 //! only within its traverse. In a served crew only the first soldiers fire (`Crew::fires`),
-//! slower as the crew falls.
+//! slower as the crew falls. A weapon that fires in salvos holds its fire while it reloads
+//! (`salvos`).
 
 use crate::combat::Shell;
 use crate::combat::hit_chance::hit_chance;
+use crate::combat::salvos::{self, Launcher};
 use crate::combat::targets::range_bonus;
 use crate::combat::{Aim, Combat};
 use crate::content::{Content, Crew, Picks, Trajectory, Unit, Weapon};
@@ -51,6 +53,8 @@ pub(super) struct Out<'a> {
     pub explosions: &'a mut EventQueue<Explosion>,
     /// The shells lobbed this tick.
     pub shells: &'a mut Vec<Shell>,
+    /// Every gunner's salvo (`Combat`'s, lent for the tick).
+    pub launchers: &'a mut slotmap::SecondaryMap<AgentId, Launcher>,
     pub events: &'a mut EventQueue<PresentationEvent>,
 }
 
@@ -85,6 +89,18 @@ pub(super) fn soldier(
     {
         return Aim::Searching { next_scan: f.clock };
     }
+    // Reloading: he keeps his target, if he has one, and fires again once loaded.
+    if let Some((_, until)) = salvos::reloading(out.launchers, id, f.clock) {
+        return match aim {
+            Aim::Engaging { target, next_shot } => Aim::Engaging {
+                target,
+                next_shot: next_shot.max(until),
+            },
+            Aim::Searching { next_scan } => Aim::Searching {
+                next_scan: next_scan.max(until),
+            },
+        };
+    }
     match aim {
         Aim::Engaging { next_shot, .. }
         | Aim::Searching {
@@ -97,7 +113,7 @@ pub(super) fn soldier(
                 return aim;
             }
             match valid(combat, f, me, target) {
-                Some(distance) => shoot(f, out, me, target, distance),
+                Some(distance) => shoot(f, out, id, me, target, distance),
                 None => search(combat, f, out, me),
             }
         }
@@ -257,12 +273,19 @@ fn valid(combat: &Combat, f: &Field<'_>, me: &Agent, target: AgentId) -> Option<
     clear.then_some(distance)
 }
 
-fn shoot(f: &Field<'_>, out: &mut Out<'_>, me: &Agent, target: AgentId, distance: Scalar) -> Aim {
+fn shoot(
+    f: &Field<'_>,
+    out: &mut Out<'_>,
+    id: AgentId,
+    me: &Agent,
+    target: AgentId,
+    distance: Scalar,
+) -> Aim {
     let unit = unit_of(f, me);
     let weapon_id = f.content.unit(unit).weapon;
     let weapon = f.content.weapon(weapon_id);
     if let Trajectory::Arc { flight, .. } = weapon.trajectory {
-        return lob(f, out, me, target, distance, flight);
+        return lob(f, out, id, me, target, distance, flight);
     }
     let rules = f.content.combat();
     let t = f.forces.agents.get(target).expect("validated target");
@@ -330,7 +353,7 @@ fn shoot(f: &Field<'_>, out: &mut Out<'_>, me: &Agent, target: AgentId, distance
     });
     Aim::Engaging {
         target,
-        next_shot: next_shot(f, out, me, weapon),
+        next_shot: next_shot(f, out, id, me, weapon),
     }
 }
 
@@ -340,6 +363,7 @@ fn shoot(f: &Field<'_>, out: &mut Out<'_>, me: &Agent, target: AgentId, distance
 fn lob(
     f: &Field<'_>,
     out: &mut Out<'_>,
+    id: AgentId,
     me: &Agent,
     target: AgentId,
     distance: Scalar,
@@ -380,24 +404,28 @@ fn lob(
     });
     Aim::Engaging {
         target,
-        next_shot: next_shot(f, out, me, weapon),
+        next_shot: next_shot(f, out, id, me, weapon),
     }
 }
 
-/// When `me` fires next: his weapon's interval, longer while he's suppressed and while his
-/// served crew is short of hands, with a little jitter.
-fn next_shot(f: &Field<'_>, out: &mut Out<'_>, me: &Agent, weapon: &Weapon) -> Tick {
+/// When `me` (`id`), who just fired, fires next: his weapon's interval, longer while he's
+/// suppressed and while his served crew is short of hands, with a little jitter; after a
+/// salvo's last round, its reload.
+fn next_shot(f: &Field<'_>, out: &mut Out<'_>, id: AgentId, me: &Agent, weapon: &Weapon) -> Tick {
     let rules = f.content.combat();
     let unit = f.content.unit(unit_of(f, me));
     let alive = f.rosters.get(me.squad).map_or(1, |r| r.members.len());
     #[allow(clippy::cast_precision_loss)] // intervals are a few hundred ticks at most
     let gap = weapon.interval.0 as Scalar
         * (1.0 + rules.suppression.fire_rate * me.suppression)
-        * unit.crew.slowdown(unit.squad_size, alive)
-        * out.rng.range_f32(JITTER.0, JITTER.1);
+        * unit.crew.slowdown(unit.squad_size, alive);
+    let jitter = out.rng.range_f32(JITTER.0, JITTER.1);
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let gap = Duration(((gap + 0.5) as u32).max(1));
-    f.clock + gap
+    let next = f.clock + Duration(((gap * jitter + 0.5) as u32).max(1));
+    match weapon.salvo {
+        Some(salvo) => salvos::fired(out.launchers, id, salvo, f.clock, next, jitter),
+        None => next,
+    }
 }
 
 fn unit_of(f: &Field<'_>, me: &Agent) -> crate::core::ids::UnitDefId {

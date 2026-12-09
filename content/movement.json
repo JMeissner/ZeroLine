@@ -8,7 +8,8 @@
       "cost": {
         "open": 1, "road": 1, "forest": 1.4, "hill": 1.25, "ford": 2.5, "water": "impassable",
         "bridge": 1, "rubble": "impassable", "building": "impassable",
-        "sandbags": 1.3, "roadblock": 2.5, "trench": 1.1, "post": "impassable"
+        "sandbags": 1.3, "roadblock": 2.5, "trench": 1.1, "post": "impassable",
+        "teeth": 1.3, "barbed_wire": 5
       }
     },
     {
@@ -19,7 +20,8 @@
       "cost": {
         "open": 1, "road": 0.7, "forest": 3, "hill": 1.5, "ford": "impassable", "water": "impassable",
         "bridge": 0.7, "rubble": 2, "building": "impassable",
-        "sandbags": 2, "roadblock": "impassable", "trench": 3, "post": "impassable"
+        "sandbags": 2, "roadblock": "impassable", "trench": 3, "post": "impassable",
+        "teeth": "impassable", "barbed_wire": 1.2
       }
     }
   ],

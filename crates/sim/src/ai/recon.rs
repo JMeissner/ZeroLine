@@ -209,10 +209,11 @@ impl ReconInForce {
         let mut scores = self.scores(view, squads, taken);
         scores.retain(|s| scoring::staging_place(view, s.sector).is_some());
         scores.sort_by(|a, b| b.total.total_cmp(&a.total).then(a.sector.cmp(&b.sector)));
-        // Probes are line infantry; never more than half the force.
+        // Probes are line infantry (not armor, nor what fires from behind); never more than
+        // half the force.
         let mut free: Vec<&OwnSquad> = squads
             .iter()
-            .filter(|s| !view.unit(s.unit).armored())
+            .filter(|s| !view.unit(s.unit).armored() && !view.lobs(s.unit))
             .collect();
         let mut room = squads.len() / 2;
         let mut probes = Vec::new();

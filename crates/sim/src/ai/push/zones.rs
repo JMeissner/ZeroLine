@@ -27,7 +27,9 @@ pub(crate) fn standing_orders(
         .commands
         .iter()
         .filter_map(|c| match c.order {
-            Order::Assault { squad, .. } | Order::Send { squad, .. } => Some(squad),
+            Order::Assault { squad, .. }
+            | Order::Send { squad, .. }
+            | Order::Advance { squad, .. } => Some(squad),
             _ => None,
         })
         .collect();

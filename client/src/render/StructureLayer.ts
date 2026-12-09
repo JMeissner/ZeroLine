@@ -15,8 +15,11 @@ import {
   SANDBAGS_EDGE,
   SELECTION,
   SITE,
+  TEETH,
+  TEETH_EDGE,
   TRENCH,
   TRENCH_RIM,
+  WIRE,
 } from './palette';
 
 const SELECTED_PX = 2;
@@ -31,14 +34,20 @@ const AT_MINE_RADIUS = 0.85;
  * radius clear of it. */
 const SANDBAG_WALL = 0.6;
 const SANDBAG_LENGTH = 0.7;
+/** Dragon's teeth: two staggered rows of blocks this big (m), one every `TOOTH_EVERY` m. */
+const TOOTH = 0.55;
+const TOOTH_EVERY = 1.0;
+/** Barbed wire: a coil, one loop every `WIRE_LOOP` m, as wide as this share of a cell. */
+const WIRE_LOOP = 0.6;
+const WIRE_WIDTH = 0.7;
 
 /** How a structure is drawn, by its catalog id. */
-export type StructureLook = 'sandbags' | 'roadblock' | 'trench' | 'mines' | 'atMines' | 'gun' | 'station' | 'post';
+export type StructureLook = 'sandbags' | 'roadblock' | 'trench' | 'teeth' | 'wire' | 'mines' | 'atMines' | 'gun' | 'station' | 'post' | 'tower';
 type FieldLook = Extract<StructureLook, 'mines' | 'atMines'>;
-type BuildingLook = Extract<StructureLook, 'gun' | 'station' | 'post'>;
+type BuildingLook = Extract<StructureLook, 'gun' | 'station' | 'post' | 'tower'>;
 
 function isBuilding(look: StructureLook): look is BuildingLook {
-  return look === 'gun' || look === 'station' || look === 'post';
+  return look === 'gun' || look === 'station' || look === 'post' || look === 'tower';
 }
 
 export function lookOf(id: string | undefined): StructureLook {
@@ -49,6 +58,10 @@ export function lookOf(id: string | undefined): StructureLook {
       return 'roadblock';
     case 'trench':
       return 'trench';
+    case 'dragons_teeth':
+      return 'teeth';
+    case 'barbed_wire':
+      return 'wire';
     case 'minefield':
       return 'mines';
     case 'at_mines':
@@ -191,6 +204,37 @@ export class StructureLayer implements Layer {
         if (caps[0]) g.circle(a.x, a.y, cs * 0.5).fill(TRENCH);
         if (caps[1]) g.circle(b.x, b.y, cs * 0.5).fill(TRENCH);
         break;
+      case 'teeth': {
+        // Two rows of blocks either side of the line's middle, the second row offset.
+        const length = Math.hypot(b.x - a.x, b.y - a.y) + cs;
+        const [ux, uy] = length > cs ? [(b.x - a.x) / (length - cs), (b.y - a.y) / (length - cs)] : [1, 0];
+        const h = TOOTH / 2;
+        for (const [row, offset] of [[-0.22, 0], [0.22, TOOTH_EVERY / 2]] as const) {
+          for (let d = offset + TOOTH_EVERY / 2; d < length; d += TOOTH_EVERY) {
+            const along = d - cs / 2;
+            const c = { x: a.x + ux * along - uy * row * cs, y: a.y + uy * along + ux * row * cs };
+            g.poly([c.x - h, c.y - h, c.x + h, c.y - h, c.x + h, c.y + h, c.x - h, c.y + h]);
+          }
+        }
+        g.fill(TEETH).stroke({ width: 0.1, color: TEETH_EDGE });
+        break;
+      }
+      case 'wire': {
+        // A coil: a zig-zag from side to side along the line's whole length.
+        const length = Math.hypot(b.x - a.x, b.y - a.y) + cs;
+        const [ux, uy] = length > cs ? [(b.x - a.x) / (length - cs), (b.y - a.y) / (length - cs)] : [1, 0];
+        const h = (cs * WIRE_WIDTH) / 2;
+        const loops = Math.max(2, Math.round(length / WIRE_LOOP));
+        for (let i = 0; i <= loops; i++) {
+          const along = (i * length) / loops - cs / 2;
+          const side = i % 2 === 0 ? h : -h;
+          const p = { x: a.x + ux * along - uy * side, y: a.y + uy * along + ux * side };
+          if (i === 0) g.moveTo(p.x, p.y);
+          else g.lineTo(p.x, p.y);
+        }
+        g.stroke({ width: 0.12, color: WIRE });
+        break;
+      }
       case 'roadblock': {
         this.strip(g, a, b).fill(ROADBLOCK);
         // A stripe across every other cell of length.

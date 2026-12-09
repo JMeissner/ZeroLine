@@ -67,7 +67,9 @@ mod tests {
         assert_eq!(foot.step(GroundKind::Forest, false), Some(28));
         assert_eq!(foot.step(GroundKind::Ford, true), Some(71));
         assert_eq!(foot.step(GroundKind::Water, false), None);
-        assert_eq!(foot.max_step(), 71);
+        // The dearest step on foot: diagonally through barbed wire (5 × 20 × √2).
+        assert_eq!(foot.step(GroundKind::BarbedWire, true), Some(141));
+        assert_eq!(foot.max_step(), 141);
         assert!(!foot.passable(GroundKind::Building));
     }
 }

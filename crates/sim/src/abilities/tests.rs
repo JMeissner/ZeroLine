@@ -125,7 +125,7 @@ fn a_reveal_creates_one_effect_that_ends_on_time() {
             side: Side::Attacker,
             kind: EffectKind::Reveal {
                 at: vec2(5.0, 6.0),
-                radius: 60.0
+                radius: 100.0
             },
             ends_at: Tick(24 * SECOND),
         }]

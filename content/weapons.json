@@ -31,5 +31,17 @@
     "blast": { "radius": 6, "damage": 30, "suppression": 0.7, "scatter": 15 } },
   { "id": "at_gun", "name": "AT gun", "range": 250, "interval": 5, "aim": 2,
     "accuracy": { "near": 0.8, "far": 0.4 }, "damage": 600, "penetration": 2, "suppression": 0.4,
-    "calibre": "explosive", "prefers": "armor", "look": "shell" }
+    "calibre": "explosive", "prefers": "armor", "look": "shell" },
+  { "id": "militia_rifle", "name": "Old rifle", "range": 110, "interval": 3, "aim": 0.8,
+    "accuracy": { "near": 0.3, "far": 0.05 }, "damage": 50, "penetration": 0, "suppression": 0.05,
+    "calibre": "small", "prefers": "infantry", "look": "bullet" },
+  { "id": "hmg", "name": "Heavy MG", "range": 160, "interval": 0.3, "aim": 1.0,
+    "accuracy": { "near": 0.25, "far": 0.06 }, "damage": 60, "penetration": 0, "suppression": 0.2,
+    "calibre": "heavy", "prefers": "infantry", "look": "bullet" },
+  { "id": "rockets", "name": "Rockets", "range": 450, "interval": 0.6, "aim": 3,
+    "accuracy": { "near": 0.4, "far": 0.1 }, "damage": 0, "penetration": 0, "suppression": 0,
+    "calibre": "explosive", "prefers": "infantry", "look": "lob",
+    "trajectory": { "kind": "arc", "minRange": 120, "flight": 6 }, "setUp": 15,
+    "blast": { "radius": 7, "damage": 40, "suppression": 0.8, "scatter": 35 },
+    "salvo": { "rounds": 8, "reload": 45 } }
 ]

@@ -71,7 +71,8 @@ pub struct Work {
     pub ticks: u32,
 }
 
-/// A structure was sold back. `map::build` removes it.
+/// A structure is gone: sold back (`orders`), or flattened by a vehicle (`map::crush`).
+/// `map::build` removes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Clear {
     pub structure: StructureId,

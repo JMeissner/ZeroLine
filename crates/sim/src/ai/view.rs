@@ -12,6 +12,7 @@
 
 use crate::abilities::{Abilities, Asset, assets};
 use crate::behavior::SquadState;
+use crate::combat::Combat;
 use crate::content::{Content, Unit};
 use crate::core::clock::Tick;
 use crate::core::ids::{
@@ -30,6 +31,8 @@ use crate::zones::{self, ZoneRef, Zones};
 pub struct Sources<'a> {
     pub side: Side,
     pub forces: &'a Forces,
+    /// Only for its own squads' salvos (`reloaded`): never the enemy's aims.
+    pub combat: &'a Combat,
     pub rosters: &'a Rosters,
     pub zones: &'a Zones,
     pub vision: &'a Vision,
@@ -156,6 +159,36 @@ impl<'a> CommanderView<'a> {
     /// How far a unit's weapon reaches, m.
     pub fn weapon_range(&self, unit: UnitDefId) -> Scalar {
         self.src.content.weapon_of(unit).range
+    }
+
+    /// Whether `unit`'s weapon lobs its rounds (a mortar, a rocket truck): it fires from
+    /// behind the push, at what the push sees.
+    pub fn lobs(&self, unit: UnitDefId) -> bool {
+        !self.src.content.weapon_of(unit).trajectory.needs_line()
+    }
+
+    /// When the latest reload of one of own `squad`'s salvos started, if one of its
+    /// soldiers is reloading now.
+    pub fn reloading_since(&self, squad: SquadRef) -> Option<Tick> {
+        let id = self.src.forces.squads.find(squad)?;
+        if self.src.forces.squads.get(id)?.side != self.src.side {
+            return None;
+        }
+        let roster = self.src.rosters.get(id)?;
+        roster
+            .members
+            .iter()
+            .filter_map(|&m| self.src.combat.reloading(m, self.src.clock))
+            .map(|(since, _)| since)
+            .max()
+    }
+
+    /// Whether a unit of `class` can stand at `at`, by the ground as the map has it without
+    /// structures (the commander doesn't learn of unseen ones from it).
+    pub fn passable(&self, class: MovementClassId, at: Vec2) -> bool {
+        let map = self.src.map;
+        map.cell_at(at)
+            .is_some_and(|c| self.src.content.class(class).passable(map.bare_ground(c)))
     }
 
     /// Its own squads with soldiers left, in store order.

@@ -15,6 +15,9 @@
 //!   Squads cast over `VISION_PERIOD` ticks into the side's `next` grid (a quarter per
 //!   tick, by squad slot), which then replaces `current`. Visibility lags by at most
 //!   `VISION_PERIOD` ticks; the fog is state and is hashed.
+//! - **Towers** (a structure with `sight`, an observation post) look far from their
+//!   footprint's middle for the side that built them, once they stand, over their own walls.
+//!   They cast once per period, with the squads of its first tick.
 //! - **Reveals** (a recon drone's effect) set every sight cell within their radius in their
 //!   side's `next` grid just before the swap: no line of sight, so they see into forest and
 //!   buildings (plan M9, Decision 8).
@@ -135,6 +138,9 @@ pub fn update(
         content,
     };
     cast_squads(vision, &eyes, Some(phase));
+    if phase == 0 {
+        cast_towers(vision, map, content);
+    }
     if phase == VISION_PERIOD - 1 {
         reveal(vision, effects);
         flash::show(vision, clock);
@@ -188,8 +194,38 @@ pub fn init(
         content,
     };
     cast_squads(vision, &eyes, None);
+    cast_towers(vision, map, content);
     for fog in &mut vision.fog {
         fog.swap();
+    }
+}
+
+/// Casts every standing structure that sees (an observation post) into its side's `next`,
+/// from its footprint's middle, out to its sight (farther on a hill, as a squad's eye).
+fn cast_towers(vision: &mut Vision, map: &Map, content: &Content) {
+    let Vision { sight, fog, .. } = vision;
+    for (_, s) in map.structures().iter() {
+        let Some(range) = content.structure(s.def).sight else {
+            continue;
+        };
+        if !s.standing() {
+            continue;
+        }
+        let at = map.footprint_center(&s.footprint);
+        let on_hill = map
+            .cell_at(at)
+            .is_some_and(|c| map.bare_ground(c) == GroundKind::Hill);
+        let bonus = if on_hill {
+            content.combat().hill.sight
+        } else {
+            1.0
+        };
+        let eye = Eye {
+            looks: Looks::Tower,
+            ..Eye::far(sight, s.side, at, range * bonus)
+        };
+        let next = &mut fog[eye.side as usize].next;
+        eye.cast(sight, |x, y| next.set(x, y));
     }
 }
 
@@ -317,6 +353,9 @@ enum Looks {
     Far,
     /// Walls only: it sees through trees, out to the short sight.
     Near,
+    /// As `Far`, but over its own walls: nothing in the cells next to it stops it (a tower
+    /// standing on ground that blocks sight).
+    Tower,
 }
 
 impl Eye {
@@ -350,13 +389,16 @@ impl Eye {
 
     fn cast(self, sight: &SightGrid, reveal: impl FnMut(i32, i32)) {
         let see_out2 = sight.see_out2();
-        let stops = |x: i32, y: i32| match sight.sight(x, y) {
-            Sight::Clear => false,
-            Sight::Short => {
-                let (dx, dy) = (x - self.x, y - self.y);
-                self.looks == Looks::Far && dx * dx + dy * dy > see_out2
+        let stops = |x: i32, y: i32| {
+            let (dx, dy) = (x - self.x, y - self.y);
+            if self.looks == Looks::Tower && dx.abs() <= 1 && dy.abs() <= 1 {
+                return false;
             }
-            Sight::Blocked => true,
+            match sight.sight(x, y) {
+                Sight::Clear => false,
+                Sight::Short => self.looks != Looks::Near && dx * dx + dy * dy > see_out2,
+                Sight::Blocked => true,
+            }
         };
         shadowcast::cast((self.x, self.y), self.radius, stops, reveal);
     }

@@ -6,7 +6,7 @@
 //! scored `cover(ground) − perMeter × distance` (distance 0 for his own cell, where the post
 //! is the spot he stands on). If he holds a zone, only cells inside `within`, his share of
 //! it, count, except a fortification's (sandbags, a trench): one dug in reach of his share
-//! is his to take. The best one wins; ties go to the lower cell index. Cover is the same
+//! is his to take, if it gives cover (barbed wire gives none). The best one wins; ties go to the lower cell index. Cover is the same
 //! per-ground table the hit chance uses, so "taking cover" and "being harder to hit" are
 //! one rule.
 //!
@@ -57,7 +57,15 @@ pub fn post(s: &Search<'_>, pos: Vec2, taken: &BTreeSet<Cell>) -> Option<Cell> {
                 continue;
             }
             // Soldiers pick their spot against small arms, what they meet most.
-            let score = s.rules.cover(kind, Calibre::Small) - s.per_meter * distance;
+            let cover = s.rules.cover(kind, Calibre::Small);
+            // Outside his share, only a fortification that covers him is worth going to.
+            let outside = s
+                .within
+                .is_some_and(|area| !crate::map::structures::contains(area, cell));
+            if outside && cover <= 0.0 {
+                continue;
+            }
+            let score = cover - s.per_meter * distance;
             // Cells come in index order, so keeping the first of equals keeps the lowest.
             if best.is_none_or(|(b, _)| score > b) {
                 best = Some((score, cell));

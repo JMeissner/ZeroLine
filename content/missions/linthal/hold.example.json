@@ -1104,6 +1104,46 @@
      "y": 589
     }
    }
+  },
+  {
+   "unit": "at_team",
+   "to": {
+    "kind": "point",
+    "at": {
+     "x": 1465,
+     "y": 263
+    }
+   }
+  },
+  {
+   "unit": "at_team",
+   "to": {
+    "kind": "point",
+    "at": {
+     "x": 1465,
+     "y": 263
+    }
+   }
+  },
+  {
+   "unit": "at_team",
+   "to": {
+    "kind": "point",
+    "at": {
+     "x": 1295,
+     "y": 397
+    }
+   }
+  },
+  {
+   "unit": "at_team",
+   "to": {
+    "kind": "point",
+    "at": {
+     "x": 1295,
+     "y": 397
+    }
+   }
   }
  ],
  "structures": [
@@ -1214,6 +1254,14 @@
     "x": 231,
     "y": 366
    }
+  },
+  {
+   "structure": "observation_post",
+   "at": {
+    "x": 770,
+    "y": 100
+   },
+   "turned": false
   }
  ]
 }

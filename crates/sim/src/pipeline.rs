@@ -24,6 +24,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &mut w.commander,
             &ai::Reads {
                 forces: &w.forces,
+                combat: &w.combat,
                 rosters: &w.rosters,
                 zones: &w.zones,
                 vision: &w.vision,
@@ -120,6 +121,10 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &mut w.events.explosions,
             &mut w.events.mine_spent,
         );
+    });
+    // A vehicle on barbed wire flattens it; positions from the start of the tick, as mines.
+    profile::span!("map::crush", {
+        map::crush(&w.map, &w.forces, &w.content, &mut w.events.clear);
     });
     // Before building, so the work is raised this tick; the engineers stand where the last
     // tick's movement left them.

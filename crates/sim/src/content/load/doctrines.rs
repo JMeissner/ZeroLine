@@ -92,6 +92,8 @@ pub(super) fn doctrines(
         r.between("tie", d.tie, UNIT);
         r.between("attack max", d.attack.max, ATTACK);
         r.between("memory", d.memory, MEMORY);
+        r.between("fireSupport standoff", d.fire_support.standoff, (0.1, 1.0));
+        r.between("fireSupport scoot", d.fire_support.scoot, (0.0, 300.0));
         let w = &d.weights;
         let weights = [
             ("weakness", w.weakness),

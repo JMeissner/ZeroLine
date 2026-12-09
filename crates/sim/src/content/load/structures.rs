@@ -22,6 +22,8 @@ const CHANCE: (Scalar, Scalar) = (0.0, 10.0);
 const BLAST_RADIUS: (Scalar, Scalar) = (0.5, 20.0);
 const UNIT: (Scalar, Scalar) = (0.0, 1.0);
 const HP: (Scalar, Scalar) = (1.0, 10_000.0);
+/// How far a structure may see, m: as far as a unit.
+const SIGHT: (Scalar, Scalar) = (1.0, 500.0);
 /// Soldier-seconds per cell.
 const WORK: (Scalar, Scalar) = (1.0, 10_000.0);
 const CHANNEL_REACH: (Scalar, Scalar) = (1.0, 200.0);
@@ -32,20 +34,24 @@ const STAND_DISTANCE: (Scalar, Scalar) = (0.0, 0.9);
 const ZONE_SIDE: Scalar = 400.0;
 
 /// The ground kinds a structure may turn its cells into.
-const STRUCTURE_GROUND: [GroundKind; 4] = [
+const STRUCTURE_GROUND: [GroundKind; 6] = [
     GroundKind::Sandbags,
     GroundKind::Roadblock,
     GroundKind::Trench,
     GroundKind::Post,
+    GroundKind::Teeth,
+    GroundKind::BarbedWire,
 ];
 /// The ground no structure may stand on.
-const NEVER_ON: [GroundKind; 6] = [
+const NEVER_ON: [GroundKind; 8] = [
     GroundKind::Building,
     GroundKind::Water,
     GroundKind::Sandbags,
     GroundKind::Roadblock,
     GroundKind::Trench,
     GroundKind::Post,
+    GroundKind::Teeth,
+    GroundKind::BarbedWire,
 ];
 
 pub(super) fn structures(
@@ -83,6 +89,7 @@ pub(super) fn structures(
                 hp,
                 channel,
                 stand,
+                crushed_by,
             } => {
                 r.between("hp", *hp, HP);
                 let kind = GroundKind::from_name(ground).filter(|k| STRUCTURE_GROUND.contains(k));
@@ -99,6 +106,7 @@ pub(super) fn structures(
                     hp: *hp,
                     channel,
                     stand,
+                    crushed_by: class_set("crushedBy", crushed_by, classes, &mut r),
                 }
             }
             StructureEffectDef::Mines {
@@ -111,13 +119,7 @@ pub(super) fn structures(
                 if triggered_by.is_empty() {
                     r.push("triggeredBy must name at least one movement class".into());
                 }
-                let mut set = ClassSet::default();
-                for name in triggered_by {
-                    match classes.iter().position(|c| c.id == *name) {
-                        Some(i) => set.insert(MovementClassId(u8::try_from(i).unwrap_or(0))),
-                        None => r.push(format!("triggeredBy: unknown movement class \"{name}\"")),
-                    }
-                }
+                let set = class_set("triggeredBy", triggered_by, classes, &mut r);
                 r.between("chance", *chance, CHANCE);
                 r.between("blast radius", blast.radius, BLAST_RADIUS);
                 r.non_negative("blast damage", blast.damage);
@@ -143,9 +145,27 @@ pub(super) fn structures(
                 r.between("work", w, WORK);
                 Duration(Duration::from_seconds(w).0.max(1))
             }),
+            sight: s.sight.inspect(|&v| r.between("sight", v, SIGHT)),
         });
     }
     out
+}
+
+/// The movement classes named in `field`, each one known.
+fn class_set(
+    field: &str,
+    names: &[String],
+    classes: &[MovementClassDef],
+    r: &mut Report<'_>,
+) -> ClassSet {
+    let mut set = ClassSet::default();
+    for name in names {
+        match classes.iter().position(|c| c.id == *name) {
+            Some(i) => set.insert(MovementClassId(u8::try_from(i).unwrap_or(0))),
+            None => r.push(format!("{field}: unknown movement class \"{name}\"")),
+        }
+    }
+    set
 }
 
 /// A fixed shape's sides, or a line's lengths, within bounds; a line at least 1 cell long,

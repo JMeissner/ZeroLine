@@ -1,6 +1,6 @@
 //! Hashing M16's content and state: emplaced guns, served crews, lobbed shells.
 
-use crate::combat::Combat;
+use crate::combat::{Combat, Launcher};
 use crate::content::{Crew, Mobility, Trajectory};
 use crate::core::hash::Fnv1a;
 
@@ -25,11 +25,19 @@ pub(super) fn hash_trajectory(h: &mut Fnv1a, trajectory: Trajectory) {
     };
 }
 
-/// The weapons set up or setting up, and the shells in the air, in the order they were fired.
+/// The weapons set up or setting up, the salvos, and the shells in the air, in the order
+/// they were fired.
 pub(super) fn hash_shells(h: &mut Fnv1a, combat: &Combat) {
+    use slotmap::Key;
     for (id, ready_at) in combat.mounts() {
-        use slotmap::Key;
         h.u64(id.data().as_ffi()).u32(ready_at.0);
+    }
+    for (id, launcher) in combat.launchers() {
+        h.u64(id.data().as_ffi());
+        match launcher {
+            Launcher::Firing { fired } => h.u8(0).u32(fired),
+            Launcher::Reloading { since, until } => h.u8(1).u32(since.0).u32(until.0),
+        };
     }
     h.u32(u32::try_from(combat.shells().len()).unwrap_or(u32::MAX));
     for s in combat.shells() {

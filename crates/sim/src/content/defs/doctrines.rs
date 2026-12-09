@@ -30,6 +30,9 @@ pub struct DoctrineDef {
     /// Scores closer than this are a tie, which the rng breaks.
     pub tie: Scalar,
     pub weights: WeightsDef,
+    /// Where squads whose weapon lobs (a mortar, a rocket truck) fire from in an attack.
+    #[serde(rename = "fireSupport")]
+    pub fire_support: FireSupportDef,
     /// Shelling what it sees in the target while a push gathers and goes in; none: never.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bombard: Option<BombardDef>,
@@ -100,6 +103,19 @@ pub struct BombardDef {
     pub min: u32,
     /// No cast with an own soldier within `clear` × the radius of the aim point.
     pub clear: Scalar,
+}
+
+/// Where a push's squads that lob their rounds fire from: `standoff` × their range back from
+/// the target's rally point, toward the staging point; after each salvo they drive `scoot` m
+/// across that line to fire from elsewhere ("shoot and scoot").
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct FireSupportDef {
+    /// A share of the weapon's range, 0–1.
+    pub standoff: Scalar,
+    /// m.
+    pub scoot: Scalar,
 }
 
 /// The gathering before a push.

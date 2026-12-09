@@ -26,6 +26,7 @@ pub use view::{CommanderView, OwnAbility, OwnSquad, OwnZone, SectorState, SeenSo
 use serde::Serialize;
 
 use crate::abilities::Abilities;
+use crate::combat::Combat;
 use crate::content::{Content, Plan};
 use crate::core::clock::Tick;
 use crate::core::events::EventQueue;
@@ -161,6 +162,7 @@ impl Commander {
 /// What `decide` reads: last tick's world.
 pub struct Reads<'a> {
     pub forces: &'a Forces,
+    pub combat: &'a Combat,
     pub rosters: &'a Rosters,
     pub zones: &'a Zones,
     pub vision: &'a Vision,
@@ -181,6 +183,7 @@ impl<'a> Reads<'a> {
         CommanderView::new(Sources {
             side: self.mission.player.other(),
             forces: self.forces,
+            combat: self.combat,
             rosters: self.rosters,
             zones: self.zones,
             vision: self.vision,

@@ -109,7 +109,9 @@ pub(super) fn hash_doctrine(h: &mut Fnv1a, d: &crate::content::DoctrineTuning) {
         .f32(weights.weakness)
         .f32(weights.depth)
         .f32(weights.reach)
-        .f32(weights.persistence);
+        .f32(weights.persistence)
+        .f32(d.fire_support.standoff)
+        .f32(d.fire_support.scoot);
     match d.bombard {
         None => h.u8(0),
         Some(b) => h.u8(1).u16(b.ability.0).u32(b.min).f32(b.clear),

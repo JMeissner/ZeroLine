@@ -9,8 +9,8 @@ import { type Marks, NO_MARKS } from './Layer';
 const weapon = (id: string, range: number, trajectory: CatalogWeapon['trajectory'] = { kind: 'direct' }) => ({ id, range, trajectory }) as CatalogWeapon;
 const unit = (id: string, sight: number, weapon: number, mobility: CatalogUnit['mobility'] = { kind: 'mobile' }) => ({ id, sight, weapon, mobility }) as CatalogUnit;
 
-/** A rifle squad, a mortar team, an AT gun; an artillery gun (reaches 500 m) and a drone
- * station (anywhere). */
+/** A rifle squad, a mortar team, an AT gun; an artillery gun (reaches 500 m), a drone
+ * station (anywhere) and an observation post (sees 350 m). */
 const CATALOG = {
   units: [unit('rifle_squad', 140, 0), unit('mortar_team', 120, 1), unit('at_gun', 160, 2, { kind: 'emplaced', arc: 60, shield: 0.6 })],
   weapons: [weapon('rifle', 120), weapon('mortar', 300, { kind: 'arc', minRange: 40, flight: 4 }), weapon('at_gun', 250)],
@@ -19,6 +19,7 @@ const CATALOG = {
     { id: 'recon_drone', assets: { structures: [1], reach: { kind: 'anywhere' } } },
     { id: 'air_strike' },
   ],
+  structures: [{ id: 'artillery_gun' }, { id: 'drone_station' }, { id: 'observation_post', sight: 350 }],
 } as unknown as Catalog;
 
 const squad = (index: number, side: Side, unit: number, x: number, y: number) => ({
@@ -110,5 +111,12 @@ describe('the reach layer’s rings', () => {
     expect(placing({ kind: 'unit', unit: 2, at, toward: { x: 9, y: 5 } })[0]).toMatchObject({ fire: { kind: 'wedge', toward: { x: 9, y: 5 }, arc: 60 } });
     expect(placing({ kind: 'structure', structure: 0, at })).toEqual([{ kind: 'building', center: at, reach: 500, emphasis: 'firm' }]);
     expect(placing({ kind: 'structure', structure: 1, at })).toEqual([]);
+    expect(placing({ kind: 'structure', structure: 2, at })).toEqual([{ kind: 'tower', center: at, sight: 350, emphasis: 'firm' }]);
+  });
+
+  it('rings how far an observation post sees, in prep', () => {
+    const world = { ...WORLD, structures: [building(4, 2, Side.Defender)] };
+    const rings = coverage(testSnapshot(1, world), NO_MARKS, CATALOG, 2).filter((c) => c.kind === 'tower');
+    expect(rings).toEqual([{ kind: 'tower', center: { x: 22, y: 42 }, sight: 350, emphasis: 'faint' }]);
   });
 });
