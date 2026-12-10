@@ -273,51 +273,13 @@ Status: new · Size: S · Source: own idea, design-research §F (garrisoned buil
 
 ## Enemy and AI
 
-### More doctrines
-Status: new · Size: L · Source: design-research §B.5
-**Idea:** *Probe-and-exploit*, *Feint*, *Infiltrator*, *Siege* next to *Steamroller*. Each one is beatable by reading it.
-**Notes:** more doctrines below: [Hammer and anvil](#hammer-and-anvil), [Armored thrust](#armored-thrust), [Cooldown hunter](#cooldown-hunter), [Broad front](#broad-front), [Learner](#learner). How to combine them: [Mixing doctrines](#mixing-doctrines).
-
-### Hammer and anvil
-Status: new · Size: M · Source: own idea
-**Idea:** one group stops at the edge of a sector and keeps your line under fire without advancing. The main force swings around to the next sector and hits it from the flank.
-**Notes:** *tell:* an attack that doesn't move forward. *Counter:* defend in depth, and keep a reserve on the flank, not the front. Needs the commander to run two groups with different jobs at once.
-
-### Armored thrust
-Status: new · Size: M · Source: own idea
-**Idea:** vehicles race along the roads and bypass any sector that resists. Infantry follows later to clear what was bypassed.
-**Notes:** *tell:* vehicles gathering at road entries. *Counter:* AT teams and [Dragon's teeth](implemented-ideas.md#dragons-teeth) placed deep, not only at the front. In scoring: high `depth`, low `weakness`, and candidates beyond the next sector, which today's scoring doesn't allow. Needs the [Tank](implemented-ideas.md#tank) in a mission, or more vehicles.
-
-### Cooldown hunter
-Status: new · Size: M · Source: own idea
-**Idea:** sends a showy group to draw out your abilities, then attacks for real while they recharge.
-**Notes:** *tell:* gathering that's too loud and too obvious. *Counter:* hold your abilities back, and use units, not strikes, against the bait. It doesn't cheat: it only knows what it suffered (it was shelled 20 seconds ago), and cooldowns are public, as in `abilities.json`.
-
-### Broad front
-Status: new · Size: M · Source: own idea
-**Idea:** attacks every sector at once and keeps no reserve. Whichever attack gets furthest gets more troops.
-**Notes:** *tell:* pressure everywhere at the same time. *Counter:* MGs and area abilities; a thin line breaks. It's an all-in attack, so surviving the first push means winning. Close to *Probe-and-exploit*, but it commits everything from the start.
-
-### Learner
-Status: new · Size: M · Source: own idea
-**Idea:** between waves it changes its own scoring based on what hurt it. It avoids the sector that cost it most, and spreads its squads out after being shelled.
-**Notes:** *tell:* the radio says so ("North crossing too costly, shifting south"). *Counter:* defend differently in each wave, or set up a trap it walks into on purpose. For later missions. Its weights then live in the commander's state, not only in `doctrines.json`.
-
-### Mixing doctrines
-Status: new · Size: S (phases), L (building blocks) · Source: own idea, design-research §B.5
-**Problem:** with one doctrine per mission, the enemy plays the same way every time, and a new doctrine is all new code.
-**Idea:** two steps:
-- **Phases over time (S):** the mission lists doctrines in order, for example *Probe-and-exploit* until wave 2, then *Steamroller*. A radio report announces each switch, so the player can tell.
-- **Building blocks (L):** break a doctrine into slots. **Target:** the scoring weights. **Timing:** when to launch (mass threshold, after your abilities are spent). **Method:** frontal, pin-and-flank or bypass. **Support:** shelling, smoke, jamming, paratroopers. A doctrine becomes data that picks one of each, as abilities are built from effect primitives, and "Steamroller with Infiltrator support" is one line of content.
-**Notes:** do phases first, and use building blocks as the structure for each new doctrine, so mixing comes almost for free. *Steamroller* would be split into these pieces. Avoid plain weight blending: a 50/50 mix of two doctrines has no clear tell, and the player can no longer read it. Readability rule for any mix: at most one main doctrine plus one trait at a time, and the [Intel report in prep](#intel-report-in-prep) names them, possibly with a confidence ("likely Feint, 70%"). Mission-specific choices are data the mission loads, never `if mission == …` in the AI.
-
 ### False intel
 Status: considered · Size: M · Source: playtest, round 1 (tester 1, River town)
 **Problem:** every radio report is true (`ai.rs`: `Report`, "Always true"). Once a player knows that, a `Massing` report is a sure answer, not a read.
 **Idea:** two ways, both data rather than `if mission == …`:
 1. ***Feint* doctrine:** the commander masses openly on one sector and reports it, then strikes another. Its lies are part of its plan, as [m8-enemy-commander.md](plans/m8-enemy-commander.md) already intends ("*Feint* later reports falsely").
 2. **"Unreliable intel" mission modifier:** some reports, from a seeded roll, name a wrong sector. It's applied at load and shown in the briefing, so the player knows not to trust every line.
-**Notes:** the player must be able to tell, or it's only noise. Give a lie a tell: a mass seen on the map that doesn't match the report, or a confidence on the line ("likely", "confirmed"). Start with *Feint* (see [More doctrines](#more-doctrines)); *Steamroller* stays honest, so the first missions teach reading reports before they can lie.
+**Notes:** *Feint* is built ([implemented](implemented-ideas.md#feint), M17), but honest: it misleads only by leaving its main force out of the radio until a late, minimum warning. A report that lies is still open. The player must be able to tell, or it's only noise. Give a lie a tell: a mass seen on the map that doesn't match the report, or a confidence on the line ("likely", "confirmed"). Start with *Feint* (see [More doctrines](implemented-ideas.md#more-doctrines)); *Steamroller* stays honest, so the first missions teach reading reports before they can lie.
 
 ### Enemy combat engineers
 Status: new · Size: M · Source: own idea, design-research §B.6
@@ -373,7 +335,7 @@ Status: new · Size: L · Source: own idea
 - Option 2 is the cheaper one: no new map, only waves with changing entries and a points income. Option 1 needs a [Map generator](#map-generator) and a map that can grow during a mission, which the sim doesn't allow today.
 - The points are a reinforcement system, the same one that is parked in [Reinforcements in the assault](#reinforcements-in-the-assault). Revisit that entry with this one. Points per kill is a fact in the sim; what you can buy is data. Does the price go up with the wave, so a snowball is not free?
 - Travel time is the cost of a late decision: a squad bought now stands in place only when it has walked there, so you have to read the next entry and buy early.
-- The enemy needs waves without an end: strength grows with the wave number, and the commander picks the entry (a doctrine such as [Broad front](#broad-front) or a new one). The wave list becomes a function, or the mission generates its waves from a seed. No `if mission == …` in the AI.
+- The enemy needs waves without an end: strength grows with the wave number, and the commander picks the entry. **Groundwork built (M17):** `attack.generate` draws a mission's waves from a seed (a fixed number of them, so far), the commander picks each wave's entry from those a group allows and changes doctrine from a pool by situation ([Mixing doctrines](implemented-ideas.md#mixing-doctrines)); `content/debug/river-town-endless.json` is the test mission. Still open: no last wave, points, and an objective that ends only on a loss.
 - Score: waves survived and kills, not medals for a held time. Needs an objective that ends only on a loss, and a [Saved best tiers](#saved-best-tiers)-like record for the best wave.
 - Does a lost sector stay lost? In option 2, can the player retake it, or is the base all that is left?
 

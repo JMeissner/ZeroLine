@@ -145,6 +145,14 @@ cargo run -p harness --release -- battle --content content --map content/maps/ri
   --respond content/missions/river-town.example.respond.json --seeds 1..20
 ```
 
+A doctrine in `content/doctrines.json` is built from slots (`target`, `timing`, `method`, `push`, `support`, `traits`, `fit`; see `content/README.md`). A mission's `attack.doctrine` names one, or `attack.phases` lists them in order, each `until` a wave, time, sector or setbacks; a phase of several is a pool the commander picks from by `fit`, changing after `stint` pushes. A wave group's `or` lists other entries the commander may pick, and `attack.generate` (instead of `waves`) draws the waves from a seed. `--ai` adds, per seed, the doctrines played and why, the reports by kind and the targets, and a summary; `content/debug/river-town-endless.json` is a pool over generated waves:
+
+```
+cargo run -p harness --release -- battle --content content --map content/maps/river-town.json \
+  --mission content/debug/river-town-endless.json --defense content/missions/river-town.example.json \
+  --seeds 1..8 --ai
+```
+
 ## Working agreements
 
 - Tests come with the system. Each simulation system gets unit tests with a small `TestWorld`.

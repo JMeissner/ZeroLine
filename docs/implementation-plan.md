@@ -286,7 +286,7 @@ New doctrines: *Hammer and anvil*, *Armored thrust*, *Feint*, *Cooldown hunter*,
 - `npm run check` passes.
 
 **Plan:** [plans/m17-commander-overhaul.md](plans/m17-commander-overhaul.md)
-**Status:** in progress.
+**Status:** implemented, 2026-12-10 (see the plan's *As built*). The user's checks: `npm run check`, `test:slow`, `test:river`, `test:determinism`, `test:e2e`.
 
 ---
 

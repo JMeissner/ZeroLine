@@ -119,3 +119,41 @@ Each step is one commit. Run `test:fast` and `lint` every time.
 - **The endless test mission** over 20+ waves (`harness battle --ai`): the methods vary, every pick has a reason, and the targets spread.
 - `harness profile` on Hochdorf keeps the tick within 12 ms.
 - **Client:** screenshots of the marks and the radio lines. `test:e2e` for the snapshot and the debrief.
+
+## As built
+
+What differs from the design above, and what's left:
+- **Steps:** each step was a commit. *Steamroller* and *Recon in force* stayed byte-identical over the goldens (River town with the example defense and with `--respond`, Linthal, Hochdorf) after every step.
+- **Missions:** `attack.phases` (not `doctrines`), each `{ doctrines, until?, stint? }`; a phase of several doctrines is a pool. `until`: `wave`, `time`, `taken`, `setbacks`.
+- **Picking from a pool** (`ai/fit.rs`, `ai/commanded.rs`):
+  - Features: its armor; AT and MGs remembered; shelled; setbacks; guns ready; candidates.
+  - `repeat` weighs how worn a doctrine is: 1 for the one it plays, halving with each change. Without that, a pool swung back to the doctrine it had just left.
+  - The seeded nudge within `tie` is drawn at every start in a plan with a pool, so even the first pick differs by seed.
+  - A doctrine changes after `stint` pushes (1 by default). When the stint's last push is on and another doctrine fits better, an ending push isn't followed by another of the same doctrine.
+- **Reports:**
+  - `Setback` became the existing `Regrouping` plus `Avoiding` (*learns*).
+  - There's no `BroadFront`: *Broad front* reports a `Massing` per push.
+  - `Changing { doctrine, tactic, why }` announces a change. The radio picks a line by why.
+  - `Column` is reported only when a wave comes by another road than the last.
+- **Marks:** snapshot v14, one mark per effort (main, fixing, thrust, siege line, infiltrators).
+- **Wave generator** (`setup/generate.rs`): it expands a fixed number of waves at load (at most 1,000), from its own seed and the wave's number, and checks them like listed ones. That's simpler than a lazy generator with no last wave. Still open for endless mode: no last wave, points, and an objective that ends only on a loss.
+- **Debrief:** *How the enemy fought* (`client/src/app/debriefEnemy.ts`) shows:
+  - how it opened;
+  - each switch and why;
+  - where its pushes failed;
+  - the pushes it moved.
+
+  The timeline marks each switch. The record keeps `Plays`, `Spent` and `Shifted`.
+- **Harness:** `battle --ai` prints, per seed, the doctrines played and why, the reports by kind and the targets, plus a summary.
+- **Endless test** (`content/debug/river-town-endless.json`, example defense, seeds 1–8):
+  - Five doctrines played: Recon in force (the plan), Siege, Broad front, Feint, Hammer and anvil.
+  - 2.2 changes a battle. Column is 19% of the reports, down from 41% before the change-only rule.
+  - The example defense falls after about 11 minutes, so a battle sees two or three picks.
+  - *Cooldown hunter*, *Armored thrust* and *Infiltrator* need what that defense doesn't give: strikes on the attacker, armor, and the setbacks of a longer fight.
+- **Hochdorf:** it keeps its three-axis *Steamroller*, renamed `three_axes` (named *Broad front* before). The true *Broad front* isn't on Hochdorf yet; that's a balance decision for later.
+- **Tests:**
+  - Unit tests per method (`ai/method/*/tests.rs`).
+  - `tests/commander/truth.rs` (slow): every pool doctrine's reports are true on the two-axis map, and none of its commands is rejected.
+- **Not done:**
+  - A per-method "reading beats spreading" test, like `reading.rs` for *Steamroller*.
+  - Personality profiles: their data shape exists as doctrines plus phases.

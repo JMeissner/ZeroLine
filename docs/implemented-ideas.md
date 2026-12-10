@@ -180,3 +180,62 @@ Status: done (December 2026) · Source: own idea
 - `observation_post`: a 2 × 2 tower (cost 90, 150 hp) on the ground `post`. A structure's new `sight` makes it see on its own for its side once it stands: 350 m from its middle, over its own walls (`vision.rs`, `cast_towers`). Shelled to 0, it sees no more.
 - The client draws it from above with its sight ring, like a squad's. Limited per mission (Linthal 3, Hochdorf 4).
 - The enemy doesn't aim its shelling at it yet: it shells only soldiers it sees.
+
+---
+
+## Enemy and AI
+
+### Mixing doctrines
+Status: done (December 2026, [M17](plans/m17-commander-overhaul.md)) · Source: own idea, design-research §B.5
+**Problem:** with one doctrine per mission, the enemy played the same way every time, and a new doctrine was all new code.
+**Idea:** phases over time, and doctrines broken into slots (target, timing, method, support), so that mixing comes almost for free. No plain weight blending: one main doctrine plus one trait at a time.
+**Built:**
+- A doctrine in `content/doctrines.json` is data, one entry per slot: `target` (the scoring's weights, memory, tie), `timing` (staging, launch, an optional `bait`), `method` (`mass`, `probe`, `broad`, `pinAndFlank`, `bypass`, `feint`, `siege`, `infiltrate`), `push`, `support` (`bombard`, `airStrike`, `drone`), `traits` (`learns`, `adapts`) and `fit`. *Steamroller* and *Recon in force* are two such entries and play exactly as before.
+- A mission's `attack.phases` lists doctrines in order, each `until` a wave, a time, a sector taken or a number of setbacks; a phase of several doctrines is a pool. From a pool the commander picks by `fit`: its armor, the defender's AT and MGs it has seen, whether it was shelled, its setbacks, whether its guns are ready, how many sectors it can attack, less what it played lately (`repeat`, wearing off by half with each change), with a seeded nudge within `tie`. It changes only between pushes, after `stint` of them, and the radio says why (`Changing`, with a line per reason: *"That failed. We need to try something new!"*).
+- `harness battle --ai` prints, per seed, the doctrines played and why, the reports by kind and the targets, and a summary over the seeds.
+- The debrief's *How the enemy fought*: how it opened, each switch and why, where its pushes failed and the gatherings it moved; the timeline marks each switch (`record.rs`: `Plays`, `Spent`, `Shifted`; `client/src/app/debriefEnemy.ts`).
+
+### More doctrines
+Status: done (December 2026, [M17](plans/m17-commander-overhaul.md)) · Source: design-research §B.5
+**Idea:** *Feint*, *Infiltrator*, *Siege* and others next to *Steamroller*, each beatable by reading it.
+**Built:** seven new doctrines, each a method in `crates/sim/src/ai/method/` and an entry in `content/doctrines.json`, each with its own report and map mark: [Hammer and anvil](#hammer-and-anvil), [Armored thrust](#armored-thrust), [Cooldown hunter](#cooldown-hunter), [Broad front](#broad-front), [Feint](#feint), [Siege](#siege), [Infiltrator](#infiltrator). Hochdorf keeps its three-axis *Steamroller* (`three_axes`).
+
+### Hammer and anvil
+Status: done (December 2026, [M17](plans/m17-commander-overhaul.md)) · Source: own idea
+**Idea:** one group stops at the edge of a sector and keeps the line under fire without advancing; the main force hits the next sector.
+**Built:** `pinAndFlank { anvil }`: the anvil (line infantry with the longest reach) holds a firing line at the edge of the best candidate bordering the hammer's target and never goes in (`Fixing`, its own mark); the hammer is a push. Tell: an attack that doesn't move forward. Counter: depth, and a reserve on the flank.
+
+### Armored thrust
+Status: done (December 2026, [M17](plans/m17-commander-overhaul.md)) · Source: own idea
+**Idea:** vehicles race along the roads and bypass any sector that resists; infantry follows to clear it.
+**Built:** `bypass`: the push gathers with its vehicles (`Massing` with armor); at the launch the vehicles race past the target to the deepest sector they can reach through it (`Bypassing`), while the infantry clears the target. Counter: AT teams and dragon's teeth placed deep.
+
+### Cooldown hunter
+Status: done (December 2026, [M17](plans/m17-commander-overhaul.md)) · Source: own idea
+**Idea:** a showy group draws out the defender's abilities; the real attack goes in while they recharge.
+**Built:** `timing.bait { share, wait }`, which any doctrine may use: at the launch a showy share goes first (`Probing`); the rest wait until a strike of the defender's lands on its soldiers, then launch while it reloads, or after `wait`. It knows only what hit it (`CommanderView::strikes_on_me`); cooldowns are public. Counter: hold your abilities and meet the bait with units.
+
+### Broad front
+Status: done (December 2026, [M17](plans/m17-commander-overhaul.md)) · Source: own idea
+**Idea:** attacks every sector at once and keeps no reserve; the attack that gets furthest gets more troops.
+**Built:** `broad { most }`: a push on every sector it can attack, up to `most`, in rounds; new waves go to the attack with the most capture. The radio fills with massings at once: the tell.
+
+### Feint
+Status: done (December 2026, [M17](plans/m17-commander-overhaul.md)) · Source: design-research §B.5, playtest round 1 ([False intel](ideas.md#false-intel))
+**Idea:** mass openly on one sector, strike another.
+**Built:** `feint { decoy, warning }`: the decoy (the showiest squads) masses openly and is reported; the main force assembles without a report. When the decoy is due it fixes its sector instead (`Fixing`), and only then is the real `Massing` reported, at least `warning` before it launches. The reports never lie, they leave things out. Tell: a massing too small for its report, and a late second one.
+
+### Siege
+Status: done (December 2026, [M17](plans/m17-commander-overhaul.md)) · Source: design-research §B.5
+**Idea:** shell a sector patiently before going in.
+**Built:** `siege { cracked, max }`: the push gathers, then holds a firing line (`Sieging`, its own mark) while the bombardment works the target; it goes in once the enemy seen there is down to `cracked` of the most seen, or after `max`. Counter: depth, and units out of the shelling until the assault comes.
+
+### Infiltrator
+Status: done (December 2026, [M17](plans/m17-commander-overhaul.md)) · Source: design-research §B.5
+**Idea:** small groups slip through cover instead of a massed push.
+**Built:** `infiltrate { squads, groups }`: groups of a few squads go carefully through forest, houses and rubble (`CommanderView::cover`) in a sector next to their goal, reported by the sector they pass, never the goal (`Infiltrating`). Counter: depth and patrols.
+
+### Learner
+Status: done (December 2026, [M17](plans/m17-commander-overhaul.md)) · Source: own idea
+**Idea:** it avoids the sector that cost it most, and spreads out after being shelled.
+**Built:** two traits any doctrine may have. `learns { fresh, spread }`: what it lost per sector (`ai/ledger.rs`) weighs against a target, the radio says so when that turns it away (`Avoiding`: *"North crossing too costly, try elsewhere."*), and after being shelled its staging zones are `spread` times wider. `adapts { shift, exploit }`: once a push, a gathering moves to a better target when its own was reinforced in sight (`Shifting`), and a target taken within `exploit` of the launch is pushed straight through (`Exploiting`). The commander also remembers what it saw by role (infantry, MG, AT, armor) and weighs a target's AT against its armor (`armorSafety`) and ground it hasn't tried (`fresh`).
