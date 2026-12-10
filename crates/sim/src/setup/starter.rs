@@ -111,6 +111,7 @@ pub fn starter(map: &Map, t: &StarterTemplate) -> MissionSetup {
                         unit: g.unit.clone(),
                         count: g.count,
                         from: e.name.clone(),
+                        or: Vec::new(),
                         order,
                     })
                 })

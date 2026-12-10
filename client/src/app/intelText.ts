@@ -16,6 +16,10 @@ export function intelText(report: Report, map: MapDef, pick = 0): string {
       return `Enemy attacking ${name(report.sector)}`;
     case 'reserveCommitted':
       return `Enemy reserves moving up to ${name(report.sector)}`;
+    case 'column': {
+      const entry = map.entries[report.entry]?.name ?? `entry ${report.entry}`;
+      return one([`Enemy column coming in on ${entry}`, `Enemy reinforcements heading for ${entry}`], report.entry);
+    }
     case 'fixing':
       return one([`Enemy fire pinning ${name(report.sector)}`, `Enemy fixing ${name(report.sector)}`], report.sector);
     case 'bypassing':

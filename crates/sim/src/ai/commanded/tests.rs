@@ -233,3 +233,57 @@ fn a_pool_plays_the_doctrine_that_fits_and_says_why() {
     // The first pick isn't a change: nothing on the radio.
     assert_eq!(changes(&log), []);
 }
+
+#[test]
+fn it_picks_the_next_waves_entry_reports_it_and_the_wave_comes_in_there() {
+    use crate::testing::at;
+    // A second entry on the east bank's north end; the second wave may come in at either.
+    let map = two_axis('=').entry("North east", at(358.0, 40.0));
+    let mut w = TestWorld::shipped()
+        .map(map)
+        .attacker_holds(&['E', 'F'])
+        .doctrine("steamroller")
+        .waves(
+            60.0,
+            &[
+                &[("rifle_squad", 3, SquadOrder::Hold)],
+                &[("rifle_squad", 2, SquadOrder::Hold)],
+            ],
+        )
+        .build();
+    w.mission.waves[1].groups[0].entries = 0b11;
+    let mut log = Log::default();
+    let arrived = |w: &World, _: &Log| matches!(w.waves, crate::mission::Waves::Done);
+    assert!(
+        run_until(&mut w, &mut log, 120 * SECOND, arrived),
+        "{:?}",
+        log.reports
+    );
+    let columns: Vec<(u32, u16)> = log
+        .reports
+        .iter()
+        .filter_map(|&(t, r)| match r {
+            Report::Column { entry } => Some((t, entry)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(columns.len(), 1, "{:?}", log.reports);
+    let (said, entry) = columns[0];
+    // Up to 30 s before it arrived (at 60 s).
+    assert!((30 * SECOND..=60 * SECOND).contains(&said), "{said}");
+    // The second wave's squads arrived at that entry.
+    let at = w.map.entries[usize::from(entry)].at;
+    let near = w
+        .forces
+        .squads
+        .iter()
+        .filter(|(id, s)| {
+            s.side == crate::forces::Side::Attacker
+                && w.rosters
+                    .get(*id)
+                    .is_some_and(|r| (r.centroid - at).length() < 40.0)
+        })
+        .count();
+    assert_eq!(near, 2, "the second wave at {at:?}");
+    assert!(log.rejected.is_empty(), "{:?}", log.rejected);
+}

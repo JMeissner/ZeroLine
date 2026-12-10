@@ -130,6 +130,7 @@
     "intel:bypassing": ["intel-massing", "engines"],
     "intel:sieging": "intel-massing",
     "intel:infiltrating": "intel-probing",
+    "intel:column": ["intel-massing", "engines"],
 
     "waveArrived": "horn",
     "sectorTaken:enemy": "sector-lost",

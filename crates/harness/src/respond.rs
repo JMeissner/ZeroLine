@@ -142,6 +142,14 @@ pub fn timeline(sim: &Sim, reports: &[(u32, Report)]) -> String {
             Report::Shifting { to, .. } => format!("H {} {t}s", name(*to)),
             Report::Exploiting { sector } => format!("E {} {t}s", name(*sector)),
             Report::Fixing { sector } => format!("F {} {t}s", name(*sector)),
+            Report::Column { entry } => {
+                let entry = sim
+                    .map()
+                    .entries
+                    .get(usize::from(*entry))
+                    .map_or("?", |e| e.name.as_str());
+                format!("K {entry} {t}s")
+            }
             Report::Bypassing { sector } => format!("B {} {t}s", name(*sector)),
             Report::Sieging { sector } => format!("S {} {t}s", name(*sector)),
             Report::Infiltrating { through } => format!("I {} {t}s", name(*through)),

@@ -37,6 +37,7 @@ fn setup() -> MissionSetup {
                     unit: "rifle_squad".into(),
                     count: 1,
                     from: "East".into(),
+                    or: Vec::new(),
                     order: Some(crate::forces::SquadOrder::MoveTo { to: vec2(1.0, 1.0) }),
                 }],
             }],

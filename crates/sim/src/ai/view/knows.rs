@@ -17,6 +17,17 @@ const MG_SUPPRESSION_PER_SECOND: Scalar = 0.3;
 /// How far outside a strike's area an own soldier still feels it, m.
 const FELT: Scalar = 10.0;
 
+/// The next wave of its own side's attack, as far as the commander may route it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NextWave {
+    pub wave: u16,
+    /// Ticks until it arrives at the current momentum.
+    pub in_ticks: u32,
+    /// The entries (bit `i`: entry `i`) any of its main-front groups may be sent to, when
+    /// one may go to more than one.
+    pub choices: u64,
+}
+
 /// An enemy strike that lands on the commander's soldiers.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StruckBy {
@@ -46,6 +57,50 @@ impl CommanderView<'_> {
         } else {
             Role::Infantry
         }
+    }
+
+    /// Its side's next wave and the entries it could be sent to (its own waves are its to
+    /// know); `None` when none is coming or no group of it has a choice.
+    pub fn next_wave(&self) -> Option<NextWave> {
+        let crate::mission::Waves::Coming { next, .. } = self.src.waves else {
+            return None;
+        };
+        let in_ticks = self.src.waves.ticks_to_next(
+            self.src.phase,
+            self.src.mission,
+            self.momentum(),
+            self.src.content,
+        )?;
+        let wave = self.src.mission.waves.get(usize::from(next))?;
+        let choices = wave
+            .groups
+            .iter()
+            .filter(|g| g.front == crate::core::ids::FrontId::MAIN && g.entries.count_ones() > 1)
+            .fold(0u64, |set, g| set | g.entries);
+        (choices != 0).then_some(NextWave {
+            wave: next,
+            in_ticks,
+            choices,
+        })
+    }
+
+    /// Whether its side has a way in for `ability`: one flown from an air entry needs one.
+    pub fn can_fly(&self, ability: AbilityDefId) -> bool {
+        match self.src.content.ability(ability).approach {
+            crate::content::ApproachDef::AirEntry { .. } => !self
+                .src
+                .mission
+                .abilities
+                .of(self.src.side)
+                .air_entries
+                .is_empty(),
+            _ => true,
+        }
+    }
+
+    /// An ability's target shape (content is public).
+    pub fn ability_target(&self, ability: AbilityDefId) -> TargetDef {
+        self.src.content.ability(ability).target
     }
 
     /// Whether `at` is in cover by the map's ground (a forest, a building, rubble): public,

@@ -284,6 +284,7 @@ impl TestWorld {
                             unit: content.unit_id(&unit).expect("a test unit"),
                             count,
                             entry: 0,
+                            entries: 1,
                             order,
                             front: crate::core::ids::FrontId::MAIN,
                         })

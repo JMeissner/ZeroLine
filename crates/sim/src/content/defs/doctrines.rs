@@ -292,12 +292,30 @@ pub struct CallInsDef {
     /// Shelling what it sees in the target while a push gathers and goes in; none: never.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bombard: Option<BombardDef>,
+    /// A line strike along what it sees in the target (when it isn't shelling).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air_strike: Option<BombardDef>,
+    /// A look at a sector it could attack that it hasn't seen for `stale` s (when it calls
+    /// in nothing else).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drone: Option<DroneDef>,
 }
 
 impl CallInsDef {
     fn is_empty(&self) -> bool {
-        self.bombard.is_none()
+        self.bombard.is_none() && self.air_strike.is_none() && self.drone.is_none()
     }
+}
+
+/// When the commander sends its drone (plan M17).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct DroneDef {
+    /// An ability `id` with an area target.
+    pub ability: String,
+    /// A sector seen less recently than this (or never) is worth a look, s.
+    pub stale: Scalar,
 }
 
 /// When the commander calls in an area ability (plan M9, Decision 10).

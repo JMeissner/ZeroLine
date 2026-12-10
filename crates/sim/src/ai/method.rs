@@ -17,7 +17,7 @@
 
 use crate::ai::Decision;
 use crate::ai::effort::Effort;
-use crate::ai::push::{Push, bombard};
+use crate::ai::push::Push;
 use crate::ai::scoring::{self, Scores, Weighing};
 use crate::ai::view::CommanderView;
 use crate::ai::view::OwnSquad;
@@ -167,21 +167,15 @@ pub enum Ending {
     WindDown,
 }
 
-/// One cast a decision at most: the doctrine's bombardment of the first of `targets` that
-/// has something to shell.
-pub(super) fn bombard_first(
+/// One cast a decision at most (`ai::call_in`), for pushes on `targets` in order.
+pub(super) fn call_in(
     tuning: &DoctrineTuning,
+    weighing: Weighing<'_>,
     targets: &[SectorId],
     view: &CommanderView<'_>,
     out: &mut Decision,
 ) {
-    if let Some(b) = tuning.support.bombard
-        && let Some(cast) = targets
-            .iter()
-            .find_map(|&target| bombard::bombard(view, b, target))
-    {
-        out.commands.push(cast);
-    }
+    crate::ai::call_in::call_in(tuning.support, weighing.picture, targets, view, out);
 }
 
 /// How many steps back toward its start a firing line on ground its squad can't stand on

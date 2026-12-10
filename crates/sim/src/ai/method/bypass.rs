@@ -103,7 +103,7 @@ impl Thrust<'_> {
             zones::erase_unheld(&[at], view, out);
         }
         let targets: Vec<SectorId> = efforts[0].targets();
-        super::bombard_first(self.tuning, &targets, view, out);
+        super::call_in(self.tuning, self.weighing, &targets, view, out);
     }
 
     fn gather(

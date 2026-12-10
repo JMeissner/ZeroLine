@@ -187,6 +187,7 @@ pub fn note(record: &mut Record, events: &EventQueue<PresentationEvent>, r: &Rea
                 | Report::Avoiding { .. }
                 | Report::Shifting { .. }
                 | Report::Exploiting { .. }
+                | Report::Column { .. }
                 | Report::Fixing { .. }
                 | Report::Bypassing { .. }
                 | Report::Sieging { .. }

@@ -76,6 +76,9 @@ pub struct WaveGroup {
     pub count: u32,
     /// Index into the map's entries.
     pub entry: usize,
+    /// Every entry it may arrive at (bit `i`: entry `i`): its own, and with a doctrine,
+    /// those the commander may send it to instead.
+    pub entries: u64,
     pub order: SquadOrder,
     /// The front of its entry.
     pub front: FrontId,

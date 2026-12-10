@@ -85,7 +85,7 @@ impl Feint<'_> {
         }
         self.stand(efforts, view, &all, out);
         let targets: Vec<SectorId> = efforts.iter().rev().flat_map(Effort::targets).collect();
-        super::bombard_first(self.tuning, &targets, view, out);
+        super::call_in(self.tuning, self.weighing, &targets, view, out);
     }
 
     /// Picks the real target and the decoy's, sends the decoy to gather (`Massing`) and the

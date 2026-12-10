@@ -138,7 +138,7 @@ impl Recon<'_> {
             .filter_map(Effort::push)
             .map(push::Push::target)
             .collect();
-        super::bombard_first(self.tuning, &targets, view, out);
+        super::call_in(self.tuning, self.weighing, &targets, view, out);
     }
 
     /// The next state of effort `i`, with its `squads` (none shaken).

@@ -91,7 +91,7 @@ impl Pin<'_> {
         }
         // The hammer's target first, then the anvil's: it keeps that line under fire too.
         let targets: Vec<SectorId> = efforts.iter().flat_map(Effort::targets).collect();
-        super::bombard_first(self.tuning, &targets, view, out);
+        super::call_in(self.tuning, self.weighing, &targets, view, out);
     }
 
     /// The hammer's gathering on the best target and the anvil on its best-scored neighbour

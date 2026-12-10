@@ -1215,6 +1215,13 @@
           "description": "A map entry's name.",
           "type": "string"
         },
+        "or": {
+          "description": "With a doctrine: other entries of the same front the commander may send it to\ninstead (it picks one for the whole wave a little before it arrives).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "order": {
           "anyOf": [
             {

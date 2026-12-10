@@ -29,7 +29,7 @@ use crate::zones::{self, ZoneRef, Zones};
 
 mod knows;
 
-pub use knows::StruckBy;
+pub use knows::{NextWave, StruckBy};
 
 /// What the commander's view is built from.
 pub struct Sources<'a> {

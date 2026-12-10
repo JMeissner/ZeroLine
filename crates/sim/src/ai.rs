@@ -10,6 +10,7 @@
 //! The commander has its own rng stream, so a decision drawing a number doesn't shift the
 //! combat rolls after it.
 
+mod call_in;
 mod commanded;
 mod effort;
 mod fit;
@@ -23,7 +24,7 @@ mod scenario;
 pub mod scoring;
 mod view;
 
-pub use commanded::{Commanded, Course};
+pub use commanded::{Commanded, Course, Route};
 pub use effort::{Effort, Infiltration, Leg, Mark, MarkKind, Probe};
 pub use fit::{Situation, Why};
 pub use ledger::{Held, Ledger, Loss, Struck};
@@ -32,7 +33,8 @@ pub use picture::{Picture, Sighting};
 pub use plan::Plan;
 pub use push::{Over, Push, Resolve};
 pub use view::{
-    CommanderView, OwnAbility, OwnSquad, OwnZone, SectorState, SeenSoldier, Sources, StruckBy,
+    CommanderView, NextWave, OwnAbility, OwnSquad, OwnZone, SectorState, SeenSoldier, Sources,
+    StruckBy,
 };
 
 use serde::Serialize;
@@ -105,6 +107,9 @@ pub enum Report {
     /// A group keeps `sector` under fire from its edge, without going in (*Hammer and
     /// anvil*'s anvil).
     Fixing { sector: SectorId },
+    /// The next wave comes in at map entry `entry` (one of those the mission lets it): the
+    /// commander chose it.
+    Column { entry: u16 },
     /// Vehicles race past the push's target toward `sector`, behind it (*Armored thrust*).
     Bypassing { sector: SectorId },
     /// The push moves up to a firing line and shells `sector` before it goes in (*Siege*).
@@ -206,6 +211,16 @@ impl Commander {
         match self {
             Commander::Scripted => Intel::Quiet,
             Commander::Commanded { doctrine, .. } => doctrine.intel(),
+        }
+    }
+
+    /// The entry it chose for wave `waves`'s next arrival, if it chose one.
+    pub fn route(&self, waves: Waves) -> Option<usize> {
+        match (self, waves) {
+            (Commander::Commanded { doctrine, .. }, Waves::Coming { next, .. }) => {
+                doctrine.route_for(next)
+            }
+            _ => None,
         }
     }
 

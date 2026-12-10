@@ -117,6 +117,8 @@ fn rate(mission: &Mission, momentum: Scalar, content: &Content) -> Scalar {
 /// What `reinforce` reads.
 pub struct Ground<'a> {
     pub phase: Phase,
+    /// The entry the enemy commander chose for the wave due next, if it chose one.
+    pub route: Option<usize>,
     pub clock: Tick,
     pub mission: &'a Mission,
     pub territory: &'a Territory,
@@ -173,7 +175,12 @@ pub fn reinforce(
     for w in &wave.groups {
         if fronts.open(w.front) {
             groups.push(if w.front == FrontId::MAIN {
-                let entry = g.map.entries[w.entry].at;
+                // The commander's choice, where the mission lets this group go there.
+                let entry = match g.route {
+                    Some(e) if e < 64 && w.entries & (1 << e) != 0 => e,
+                    _ => w.entry,
+                };
+                let entry = g.map.entries[entry].at;
                 let to = target(w, g);
                 w.at(territory::arrival(g.map, &hidden, entry, to), to)
             } else {

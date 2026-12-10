@@ -34,14 +34,14 @@ pub use defs::{
     SuppressionDef, TrajectoryDef, UnitDef, WeaponBlastDef, WeaponDef, WireDef, ZoneDef,
 };
 pub use defs::{
-    AdaptsDef, AttackDef, BaitDef, BombardDef, CallInsDef, CommitDef, DoctrineDef, FitDef,
-    LearnsDef, MethodDef, PushDef, ResistanceDef, StagingDef, TargetingDef, TimingDef, TraitsDef,
-    WeightsDef,
+    AdaptsDef, AttackDef, BaitDef, BombardDef, CallInsDef, CommitDef, DoctrineDef, DroneDef,
+    FitDef, LearnsDef, MethodDef, PushDef, ResistanceDef, StagingDef, TargetingDef, TimingDef,
+    TraitsDef, WeightsDef,
 };
 pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 pub use doctrines::{
-    Adapts, Bait, Bombard, CallIns, DoctrineTuning, Learns, Method, Probing, PushTuning, Targeting,
-    Timing, Traits,
+    Adapts, Bait, Bombard, CallIns, DoctrineTuning, Drone, Learns, Method, Probing, PushTuning,
+    Targeting, Timing, Traits,
 };
 pub use guns::{Crew, Mobility, Salvo, Trajectory, Traverse};
 pub use load::{ContentProblem, ContentSubject};

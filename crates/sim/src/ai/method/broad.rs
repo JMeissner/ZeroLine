@@ -96,7 +96,7 @@ impl Broad<'_> {
             .filter_map(Effort::push)
             .map(Push::target)
             .collect();
-        super::bombard_first(self.tuning, &targets, view, out);
+        super::call_in(self.tuning, self.weighing, &targets, view, out);
     }
 
     #[allow(clippy::too_many_arguments)]

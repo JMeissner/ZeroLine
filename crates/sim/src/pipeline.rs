@@ -82,11 +82,13 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     // Last tick's territory and fog: the momentum, the fronts' sectors, and the forward
     // sectors waves may arrive at unseen.
     profile::span!("mission::reinforce", {
+        let route = w.commander.route(w.waves);
         mission::reinforce(
             &mut w.waves,
             &mut w.fronts,
             &mission::Ground {
                 phase: w.phase,
+                route,
                 clock: w.clock,
                 mission: &w.mission,
                 territory: &w.territory,

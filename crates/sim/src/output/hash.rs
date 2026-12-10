@@ -305,6 +305,10 @@ fn hash_wave_group(h: &mut Fnv1a, g: &WaveGroup) {
     h.u16(g.unit.0)
         .u32(g.count)
         .u32(u32::try_from(g.entry).unwrap_or(u32::MAX));
+    // A group the commander may route: the entries it may.
+    if g.entries.count_ones() > 1 {
+        h.u8(0xe1).u64(g.entries);
+    }
     hash_order(h, g.order);
     if g.front != FrontId::MAIN {
         h.u8(0xf1).u8(g.front.0);

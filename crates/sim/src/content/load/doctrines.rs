@@ -197,6 +197,33 @@ fn fit(r: &mut Report<'_>, fit: &FitDef) {
 }
 
 fn support(r: &mut Report<'_>, support: &CallInsDef, abilities: &[AbilityDef]) {
+    if let Some(air) = &support.air_strike {
+        match abilities.iter().find(|a| a.id == air.ability) {
+            None => r.push(format!("support airStrike: no ability \"{}\"", air.ability)),
+            Some(a) if !matches!(a.target, TargetDef::Line { .. }) => {
+                r.push(format!(
+                    "support airStrike: \"{}\" needs a line target",
+                    air.ability
+                ));
+            }
+            Some(_) => {}
+        }
+        r.between_u32("support airStrike min", air.min, BOMBARD_MIN);
+        r.between("support airStrike clear", air.clear, CLEAR);
+    }
+    if let Some(drone) = &support.drone {
+        match abilities.iter().find(|a| a.id == drone.ability) {
+            None => r.push(format!("support drone: no ability \"{}\"", drone.ability)),
+            Some(a) if !matches!(a.target, TargetDef::Area { .. }) => {
+                r.push(format!(
+                    "support drone: \"{}\" needs an area target",
+                    drone.ability
+                ));
+            }
+            Some(_) => {}
+        }
+        r.between("support drone stale", drone.stale, MEMORY);
+    }
     let Some(bombard) = &support.bombard else {
         return;
     };

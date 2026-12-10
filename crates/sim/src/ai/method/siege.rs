@@ -76,7 +76,7 @@ impl Siege<'_> {
         if let Some(at) = at {
             zones::erase_unheld(&[at], view, out);
         }
-        super::bombard_first(self.tuning, &efforts[0].targets(), view, out);
+        super::call_in(self.tuning, self.weighing, &efforts[0].targets(), view, out);
     }
 
     /// The push goes on as any push (the attack after the siege).

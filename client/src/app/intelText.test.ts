@@ -24,6 +24,8 @@ describe('intelText', () => {
     expect(intelText({ kind: 'bypassing', sector: 1 }, MAP, 0)).toBe('Enemy armor bypassing toward Old town');
     expect(intelText({ kind: 'sieging', sector: 0 }, MAP, 0)).toBe('Enemy shelling East suburb ahead of an attack');
     expect(intelText({ kind: 'infiltrating', through: 0 }, MAP, 0)).toBe('Enemy patrol slipping through East suburb');
+    const entry = MAP.entries[0]?.name ?? 'entry 0';
+    expect(intelText({ kind: 'column', entry: 0 }, MAP, 0)).toBe(`Enemy column coming in on ${entry}`);
   });
 
   it('gives what it feels as an intercepted shout, a few ways each', () => {

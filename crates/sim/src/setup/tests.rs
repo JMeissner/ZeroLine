@@ -62,6 +62,7 @@ fn attack() -> Attack {
                 unit: "mg_team".into(),
                 count: 1,
                 from: "East".into(),
+                or: Vec::new(),
                 order: Some(SquadOrder::Assault { to: vec2(2.0, 2.0) }),
             }],
         }],
@@ -566,6 +567,32 @@ fn phases_name_doctrines_in_order_each_until_its_condition() {
     assert_eq!(
         error(&both),
         "setup.attack.phases: give a doctrine or phases, not both"
+    );
+}
+
+#[test]
+fn a_doctrine_may_send_a_wave_group_to_another_entry() {
+    let content = shipped_content();
+    let routed = |or: &[&str], doctrine: bool| {
+        let mut s = mission(prep());
+        if doctrine {
+            s.attack.doctrine = Some("steamroller".into());
+            s.attack.waves[0].groups[0].order = None;
+        }
+        s.attack.waves[0].groups[0].or = or.iter().map(|&e| e.to_string()).collect();
+        s
+    };
+    let (m, _) = routed(&["West"], true).validate(&content, &map()).unwrap();
+    // East (1) by default, West (0) as the other.
+    assert_eq!(m.waves[0].groups[0].entry, 1);
+    assert_eq!(m.waves[0].groups[0].entries, 0b11);
+    assert_eq!(
+        error(&routed(&["Nowhere"], true)),
+        "setup.attack.waves[0].groups[0].or: no entry named \"Nowhere\""
+    );
+    assert_eq!(
+        error(&routed(&["West"], false)),
+        "setup.attack.waves[0].groups[0].or: only a doctrine sends a wave elsewhere"
     );
 }
 

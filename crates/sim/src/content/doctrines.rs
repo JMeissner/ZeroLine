@@ -129,6 +129,16 @@ pub struct PushTuning {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CallIns {
     pub bombard: Option<Bombard>,
+    /// A line ability: the same rule, along a corridor.
+    pub air_strike: Option<Bombard>,
+    pub drone: Option<Drone>,
+}
+
+/// When to send the drone, validated.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Drone {
+    pub ability: AbilityDefId,
+    pub stale: Duration,
 }
 
 /// When to call in an area ability, validated.
@@ -214,6 +224,19 @@ impl DoctrineTuning {
                         ability: ability(&b.ability)?,
                         min: b.min,
                         clear: b.clear,
+                    })
+                }),
+                air_strike: def.support.air_strike.as_ref().and_then(|b| {
+                    Some(Bombard {
+                        ability: ability(&b.ability)?,
+                        min: b.min,
+                        clear: b.clear,
+                    })
+                }),
+                drone: def.support.drone.as_ref().and_then(|d| {
+                    Some(Drone {
+                        ability: ability(&d.ability)?,
+                        stale: Duration::from_seconds(d.stale),
                     })
                 }),
             },

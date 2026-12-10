@@ -105,6 +105,10 @@ pub struct WaveGroupDef {
     pub count: u32,
     /// A map entry's name.
     pub from: String,
+    /// With a doctrine: other entries of the same front the commander may send it to
+    /// instead (it picks one for the whole wave a little before it arrives).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub or: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order: Option<SquadOrder>,
 }
@@ -176,11 +180,15 @@ pub fn waves(
                 ));
             }
             let order = group_order(&commander, group.order, map, &field)?;
+            let entries = routes(
+                group, entry, &commander, &front_of, map, content, unit, &field,
+            )?;
             total += u64::from(group.count) * u64::from(content.unit(unit).squad_size);
             groups.push(WaveGroup {
                 unit,
                 count: group.count,
                 entry,
+                entries,
                 order,
                 front: front_of[entry],
             });
@@ -256,6 +264,68 @@ fn fronts(defs: &[FrontDef], map: &Map) -> Result<(Vec<FrontRule>, Vec<FrontId>)
         rules.push(FrontRule { opens });
     }
     Ok((rules, front_of))
+}
+
+/// The entries a group may arrive at, as a bit set of entry indices: its own, and with a
+/// doctrine, those in `or` (of its own front, ground its class can stand on).
+#[allow(clippy::too_many_arguments)]
+fn routes(
+    group: &WaveGroupDef,
+    entry: usize,
+    commander: &CommanderKind,
+    front_of: &[FrontId],
+    map: &Map,
+    content: &Content,
+    unit: crate::core::ids::UnitDefId,
+    field: &dyn Fn(&str) -> String,
+) -> Result<u64, FieldError> {
+    let bit = |e: usize| {
+        (e < 64).then(|| 1u64 << e).ok_or_else(|| {
+            FieldError::new(
+                field("or"),
+                "only the first 64 entries can be chosen between",
+            )
+        })
+    };
+    if group.or.is_empty() {
+        return Ok(if entry < 64 { 1 << entry } else { 0 });
+    }
+    if matches!(commander, CommanderKind::Scripted) {
+        return Err(FieldError::new(
+            field("or"),
+            "only a doctrine sends a wave elsewhere",
+        ));
+    }
+    let mut set = bit(entry)?;
+    let class = content.class_of(unit);
+    for name in &group.or {
+        let Some(e) = map.entries.iter().position(|x| x.name == *name) else {
+            return Err(FieldError::new(
+                field("or"),
+                format!("no entry named \"{name}\""),
+            ));
+        };
+        if front_of[e] != front_of[entry] {
+            return Err(FieldError::new(
+                field("or"),
+                format!("\"{name}\" is on another front than \"{}\"", group.from),
+            ));
+        }
+        if let Some(kind) = map.ground_kind_at(map.entries[e].at)
+            && !class.passable(kind)
+        {
+            return Err(FieldError::new(
+                field("or"),
+                format!(
+                    "{} can't stand on {} at \"{name}\"",
+                    class.name,
+                    kind.name()
+                ),
+            ));
+        }
+        set |= bit(e)?;
+    }
+    Ok(set)
 }
 
 /// A group's order: none with a doctrine (it holds until the commander takes it), else

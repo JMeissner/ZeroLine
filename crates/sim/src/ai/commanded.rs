@@ -57,7 +57,23 @@ pub struct Commanded {
     efforts: Vec<Effort>,
     picture: Picture,
     ledger: Ledger,
+    route: Route,
 }
+
+/// Where it sends its next wave, of the entries the mission lets it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Route {
+    /// Nothing chosen (yet, or for a wave that has arrived).
+    Open,
+    Chosen {
+        wave: u16,
+        entry: usize,
+    },
+}
+
+/// How long before a wave arrives the commander picks its entry (and reports it).
+const ROUTE_LEAD: crate::core::clock::Duration =
+    crate::core::clock::Duration(30 * crate::core::clock::TICKS_PER_SECOND);
 
 impl Commanded {
     /// The commander of `phases` for an attack with `fronts` fronts (at least the main one),
@@ -84,6 +100,7 @@ impl Commanded {
             efforts: vec![Effort::Waiting],
             picture: Picture::new(sectors),
             ledger: Ledger::new(sectors, content.abilities().count()),
+            route: Route::Open,
         }
     }
 
@@ -126,6 +143,57 @@ impl Commanded {
 
     pub fn ledger(&self) -> &Ledger {
         &self.ledger
+    }
+
+    pub fn route(&self) -> Route {
+        self.route
+    }
+
+    /// The entry it chose for wave `wave`.
+    pub fn route_for(&self, wave: u16) -> Option<usize> {
+        match self.route {
+            Route::Chosen { wave: w, entry } if w == wave => Some(entry),
+            Route::Chosen { .. } | Route::Open => None,
+        }
+    }
+
+    /// Picks the next wave's entry `ROUTE_LEAD` before it arrives, once: of those the
+    /// mission lets it, the one nearest the staging place of the target it likes best now
+    /// (`Column`).
+    fn pick_entry(&mut self, view: &CommanderView<'_>, out: &mut Decision) {
+        let Some(next) = view.next_wave() else {
+            return;
+        };
+        if self.route_for(next.wave).is_some() || next.in_ticks > ROUTE_LEAD.0 {
+            return;
+        }
+        let tuning = &self.doctrines[self.playing()].1;
+        let weighing = Weighing {
+            picture: &self.picture,
+            ledger: &self.ledger,
+            targeting: tuning.target,
+        };
+        let scores = crate::ai::scoring::score(view, weighing, None);
+        let toward = scores
+            .iter()
+            .max_by(|a, b| a.total.total_cmp(&b.total).then(b.sector.cmp(&a.sector)))
+            .and_then(|s| crate::ai::scoring::staging_place(view, s.sector));
+        let entries: Vec<_> = view.entries().collect();
+        let entry = (0..entries.len().min(64))
+            .filter(|&e| next.choices & (1 << e) != 0)
+            .min_by(|&a, &b| {
+                let d = |e: usize| toward.map_or(0.0, |t| (entries[e] - t).length_squared());
+                d(a).total_cmp(&d(b)).then(a.cmp(&b))
+            });
+        if let Some(entry) = entry {
+            self.route = Route::Chosen {
+                wave: next.wave,
+                entry,
+            };
+            out.reports.push(Report::Column {
+                entry: u16::try_from(entry).unwrap_or(u16::MAX),
+            });
+        }
     }
 
     fn playing(&self) -> usize {
@@ -258,6 +326,7 @@ impl Doctrine for Commanded {
         self.picture.update(view);
         self.ledger.update(view);
         self.steer(view, rng, out);
+        self.pick_entry(view, out);
         let ending = match self.course {
             // Nobody to command yet.
             Course::Starting => return,

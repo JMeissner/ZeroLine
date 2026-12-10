@@ -43,6 +43,13 @@ pub(super) fn hash_commander(h: &mut Fnv1a, commander: &Commander) {
             for j in doctrine.jitter() {
                 h.f32(*j);
             }
+            match doctrine.route() {
+                crate::ai::Route::Open => h.u8(0),
+                crate::ai::Route::Chosen { wave, entry } => h
+                    .u8(1)
+                    .u16(wave)
+                    .u32(u32::try_from(entry).unwrap_or(u32::MAX)),
+            };
         }
     }
 }
@@ -267,6 +274,14 @@ pub(super) fn hash_doctrine(h: &mut Fnv1a, d: &DoctrineTuning) {
     match d.support.bombard {
         None => h.u8(0),
         Some(b) => h.u8(1).u16(b.ability.0).u32(b.min).f32(b.clear),
+    };
+    match d.support.air_strike {
+        None => h.u8(0),
+        Some(b) => h.u8(1).u16(b.ability.0).u32(b.min).f32(b.clear),
+    };
+    match d.support.drone {
+        None => h.u8(0),
+        Some(dr) => h.u8(1).u16(dr.ability.0).u32(dr.stale.0),
     };
     let t = d.traits;
     h.f32(t.learns.map_or(0.0, |l| l.spread))

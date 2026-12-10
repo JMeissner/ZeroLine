@@ -33,6 +33,7 @@ fn tick(w: &mut World) -> Vec<PresentationEvent> {
         &mut w.fronts,
         &Ground {
             phase: w.phase,
+            route: None,
             clock: w.clock,
             mission: &w.mission,
             territory: &w.territory,
