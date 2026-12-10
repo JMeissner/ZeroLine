@@ -24,6 +24,41 @@ pub struct DoctrineDef {
     pub push: PushDef,
     #[serde(default, skip_serializing_if = "CallInsDef::is_empty")]
     pub support: CallInsDef,
+    /// How much it suits each situation, when a mission's phase gives the commander a pool
+    /// to pick from (all 0 by default).
+    #[serde(default, skip_serializing_if = "FitDef::is_neutral")]
+    pub fit: FitDef,
+}
+
+/// How much a doctrine suits each situation the commander can read (`ai::fit`): its fit is
+/// `base` plus each weight × its feature (each 0–1). The pool's best fit is played.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields, default)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct FitDef {
+    pub base: Scalar,
+    /// The share of its squads that are armor.
+    pub armor: Scalar,
+    /// The share of the enemy it remembers that's anti-tank.
+    pub anti_tank: Scalar,
+    /// The share of the enemy it remembers that's MGs.
+    pub mg: Scalar,
+    /// 1 if its soldiers were shelled in the last minute.
+    pub shelled: Scalar,
+    /// Its spent pushes, up to 3, over 3.
+    pub setbacks: Scalar,
+    /// 1 if one of its abilities is ready.
+    pub artillery: Scalar,
+    /// How wide the front is: the sectors it could attack, up to 4, over 4.
+    pub wide: Scalar,
+    /// 1 for the doctrine it's playing (below 0: it likes to change).
+    pub repeat: Scalar,
+}
+
+impl FitDef {
+    fn is_neutral(&self) -> bool {
+        *self == FitDef::default()
+    }
 }
 
 /// How a doctrine attacks.

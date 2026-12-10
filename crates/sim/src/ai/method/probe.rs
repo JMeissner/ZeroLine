@@ -33,6 +33,7 @@
 //! target is cut. The snapshot's intel is the first strike's; probes are only on the radio.
 
 use crate::ai::effort::{Effort, Probe};
+use crate::ai::method::Ending;
 use crate::ai::push::{self, Turn, zones};
 use crate::ai::scoring::{self, Scores, Weighing};
 use crate::ai::view::{CommanderView, OwnSquad};
@@ -63,6 +64,7 @@ pub struct Recon<'a> {
     pub tuning: &'a DoctrineTuning,
     pub probing: Probing,
     pub weighing: Weighing<'a>,
+    pub ending: Ending,
 }
 
 impl Recon<'_> {
@@ -145,6 +147,7 @@ impl Recon<'_> {
     ) -> Effort {
         let taken = taken(efforts, i);
         match &efforts[i] {
+            Effort::Waiting if self.ending == Ending::WindDown => Effort::Waiting,
             Effort::Waiting => self.probe(view, squads, &taken, rng, out),
             Effort::Probing { since, probes, .. } => {
                 let findings = self.findings(view, probes);
@@ -154,6 +157,9 @@ impl Recon<'_> {
                 if !over {
                     return efforts[i].clone();
                 }
+                if self.ending == Ending::WindDown {
+                    return Effort::Waiting;
+                }
                 match self.weakest(view, &findings, squads, &taken, rng) {
                     Some(target) => strike(view, squads, target, out),
                     None => Effort::Waiting,
@@ -162,7 +168,13 @@ impl Recon<'_> {
             Effort::Pushing(p) => match push::advance(*p, self.tuning, view, squads, out) {
                 Turn::Goes(p) => Effort::Pushing(p),
                 // Over: feel out the line again from where it now runs.
-                Turn::Over(_) => self.probe(view, squads, &taken, rng, out),
+                Turn::Over(over) => {
+                    out.ends.push(over);
+                    match self.ending {
+                        Ending::Continue => self.probe(view, squads, &taken, rng, out),
+                        Ending::WindDown => Effort::Waiting,
+                    }
+                }
             },
         }
     }

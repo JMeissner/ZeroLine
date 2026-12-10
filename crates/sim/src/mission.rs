@@ -11,9 +11,12 @@
 //! system runs the same in prep and in the assault, so deployed squads walk to their zones
 //! and take their posts before the enemy comes.
 
+mod commander;
 mod defense;
 mod resolve;
 mod waves;
+
+pub use commander::{CommanderKind, DoctrinePhase, Until};
 
 pub use defense::{DefenseReads, report_defense};
 pub use resolve::{MissionResult, Reads as ResolveReads, resolve, result};
@@ -22,7 +25,7 @@ pub use waves::{FrontState, Fronts, Ground, Waves, reinforce};
 use crate::core::clock::{Duration, Tick};
 use crate::core::events::{EventQueue, StartAssault};
 use crate::core::grid::{Cell, CellRect, Grid};
-use crate::core::ids::{AbilityDefId, DoctrineId, FrontId, SectorId, StructureDefId, UnitDefId};
+use crate::core::ids::{AbilityDefId, FrontId, SectorId, StructureDefId, UnitDefId};
 use crate::core::math::Vec2;
 use crate::forces::{PerSide, Side, SquadOrder};
 use crate::objectives::{Objective, Outcome};
@@ -174,14 +177,6 @@ pub struct CommandPointRules {
     pub start: u32,
     pub every: Duration,
     pub max: u32,
-}
-
-/// Who commands the attacker: nobody (each wave group carries its own order), or the
-/// enemy commander playing a doctrine (plan M8, Decision 1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CommanderKind {
-    Scripted,
-    Doctrine(DoctrineId),
 }
 
 impl Mission {

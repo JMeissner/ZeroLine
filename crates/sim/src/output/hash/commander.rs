@@ -151,4 +151,18 @@ pub(super) fn hash_doctrine(h: &mut Fnv1a, d: &DoctrineTuning) {
         None => h.u8(0),
         Some(b) => h.u8(1).u16(b.ability.0).u32(b.min).f32(b.clear),
     };
+    let f = d.fit;
+    for v in [
+        f.base,
+        f.armor,
+        f.anti_tank,
+        f.mg,
+        f.shelled,
+        f.setbacks,
+        f.artillery,
+        f.wide,
+        f.repeat,
+    ] {
+        h.f32(v);
+    }
 }

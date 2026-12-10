@@ -1,7 +1,9 @@
 //! The validated doctrines (`doctrines.json`), with times in ticks.
 
 use crate::content::Content;
-use crate::content::defs::{DoctrineDef, FireSupportDef, MethodDef, ResistanceDef, WeightsDef};
+use crate::content::defs::{
+    DoctrineDef, FireSupportDef, FitDef, MethodDef, ResistanceDef, WeightsDef,
+};
 use crate::core::clock::Duration;
 use crate::core::ids::{AbilityDefId, DoctrineId};
 use crate::core::math::Scalar;
@@ -18,6 +20,7 @@ pub struct DoctrineTuning {
     pub timing: Timing,
     pub push: PushTuning,
     pub support: CallIns,
+    pub fit: FitDef,
 }
 
 /// How the doctrine attacks, validated.
@@ -140,6 +143,7 @@ impl DoctrineTuning {
                     })
                 }),
             },
+            fit: def.fit,
         }
     }
 }

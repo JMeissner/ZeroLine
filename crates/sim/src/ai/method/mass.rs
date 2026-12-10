@@ -17,6 +17,7 @@
 
 use crate::ai::Decision;
 use crate::ai::effort::Effort;
+use crate::ai::method::Ending;
 use crate::ai::push::{self, Turn, zones};
 use crate::ai::scoring::{self, Scores, Weighing};
 use crate::ai::view::{CommanderView, OwnSquad};
@@ -31,6 +32,7 @@ use crate::forces::SquadOrder;
 pub struct Mass<'a> {
     pub tuning: &'a DoctrineTuning,
     pub weighing: Weighing<'a>,
+    pub ending: Ending,
 }
 
 impl Mass<'_> {
@@ -101,13 +103,23 @@ impl Mass<'_> {
         let active = efforts.iter().filter(|e| e.push().is_some()).count();
         match &efforts[i] {
             // A push starts when there are squads to share with the others.
-            Effort::Waiting if all.len() > active => self.gather(view, all, None, &taken, rng, out),
+            Effort::Waiting if self.ending == Ending::Continue && all.len() > active => {
+                self.gather(view, all, None, &taken, rng, out)
+            }
             Effort::Waiting | Effort::Probing { .. } => efforts[i].clone(),
             Effort::Pushing(p) => match push::advance(*p, self.tuning, view, squads, out) {
                 Turn::Goes(p) => Effort::Pushing(p),
                 // Taken: on to the next, staging from the taken ground. Spent, cut, or
                 // nobody left: gather again, wherever is best now.
-                Turn::Over(over) => self.gather(view, squads, over.current(), &taken, rng, out),
+                Turn::Over(over) => {
+                    out.ends.push(over);
+                    match self.ending {
+                        Ending::Continue => {
+                            self.gather(view, squads, over.current(), &taken, rng, out)
+                        }
+                        Ending::WindDown => Effort::Waiting,
+                    }
+                }
             },
         }
     }

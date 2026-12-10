@@ -95,7 +95,11 @@ impl AbilityDefId {
 pub struct WeaponDefId(pub u16);
 
 /// A doctrine: an index into `Content`'s doctrines, in `doctrines.json` order.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(transparent)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct DoctrineId(pub u8);
 
 impl DoctrineId {

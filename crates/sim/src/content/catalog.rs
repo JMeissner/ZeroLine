@@ -381,10 +381,7 @@ impl Catalog {
                     .collect(),
                 waves: u32::try_from(mission.waves.len()).unwrap_or(u32::MAX),
                 wave_interval: mission.interval.seconds(),
-                doctrine: match mission.commander {
-                    CommanderKind::Scripted => None,
-                    CommanderKind::Doctrine(id) => Some(content.doctrine(id).name.clone()),
-                },
+                doctrine: doctrine_names(content, &mission.commander),
                 abilities: PerSide {
                     defender: side_abilities(mission, map, Side::Defender),
                     attacker: side_abilities(mission, map, Side::Attacker),
@@ -453,6 +450,22 @@ fn catalog_structure(s: &StructureKind) -> CatalogStructure {
         work: s.work.map(Duration::seconds),
         sight: s.sight,
     }
+}
+
+/// The doctrines the commander plays, for the briefing: one name, a pool's names joined by
+/// " / ", phases by ", then " (`None`: the waves are scripted).
+fn doctrine_names(content: &Content, commander: &CommanderKind) -> Option<String> {
+    let CommanderKind::Commanded(phases) = commander else {
+        return None;
+    };
+    let phase = |p: &crate::mission::DoctrinePhase| {
+        p.doctrines
+            .iter()
+            .map(|&d| content.doctrine(d).name.as_str())
+            .collect::<Vec<_>>()
+            .join(" / ")
+    };
+    Some(phases.iter().map(phase).collect::<Vec<_>>().join(", then "))
 }
 
 fn side_abilities(mission: &Mission, map: &Map, side: Side) -> CatalogSideAbilities {

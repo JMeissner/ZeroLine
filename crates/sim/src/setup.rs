@@ -9,6 +9,7 @@
 mod abilities;
 mod attack;
 mod defense;
+mod doctrines;
 mod objective;
 mod starter;
 mod territory;
@@ -18,6 +19,7 @@ pub use attack::{Attack, FrontDef, MAX_WAVES, OpensDef, WAVE_SIDE, WaveDef, Wave
 pub use defense::{
     Defense, DefenseLine, DefensePiece, DefensePlace, DefenseSquad, DefenseStructure, DefenseZone,
 };
+pub use doctrines::{PhaseDef, UntilDef};
 pub use objective::{Briefing, ObjectiveDef, ScoreDef};
 pub use starter::{StarterGroup, StarterTemplate, starter};
 
@@ -247,7 +249,7 @@ impl MissionSetup {
             attack::waves(&self.attack, placed, content, map),
         );
         if let (Some(attack), Some(starting)) = (&attack, &starting)
-            && matches!(attack.commander, CommanderKind::Doctrine(_))
+            && matches!(attack.commander, CommanderKind::Commanded(_))
             && starting.attacker.is_empty()
         {
             problems.push(FieldError::new(

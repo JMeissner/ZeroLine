@@ -17,6 +17,7 @@ use crate::core::rng::Rng;
 use crate::forces::{Forces, Side, SquadOrder};
 use crate::map::Map;
 use crate::mission::{CommanderKind, FrontRule, Group, Wave, WaveGroup};
+use crate::setup::doctrines::{self, PhaseDef};
 use crate::setup::{FieldError, MAX_AGENTS};
 
 /// The most waves an attack may have.
@@ -30,10 +31,14 @@ const INTERVAL: (Scalar, Scalar) = (10.0, 1200.0);
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Attack {
-    /// A doctrine `id` from `doctrines.json`. Without one, the waves are scripted: each
-    /// group carries its own order.
+    /// A doctrine `id` from `doctrines.json`, for the whole battle. Without one (and without
+    /// `phases`), the waves are scripted: each group carries its own order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doctrine: Option<String>,
+    /// Instead of `doctrine`: the commander's doctrines in order, each until its condition
+    /// holds; a phase naming several is a pool it picks from by situation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub phases: Vec<PhaseDef>,
     /// Seconds between waves at momentum 0.
     pub interval: Scalar,
     /// Fronts after the main one, each with its own entries, held back until it opens.
@@ -72,6 +77,7 @@ impl Default for Attack {
     fn default() -> Attack {
         Attack {
             doctrine: None,
+            phases: Vec::new(),
             interval: 60.0,
             fronts: Vec::new(),
             waves: Vec::new(),
@@ -120,13 +126,7 @@ pub fn waves(
     content: &Content,
     map: &Map,
 ) -> Result<Checked, FieldError> {
-    let commander =
-        match &attack.doctrine {
-            None => CommanderKind::Scripted,
-            Some(id) => CommanderKind::Doctrine(content.doctrine_id(id).ok_or_else(|| {
-                FieldError::new("attack.doctrine", format!("no doctrine \"{id}\""))
-            })?),
-        };
+    let commander = doctrines::commander(attack, content, map)?;
     let (lo, hi) = INTERVAL;
     if !(attack.interval.is_finite() && (lo..=hi).contains(&attack.interval)) {
         return Err(FieldError::new(
@@ -175,7 +175,7 @@ pub fn waves(
                     format!("{} can't stand on {}", class.name, kind.name()),
                 ));
             }
-            let order = group_order(commander, group.order, map, &field)?;
+            let order = group_order(&commander, group.order, map, &field)?;
             total += u64::from(group.count) * u64::from(content.unit(unit).squad_size);
             groups.push(WaveGroup {
                 unit,
@@ -261,17 +261,17 @@ fn fronts(defs: &[FrontDef], map: &Map) -> Result<(Vec<FrontRule>, Vec<FrontId>)
 /// A group's order: none with a doctrine (it holds until the commander takes it), else
 /// `moveTo` or `assault` to a point on the map.
 fn group_order(
-    commander: CommanderKind,
+    commander: &CommanderKind,
     order: Option<SquadOrder>,
     map: &Map,
     field: &dyn Fn(&str) -> String,
 ) -> Result<SquadOrder, FieldError> {
     match (commander, order) {
-        (CommanderKind::Doctrine(_), Some(_)) => Err(FieldError::new(
+        (CommanderKind::Commanded(_), Some(_)) => Err(FieldError::new(
             field("order"),
             "the doctrine gives the orders",
         )),
-        (CommanderKind::Doctrine(_), None) => Ok(SquadOrder::Hold),
+        (CommanderKind::Commanded(_), None) => Ok(SquadOrder::Hold),
         (CommanderKind::Scripted, order) => {
             let Some(to) = order.and_then(SquadOrder::to) else {
                 return Err(FieldError::new(

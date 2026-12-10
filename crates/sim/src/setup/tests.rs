@@ -56,6 +56,7 @@ fn prep() -> Prep {
 fn attack() -> Attack {
     Attack {
         interval: 60.0,
+        phases: Vec::new(),
         waves: vec![WaveDef {
             groups: vec![WaveGroupDef {
                 unit: "mg_team".into(),
@@ -441,7 +442,7 @@ fn a_doctrine_gives_the_orders() {
     s.attack.waves[0].groups[0].order = None;
     let (m, _) = s.validate(&shipped_content(), &map()).unwrap();
     let id = shipped_content().doctrine_id("steamroller").unwrap();
-    assert_eq!(m.commander, crate::mission::CommanderKind::Doctrine(id));
+    assert_eq!(m.commander, crate::mission::CommanderKind::doctrine(id));
     assert_eq!(m.waves[0].groups[0].order, SquadOrder::Hold);
     // Without a doctrine, nobody commands the waves.
     let (m, _) = mission(prep())
@@ -471,6 +472,100 @@ fn a_doctrine_gives_the_orders() {
             s.territory.attacker.clear();
         }),
         "setup.territory.attacker: a doctrine needs ground to stage on"
+    );
+}
+
+#[test]
+fn phases_name_doctrines_in_order_each_until_its_condition() {
+    use crate::mission::{CommanderKind, DoctrinePhase, Until};
+    use crate::setup::{PhaseDef, UntilDef};
+    let content = shipped_content();
+    let id = |d: &str| content.doctrine_id(d).unwrap();
+    let phase = |ids: &[&str], until: Option<UntilDef>| PhaseDef {
+        doctrines: ids.iter().map(|&d| d.to_string()).collect(),
+        stint: None,
+        until,
+    };
+    let with = |phases: Vec<PhaseDef>| {
+        let mut s = mission(prep());
+        s.attack.waves[0].groups[0].order = None;
+        s.attack.phases = phases;
+        s
+    };
+    let s = with(vec![
+        phase(&["recon_in_force"], Some(UntilDef::Wave { wave: 1 })),
+        phase(&["steamroller", "broad_front"], None),
+    ]);
+    let (m, _) = s.validate(&content, &map()).unwrap();
+    assert_eq!(
+        m.commander,
+        CommanderKind::Commanded(vec![
+            DoctrinePhase {
+                doctrines: vec![id("recon_in_force")],
+                stint: 1,
+                until: Until::Wave(1),
+            },
+            DoctrinePhase {
+                doctrines: vec![id("steamroller"), id("broad_front")],
+                stint: 1,
+                until: Until::End,
+            },
+        ])
+    );
+    let taken = UntilDef::Taken {
+        sector: "Sector W".into(),
+    };
+    let check = |phases: Vec<PhaseDef>| error(&with(phases));
+    assert_eq!(
+        check(vec![phase(&["steamroller"], Some(taken.clone()))]),
+        "setup.attack.phases[0].until: the last phase lasts to the end: no until"
+    );
+    assert_eq!(
+        check(vec![
+            phase(&["steamroller"], None),
+            phase(&["recon_in_force"], None)
+        ]),
+        "setup.attack.phases[0].until: every phase but the last needs one"
+    );
+    assert_eq!(
+        check(vec![phase(&[], None)]),
+        "setup.attack.phases[0].doctrines: name at least one"
+    );
+    assert_eq!(
+        check(vec![phase(&["steamroller", "steamroller"], None)]),
+        "setup.attack.phases[0].doctrines: \"steamroller\" is named twice"
+    );
+    assert_eq!(
+        check(vec![
+            phase(&["steamroller"], Some(UntilDef::Wave { wave: 2 })),
+            phase(&["broad_front"], None),
+        ]),
+        "setup.attack.phases[0].until.wave: must be between 1 and 1 (the waves), got 2"
+    );
+    assert_eq!(
+        check(vec![
+            phase(
+                &["steamroller"],
+                Some(UntilDef::Taken {
+                    sector: "Nowhere".into()
+                })
+            ),
+            phase(&["broad_front"], None),
+        ]),
+        "setup.attack.phases[0].until.sector: no sector named \"Nowhere\""
+    );
+    assert_eq!(
+        check(vec![
+            phase(&["steamroller"], Some(taken)),
+            phase(&["steamrolle"], None),
+        ]),
+        "setup.attack.phases[1].doctrines: no doctrine \"steamrolle\""
+    );
+    let mut both = with(vec![phase(&["steamroller"], None)]);
+    both.attack.doctrine = Some("steamroller".into());
+    assert_eq!(
+        error(&both),
+        "setup.attack.phases: give a doctrine or phases, not both"
     );
 }
 

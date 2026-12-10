@@ -30,6 +30,7 @@ fn setup() -> MissionSetup {
         },
         attack: Attack {
             interval: 60.0,
+            phases: Vec::new(),
             fronts: Vec::new(),
             waves: vec![WaveDef {
                 groups: vec![WaveGroupDef {

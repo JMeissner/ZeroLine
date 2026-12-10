@@ -106,7 +106,7 @@
       "type": "object",
       "properties": {
         "doctrine": {
-          "description": "A doctrine `id` from `doctrines.json`. Without one, the waves are scripted: each\ngroup carries its own order.",
+          "description": "A doctrine `id` from `doctrines.json`, for the whole battle. Without one (and without\n`phases`), the waves are scripted: each group carries its own order.",
           "type": [
             "string",
             "null"
@@ -123,6 +123,13 @@
           "description": "Seconds between waves at momentum 0.",
           "type": "number",
           "format": "float"
+        },
+        "phases": {
+          "description": "Instead of `doctrine`: the commander's doctrines in order, each until its condition\nholds; a phase naming several is a pool it picks from by situation.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PhaseDef"
+          }
         },
         "waves": {
           "description": "The first arrives when the assault starts; each next one when the wave clock is due.",
@@ -627,6 +634,43 @@
         "attacker"
       ]
     },
+    "PhaseDef": {
+      "description": "One phase of the commander's plan.",
+      "type": "object",
+      "properties": {
+        "doctrines": {
+          "description": "Doctrine `id`s from `doctrines.json`: one, or a pool the commander picks from by\nsituation at each new push.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "stint": {
+          "description": "In a pool: how many of a doctrine's pushes end before it picks again (1 by default).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "until": {
+          "description": "When the phase ends; the last phase has none (it lasts to the end).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UntilDef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "doctrines"
+      ]
+    },
     "ScoreDef": {
       "description": "Points per unit of each term, and the tier thresholds (Bronze is any win).",
       "type": "object",
@@ -1040,6 +1084,88 @@
         "gold",
         "platinum",
         "diamond"
+      ]
+    },
+    "UntilDef": {
+      "description": "When a phase ends.",
+      "oneOf": [
+        {
+          "description": "When `wave` waves have arrived.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "wave"
+            },
+            "wave": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "wave"
+          ]
+        },
+        {
+          "description": "`seconds` into the assault.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "time"
+            },
+            "seconds": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "seconds"
+          ]
+        },
+        {
+          "description": "When the attacker takes the sector named `sector`.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "taken"
+            },
+            "sector": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "sector"
+          ]
+        },
+        {
+          "description": "When `count` of the commander's pushes were spent.",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            },
+            "kind": {
+              "type": "string",
+              "const": "setbacks"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "count"
+          ]
+        }
       ]
     },
     "Vec2": {

@@ -2,7 +2,8 @@
 
 use crate::content::DoctrineTuning;
 use crate::content::defs::{
-    AbilityDef, CallInsDef, DoctrineDef, MethodDef, PushDef, TargetDef, TargetingDef, TimingDef,
+    AbilityDef, CallInsDef, DoctrineDef, FitDef, MethodDef, PushDef, TargetDef, TargetingDef,
+    TimingDef,
 };
 use crate::content::load::{ContentProblem, ContentSubject, Report};
 use crate::core::ids::AbilityDefId;
@@ -14,6 +15,7 @@ const UNIT: (Scalar, Scalar) = (0.0, 1.0);
 const ATTACK: (Scalar, Scalar) = (10.0, 1200.0);
 const MEMORY: (Scalar, Scalar) = (0.0, 600.0);
 const WEIGHT: (Scalar, Scalar) = (0.0, 10.0);
+const FIT: (Scalar, Scalar) = (-10.0, 10.0);
 const BOMBARD_MIN: (u32, u32) = (1, 100);
 const AXES: (u32, u32) = (1, 8);
 const CLEAR: (Scalar, Scalar) = (0.0, 5.0);
@@ -58,6 +60,7 @@ pub(super) fn doctrines(
         push(&mut r, &d.push);
         target(&mut r, &d.target);
         support(&mut r, &d.support, abilities);
+        fit(&mut r, &d.fit);
     }
     let ability = |id: &str| {
         let i = abilities.iter().position(|a| a.id == id)?;
@@ -140,6 +143,23 @@ fn target(r: &mut Report<'_>, target: &TargetingDef) {
     }
     if weights.iter().all(|(_, v)| *v == 0.0) {
         r.push("target weights must not all be 0".into());
+    }
+}
+
+fn fit(r: &mut Report<'_>, fit: &FitDef) {
+    let terms = [
+        ("base", fit.base),
+        ("armor", fit.armor),
+        ("antiTank", fit.anti_tank),
+        ("mg", fit.mg),
+        ("shelled", fit.shelled),
+        ("setbacks", fit.setbacks),
+        ("artillery", fit.artillery),
+        ("wide", fit.wide),
+        ("repeat", fit.repeat),
+    ];
+    for (name, v) in terms {
+        r.between(&format!("fit {name}"), v, FIT);
     }
 }
 

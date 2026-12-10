@@ -34,8 +34,8 @@ pub use defs::{
     SuppressionDef, TrajectoryDef, UnitDef, WeaponBlastDef, WeaponDef, WireDef, ZoneDef,
 };
 pub use defs::{
-    AttackDef, BombardDef, CallInsDef, CommitDef, DoctrineDef, MethodDef, PushDef, ResistanceDef,
-    StagingDef, TargetingDef, TimingDef, WeightsDef,
+    AttackDef, BombardDef, CallInsDef, CommitDef, DoctrineDef, FitDef, MethodDef, PushDef,
+    ResistanceDef, StagingDef, TargetingDef, TimingDef, WeightsDef,
 };
 pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 pub use doctrines::{

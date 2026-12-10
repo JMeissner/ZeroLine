@@ -19,6 +19,14 @@ pub mod probe;
 pub use mass::Mass;
 pub use probe::Recon;
 
+/// Whether a method starts new pushes (plan M17): it doesn't while the commander changes
+/// doctrine, so its pushes run out and every effort comes to wait.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ending {
+    Continue,
+    WindDown,
+}
+
 /// One cast a decision at most: the doctrine's bombardment of the first of `targets` that
 /// has something to shell.
 pub(super) fn bombard_first(

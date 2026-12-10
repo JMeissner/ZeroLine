@@ -12,19 +12,23 @@
 
 mod commanded;
 mod effort;
+mod fit;
 mod ledger;
 mod method;
 mod picture;
+mod plan;
 mod push;
 pub mod scoring;
 mod view;
 
-pub use commanded::Commanded;
+pub use commanded::{Commanded, Course};
 pub use effort::{Effort, Probe};
+pub use fit::{Situation, Why};
 pub use ledger::{Held, Ledger, Loss, Struck};
 pub use picture::Role;
 pub use picture::{Picture, Sighting};
-pub use push::Push;
+pub use plan::Plan;
+pub use push::{Over, Push};
 pub use view::{
     CommanderView, OwnAbility, OwnSquad, OwnZone, SectorState, SeenSoldier, Sources, StruckBy,
 };
@@ -33,10 +37,10 @@ use serde::Serialize;
 
 use crate::abilities::Abilities;
 use crate::combat::Combat;
-use crate::content::Content;
+use crate::content::{Content, Method};
 use crate::core::clock::Tick;
 use crate::core::events::EventQueue;
-use crate::core::ids::SectorId;
+use crate::core::ids::{DoctrineId, SectorId};
 use crate::core::math::Vec2;
 use crate::core::rng::Rng;
 use crate::economy::Economy;
@@ -67,6 +71,8 @@ pub trait Doctrine {
 pub struct Decision {
     pub commands: Vec<Command>,
     pub reports: Vec<Report>,
+    /// The pushes that ended in it, for the commander's own count (never reported).
+    pub ends: Vec<Over>,
 }
 
 /// A radio report: what the defender learns of the commander's plan. Always true.
@@ -88,6 +94,31 @@ pub enum Report {
     ReserveCommitted { sector: SectorId },
     /// The push is spent.
     Regrouping,
+    /// The commander changes doctrine (plan M17): what it plays now, how it attacks, and
+    /// why it picked it.
+    Changing {
+        doctrine: DoctrineId,
+        tactic: Tactic,
+        why: Why,
+    },
+}
+
+/// How a doctrine attacks, as the radio may tell it: its method's kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum Tactic {
+    Mass,
+    Probe,
+}
+
+impl Tactic {
+    pub fn of(method: Method) -> Tactic {
+        match method {
+            Method::Mass { .. } => Tactic::Mass,
+            Method::Probe(_) => Tactic::Probe,
+        }
+    }
 }
 
 /// Whether the reserve of a push has gone in.
@@ -127,20 +158,17 @@ pub enum Commander {
 impl Commander {
     /// The commander the mission names.
     pub fn new(mission: &Mission, content: &Content, map: &Map, seed: u64) -> Commander {
-        match mission.commander {
+        match &mission.commander {
             CommanderKind::Scripted => Commander::Scripted,
-            CommanderKind::Doctrine(id) => {
-                let tuning = content.doctrine(id).clone();
-                Commander::Commanded {
-                    rng: Rng::new(seed, AI_STREAM),
-                    doctrine: Box::new(Commanded::new(
-                        tuning,
-                        1 + mission.fronts.len(),
-                        map.sectors.len(),
-                        content.abilities().count(),
-                    )),
-                }
-            }
+            CommanderKind::Commanded(phases) => Commander::Commanded {
+                rng: Rng::new(seed, AI_STREAM),
+                doctrine: Box::new(Commanded::new(
+                    phases.clone(),
+                    content,
+                    1 + mission.fronts.len(),
+                    map.sectors.len(),
+                )),
+            },
         }
     }
 

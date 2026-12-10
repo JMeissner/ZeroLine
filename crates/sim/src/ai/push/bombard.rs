@@ -61,6 +61,7 @@ mod tests {
     use crate::core::events::{Cast, EventQueue};
     use crate::core::math::Scalar;
     use crate::forces::{Side, SquadOrder};
+    use crate::mission::CommanderKind;
     use crate::testing::{TestMap, TestWorld, at, commander_reads};
     use crate::world::World;
 
@@ -229,9 +230,12 @@ mod tests {
         let w = world(100.0, true);
         let content = &w.content;
         let doctrine = content.doctrine_id("steamroller").unwrap();
-        let abilities = content.abilities().count();
+        let plan = CommanderKind::doctrine(doctrine);
+        let CommanderKind::Commanded(phases) = plan else {
+            unreachable!("a doctrine")
+        };
         let sectors = w.map.sectors.len();
-        let mut s = Commanded::new(content.doctrine(doctrine).clone(), 1, sectors, abilities);
+        let mut s = Commanded::new(phases.clone(), content, 1, sectors);
         let reads = commander_reads(&w);
         let view = reads.view();
         let mut rng = crate::core::rng::Rng::new(1, 1);
@@ -253,7 +257,7 @@ mod tests {
             .structure("artillery_gun", Side::Attacker, 0, 0)
             .build();
         let reads = commander_reads(&empty);
-        let mut waiting = Commanded::new(content.doctrine(doctrine).clone(), 1, 1, abilities);
+        let mut waiting = Commanded::new(phases, content, 1, 1);
         let mut out = Decision::default();
         waiting.decide(&reads.view(), &mut rng, &mut out);
         assert_eq!(*waiting.effort(), Effort::Waiting);

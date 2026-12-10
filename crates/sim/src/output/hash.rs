@@ -9,7 +9,7 @@ use crate::core::hash::Fnv1a;
 use crate::core::ids::FrontId;
 use crate::forces::{Side, SquadOrder, SquadRef};
 use crate::map::{DestructibleKind, DestructibleState, Footprint, GroundKind, Map, StructureState};
-use crate::mission::{CommanderKind, FrontState, Mission, Phase, WaveGroup, Waves};
+use crate::mission::{CommanderKind, FrontState, Mission, Phase, Until, WaveGroup, Waves};
 use crate::objectives::{LossReason, Outcome};
 use crate::territory::Rally;
 use crate::world::World;
@@ -265,10 +265,28 @@ fn hash_mission(h: &mut Fnv1a, m: &Mission) {
         h.u8(0xff);
     }
     h.u32(m.interval.0);
-    match m.commander {
-        CommanderKind::Scripted => h.u8(0),
-        CommanderKind::Doctrine(d) => h.u8(1).u8(d.0),
-    };
+    match &m.commander {
+        CommanderKind::Scripted => {
+            h.u8(0);
+        }
+        CommanderKind::Commanded(phases) => {
+            h.u8(1).u32(u32::try_from(phases.len()).unwrap_or(u32::MAX));
+            for p in phases {
+                h.u32(u32::try_from(p.doctrines.len()).unwrap_or(u32::MAX));
+                for d in &p.doctrines {
+                    h.u8(d.0);
+                }
+                h.u32(p.stint);
+                match p.until {
+                    Until::End => h.u8(0),
+                    Until::Wave(n) => h.u8(1).u16(n),
+                    Until::Time(t) => h.u8(2).u32(t.0),
+                    Until::Taken(s) => h.u8(3).u16(s.0),
+                    Until::Setbacks(n) => h.u8(4).u32(n),
+                };
+            }
+        }
+    }
     abilities::hash_mission(h, m);
     objectives::hash_objective(h, m);
     for wave in &m.waves {

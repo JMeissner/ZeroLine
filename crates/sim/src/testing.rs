@@ -293,7 +293,7 @@ impl TestWorld {
         }
         if let Some(id) = &self.doctrine {
             let doctrine = content.doctrine_id(id).expect("a shipped doctrine");
-            mission.commander = CommanderKind::Doctrine(doctrine);
+            mission.commander = CommanderKind::doctrine(doctrine);
         }
         for (side, ids, (start, every, max)) in self.abilities {
             *mission.abilities.of_mut(side) = SideAbilities {
