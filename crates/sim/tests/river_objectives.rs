@@ -95,12 +95,32 @@ fn play(sim: &mut Sim, log: &[ScheduledCommand], blow: bool, seconds: u32) -> Op
     defense
 }
 
+/// Plays seeds 1–10, each on its own thread (each battle is its own single-threaded `Sim`),
+/// and returns each seed with what `battle` gave, in seed order.
+fn each_seed<T: Send>(battle: impl Fn(u64) -> T + Sync) -> Vec<(u64, T)> {
+    std::thread::scope(|scope| {
+        let battle = &battle;
+        let handles: Vec<_> = (1..=10)
+            .map(|seed| scope.spawn(move || (seed, battle(seed))))
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| {
+                h.join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            })
+            .collect()
+    })
+}
+
 #[test]
 fn hold_the_line_resolves_in_every_seed() {
-    for seed in 1..=10 {
+    let results = each_seed(|seed| {
         let mut sim = Sim::new(&content(), &map(), &hold_the_line(), seed).unwrap();
         play(&mut sim, &hold_log(), false, 30 + 600 + 5);
-        let result = sim.result();
+        sim.result()
+    });
+    for (seed, result) in results {
         assert!(result.is_some(), "seed {seed}: unresolved");
         let result = result.unwrap();
         assert!(result.held <= 600.0, "seed {seed}: {}", result.held);
@@ -110,12 +130,13 @@ fn hold_the_line_resolves_in_every_seed() {
 #[test]
 fn delay_and_demolish_can_be_won() {
     let mut wins = 0;
-    for seed in 1..=10 {
+    let results = each_seed(|seed| {
         let mut sim = Sim::new(&content(), &map(), &demolish(), seed).unwrap();
         play(&mut sim, &demolish_log(), true, 30 + 600 + 5);
-        let result = sim
-            .result()
-            .unwrap_or_else(|| panic!("seed {seed}: unresolved"));
+        sim.result()
+    });
+    for (seed, result) in results {
+        let result = result.unwrap_or_else(|| panic!("seed {seed}: unresolved"));
         if result.outcome
             == (Outcome::Won {
                 reason: WinReason::BridgesDown,

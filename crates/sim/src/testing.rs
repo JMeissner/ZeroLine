@@ -2,9 +2,11 @@
 
 mod content;
 mod map;
+mod parallel;
 
 pub use content::{TestContent, shipped_content, shipped_content_def, shipped_territory};
 pub use map::{TestMap, two_axis};
+pub use parallel::{in_parallel, seeds};
 
 use crate::content::{Content, ContentDef};
 use crate::core::clock::{Duration, Tick};

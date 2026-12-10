@@ -272,16 +272,19 @@ fn reading_report() {
 /// Battles over many seeds, seconds to a minute each: `npm run test:slow` (`test:fast` skips them).
 mod slow {
     use super::*;
+    use crate::testing::{in_parallel, seeds};
 
     #[test]
     fn a_defense_that_reads_the_doctrine_holds_more_often() {
         let k = Knobs::default();
         let (mut spread, mut reads) = (0, 0);
-        for seed in 1..=SEEDS {
-            let (a, b) = (
+        let pairs = in_parallel(&seeds(SEEDS), |&seed| {
+            (
                 battle(seed, Defense::Spread, &k),
                 battle(seed, Defense::Reads, &k),
-            );
+            )
+        });
+        for (a, b) in pairs {
             assert!(a.run.rejected.is_empty() && b.run.rejected.is_empty());
             spread += usize::from(a.fell.is_none());
             reads += usize::from(b.fell.is_none());

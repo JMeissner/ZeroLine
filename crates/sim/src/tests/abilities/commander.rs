@@ -33,6 +33,7 @@ fn lines() -> Vec<(&'static str, Vec<Vec2>)> {
 /// Battles over many seeds, seconds to a minute each: `npm run test:slow` (`test:fast` skips them).
 mod slow {
     use super::*;
+    use crate::testing::{in_parallel, seeds};
 
     #[test]
     fn the_commander_shells_the_target_while_its_push_gathers() {
@@ -158,11 +159,13 @@ mod slow {
     fn shelling_what_the_telegraph_shows_pays_off() {
         let k = Knobs::default();
         let (mut reads, mut shells) = (0, 0);
-        for seed in 1..=SEEDS {
-            let (b, c) = (
+        let pairs = in_parallel(&seeds(SEEDS), |&seed| {
+            (
                 battle(seed, Defense::Reads, &k),
                 battle(seed, Defense::Shells, &k),
-            );
+            )
+        });
+        for (seed, (b, c)) in (1..).zip(pairs) {
             assert!(b.run.rejected.is_empty() && c.run.rejected.is_empty());
             assert!(!c.shelled.is_empty(), "seed {seed}: never shelled");
             reads += usize::from(b.fell.is_none());

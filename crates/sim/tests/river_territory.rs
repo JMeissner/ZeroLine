@@ -261,5 +261,10 @@ fn the_mission_with_its_defense_is_deterministic() {
             })
             .collect::<Vec<u64>>()
     };
-    assert_eq!(run(), run());
+    // Two independent battles: play them at once.
+    let (a, b) = std::thread::scope(|scope| {
+        let other = scope.spawn(run);
+        (run(), other.join().unwrap())
+    });
+    assert_eq!(a, b);
 }

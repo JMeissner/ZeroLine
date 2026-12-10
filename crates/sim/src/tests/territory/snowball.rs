@@ -292,6 +292,7 @@ fn territory_report() {
 /// Battles over many seeds, seconds to a minute each: `npm run test:slow` (`test:fast` skips them).
 mod slow {
     use super::*;
+    use crate::testing::{in_parallel, seeds};
 
     #[test]
     fn a_taken_sector_becomes_a_forward_spawn_point() {
@@ -370,8 +371,10 @@ mod slow {
         let k = Knobs::default();
         let establish = establish();
         let (mut early, mut blocked, mut slower) = (0, 0, 0);
-        for seed in 1..=SEEDS {
-            let (a, b) = (snowball(seed, true, &k), snowball(seed, false, &k));
+        let pairs = in_parallel(&seeds(SEEDS), |&seed| {
+            (snowball(seed, true, &k), snowball(seed, false, &k))
+        });
+        for (a, b) in pairs {
             let fell = a.took(FRONT, Side::Attacker).expect("Front fell");
             let retaken = a
                 .taken

@@ -124,10 +124,13 @@ fn abilities_on_both_sides_never_err_and_play_the_same_for_a_seed() {
             .collect();
         (hashes, rejected, called)
     };
-    let (a, rejected, called) = run();
+    // Two independent battles: play them at once.
+    let ((a, rejected, called), (b, _, _)) = std::thread::scope(|scope| {
+        let other = scope.spawn(run);
+        (run(), other.join().unwrap())
+    });
     assert!(rejected.is_empty(), "{rejected:?}");
     assert_eq!(called[0], 3, "the player's barrage, drone and air strike");
     assert!(called[1] >= 1, "the enemy's artillery");
-    let (b, _, _) = run();
     assert_eq!(a, b);
 }

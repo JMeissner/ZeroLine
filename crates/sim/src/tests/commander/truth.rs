@@ -86,23 +86,26 @@ fn untrue(run: &Run) -> Vec<String> {
 /// Battles of minutes each: `npm run test:slow`.
 mod slow {
     use super::*;
+    use crate::testing::in_parallel;
 
     #[test]
     fn every_doctrine_reports_truly_and_gives_only_commands_the_player_could() {
         let mut failures = Vec::new();
-        for doctrine in DOCTRINES {
-            for seed in 1..=2 {
-                let run = battle(doctrine, seed);
-                for problem in untrue(&run) {
-                    failures.push(format!("{doctrine} seed {seed}: {problem}"));
-                }
-                for rejected in &run.rejected {
-                    failures.push(format!("{doctrine} seed {seed}: rejected {rejected}"));
-                }
-                // It did something the radio told of.
-                if run.reports.is_empty() {
-                    failures.push(format!("{doctrine} seed {seed}: no reports"));
-                }
+        let games: Vec<_> = DOCTRINES
+            .iter()
+            .flat_map(|&doctrine| [(doctrine, 1), (doctrine, 2)])
+            .collect();
+        let runs = in_parallel(&games, |&(doctrine, seed)| battle(doctrine, seed));
+        for (&(doctrine, seed), run) in games.iter().zip(runs) {
+            for problem in untrue(&run) {
+                failures.push(format!("{doctrine} seed {seed}: {problem}"));
+            }
+            for rejected in &run.rejected {
+                failures.push(format!("{doctrine} seed {seed}: rejected {rejected}"));
+            }
+            // It did something the radio told of.
+            if run.reports.is_empty() {
+                failures.push(format!("{doctrine} seed {seed}: no reports"));
             }
         }
         assert!(failures.is_empty(), "{failures:#?}");

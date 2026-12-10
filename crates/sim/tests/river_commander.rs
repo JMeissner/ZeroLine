@@ -130,9 +130,12 @@ fn the_commander_never_errs_and_plays_the_same_for_a_seed() {
             .collect();
         (hashes, rejected, reports)
     };
-    let (a, rejected, reports) = run();
+    // Two independent battles: play them at once.
+    let ((a, rejected, reports), (b, _, _)) = std::thread::scope(|scope| {
+        let other = scope.spawn(run);
+        (run(), other.join().unwrap())
+    });
     assert!(rejected.is_empty(), "{rejected:?}");
     assert!(reports >= 2, "{reports}");
-    let (b, _, _) = run();
     assert_eq!(a, b);
 }
