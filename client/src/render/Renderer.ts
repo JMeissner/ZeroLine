@@ -51,6 +51,9 @@ import { ZoneLayer } from './ZoneLayer';
 const BACKGROUND = 0x1b2016;
 /** The camera's view is reported when an edge moved more than this, m. */
 const CAMERA_REPORT_M = 1;
+/** Layers that change rarely: each keeps its own render group, so it's batched again only
+ * when it changes, not whenever an effect or a marker comes or goes. */
+const STILL_LAYERS = new Set(['structures', 'territory', 'objective', 'deployment', 'zones', 'approaches']);
 
 /** High: the device's pixel ratio, antialiased. Low: one pixel per CSS pixel, without. */
 export type Quality = 'high' | 'low';
@@ -233,7 +236,7 @@ export class Renderer {
     this.latest = undefined;
     const effects = new EffectLayer(catalog);
     const sectors = decodeSectors(map);
-    const terrain = same?.terrain ?? new TerrainLayer(map, look);
+    const terrain = same?.terrain ?? new TerrainLayer(this.app.renderer, map, look);
     const territory = new TerritoryLayer(map, sectors);
     const intel = new IntelLayer(map, sectors);
     const wrecks = new WreckLayer(this.app.renderer, catalog);
@@ -251,7 +254,7 @@ export class Renderer {
       ['objective', new ObjectiveLayer(map, sectors, catalog)],
       ['deployment', new DeploymentLayer(map, sectors, catalog)],
       ['zones', zones],
-      ['fog', new FogLayer(catalog.sightGrid)],
+      ['fog', new FogLayer(this.app.renderer, catalog.sightGrid)],
       // Over the fog: the approaches are what the player is told, not what they see.
       ['approaches', approaches],
       ['intel', intel],
@@ -273,6 +276,7 @@ export class Renderer {
       ['overlay', new OverlayLayer(map)],
       ['debrief', debrief],
     ];
+    for (const [name, layer] of named) if (STILL_LAYERS.has(name)) layer.container.enableRenderGroup();
     const layers = named.map(([, layer]) => layer);
     const names = named.map(([name]) => name);
     this.world.removeChildren();

@@ -686,6 +686,8 @@ client/src/
 
 **React and PixiJS stay separate.** React renders the HTML UI on top of the battlefield. PixiJS renders the battlefield on its own canvas, driven by `render/`. They don't share a component tree, so a re-render in React never touches the 10,000 dots.
 
+**What a frame draws (December 2026):** the map's drawing isn't drawn as vectors each frame. `MapTiles` draws it once into 512 px textures per zoom level (`tiles.ts`) and shows them as sprites; a fallen building draws its tiles again. The fog's veil is painted by the GPU when the fog changes (`fogVeil.ts`: blur, Catmull-Rom, the soft edge) and shown as a sprite. Layers that change rarely are their own render groups (`STILL_LAYERS` in `Renderer.ts`). Measurements: [performance/render-speedup-options.md](performance/render-speedup-options.md).
+
 **The view-model store:** on each snapshot, the bridge updates the Zustand store with what the UI shows (command points, cooldowns, timer, objective status, selected squad). Components subscribe with selectors, so a component re-renders only when *its* values change. The store holds no game logic and never changes game state.
 
 The same principles as the simulation apply:

@@ -1,13 +1,16 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, type Renderer } from 'pixi.js';
 import type { DestructibleDef, MapDef } from '../bridge/protocol';
 import type { MapLook, StructurePaint } from './ground/look';
 import { paintFigures, paintGround } from './ground/paint';
 import type { Frame, Layer } from './Layer';
+import { MapTiles } from './MapTiles';
 import { RUBBLE, RUBBLE_ALPHA, RUBBLE_CHUNKS, RUBBLE_EDGE } from './palette';
 import { rubbleChunks, type Shade } from './rubble';
 
 /** A rubble outline's width, in meters. */
 const RUBBLE_EDGE_M = 0.4;
+/** How far past its area a building's drawing may reach (its edge, its rubble), m. */
+const OUTLINE_M = 1;
 
 /**
  * The map as drawn (plan M11.3a, Decision 5): its ground (areas, lines, contours, roads) from
@@ -15,25 +18,33 @@ const RUBBLE_EDGE_M = 0.4;
  * top. A destructible is redrawn when the snapshot says it was destroyed: a blown bridge
  * isn't drawn (the water under it shows), a destroyed building is drawn as rubble: dust,
  * debris and the stubs of its walls.
+ *
+ * The ground and the buildings are shown as cached tiles (`MapTiles`), drawn from a vector
+ * copy that isn't on the stage; a building that falls draws its tiles again. The labels
+ * stay text, so they're sharp at any zoom.
  */
 export class TerrainLayer implements Layer {
-  readonly container = new Container();
+  readonly container = new Container({ isRenderGroup: true });
+  private readonly source = new Container();
+  private readonly tiles: MapTiles;
   private readonly structures: Graphics[];
   private readonly destroyed: boolean[];
 
   constructor(
+    private readonly renderer: Renderer,
     private readonly map: MapDef,
     private readonly look: MapLook,
   ) {
     // Not the drawing's own structures: they can't fall.
     this.structures = map.destructibles.map((d) => this.drawIntact(new Graphics(), d));
     this.destroyed = map.destructibles.map(() => false);
-    this.container.addChild(paintGround(look.drawing), ...this.structures, paintFigures(look.drawing.labels));
+    this.source.addChild(paintGround(look.drawing), ...this.structures);
+    this.tiles = new MapTiles(renderer, this.source, { width: map.width * map.cellSize, height: map.height * map.cellSize });
+    this.container.addChild(this.tiles.container, paintFigures(look.drawing.labels));
   }
 
-  update({ snapshot }: Frame): void {
-    if (!snapshot) return;
-    snapshot.destroyed.forEach((destroyed, i) => {
+  update({ snapshot, view, camera }: Frame): void {
+    snapshot?.destroyed.forEach((destroyed, i) => {
       const graphics = this.structures[i];
       const def = this.map.destructibles[i];
       if (!graphics || !def || this.destroyed[i] === destroyed) return;
@@ -41,7 +52,16 @@ export class TerrainLayer implements Layer {
       graphics.clear();
       if (!destroyed) this.drawIntact(graphics, def);
       else if (def.kind === 'building') this.drawRubble(graphics, def, i);
+      const { cellSize } = this.map;
+      const { x, y, width, height } = def.area;
+      this.tiles.invalidate({
+        x: x * cellSize - OUTLINE_M,
+        y: y * cellSize - OUTLINE_M,
+        width: width * cellSize + 2 * OUTLINE_M,
+        height: height * cellSize + 2 * OUTLINE_M,
+      });
     });
+    this.tiles.update(view, camera.zoom * this.renderer.resolution);
   }
 
   private rect(g: Graphics, d: DestructibleDef): Graphics {
@@ -92,6 +112,8 @@ export class TerrainLayer implements Layer {
   }
 
   destroy(): void {
+    this.tiles.destroy();
     this.container.destroy({ children: true });
+    this.source.destroy({ children: true });
   }
 }

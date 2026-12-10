@@ -89,6 +89,43 @@ That's about 70 % of the tick. By Amdahl's law: about 2.1× faster on 4 threads,
 
 Options 1–3 together should take 30–40 % off the tick without changing how the game plays. Measure after each.
 
+## Beyond Hochdorf: larger maps, more agents, a deeper simulation
+
+The options above make today's tick cheaper. Today's sim keeps up: in the browser at 4× it steps 80 ticks/s at 3–7.5 ms per step on Hochdorf (December 2026, [render-speedup-options.md](render-speedup-options.md)); the frame rate is lost in the drawing. Maps several times larger, 10,000 agents and more, and more work per agent need changes in how the work grows. Two things grow:
+
+- **With the agents:** vision, movement, steering, behavior. Threads and doing less per agent (B, C) help here.
+- **With the map's cells:** flow fields (5 bytes per cell per field, a full-map search per field), the spatial hash, escape fields, the fog. On a map four times Hochdorf's area, 60 fields would take 1.5 GB, and a field would take 4 s to build. Splitting the map into chunks (A) helps here.
+
+### A. Paths in chunks
+
+Split the map into chunks (for example 32 × 32 cells, 64 m) and link neighboring chunks where their shared edge can be crossed. A goal gets a coarse field over the chunks (a few thousand nodes, not a million cells), and a fine field only in the chunks its squads stand in or pass through, built when a squad first enters them. A squad follows the fine field where there is one, else the coarse field toward the next chunk.
+
+- Build time and memory grow with the chunks in use, not with the map: a squad given a new order moves in the next tick, not a second later (M13's "field latency").
+- A map change makes stale only the fine fields of the chunks it touches, and the coarse field if it changes whether a chunk edge can be crossed (§4 above, solved by the structure).
+- Paths differ slightly from today's exact fields: a path through two chunks may be a little longer. Hashes and replays change, and balance needs checking (`test:slow`, `test:river`).
+
+The escape fields and the fog can be stored per chunk in the same way: only chunks with something in them are allocated and cleared.
+
+### B. Level of detail over time
+
+Most agents are in no hurry: the defense at its posts, garrisons, reserves, columns marching far from any enemy. An agent whose squad has no enemy within sight plus a margin could steer and update behavior every second or fourth tick, staggered by agent index (each tick a quarter of them), and move every tick on the last velocity. Squads in contact stay at every tick. The schedule is fixed by the tick and the index, so it stays deterministic. The gain depends on how many agents are out of contact. In *Hold the line* that's most of the attackers on their way in and much of the defense, so perhaps 30–50 % off `steer` and `update_agents` in a typical minute; a span counting the agents skipped would show it. Behavior changes a little (reactions up to 3 ticks later out of contact), so balance needs checking.
+
+### C. Threads: by agent, not by region
+
+The table above splits the hot systems by agent (or eye, or field): each thread writes only its own slots and merges in a fixed order, so the result doesn't depend on the number of threads. Splitting the map into regions with a thread each looks natural but isn't needed. Agents cross region borders, shots and sight reach across them, and the merge at the borders is where determinism breaks. Regions pay off for memory (A), not for threads.
+
+Where threads run:
+
+1. **Desktop first:** the sim native in Electron, as a Node addon (napi-rs) in a worker thread, with rayon behind the `parallel` feature. Native code also gets the CPU's own SIMD, and needs no cross-origin isolation. `test:determinism` already holds native and WASM to the same hashes.
+2. **The browser later:** WASM threads (`SharedArrayBuffer`) need cross-origin isolation, a nightly toolchain and `wasm-bindgen-rayon`. Whether the hosts the game ships to can send the isolation headers has to be checked first (itch.io has an opt-in setting for `SharedArrayBuffer`, to be confirmed).
+
+### In order
+
+1. Options 1–3 above: cheap, no change in play.
+2. A, paths in chunks: what makes larger maps possible at all (memory, field latency).
+3. B, level of detail over time: more agents per millisecond, and room for more work per agent.
+4. C, threads, desktop first: 2–2.6× on what's left; with A and B in place, a parallel split has less to split.
+
 ## Frame pacing in the worker
 
 Separate from what a tick costs. At 4× the worker has 12.5 ms per tick, and at the peak of this run the worst tick of most minutes was 14–17 ms. When a step runs long the schedule falls behind, the next wake-up runs several ticks at once (up to `MAX_CATCH_UP`, 8), and snapshots arrive in bursts. The worker already measures `stepMs`. If it lowered the effective speed while `stepMs` stays above the tick interval, and the clock showed it (`4× (limited)`), the battle would run steadily slower instead of stuttering at the chosen speed.

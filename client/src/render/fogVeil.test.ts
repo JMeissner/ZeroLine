@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOG_ALPHA } from './palette';
-import { FogVeil, TEXELS_PER_CELL as S } from './fogVeil';
+import { blurFragment, hiddenTexels, veilShape } from './fogVeil';
 
 /** A fog bitset for a `width` × `height` grid, seen where `seen(x, y)`. */
 function fog(width: number, height: number, seen: (x: number, y: number) => boolean): Uint32Array {
@@ -14,68 +13,39 @@ function fog(width: number, height: number, seen: (x: number, y: number) => bool
   return words;
 }
 
-/** A veil on 4 m cells. */
-function painted(width: number, height: number, seen: (x: number, y: number) => boolean): FogVeil {
-  const veil = new FogVeil({ width, height, cellSize: 4 });
-  veil.paint(fog(width, height, seen));
-  return veil;
-}
-
-function alpha(veil: FogVeil, u: number, v: number): number {
-  return veil.pixels[4 * (v * veil.width + u) + 3]! / 255;
-}
-
-const veiled = (veil: FogVeil, u: number, v: number) => alpha(veil, u, v) > FOG_ALPHA / 2;
-
-/** The first texel column in row `v` that is veiled, from the left. */
-function edgeInRow(veil: FogVeil, v: number): number {
-  let u = 0;
-  while (u < veil.width && !veiled(veil, u, v)) u++;
-  return u;
-}
-
-describe('FogVeil', () => {
-  it('has TEXELS_PER_CELL texels per sight cell', () => {
-    const veil = painted(5, 3, () => true);
-    expect([veil.width, veil.height]).toEqual([5 * S, 3 * S]);
-    expect(veil.pixels.length).toBe(5 * S * 3 * S * 4);
+describe('veilShape', () => {
+  it('blurs 6 m and reaches three standard deviations', () => {
+    expect(veilShape({ width: 10, height: 10, cellSize: 4 })).toMatchObject({ sigma: 1.5, radius: 5 });
+    expect(veilShape({ width: 10, height: 10, cellSize: 2 })).toMatchObject({ sigma: 3, radius: 9 });
   });
 
-  it('is clear where everything is seen and veiled where nothing is', () => {
-    expect(painted(6, 4, () => true).pixels.every((p) => p === 0)).toBe(true);
-    const hidden = painted(6, 4, () => false);
-    for (let v = 0; v < hidden.height; v++) {
-      for (let u = 0; u < hidden.width; u++) expect(alpha(hidden, u, v)).toBeCloseTo(FOG_ALPHA, 2);
+  it('fades the edge in around the half-way contour, over about 4 m', () => {
+    for (const cellSize of [2, 4, 8]) {
+      const { sigma, from, to } = veilShape({ width: 10, height: 10, cellSize });
+      expect((from + to) / 2).toBeCloseTo(0.5, 9);
+      // Across a straight edge the field rises 1 / (σ √(2π)) per cell: the fade is 4 m wide.
+      expect(((to - from) * sigma * Math.sqrt(2 * Math.PI)) * cellSize).toBeCloseTo(4, 9);
     }
   });
+});
 
-  it('keeps a straight edge straight, on the cell edge', () => {
-    const veil = painted(16, 6, (x) => x < 8);
-    for (let v = 0; v < veil.height; v++) expect(edgeInRow(veil, v)).toBe(8 * S);
-    expect(alpha(veil, 4 * S, 0)).toBe(0);
-    expect(alpha(veil, 12 * S, 0)).toBeCloseTo(FOG_ALPHA, 2);
-  });
-
-  it('turns a staircase into a slope', () => {
-    // Seen left of an edge that steps one cell right every four rows: on the grid, a step of
-    // 4·S texels every 4·S rows.
-    const veil = painted(32, 32, (x, y) => x < 8 + Math.floor(y / 4));
-    for (let v = 6 * S; v < 26 * S; v++) {
-      expect(Math.abs(edgeInRow(veil, v + 1) - edgeInRow(veil, v))).toBeLessThanOrEqual(1);
+describe('hiddenTexels', () => {
+  it('is red where hidden, black where seen, opaque everywhere', () => {
+    const grid = { width: 5, height: 3, cellSize: 4 };
+    const out = new Uint8Array(5 * 3 * 4);
+    hiddenTexels(fog(5, 3, (x, y) => x === 1 || y === 2), grid, out);
+    for (let y = 0; y < 3; y++) {
+      for (let x = 0; x < 5; x++) {
+        const i = 4 * (y * 5 + x);
+        expect(out[i]).toBe(x === 1 || y === 2 ? 0 : 255);
+        expect(out[i + 3]).toBe(255);
+      }
     }
   });
+});
 
-  it('draws a seen disc round', () => {
-    const [cx, cy, radius] = [20, 20, 10];
-    const veil = painted(40, 40, (x, y) => (x - cx) ** 2 + (y - cy) ** 2 < radius * radius);
-    const center = { u: (cx + 0.5) * S, v: (cy + 0.5) * S };
-    const reach: number[] = [];
-    for (let angle = 0; angle < 2 * Math.PI; angle += Math.PI / 16) {
-      let r = 0;
-      while (!veiled(veil, Math.floor(center.u + r * Math.cos(angle)), Math.floor(center.v + r * Math.sin(angle)))) r += 0.25;
-      reach.push(r);
-    }
-    expect(Math.max(...reach) - Math.min(...reach)).toBeLessThan(0.75 * S);
-    expect(alpha(veil, center.u, center.v)).toBe(0);
+describe('blurFragment', () => {
+  it('reaches the given radius', () => {
+    expect(blurFragment(5)).toContain('const int RADIUS = 5;');
   });
 });
