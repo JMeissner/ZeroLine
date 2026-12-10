@@ -505,12 +505,12 @@ describe('the client wiring', () => {
     snapshot(1240, [{ kind: 'intel', report: { kind: 'attacking', sector: 0 } }]);
     snapshot(1640, [
       { kind: 'intel', report: { kind: 'reserveCommitted', sector: 0 } },
-      { kind: 'intel', report: { kind: 'regrouping' } },
+      { kind: 'intel', report: { kind: 'regrouping', sector: 0 } },
     ]);
     snapshot(1700, [{ kind: 'waveArrived', wave: 1 }]);
     expect(radioLines().map((li) => li.textContent)).toEqual([
       '01:24Wave 2 arrived',
-      '01:21Enemy regrouping',
+      '01:21"Fall back from Sector A, regroup!"',
       '01:21Enemy reserves moving up to Sector A',
       '01:01Enemy attacking Sector A',
     ]);

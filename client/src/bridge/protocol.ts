@@ -45,6 +45,7 @@ import type {
   SquadRef,
   StagingPointDef,
   StructureRef,
+  Tactic,
   Target,
   TargetDef,
   Terrain,
@@ -53,6 +54,7 @@ import type {
   View,
   WaveDef,
   WaveGroupDef,
+  Why,
   ZoneRef,
 } from '../generated/sim-wasm/sim_wasm';
 
@@ -102,6 +104,7 @@ export type {
   SquadRef,
   StagingPointDef,
   StructureRef,
+  Tactic,
   Target,
   TargetDef,
   Terrain,
@@ -110,6 +113,7 @@ export type {
   View,
   WaveDef,
   WaveGroupDef,
+  Why,
   ZoneRef,
 };
 

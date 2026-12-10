@@ -211,7 +211,7 @@ export function connectSim(
         else if (e.kind === 'strikeCalled' && e.side !== player && catalog) {
           heard.push({ id: ++lines, at, text: strikeText(e.ability, e.at, catalog, map, sectors), kind: 'enemy' });
         } else if (e.kind === 'intel') {
-          heard.push({ id: ++lines, at, text: intelText(e.report, map), kind: 'enemy' });
+          heard.push({ id: ++lines, at, text: intelText(e.report, map, tick), kind: 'enemy' });
         } else if (e.kind === 'wired' && e.side === player) {
           const bridge = map.destructibles[e.bridge]?.name ?? `Bridge ${e.bridge}`;
           heard.push({ id: ++lines, at, text: `${bridge} wired`, kind: 'news' });
