@@ -1,6 +1,10 @@
 // Builds sim.wasm (the game) and map.wasm (the map editor) and their generated TypeScript
 // types into client/src/generated/sim-wasm and client/src/generated/map-wasm.
 // cargo (wasm32) → wasm-bindgen (--target web) → wasm-opt (from the `binaryen` npm package).
+// Built with WebAssembly SIMD (simd128: every current browser and Node), so loops over
+// grids and agents can use 128-bit lanes; `--no-simd` builds without it, to compare.
+// SIMD here is fixed-width IEEE arithmetic (not relaxed SIMD), so the results are the same
+// bits as without it: `test:determinism` checks.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,8 +15,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** Each crate builds into client/src/generated/<crate>. */
 const CRATES = ['sim-wasm', 'map-wasm'];
 
-function run(cmd, args) {
-  const result = spawnSync(cmd, args, { cwd: root, stdio: 'inherit' });
+const SIMD = !process.argv.includes('--no-simd');
+
+function run(cmd, args, env = process.env) {
+  const result = spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env });
   if (result.error) fail(`could not run ${cmd}: ${result.error.message}`);
   if (result.status !== 0) fail(`${cmd} exited with code ${result.status}`);
 }
@@ -41,7 +47,13 @@ function checkWasmBindgenVersion() {
   }
 }
 
-run('cargo', ['build', ...CRATES.flatMap((c) => ['-p', c]), '--release', '--target', 'wasm32-unknown-unknown']);
+const rustflags = [process.env.CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS, SIMD ? '-C target-feature=+simd128' : '']
+  .filter(Boolean)
+  .join(' ');
+run('cargo', ['build', ...CRATES.flatMap((c) => ['-p', c]), '--release', '--target', 'wasm32-unknown-unknown'], {
+  ...process.env,
+  CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS: rustflags,
+});
 checkWasmBindgenVersion();
 const wasmOpt = join(dirname(createRequire(import.meta.url).resolve('binaryen/package.json')), 'bin', 'wasm-opt');
 for (const crate of CRATES) {
@@ -50,6 +62,7 @@ for (const crate of CRATES) {
   const wasmIn = join(root, 'target', 'wasm32-unknown-unknown', 'release', `${stem}.wasm`);
   const wasmOut = join(outDir, `${stem}_bg.wasm`);
   run('wasm-bindgen', ['--target', 'web', '--out-dir', outDir, wasmIn]);
-  run(process.execPath, [wasmOpt, '-O3', '--enable-bulk-memory', '--enable-nontrapping-float-to-int', '--enable-sign-ext', '--enable-mutable-globals', '--enable-reference-types', '--enable-multivalue', wasmOut, '-o', wasmOut]);
+  const features = SIMD ? ['--enable-simd'] : [];
+  run(process.execPath, [wasmOpt, '-O3', ...features, '--enable-bulk-memory', '--enable-nontrapping-float-to-int', '--enable-sign-ext', '--enable-mutable-globals', '--enable-reference-types', '--enable-multivalue', wasmOut, '-o', wasmOut]);
   console.log(`build:wasm: wrote ${outDir}`);
 }

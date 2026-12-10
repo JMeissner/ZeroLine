@@ -34,6 +34,7 @@ mod fog;
 mod line;
 mod shadowcast;
 mod sight_grid;
+mod sightlines;
 
 use std::collections::BTreeMap;
 
@@ -41,6 +42,7 @@ pub use flash::flash;
 pub use fog::{Bits, Fog};
 pub use line::line_clear;
 pub use sight_grid::SightGrid;
+use sightlines::Sightlines;
 
 use crate::abilities::{EffectKind, Effects};
 use crate::behavior::{Stance, Stances};
@@ -62,6 +64,8 @@ pub struct Vision {
     /// The muzzle flashes each side sees (indexed by `Side as usize`): a sight cell's index
     /// (`y × width + x`) and when its flash ends.
     flashes: [BTreeMap<u32, Tick>; 2],
+    /// Last period's casts, to reuse where an eye hasn't moved.
+    sightlines: Sightlines,
 }
 
 impl Vision {
@@ -73,6 +77,7 @@ impl Vision {
             fog: [fog.clone(), fog],
             sight,
             flashes: [BTreeMap::new(), BTreeMap::new()],
+            sightlines: Sightlines::default(),
         }
     }
 
@@ -124,9 +129,10 @@ pub fn update(
     clock: Tick,
 ) {
     for change in changes {
-        vision
+        let patched = vision
             .sight
             .patch(map.ground(), content.combat(), change.area);
+        vision.sightlines.forget(patched);
     }
     let phase = clock.0 % VISION_PERIOD;
     let eyes = Eyes {
@@ -137,11 +143,12 @@ pub fn update(
         stances,
         content,
     };
-    cast_squads(vision, &eyes, Some(phase));
+    cast_squads(vision, &eyes, Some(phase), clock);
     if phase == 0 {
-        cast_towers(vision, map, content);
+        cast_towers(vision, map, content, clock);
     }
     if phase == VISION_PERIOD - 1 {
+        vision.sightlines.prune(clock);
         reveal(vision, effects);
         flash::show(vision, clock);
         for fog in &mut vision.fog {
@@ -193,8 +200,8 @@ pub fn init(
         stances,
         content,
     };
-    cast_squads(vision, &eyes, None);
-    cast_towers(vision, map, content);
+    cast_squads(vision, &eyes, None, Tick(0));
+    cast_towers(vision, map, content, Tick(0));
     for fog in &mut vision.fog {
         fog.swap();
     }
@@ -202,8 +209,13 @@ pub fn init(
 
 /// Casts every standing structure that sees (an observation post) into its side's `next`,
 /// from its footprint's middle, out to its sight (farther on a hill, as a squad's eye).
-fn cast_towers(vision: &mut Vision, map: &Map, content: &Content) {
-    let Vision { sight, fog, .. } = vision;
+fn cast_towers(vision: &mut Vision, map: &Map, content: &Content, now: Tick) {
+    let Vision {
+        sight,
+        fog,
+        sightlines,
+        ..
+    } = vision;
     for (_, s) in map.structures().iter() {
         let Some(range) = content.structure(s.def).sight else {
             continue;
@@ -224,8 +236,7 @@ fn cast_towers(vision: &mut Vision, map: &Map, content: &Content) {
             looks: Looks::Tower,
             ..Eye::far(sight, s.side, at, range * bonus)
         };
-        let next = &mut fog[eye.side as usize].next;
-        eye.cast(sight, |x, y| next.set(x, y));
+        sightlines.reveal(eye, sight, &mut fog[eye.side as usize].next, now);
     }
 }
 
@@ -280,7 +291,7 @@ struct Eyes<'a> {
 }
 
 /// Casts every squad whose slot falls in `phase` (or all of them) into its side's `next`.
-fn cast_squads(vision: &mut Vision, from: &Eyes<'_>, phase: Option<u32>) {
+fn cast_squads(vision: &mut Vision, from: &Eyes<'_>, phase: Option<u32>, now: Tick) {
     let Eyes {
         map,
         squads,
@@ -289,7 +300,12 @@ fn cast_squads(vision: &mut Vision, from: &Eyes<'_>, phase: Option<u32>) {
         stances,
         content,
     } = *from;
-    let Vision { sight, fog, .. } = vision;
+    let Vision {
+        sight,
+        fog,
+        sightlines,
+        ..
+    } = vision;
     // Eyes in the same sight cell with the same reach see the same: cast each once.
     let mut eyes: Vec<Eye> = Vec::new();
     for (id, squad) in squads.iter() {
@@ -330,8 +346,7 @@ fn cast_squads(vision: &mut Vision, from: &Eyes<'_>, phase: Option<u32>) {
     eyes.sort_unstable();
     eyes.dedup();
     for eye in eyes {
-        let next = &mut fog[eye.side as usize].next;
-        eye.cast(sight, |x, y| next.set(x, y));
+        sightlines.reveal(eye, sight, &mut fog[eye.side as usize].next, now);
     }
 }
 

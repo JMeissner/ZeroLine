@@ -5,11 +5,12 @@
 //! stance: it's derived from suppression. Who holds a building, and how full it is, is
 //! derived from the stances (`Occupancy`), never stored.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use slotmap::SecondaryMap;
 
-use crate::behavior::arrival;
+use crate::behavior::arrival::Arrivals;
+use crate::behavior::cadence::Cadence;
 use crate::behavior::cover::{self, Search};
 use crate::combat::{Aim, Combat};
 use crate::content::Content;
@@ -62,57 +63,71 @@ impl Stances {
     }
 }
 
-/// Who sits in each building, derived from the stances of the living soldiers.
-pub struct Occupancy {
-    /// Per destructible, in map order.
-    buildings: Vec<Held>,
+/// Who sits in each building, derived from the stances of the living soldiers. Only the
+/// buildings someone sits in have an entry: most of a large map's thousands never do.
+pub struct Occupancy<'m> {
+    map: &'m Map,
+    buildings: BTreeMap<DestructibleId, Held>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 struct Held {
-    side: Option<Side>,
+    side: Side,
     /// Per seat: taken.
     taken: Vec<bool>,
 }
 
-impl Occupancy {
-    pub fn new(stances: &Stances, squads: &Squads, rosters: &Rosters, map: &Map) -> Occupancy {
-        let mut buildings: Vec<Held> = (0..map.destructibles().len())
-            .map(|i| Held {
-                taken: vec![false; map.seats(id(i)).len()],
-                ..Held::default()
-            })
-            .collect();
+impl<'m> Occupancy<'m> {
+    pub fn new(stances: &Stances, squads: &Squads, rosters: &Rosters, map: &'m Map) -> Self {
+        let mut occupancy = Occupancy {
+            map,
+            buildings: BTreeMap::new(),
+        };
         for (sid, squad) in squads.iter() {
             let Some(roster) = rosters.get(sid) else {
                 continue;
             };
             for &m in roster.members {
                 if let Stance::Seated { building, seat } = stances.get(m)
-                    && let Some(held) = buildings.get_mut(building.index())
+                    && let Some(held) = occupancy.held(building, squad.side)
                 {
-                    held.side = Some(squad.side);
+                    held.side = squad.side;
                     if let Some(t) = held.taken.get_mut(usize::from(seat)) {
                         *t = true;
                     }
                 }
             }
         }
-        Occupancy { buildings }
+        occupancy
+    }
+
+    /// The building's entry, made for `side` if no one sits there yet (`None` for a
+    /// building the map doesn't have).
+    fn held(&mut self, building: DestructibleId, side: Side) -> Option<&mut Held> {
+        if building.index() >= self.map.destructibles().len() {
+            return None;
+        }
+        let seats = self.map.seats(building).len();
+        Some(self.buildings.entry(building).or_insert_with(|| Held {
+            side,
+            taken: vec![false; seats],
+        }))
     }
 
     /// The side with soldiers in `building`, if any.
     pub fn holder(&self, building: DestructibleId) -> Option<Side> {
-        self.buildings.get(building.index()).and_then(|h| h.side)
+        self.buildings.get(&building).map(|h| h.side)
     }
 
     /// Seats `side` could still take: none in a building the other side holds.
     #[allow(clippy::cast_possible_truncation)] // capacities are small
     pub fn seats_left(&self, building: DestructibleId, side: Side) -> u32 {
-        match self.buildings.get(building.index()) {
-            Some(h) if h.side.is_none_or(|s| s == side) => {
-                h.taken.iter().filter(|t| !**t).count() as u32
+        match self.buildings.get(&building) {
+            Some(h) if h.side == side => h.taken.iter().filter(|t| !**t).count() as u32,
+            None if building.index() < self.map.destructibles().len() => {
+                self.map.seats(building).len() as u32
             }
+            // Held by the other side, or not a building of this map.
             _ => 0,
         }
     }
@@ -120,30 +135,38 @@ impl Occupancy {
     /// Takes the lowest free seat for `side`, if there is one.
     #[allow(clippy::cast_possible_truncation)] // seats per building fit a u8
     fn take(&mut self, building: DestructibleId, side: Side) -> Option<u8> {
-        let held = self.buildings.get_mut(building.index())?;
-        if held.side.is_some_and(|s| s != side) {
+        let held = self.held(building, side)?;
+        if held.side != side {
             return None;
         }
-        let seat = held.taken.iter().position(|t| !*t)?;
+        let Some(seat) = held.taken.iter().position(|t| !*t) else {
+            if held.taken.is_empty() {
+                // A building without seats: no one sits there, so it has no entry.
+                self.buildings.remove(&building);
+            }
+            return None;
+        };
         held.taken[seat] = true;
-        held.side = Some(side);
         Some(seat as u8)
     }
 
     /// The free seats of a building, in seat order.
     #[allow(clippy::cast_possible_truncation)] // seats per building fit a u8
     fn free(&self, building: DestructibleId) -> impl Iterator<Item = u8> + '_ {
-        self.buildings
-            .get(building.index())
-            .into_iter()
-            .flat_map(|h| h.taken.iter().enumerate())
-            .filter(|(_, t)| !**t)
-            .map(|(i, _)| i as u8)
+        let seats = if building.index() < self.map.destructibles().len() {
+            self.map.seats(building).len()
+        } else {
+            0
+        };
+        let held = self.buildings.get(&building);
+        (0..seats)
+            .filter(move |&i| held.is_none_or(|h| !h.taken.get(i).copied().unwrap_or(false)))
+            .map(|i| i as u8)
     }
 
     /// Moves a soldier from one seat to another (free) one of the same building.
     fn swap(&mut self, building: DestructibleId, from: u8, to: u8) {
-        if let Some(h) = self.buildings.get_mut(building.index()) {
+        if let Some(h) = self.buildings.get_mut(&building) {
             h.taken[usize::from(from)] = false;
             h.taken[usize::from(to)] = true;
         }
@@ -200,15 +223,12 @@ fn refill_walls(
 fn zone_slots(
     forces: &Forces,
     zones: &Zones,
-    rosters: &Rosters,
-    content: &Content,
-    map: &Map,
+    arrivals: &Arrivals,
 ) -> SecondaryMap<AgentId, (Vec2, CellRect)> {
     let mut out = SecondaryMap::new();
     if zones.is_empty() {
         return out;
     }
-    let shares = arrival::shares(&forces.squads, zones, rosters, content, map);
     let mut index: SecondaryMap<SquadId, usize> = SecondaryMap::new();
     for (id, a) in forces.agents.iter() {
         // The soldier's index in his squad, in store order.
@@ -222,17 +242,13 @@ fn zone_slots(
                 && s.state == crate::behavior::SquadState::Holding
         });
         if holding
-            && let Some(share) = shares.get(a.squad)
+            && let Some(share) = arrivals.share(a.squad)
             && let Some(slot) = share.slot(k)
         {
             out.insert(id, (slot, crate::map::cell_rect(share.area)));
         }
     }
     out
-}
-
-fn id(i: usize) -> DestructibleId {
-    DestructibleId(u16::try_from(i).expect("maps have fewer than 65,536 destructibles"))
 }
 
 /// Whether a soldier of `squad` may stay in (or take) a seat in `building`: the squad is
@@ -243,7 +259,8 @@ fn may_sit(squad: &Squad, building: DestructibleId, map: &Map) -> bool {
         && map.intact_building(building).is_some()
 }
 
-/// One tick of stances, in agent store order:
+/// One tick of stances, in agent store order (out of contact, only the soldiers whose turn
+/// it is: `Cadence`):
 /// - Seated soldiers whose squad stopped garrisoning (a new order, or it broke) or whose
 ///   building fell become `Free`; so do posted soldiers whose squad moves again.
 /// - A seated soldier with nothing to shoot at (or distracted from the kind his weapon
@@ -253,7 +270,7 @@ fn may_sit(squad: &Squad, building: DestructibleId, map: &Map) -> bool {
 ///   seat.
 /// - A free soldier of a stopped squad picks a post with cover (`cover::post`), a cell no
 ///   one else has, and keeps it until the squad moves again. A soldier of a squad holding
-///   its zone looks for it around his slot (`arrival::shares`), in his share, so the line
+///   its zone looks for it around his slot (his squad's share, `Arrivals::share`), in his share, so the line
 ///   the player drew is the line that fights, or in a fortification in reach of it; when
 ///   his slot moves (a squad joined the zone, or left it), he leaves a post that's now out
 ///   of its reach and picks a new one.
@@ -266,13 +283,18 @@ pub fn update_agents(
     map: &Map,
     content: &Content,
     zones: &Zones,
+    arrivals: &Arrivals,
+    cadence: &Cadence,
     home: &PerSide<Vec2>,
 ) {
     stances
         .stances
         .retain(|id, _| forces.agents.get(id).is_some());
-    let slots = zone_slots(forces, zones, rosters, content, map);
+    let slots = zone_slots(forces, zones, arrivals);
     for (id, a) in forces.agents.iter() {
+        if !cadence.due(id, a.squad) {
+            continue;
+        }
         let Some(squad) = forces.squads.get(a.squad) else {
             continue;
         };
@@ -316,7 +338,7 @@ pub fn update_agents(
         }
     }
     for (id, a) in forces.agents.iter() {
-        if stances.get(id) != Stance::Free {
+        if stances.get(id) != Stance::Free || !cadence.due(id, a.squad) {
             continue;
         }
         let Some(squad) = forces.squads.get(a.squad) else {

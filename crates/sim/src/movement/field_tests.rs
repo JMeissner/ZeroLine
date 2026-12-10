@@ -169,7 +169,7 @@ fn update(w: &mut World, changes: &EventQueue<crate::core::events::MapChanged>) 
         &mut w.flow_fields,
         &w.map,
         &w.content,
-        &w.forces.squads,
+        &w.forces,
         &w.mission.home,
         &w.zones,
         changes,
@@ -277,7 +277,9 @@ fn with_little_work_a_tick_stale_fields_go_most_used_first_and_old_ones_serve_me
         .keys()
         .find(|k| k.goal == Goal::Cell(Cell { x: 1, y: 2 }))
         .unwrap();
-    let old = w.flow_fields.get(&first).unwrap().clone();
+    let whole = crate::movement::chunks::ChunkId(0);
+    let field = |w: &World| w.flow_fields.fine(&first, whole).unwrap().clone();
+    let old = field(&w);
     blow_first_bridge(&mut w);
     let changes = std::mem::take(&mut w.events.map_changed);
     // A field on this map is 24 × 12 cells: a few hundred cells of work each.
@@ -286,7 +288,7 @@ fn with_little_work_a_tick_stale_fields_go_most_used_first_and_old_ones_serve_me
             &mut w.flow_fields,
             &w.map,
             &w.content,
-            &w.forces.squads,
+            &w.forces,
             &w.mission.home,
             &w.zones,
             changes,
@@ -303,21 +305,13 @@ fn with_little_work_a_tick_stale_fields_go_most_used_first_and_old_ones_serve_me
     let none = EventQueue::default();
     let mut ticks = 1;
     while w.flow_fields.stale_count() == 4 {
-        assert_eq!(
-            *w.flow_fields.get(&first).unwrap(),
-            old,
-            "the old field serves meanwhile"
-        );
+        assert_eq!(field(&w), old, "the old field serves meanwhile");
         tick(&mut w, &none);
         ticks += 1;
     }
     assert!(ticks > 2, "a field takes several ticks of this little work");
     assert_eq!(w.flow_fields.stale_count(), 3);
-    assert_ne!(
-        *w.flow_fields.get(&first).unwrap(),
-        old,
-        "the most-used field goes first"
-    );
+    assert_ne!(field(&w), old, "the most-used field goes first");
     while w.flow_fields.stale_count() > 0 {
         tick(&mut w, &none);
     }

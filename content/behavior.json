@@ -13,5 +13,6 @@
   "rout": { "seconds": 12, "speed": 1.6 },
   "rally": 0.6,
   "contact": { "suppression": 0.25, "memory": 4 },
-  "cover": { "distance": 0.03 }
+  "cover": { "distance": 0.03 },
+  "outOfContact": { "every": 4, "margin": 50 }
 }

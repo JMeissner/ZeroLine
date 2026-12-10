@@ -32,6 +32,26 @@ impl Bits {
             .is_some_and(|i| self.words[i / 32] & (1 << (i % 32)) != 0)
     }
 
+    /// ORs a run of cells into row `y`, from `x` on: bit `j % 64` of `run[j / 64]` is the
+    /// cell `x + j`. The run must lie inside the row.
+    #[inline]
+    pub fn or_run(&mut self, x: u32, y: u32, run: &[u64]) {
+        let start = (y * self.width + x) as usize;
+        for (k, &word) in run.iter().enumerate() {
+            if word == 0 {
+                continue;
+            }
+            let at = start + k * 64;
+            let (first, shift) = (at / 32, at % 32);
+            let wide = u128::from(word) << shift;
+            for (t, out) in self.words[first..].iter_mut().take(3).enumerate() {
+                #[allow(clippy::cast_possible_truncation)] // one 32-bit part at a time
+                let part = (wide >> (32 * t)) as u32;
+                *out |= part;
+            }
+        }
+    }
+
     pub fn clear(&mut self) {
         self.words.fill(0);
     }
@@ -90,6 +110,19 @@ mod tests {
         assert!(!b.get(1, 0) && !b.get(-1, 0));
         assert_eq!(b.count(), 2);
         assert_eq!(b.words()[1], 1 << (34 - 32));
+    }
+
+    #[test]
+    fn or_run_sets_the_run_across_words() {
+        let mut b = Bits::new(70, 3);
+        let mut expected = Bits::new(70, 3);
+        // Cells 3, 4, 35 and 69 of row 1: bits 73, 74, 105 and 139, over five words.
+        let run = [1 | (1 << 1) | (1 << 32), 1 << 2];
+        b.or_run(3, 1, &run);
+        for x in [3, 4, 35, 69] {
+            expected.set(x, 1);
+        }
+        assert_eq!(b, expected);
     }
 
     #[test]

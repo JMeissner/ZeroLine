@@ -103,6 +103,37 @@ fn a_blown_building_stops_blocking_sight() {
 }
 
 #[test]
+fn kept_casts_give_the_fog_fresh_casts_give() {
+    // Two worlds in step; one forgets every kept cast before each tick.
+    let (mut kept, mut fresh) = (behind_a_house(), behind_a_house());
+    for tick in 0..40 {
+        match tick {
+            9 => {
+                teleport(&mut kept, at(30.0, 30.0));
+                teleport(&mut fresh, at(30.0, 30.0));
+            }
+            21 => {
+                for w in [&mut kept, &mut fresh] {
+                    w.events.demolish.push(Demolish {
+                        target: DestructibleId(0),
+                    });
+                }
+            }
+            _ => {}
+        }
+        fresh.vision.sightlines = Sightlines::default();
+        step(&mut kept, &[]);
+        step(&mut fresh, &[]);
+        assert_eq!(
+            kept.vision.fog(Side::Defender).current,
+            fresh.vision.fog(Side::Defender).current,
+            "tick {tick}"
+        );
+    }
+    assert!(kept.vision.sightlines.len() > 0);
+}
+
+#[test]
 fn the_same_world_gives_the_same_fog() {
     let run = || {
         let mut w = behind_a_house();

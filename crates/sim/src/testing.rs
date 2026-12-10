@@ -396,7 +396,7 @@ pub fn refresh(w: &mut World) {
         &mut w.flow_fields,
         &w.map,
         &w.content,
-        &w.forces.squads,
+        &w.forces,
         &w.mission.home,
         &w.zones,
         &EventQueue::default(),
@@ -413,6 +413,20 @@ pub fn refresh(w: &mut World) {
         &w.behavior.stances,
         &w.content,
     );
+}
+
+/// This tick's slots and shares, as the pipeline builds them for the behavior systems.
+pub fn arrivals(w: &World) -> crate::behavior::Arrivals {
+    crate::behavior::Arrivals::new(
+        &w.forces.squads,
+        &crate::behavior::Bearings {
+            home: &w.mission.home,
+            zones: &w.zones,
+            rosters: &w.rosters,
+            content: &w.content,
+            map: &w.map,
+        },
+    )
 }
 
 /// Every squad's summary (status, centroid), as the snapshot derives them.

@@ -17,8 +17,8 @@ pub use abilities::{
     TargetDef,
 };
 pub use behavior::{
-    BehaviorDef, BreakDef, CascadeDef, ContactDef, CoverSearchDef, FallBackDef, MoraleDef, RoutDef,
-    SupportDef,
+    BehaviorDef, BreakDef, CascadeDef, ContactDef, CoverSearchDef, FallBackDef, MoraleDef,
+    OutOfContactDef, RoutDef, SupportDef,
 };
 pub use doctrines::{
     AdaptsDef, AttackDef, BaitDef, BombardDef, CallInsDef, CommitDef, DoctrineDef, DroneDef,

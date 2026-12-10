@@ -251,6 +251,11 @@ pub struct BehaviorRules {
     pub contact_suppression: Scalar,
     pub contact_memory: Duration,
     pub cover_distance: Scalar,
+    /// Out of contact, a soldier steers and picks his stance every this many ticks.
+    pub out_of_contact_every: u32,
+    /// m beyond the longer reach (sight or range) of two enemy squads that still counts as
+    /// contact.
+    pub out_of_contact_margin: Scalar,
 }
 
 impl BehaviorRules {
@@ -272,6 +277,8 @@ impl BehaviorRules {
             contact_suppression: def.contact.suppression,
             contact_memory: Duration::from_seconds(def.contact.memory),
             cover_distance: def.cover.distance,
+            out_of_contact_every: def.out_of_contact.every,
+            out_of_contact_margin: def.out_of_contact.margin,
         }
     }
 }

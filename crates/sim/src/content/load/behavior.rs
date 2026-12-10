@@ -2,7 +2,7 @@
 
 use crate::content::defs::BehaviorDef;
 use crate::content::load::{ContentProblem, ContentSubject, Report};
-use crate::core::clock::TICK_SECONDS;
+use crate::core::clock::{TICK_SECONDS, TICKS_PER_SECOND};
 use crate::core::math::Scalar;
 
 const RATE: (Scalar, Scalar) = (0.0, 10.0);
@@ -60,6 +60,13 @@ pub(super) fn behavior(b: &BehaviorDef, problems: &mut Vec<ContentProblem>) {
     r.between("contact suppression", b.contact.suppression, UNIT);
     r.non_negative("contact memory", b.contact.memory);
     r.between("cover distance", b.cover.distance, UNIT);
+    let every = b.out_of_contact.every;
+    if !(1..=TICKS_PER_SECOND).contains(&every) {
+        r.push(format!(
+            "outOfContact every must be 1–{TICKS_PER_SECOND} ticks, got {every}"
+        ));
+    }
+    r.non_negative("outOfContact margin", b.out_of_contact.margin);
 }
 
 /// `a < b`, and false if either is NaN.

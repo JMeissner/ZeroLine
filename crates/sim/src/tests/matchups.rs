@@ -327,7 +327,7 @@ fn fire_slows_an_advancing_squad() {
         &mut w.flow_fields,
         &w.map,
         &w.content,
-        &w.forces.squads,
+        &w.forces,
         &w.mission.home,
         &w.zones,
         &EventQueue::default(),

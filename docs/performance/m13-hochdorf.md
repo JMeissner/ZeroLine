@@ -88,6 +88,8 @@ The built client played the mission in headless Chromium: missions, briefing, pr
 
 ## Still open
 
+Field latency, field memory and stale churn are answered by paths in chunks (December 2026): see [tick-speedup-options.md](tick-speedup-options.md), *As built*.
+
 - **Field latency on large maps.** One field takes about a second; when many are needed at once (the defense deploying, a large wave), the last squad waits longer. Ways out: build several fields together for squads with nearby goals; stop a field's search once it has reached every squad that needs it; or a coarser field over sectors with a fine one near the goal.
 - **Field memory.** A field takes 5 bytes per cell: 6.4 MB on Hochdorf. With about 60 fields at the peak, that's a few hundred MB of WASM memory. A u16 cost (enough for these distances) would make it 3 bytes per cell.
 - **Stale churn.** Any change in the cost of a cell (a sandbag built or destroyed) makes every field of that class stale, wherever it is. On Hochdorf that's dozens of full-map rebuilds per change. Spread over ticks it no longer spikes, but it keeps `flow_fields::update` at about 9 % of the tick and delays new fields. A field only needs a rebuild if the change lies within its reach (a cost below the changed cells' cost).

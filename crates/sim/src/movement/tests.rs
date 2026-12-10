@@ -123,18 +123,12 @@ fn a_squad_ordered_across_the_map_arrives_and_settles() {
     let s = summary.values().next().unwrap();
     assert_eq!(s.status, SquadStatus::Arrived);
     let first = w.forces.squads.iter().next().unwrap().0;
-    let arrivals = crate::behavior::Arrivals::new(
-        &w.forces.squads,
-        &crate::behavior::Bearings {
-            home: &w.mission.home,
-            zones: &w.zones,
-            rosters: &w.rosters,
-            content: &w.content,
-            map: &w.map,
-        },
-    );
-    let arrival = arrivals.slot(first).unwrap().radius;
-    assert!((s.centroid - to).length() < arrival, "{:?}", s.centroid);
+    let arrivals = crate::testing::arrivals(&w);
+    // Within the reach a holding squad keeps: its slot, and a soldier's spacing (out of
+    // contact, soldiers pick their posts a few ticks apart).
+    let unit = w.forces.squads.get(first).unwrap().unit;
+    let reach = arrivals.slot(first).unwrap().radius + w.content.spacing_of(unit);
+    assert!((s.centroid - to).length() < reach, "{:?}", s.centroid);
     // Settled: nobody is still walking.
     for (_, a) in w.forces.agents.iter() {
         assert!((a.pos - a.prev_pos).length() < 0.02, "{a:?}");

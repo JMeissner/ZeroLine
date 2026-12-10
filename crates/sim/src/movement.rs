@@ -8,12 +8,17 @@
 //! cells, and isn't pushed apart from others. An emplaced gun never moves: others are pushed
 //! off it, it isn't pushed.
 
+pub mod chunks;
 pub mod costs;
+pub mod crossings;
 pub mod escape;
 #[cfg(test)]
 mod field_tests;
 pub mod flow_field;
 pub mod flow_fields;
+pub mod route;
+#[cfg(test)]
+mod route_tests;
 #[cfg(test)]
 mod tests;
 

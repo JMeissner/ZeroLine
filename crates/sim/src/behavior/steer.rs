@@ -15,14 +15,16 @@
 //!   toward its squad's slot (`Arrivals`), straight to the slot once inside the formation
 //!   with a clear line, slowing linearly to a stop within the slot's radius.
 //!
-//! Suppression slows it. Its heading turns toward what it wants at its movement class's
+//! Out of contact a soldier steers only every few ticks (`Cadence`), and keeps his velocity
+//! in between. Suppression slows it. Its heading turns toward what it wants at its movement class's
 //! rate, and it moves along its heading, slower the further that is from where it wants to
 //! go. Wanting less than its class's `hold_speed` (easing into a slot), it keeps its heading
 //! and creeps straight there, so a vehicle doesn't pivot at every small correction.
 
 use slotmap::SecondaryMap;
 
-use crate::behavior::arrival::{Arrivals, Bearings, Share, Slot, clear};
+use crate::behavior::arrival::{Arrivals, Share, Slot, clear};
+use crate::behavior::cadence::Cadence;
 use crate::behavior::destination::{Destination, destination};
 use crate::behavior::stances::{Stance, Stances};
 use crate::content::{Content, MovementClass, Unit};
@@ -30,12 +32,13 @@ use crate::core::clock::TICK_SECONDS;
 use crate::core::grid::Cell;
 use crate::core::ids::SquadId;
 use crate::core::math::{Scalar, Vec2, angle_diff, vec2, wrap_angle};
-use crate::forces::{Agent, Agents, PerSide, Rosters, Squads};
+use crate::forces::{Agent, Agents, PerSide, Squads};
 use crate::map::Map;
 use crate::movement::Goal;
 use crate::movement::escape::Escape;
-use crate::movement::flow_field::{DIRECTIONS, FlowField, GOAL};
+use crate::movement::flow_field::{DIRECTIONS, GOAL};
 use crate::movement::flow_fields::{FlowFields, key_of};
+use crate::movement::route::RouteView;
 use crate::zones::{self, Zones};
 
 /// Within this distance of its post a soldier slows to a stop, m.
@@ -61,14 +64,14 @@ enum Aim<'a> {
     /// it yet.
     Slot {
         slot: Slot,
-        field: Option<&'a FlowField>,
+        field: Option<RouteView<'a>>,
     },
     /// Toward the nearest door of a building.
-    Door { field: Option<&'a FlowField> },
+    Door { field: Option<RouteView<'a>> },
     /// Toward the zone, then each soldier to his own slot in the squad's share.
     Zone {
         share: &'a Share,
-        field: Option<&'a FlowField>,
+        field: Option<RouteView<'a>>,
     },
 }
 
@@ -88,18 +91,9 @@ pub fn steer(
     content: &Content,
     home: &PerSide<Vec2>,
     zones: &Zones,
-    rosters: &Rosters,
+    arrivals: &Arrivals,
+    cadence: &Cadence,
 ) {
-    let arrivals = Arrivals::new(
-        squads,
-        &Bearings {
-            home,
-            zones,
-            rosters,
-            content,
-            map,
-        },
-    );
     let mut plans: SecondaryMap<SquadId, Plan<'_>> = SecondaryMap::new();
     for (id, squad) in squads.iter() {
         let unit = content.unit(squad.unit);
@@ -147,9 +141,12 @@ pub fn steer(
             *k += 1;
             *k - 1
         });
+        if !cadence.due(id, agent.squad) {
+            continue;
+        }
         let plan = &plans[agent.squad];
         let want = wanted(agent, k, stances.get(id), plan, &g);
-        turn(agent, want, plan.class);
+        turn(agent, want, plan.class, cadence.ticks(agent.squad));
     }
 }
 
@@ -283,18 +280,11 @@ fn toward(
 
 /// The point `steps` cells ahead along the field: `to` (or the goal cell's center) once
 /// that's the goal.
-fn ahead(field: &FlowField, from: Cell, steps: u32, to: Option<Vec2>, map: &Map) -> Vec2 {
-    let mut cell = from;
-    for _ in 0..steps {
-        match field.next(cell) {
-            Some(next) if field.direction(next) == GOAL => {
-                return to.unwrap_or_else(|| map.cell_center(next));
-            }
-            Some(next) => cell = next,
-            None => break,
-        }
+fn ahead(field: RouteView<'_>, from: Cell, steps: u32, to: Option<Vec2>, map: &Map) -> Vec2 {
+    match field.ahead(from, steps) {
+        (cell, true) => to.unwrap_or_else(|| map.cell_center(cell)),
+        (cell, false) => map.cell_center(cell),
     }
-    map.cell_center(cell)
 }
 
 /// The unit vector of a field or escape direction; zero for anything else.
@@ -307,10 +297,12 @@ fn direction_vector(d: u8) -> Vec2 {
         })
 }
 
-/// Turns the heading toward `want` by at most the class's turn in a tick, and moves along
-/// the heading: at full speed when facing `want`, not at all when facing away. Below the
-/// class's `hold_speed` it keeps its heading and moves along `want` itself.
-fn turn(agent: &mut Agent, want: Vec2, class: &MovementClass) {
+/// Turns the heading toward `want` by at most the class's turn in `ticks` ticks (the ticks
+/// until it steers again), and moves along the heading: at full speed when facing `want`,
+/// not at all when facing away. Below the class's `hold_speed` it keeps its heading and
+/// moves along `want` itself.
+#[allow(clippy::cast_precision_loss)] // a few ticks
+fn turn(agent: &mut Agent, want: Vec2, class: &MovementClass, ticks: u32) {
     let speed = want.length();
     if speed < 1e-6 {
         agent.desired = Vec2::ZERO;
@@ -320,7 +312,7 @@ fn turn(agent: &mut Agent, want: Vec2, class: &MovementClass) {
         agent.desired = want;
         return;
     }
-    let max_turn = class.turn_rate * TICK_SECONDS;
+    let max_turn = class.turn_rate * TICK_SECONDS * ticks as Scalar;
     let diff = angle_diff(agent.heading, want.angle());
     agent.heading = wrap_angle(agent.heading + diff.clamp(-max_turn, max_turn));
     let facing = Vec2::from_angle(agent.heading);

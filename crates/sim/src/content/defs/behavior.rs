@@ -20,6 +20,7 @@ pub struct BehaviorDef {
     pub rally: Scalar,
     pub contact: ContactDef,
     pub cover: CoverSearchDef,
+    pub out_of_contact: OutOfContactDef,
 }
 
 /// What moves a squad's morale (0–1). Losses are divided by the unit's `nerve`.
@@ -112,4 +113,17 @@ pub struct ContactDef {
 pub struct CoverSearchDef {
     /// Cover a cell must give per meter it is away: score = cover − distance × this.
     pub distance: Scalar,
+}
+
+/// How often a soldier far from any enemy steers and picks his stance (he moves every tick,
+/// on his last velocity): a large battle's soldiers mostly march or wait out of contact.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct OutOfContactDef {
+    /// Every this many ticks, staggered by soldier.
+    pub every: u32,
+    /// m: out of contact while no enemy squad is within its or the enemy's reach (sight or
+    /// weapon range, the longer) plus this.
+    pub margin: Scalar,
 }

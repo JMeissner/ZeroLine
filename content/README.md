@@ -187,6 +187,7 @@ Suppression is a number per soldier, 0–1. "Suppressed" and "pinned" are derive
 | `rally` | The morale at which a falling-back or broken squad goes back to its order. `0 < break < fallBack < rally ≤ 1` |
 | `contact` | `{ suppression, memory }`: an advancing squad stops to fight when one of its soldiers has a target, or its mean suppression reaches `suppression` (shot at by someone it can't see); it goes on `memory` seconds after that ends |
 | `cover.distance` | The cover search: a cell scores `cover − distance × meters away` |
+| `outOfContact` | `{ every, margin }`: a soldier whose squad is out of contact steers and picks his stance only every `every` ticks (1–20), a share of them each tick; he moves every tick on his last velocity. Out of contact: not falling back or routed, and no enemy squad within the longer of the two squads' reaches (sight or weapon range) plus `margin` m. 1 turns it off |
 
 **Morale** is one number per squad, 0–1, starting at 1. Losses (casualties, suppression, a neighbor breaking) are divided by the unit's `nerve`.
 

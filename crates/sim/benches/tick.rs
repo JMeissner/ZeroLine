@@ -290,10 +290,25 @@ fn mines(group: &mut criterion::BenchmarkGroup<'_, criterion::measurement::WallT
 }
 
 /// The behavior and morale systems, one tick each, at the contact tick.
+#[allow(clippy::too_many_lines)] // one bench per system, with what each reads
 fn behavior(c: &mut Criterion, contact: &Sim, content: &Content, rosters: &Rosters) {
     let forces = contact.forces();
     let map = contact.map();
+    let arrivals = sim::behavior::Arrivals::new(
+        &forces.squads,
+        &sim::behavior::Bearings {
+            home: contact.home(),
+            zones: contact.zones(),
+            rosters,
+            content,
+            map,
+        },
+    );
+    let before = sim::behavior::Intents::of(&forces.squads);
+    let cadence =
+        sim::behavior::Cadence::new(&forces.squads, &before, rosters, content, contact.tick());
     let reads = Reads {
+        arrivals: &arrivals,
         rosters,
         combat: contact.combat(),
         stances: contact.stances(),
@@ -334,6 +349,8 @@ fn behavior(c: &mut Criterion, contact: &Sim, content: &Content, rosters: &Roste
                         map,
                         content,
                         contact.zones(),
+                        &arrivals,
+                        &cadence,
                         contact.home(),
                     );
                 },

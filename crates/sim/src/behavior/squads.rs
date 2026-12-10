@@ -1,7 +1,7 @@
 //! `update_squads`: the only writer of squad states. Builds each squad's context, runs the
 //! state machine (`next_state`), and reports breaking, rallying and taking a building.
 
-use crate::behavior::arrival::{Arrivals, Bearings, Share};
+use crate::behavior::arrival::{Arrivals, Share};
 use crate::behavior::stances::{Occupancy, Stance, Stances};
 use crate::behavior::state::{SquadContext, SquadState, next_state};
 use crate::combat::{Aim, Combat};
@@ -18,6 +18,8 @@ use crate::zones::{self, Zones};
 
 /// What `update_squads` reads besides the squads.
 pub struct Reads<'a> {
+    /// This tick's slots and shares, from the states before this update.
+    pub arrivals: &'a Arrivals,
     pub rosters: &'a Rosters,
     pub combat: &'a Combat,
     pub stances: &'a Stances,
@@ -42,16 +44,7 @@ pub fn update_squads(
     out: &mut EventQueue<PresentationEvent>,
 ) {
     let occupancy = Occupancy::new(r.stances, squads, r.rosters, r.map);
-    let arrivals = Arrivals::new(
-        squads,
-        &Bearings {
-            home: r.home,
-            zones: r.zones,
-            rosters: r.rosters,
-            content: r.content,
-            map: r.map,
-        },
-    );
+    let arrivals = r.arrivals;
     let rules = r.content.behavior();
     let ids: Vec<SquadId> = squads.iter().map(|(id, _)| id).collect();
     for id in ids {

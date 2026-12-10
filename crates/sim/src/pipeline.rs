@@ -43,6 +43,8 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         );
     });
     let decided: Vec<Command> = w.events.commander.drain().collect();
+    // Orders and states before this tick changes them: a squad whose change steers at once.
+    let before = behavior::Intents::of(&w.forces.squads);
     profile::span!("orders::apply", apply_orders(w, commands, &decided));
     profile::span!("mission::start_assault", {
         mission::start_assault(
@@ -181,12 +183,18 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             w.clock,
         );
     });
+    // Where moving squads stop and holders stand: slots and shares, once for the three
+    // behavior systems below. After the map's changes, which move slots off new walls.
+    let mut arrivals = profile::span!("behavior::arrivals", {
+        behavior::Arrivals::new(&w.forces.squads, &bearings_of(w))
+    });
     // Before the flow fields, so a squad that breaks gets its rally field this tick. It
     // reads last tick's candidates and rosters.
     profile::span!("behavior::update_squads", {
         behavior::update_squads(
             &mut w.forces.squads,
             &behavior::Reads {
+                arrivals: &arrivals,
                 rosters: &w.rosters,
                 combat: &w.combat,
                 stances: &w.behavior.stances,
@@ -201,6 +209,14 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &mut w.events.out,
         );
     });
+    // A squad that broke or rallied heads somewhere else now.
+    profile::span!("behavior::arrivals", {
+        arrivals.refresh(&w.forces.squads, &bearings_of(w));
+    });
+    // Who steers and picks a stance this tick: out of contact, a share of the soldiers.
+    let cadence = profile::span!("behavior::cadence", {
+        behavior::Cadence::new(&w.forces.squads, &before, &w.rosters, &w.content, w.clock)
+    });
     profile::span!("behavior::update_agents", {
         behavior::update_agents(
             &mut w.behavior.stances,
@@ -210,6 +226,8 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &w.map,
             &w.content,
             &w.zones,
+            &arrivals,
+            &cadence,
             &w.mission.home,
         );
     });
@@ -218,7 +236,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &mut w.flow_fields,
             &w.map,
             &w.content,
-            &w.forces.squads,
+            &w.forces,
             &w.mission.home,
             &w.zones,
             &w.events.map_changed,
@@ -234,7 +252,8 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &w.content,
             &w.mission.home,
             &w.zones,
-            &w.rosters,
+            &arrivals,
+            &cadence,
         );
     });
     // Fire and blasts read the positions from the start of the tick, like the spatial hash.
@@ -392,6 +411,17 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     profile::span!("output::collect", {
         output::collect(&mut w.events, &w.vision, &w.map, &w.mission)
     })
+}
+
+/// What `Arrivals` reads besides the squads.
+fn bearings_of(w: &World) -> behavior::Bearings<'_> {
+    behavior::Bearings {
+        home: &w.mission.home,
+        zones: &w.zones,
+        rosters: &w.rosters,
+        content: &w.content,
+        map: &w.map,
+    }
 }
 
 /// The player's commands as the player's side, then the commander's as the other.

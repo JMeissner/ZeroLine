@@ -7,6 +7,7 @@ use crate::testing::{TestMap, TestWorld, at};
 use crate::world::World;
 
 fn steer_once(w: &mut World) {
+    let arrivals = crate::testing::arrivals(w);
     steer(
         &mut w.forces.agents,
         &w.forces.squads,
@@ -16,7 +17,8 @@ fn steer_once(w: &mut World) {
         &w.content,
         &w.mission.home,
         &w.zones,
-        &w.rosters,
+        &arrivals,
+        &crate::behavior::Cadence::every_tick(),
     );
 }
 
@@ -34,7 +36,7 @@ fn set_state(w: &mut World, state: SquadState) {
         &mut w.flow_fields,
         &w.map,
         &w.content,
-        &w.forces.squads,
+        &w.forces,
         &w.mission.home,
         &w.zones,
         &crate::core::events::EventQueue::default(),

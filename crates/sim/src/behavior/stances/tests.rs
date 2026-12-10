@@ -13,6 +13,7 @@ fn town() -> TestMap {
 }
 
 fn update(w: &mut World) {
+    let arrivals = crate::testing::arrivals(w);
     update_agents(
         &mut w.behavior.stances,
         &w.forces,
@@ -21,6 +22,8 @@ fn update(w: &mut World) {
         &w.map,
         &w.content,
         &w.zones,
+        &arrivals,
+        &crate::behavior::Cadence::every_tick(),
         &w.mission.home,
     );
 }

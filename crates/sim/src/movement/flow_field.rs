@@ -1,14 +1,22 @@
-//! One flow field: for every cell, the cheapest way to a goal (one cell, or the nearest of
-//! several) for one movement class.
+//! One flow field: for every cell of a rectangle (the map, or one chunk of it), the cheapest
+//! way to a goal (one cell, or the nearest of several) for one movement class.
+//!
+//! A field over a chunk also starts from seeds outside it with a cost: the cells across its
+//! border that lead on toward the goal, at their cost from the plan (`movement::route`). It
+//! reads the ring of cells round the chunk (for corner cutting) but never enters it.
 //!
 //! Built with Dial's algorithm (a bucket queue over integer costs): near-linear time, and
 //! its visiting order is fixed by bucket and insertion order, so it is deterministic without
 //! comparing floats. Moves are 8-connected, with no corner cutting past a cell the class
 //! can't enter.
 
-use crate::core::grid::{Cell, Grid};
+use crate::core::grid::{Cell, CellRect, Grid};
 use crate::map::{Ground, GroundKind};
 use crate::movement::costs::StepCosts;
+
+mod build;
+
+pub use build::Build;
 
 /// The eight directions as `(dx, dy)`: east first, then clockwise on screen (y points down).
 /// Even indices are orthogonal, odd ones diagonal.
@@ -29,6 +37,8 @@ pub const GOAL: u8 = 8;
 pub const NO_ROUTE: u8 = 9;
 /// The class can't be here at all (see `Escape` for how to get out).
 pub const BLOCKED: u8 = 10;
+/// The cell's chunk has no field yet (`movement::route::Route`): wait.
+pub const PENDING: u8 = 11;
 
 const UNREACHED: u32 = u32::MAX;
 
@@ -36,6 +46,8 @@ const UNREACHED: u32 = u32::MAX;
 /// rather than copying them (on a large map a copy alone would cost a tick's budget).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlowField {
+    /// The rectangle's first cell, and its size.
+    origin: Cell,
     width: u32,
     height: u32,
     /// The padded width.
@@ -46,47 +58,81 @@ pub struct FlowField {
     direction: Vec<u8>,
 }
 
-/// Each cell's kind of ground, on the grid padded with a border of impassable cells, so a
-/// neighbour is a fixed index offset with no bounds check; plus the step cost of each kind
-/// (`UNREACHED` where the class can't be). One byte per cell keeps the build in cache.
+/// Each cell's kind of ground, on the rectangle padded with a ring of cells, so a neighbour
+/// is a fixed index offset with no bounds check; plus the step cost of each kind
+/// (`UNREACHED` where the class can't be). Off the map the ring is impassable `BORDER`; on
+/// the map (round a chunk) it holds the ground's kind plus `RING`: passable as that kind,
+/// for corner cutting, but never stepped into. One byte per cell keeps the build in cache.
 #[derive(Clone, Debug)]
 struct CellCosts {
+    /// The rectangle's first cell.
+    origin: Cell,
     /// The padded width.
     stride: usize,
     kinds: Vec<u8>,
-    orthogonal: [u32; BORDER + 1],
-    diagonal: [u32; BORDER + 1],
+    orthogonal: [u32; KINDS],
+    diagonal: [u32; KINDS],
+    passable: [bool; KINDS],
     /// Index offset of each of `DIRECTIONS`.
     offsets: [isize; 8],
 }
 
 /// The kind index of the border: one past the real kinds, and impassable.
 const BORDER: usize = GroundKind::COUNT;
+/// Added to the kind of a ring cell on the map.
+const RING: usize = BORDER + 1;
+const KINDS: usize = 2 * RING;
 
 impl CellCosts {
-    #[allow(clippy::cast_possible_wrap, clippy::cast_possible_truncation)] // small values
-    fn new(ground: &Grid<Ground>, costs: &StepCosts) -> CellCosts {
-        let (width, height) = (ground.width() as usize, ground.height() as usize);
+    #[allow(
+        clippy::cast_possible_wrap,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss
+    )] // small values
+    fn new(ground: &Grid<Ground>, costs: &StepCosts, rect: CellRect) -> CellCosts {
+        let (width, height) = (
+            (rect.max.x - rect.min.x + 1) as usize,
+            (rect.max.y - rect.min.y + 1) as usize,
+        );
         let stride = width + 2;
         let mut kinds = vec![BORDER as u8; stride * (height + 2)];
-        for (y, row) in ground.as_slice().chunks(width).enumerate() {
-            let start = (y + 1) * stride + 1;
-            for (k, g) in kinds[start..start + width].iter_mut().zip(row) {
-                *k = g.kind() as u8;
+        let (map_w, map_h) = (i64::from(ground.width()), i64::from(ground.height()));
+        let inside = |x: i64, y: i64| x >= 0 && y >= 0 && x < map_w && y < map_h;
+        let cells = ground.as_slice();
+        for py in 0..height + 2 {
+            let y = i64::from(rect.min.y) + py as i64 - 1;
+            let row = &mut kinds[py * stride..(py + 1) * stride];
+            let ring_row = py == 0 || py == height + 1;
+            for (px, k) in row.iter_mut().enumerate() {
+                let x = i64::from(rect.min.x) + px as i64 - 1;
+                if !inside(x, y) {
+                    continue;
+                }
+                let kind = cells[(y * map_w + x) as usize].kind() as usize;
+                let ring = ring_row || px == 0 || px == width + 1;
+                *k = if ring { RING + kind } else { kind } as u8;
             }
         }
         let table = |diagonal: bool| {
-            let mut t = [UNREACHED; BORDER + 1];
+            let mut t = [UNREACHED; KINDS];
             for kind in GroundKind::ALL {
                 t[kind.index()] = costs.step(kind, diagonal).unwrap_or(UNREACHED);
             }
             t
         };
+        let mut passable = [false; KINDS];
+        for kind in GroundKind::ALL {
+            let can = costs.passable(kind);
+            passable[kind.index()] = can;
+            passable[RING + kind.index()] = can;
+        }
         CellCosts {
+            origin: rect.min,
             stride,
             kinds,
             orthogonal: table(false),
             diagonal: table(true),
+            passable,
             offsets: DIRECTIONS.map(|(dx, dy)| dx as isize + dy as isize * stride as isize),
         }
     }
@@ -95,16 +141,18 @@ impl CellCosts {
         self.kinds.len()
     }
 
-    /// The padded index of an (unpadded) cell.
+    /// The padded index of a cell of the rectangle or of its ring.
     fn index(&self, cell: Cell) -> usize {
-        (cell.y as usize + 1) * self.stride + cell.x as usize + 1
+        (cell.y as usize + 1 - self.origin.y as usize) * self.stride + cell.x as usize + 1
+            - self.origin.x as usize
     }
 
     fn passable(&self, i: usize) -> bool {
-        self.orthogonal[usize::from(self.kinds[i])] != UNREACHED
+        self.passable[usize::from(self.kinds[i])]
     }
 
-    /// The neighbour of `i` in direction `k`. Only called for cells inside the border.
+    /// The neighbour of `i` in direction `k`: past the padded grid's ends for some of a ring
+    /// cell's (a huge or out-of-range index), wrapped to another ring cell for others.
     fn neighbour(&self, i: usize, k: usize) -> usize {
         i.wrapping_add_signed(self.offsets[k])
     }
@@ -144,9 +192,51 @@ impl FlowField {
         build.finish()
     }
 
+    /// The field over `rect` from `seeds` (a cell of the rectangle or of its ring, and its
+    /// cost), built at once.
+    pub fn build_in(
+        rect: CellRect,
+        seeds: &[(Cell, u32)],
+        ground: &Grid<Ground>,
+        costs: &StepCosts,
+    ) -> FlowField {
+        let mut build = Build::start_in(rect, seeds, ground, costs);
+        while !build.done() {
+            build.advance(u32::MAX);
+        }
+        build.finish()
+    }
+
+    /// The rectangle the field covers.
+    pub fn rect(&self) -> CellRect {
+        CellRect {
+            min: self.origin,
+            max: Cell {
+                x: self.origin.x + self.width - 1,
+                y: self.origin.y + self.height - 1,
+            },
+        }
+    }
+
+    /// Whether `cell` is in the field's rectangle.
+    pub fn contains(&self, cell: Cell) -> bool {
+        cell.x >= self.origin.x
+            && cell.y >= self.origin.y
+            && cell.x - self.origin.x < self.width
+            && cell.y - self.origin.y < self.height
+    }
+
     fn index(&self, cell: Cell) -> usize {
-        debug_assert!(cell.x < self.width && cell.y < self.height);
-        (cell.y as usize + 1) * self.stride + cell.x as usize + 1
+        debug_assert!(
+            cell.x >= self.origin.x
+                && cell.y >= self.origin.y
+                && cell.x - self.origin.x < self.width
+                && cell.y - self.origin.y < self.height
+        );
+        (cell.y - self.origin.y) as usize * self.stride
+            + self.stride
+            + (cell.x - self.origin.x) as usize
+            + 1
     }
 
     /// `0..8` (into `DIRECTIONS`), `GOAL`, `NO_ROUTE` or `BLOCKED`.
@@ -177,152 +267,15 @@ impl FlowField {
 
     /// The directions, row by row (for tests and debug views).
     pub fn directions(&self) -> Vec<u8> {
+        let o = self.origin;
         (0..self.height)
-            .flat_map(|y| (0..self.width).map(move |x| Cell { x, y }))
+            .flat_map(|y| {
+                (0..self.width).map(move |x| Cell {
+                    x: o.x + x,
+                    y: o.y + y,
+                })
+            })
             .map(|c| self.direction(c))
             .collect()
-    }
-}
-
-/// A field being built, which can stop after any cell and go on later (a build on a large
-/// map is spread over several ticks). Dial's algorithm, run outward from every goal at
-/// once: a move costs the step out of the cell it starts in, so `cost[v] = cost[u] +
-/// step(v)`. A cell's direction is the one toward the neighbour that last lowered its cost,
-/// which is the cheapest (on a tie, the first found, in bucket and `DIRECTIONS` order).
-/// Stopping and going on doesn't change that order, so the field is the same however the
-/// work is cut.
-#[derive(Clone, Debug)]
-pub struct Build {
-    width: u32,
-    height: u32,
-    cells: CellCosts,
-    /// Cost to the nearest goal from every (padded) cell so far.
-    cost: Vec<u32>,
-    toward: Vec<u8>,
-    /// A ring of buckets: every step is shorter than the ring, so a cell pushed while one
-    /// bucket is processed never lands in that bucket.
-    buckets: Vec<Vec<u32>>,
-    /// The bucket being processed (taken out of the ring), and how far into it.
-    current: Vec<u32>,
-    at: usize,
-    /// Cells waiting in the ring.
-    pending: usize,
-    d: u32,
-}
-
-impl Build {
-    #[allow(clippy::cast_possible_truncation)] // grids have fewer than u32::MAX cells
-    pub fn start(goals: &[Cell], ground: &Grid<Ground>, costs: &StepCosts) -> Build {
-        let cells = CellCosts::new(ground, costs);
-        let mut seeds: Vec<usize> = goals.iter().map(|&g| cells.index(g)).collect();
-        seeds.sort_unstable();
-        seeds.dedup();
-        let mut cost = vec![UNREACHED; cells.padded_len()];
-        // A cell's direction as it will be read: `BLOCKED` where the class can't be (never
-        // reached), `NO_ROUTE` until reached, `GOAL` at the goals.
-        let toward: Vec<u8> = (0..cells.padded_len())
-            .map(|i| if cells.passable(i) { NO_ROUTE } else { BLOCKED })
-            .collect();
-        let mut toward = toward;
-        let ring = costs.max_step() as usize + 1;
-        let mut buckets: Vec<Vec<u32>> = vec![Vec::new(); ring];
-        for &goal in &seeds {
-            cost[goal] = 0;
-            toward[goal] = GOAL;
-            buckets[0].push(goal as u32);
-        }
-        Build {
-            width: ground.width(),
-            height: ground.height(),
-            cells,
-            cost,
-            toward,
-            buckets,
-            current: Vec::new(),
-            at: 0,
-            pending: seeds.len(),
-            d: 0,
-        }
-    }
-
-    /// Whether every cell has its cost.
-    pub fn done(&self) -> bool {
-        self.pending == 0 && self.at >= self.current.len()
-    }
-
-    /// Settles cells until done or `budget` of them were taken from the queue; returns how
-    /// many were.
-    #[allow(clippy::cast_possible_truncation)] // k < 8; grids have fewer than u32::MAX cells
-    pub fn advance(&mut self, budget: u32) -> u32 {
-        let ring = self.buckets.len();
-        let mut work = 0;
-        loop {
-            if self.at < self.current.len() {
-                if work >= budget {
-                    return work;
-                }
-                let u = self.current[self.at] as usize;
-                self.at += 1;
-                work += 1;
-                let d = self.d;
-                if self.cost[u] != d {
-                    continue; // a stale entry: u was reached more cheaply since
-                }
-                for k in 0..DIRECTIONS.len() {
-                    let v = self.cells.neighbour(u, k);
-                    // Cheapest tests first: most neighbours are settled already.
-                    let before = self.cost[v];
-                    if before <= d {
-                        continue;
-                    }
-                    let step = self.cells.step(v, k);
-                    if step == UNREACHED {
-                        continue;
-                    }
-                    let Some(new) = d.checked_add(step) else {
-                        continue;
-                    };
-                    if new < before && !self.cells.cuts_corner(u, k) {
-                        self.cost[v] = new;
-                        // From `v`, the way to the goal is back toward `u`.
-                        self.toward[v] = ((k + 4) % 8) as u8;
-                        self.buckets[new as usize % ring].push(v as u32);
-                        self.pending += 1;
-                    }
-                }
-                continue;
-            }
-            if !self.current.is_empty() {
-                // The bucket is done: give it back to the ring (it keeps its memory).
-                let mut bucket = std::mem::take(&mut self.current);
-                bucket.clear();
-                self.buckets[self.d as usize % ring] = bucket;
-                self.at = 0;
-                self.d += 1;
-            }
-            if self.pending == 0 {
-                return work;
-            }
-            let slot = self.d as usize % ring;
-            if self.buckets[slot].is_empty() {
-                self.d += 1;
-                continue;
-            }
-            self.current = std::mem::take(&mut self.buckets[slot]);
-            self.pending -= self.current.len();
-            self.at = 0;
-        }
-    }
-
-    /// The field, once `done`.
-    pub fn finish(self) -> FlowField {
-        debug_assert!(self.done());
-        FlowField {
-            width: self.width,
-            height: self.height,
-            stride: self.cells.stride,
-            cost: self.cost,
-            direction: self.toward,
-        }
     }
 }

@@ -25,6 +25,7 @@ pub(super) fn show(vision: &mut Vision, clock: Tick) {
         sight,
         fog,
         flashes,
+        ..
     } = vision;
     let width = sight.width();
     for (fog, flashes) in fog.iter_mut().zip(flashes) {

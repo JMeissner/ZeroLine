@@ -61,8 +61,14 @@ impl SightGrid {
         grid
     }
 
-    /// Re-derives the sight cells over `area` (in ground cells), after the ground changed.
-    pub fn patch(&mut self, ground: &Grid<Ground>, combat: &CombatRules, area: CellRect) {
+    /// Re-derives the sight cells over `area` (in ground cells), after the ground changed;
+    /// returns them.
+    pub fn patch(
+        &mut self,
+        ground: &Grid<Ground>,
+        combat: &CombatRules,
+        area: CellRect,
+    ) -> CellRect {
         let (x0, y0) = (area.min.x / SCALE, area.min.y / SCALE);
         let (x1, y1) = (area.max.x / SCALE, area.max.y / SCALE);
         for y in y0..=y1 {
@@ -78,6 +84,10 @@ impl SightGrid {
             (x1 + r).min(w - 1),
             (y1 + r).min(h - 1),
         );
+        CellRect {
+            min: Cell { x: x0, y: y0 },
+            max: Cell { x: x1, y: y1 },
+        }
     }
 
     pub fn width(&self) -> u32 {

@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 
 use slotmap::SecondaryMap;
 
-use crate::behavior::destination::objective;
+use crate::behavior::destination::{Destination, objective};
 use crate::content::{Content, MovementClass};
 use crate::core::grid::Cell;
 use crate::core::ids::{SquadId, ZoneId};
@@ -59,7 +59,11 @@ impl Share {
     }
 }
 
+/// Every squad's slot and share for this tick. Built once, before `update_squads`, and
+/// refreshed after it (`refresh`): a squad that broke or rallied heads somewhere else.
 pub struct Arrivals {
+    /// Each squad's objective, in store order: what the slots were made from.
+    objectives: Vec<(SquadId, Option<Destination>)>,
     slots: SecondaryMap<SquadId, Slot>,
     shares: SecondaryMap<SquadId, Share>,
 }
@@ -75,58 +79,22 @@ pub struct Bearings<'a> {
 }
 
 impl Arrivals {
-    #[allow(clippy::cast_precision_loss)] // squad sizes are at most 50
     pub fn new(squads: &Squads, g: &Bearings<'_>) -> Arrivals {
-        let (home, content, map) = (g.home, g.content, g.map);
-        // Squads by target cell, in store order.
-        let mut groups: BTreeMap<Cell, Vec<(SquadId, Vec2)>> = BTreeMap::new();
-        for (id, squad) in squads.iter() {
-            if let Some(d) = objective(squad, home, g.zones, map, content)
-                && let Goal::Cell(cell) = d.goal
-            {
-                groups.entry(cell).or_default().push((id, d.point));
-            }
-        }
-
-        let radius_of = |id: SquadId| {
-            let unit = squads.get(id).expect("listed above").unit;
-            let size = content.unit(unit).squad_size as Scalar;
-            content.spacing_of(unit) * size.sqrt() / 2.0
-        };
-        let mut slots = SecondaryMap::new();
-        for members in groups.values() {
-            let target = members[0].1;
-            let width = members
-                .iter()
-                .map(|&(id, _)| 2.0 * radius_of(id) + content.steering().separation_gap)
-                .fold(0.0, Scalar::max);
-            let mut candidates = hex_points(target, width);
-            let mut points = Vec::with_capacity(members.len());
-            for &(id, _) in members {
-                let class = content.class_of(squads.get(id).expect("listed above").unit);
-                let point = candidates
-                    .by_ref()
-                    .find(|&p| clear(map, class, target, p))
-                    .unwrap_or(target);
-                points.push((id, point));
-            }
-            let formation = points
-                .iter()
-                .map(|&(id, p)| (p - target).length() + radius_of(id))
-                .fold(0.0, Scalar::max);
-            for (id, point) in points {
-                let slot = Slot {
-                    point,
-                    radius: radius_of(id),
-                    target,
-                    formation,
-                };
-                slots.insert(id, slot);
-            }
-        }
+        let objectives = objectives(squads, g);
         Arrivals {
-            slots,
-            shares: shares(squads, g.zones, g.rosters, content, map),
+            slots: slots(squads, &objectives, g),
+            objectives,
+            shares: shares(squads, g.zones, g.rosters, g.content, g.map),
+        }
+    }
+
+    /// Makes the slots again if any squad's objective changed since they were made (its
+    /// state changed: it broke, or rallied). Shares follow the orders, which didn't change.
+    pub fn refresh(&mut self, squads: &Squads, g: &Bearings<'_>) {
+        let objectives = objectives(squads, g);
+        if objectives != self.objectives {
+            self.slots = slots(squads, &objectives, g);
+            self.objectives = objectives;
         }
     }
 
@@ -141,9 +109,73 @@ impl Arrivals {
     }
 }
 
+fn objectives(squads: &Squads, g: &Bearings<'_>) -> Vec<(SquadId, Option<Destination>)> {
+    squads
+        .iter()
+        .map(|(id, squad)| (id, objective(squad, g.home, g.zones, g.map, g.content)))
+        .collect()
+}
+
+/// The slots of the squads headed for a point, around each target in store order.
+#[allow(clippy::cast_precision_loss)] // squad sizes are at most 50
+fn slots(
+    squads: &Squads,
+    objectives: &[(SquadId, Option<Destination>)],
+    g: &Bearings<'_>,
+) -> SecondaryMap<SquadId, Slot> {
+    let (content, map) = (g.content, g.map);
+    // Squads by target cell, in store order.
+    let mut groups: BTreeMap<Cell, Vec<(SquadId, Vec2)>> = BTreeMap::new();
+    for &(id, d) in objectives {
+        if let Some(d) = d
+            && let Goal::Cell(cell) = d.goal
+        {
+            groups.entry(cell).or_default().push((id, d.point));
+        }
+    }
+
+    let radius_of = |id: SquadId| {
+        let unit = squads.get(id).expect("listed above").unit;
+        let size = content.unit(unit).squad_size as Scalar;
+        content.spacing_of(unit) * size.sqrt() / 2.0
+    };
+    let mut slots = SecondaryMap::new();
+    for members in groups.values() {
+        let target = members[0].1;
+        let width = members
+            .iter()
+            .map(|&(id, _)| 2.0 * radius_of(id) + content.steering().separation_gap)
+            .fold(0.0, Scalar::max);
+        let mut candidates = hex_points(target, width);
+        let mut points = Vec::with_capacity(members.len());
+        for &(id, _) in members {
+            let class = content.class_of(squads.get(id).expect("listed above").unit);
+            let point = candidates
+                .by_ref()
+                .find(|&p| clear(map, class, target, p))
+                .unwrap_or(target);
+            points.push((id, point));
+        }
+        let formation = points
+            .iter()
+            .map(|&(id, p)| (p - target).length() + radius_of(id))
+            .fold(0.0, Scalar::max);
+        for (id, point) in points {
+            let slot = Slot {
+                point,
+                radius: radius_of(id),
+                target,
+                formation,
+            };
+            slots.insert(id, slot);
+        }
+    }
+    slots
+}
+
 /// Every zone holder's share and slots. `rosters` says how many soldiers each squad has (a
 /// squad without a roster yet has its full size).
-pub fn shares(
+fn shares(
     squads: &Squads,
     zones: &Zones,
     rosters: &Rosters,

@@ -190,7 +190,9 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
         .f32(b.rally)
         .f32(b.contact_suppression)
         .u32(b.contact_memory.0)
-        .f32(b.cover_distance);
+        .f32(b.cover_distance)
+        .u32(b.out_of_contact_every)
+        .f32(b.out_of_contact_margin);
     let territory = content.territory();
     h.f32(territory.capture_rate)
         .u32(territory.capture_soldiers)

@@ -1,12 +1,15 @@
 //! Spatial hash for neighbor and target queries, rebuilt once per tick.
 //!
-//! A uniform grid of buckets filled by counting sort: no `HashMap`, no per-cell `Vec`.
-//! Entries sit in one flat `Vec`, sorted by cell, and within a cell in the order they
-//! were given (store order). Queries walk cells row by row, so the visit order is
-//! deterministic. Entries carry a copy of the position and body radius, so a system can
-//! query neighbors while it mutates the agent store.
+//! Entries sit in one flat `Vec`, sorted by cell (row by row) and within a cell in the
+//! order they were given (store order), with the offset of each row's first entry: no
+//! `HashMap`, and no map-sized grid to clear every tick (a large map has hundreds of
+//! thousands of cells and a few thousand agents). A query finds the first entry of each
+//! row it covers by binary search and walks on to the row's last cell, so the visit order
+//! is deterministic: row by row, cell by cell, store order. Entries carry a copy of the
+//! position and body radius, so a system can query neighbors while it mutates the agent
+//! store.
 
-use crate::core::grid::{Cell, Grid};
+use crate::core::grid::{Cell, CellRect};
 use crate::core::ids::AgentId;
 use crate::core::math::{Bounds, Scalar, Vec2};
 
@@ -20,54 +23,61 @@ pub struct Entry {
 
 #[derive(Clone, Debug)]
 pub struct SpatialHash {
-    /// For each cell, the offset of its first entry in `entries`.
-    starts: Grid<u32>,
+    width: u32,
+    height: u32,
+    cell_size: Scalar,
+    /// For each row of cells, the offset of its first entry in `entries`; one more at the
+    /// end, the number of entries.
+    rows: Vec<u32>,
+    /// Each entry's cell (`y × width + x`), alongside `entries`.
+    cells: Vec<u32>,
     entries: Vec<Entry>,
-    /// Reused between rebuilds to avoid allocating every tick.
-    scratch: Vec<(usize, Entry)>,
-    cursors: Vec<u32>,
+    /// Reused between rebuilds to avoid allocating every tick: `(cell << 32 | order, entry)`.
+    scratch: Vec<(u64, Entry)>,
 }
 
 impl SpatialHash {
     /// An empty hash over `bounds`. `cell_size` should be at least the largest query radius.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // as `Grid::covering`
     pub fn new(bounds: Bounds, cell_size: Scalar) -> SpatialHash {
+        assert!(cell_size > 0.0, "cell size must be positive");
+        let height = (bounds.height / cell_size).ceil().max(1.0) as u32;
         SpatialHash {
-            starts: Grid::covering(bounds, cell_size, 0),
+            width: (bounds.width / cell_size).ceil().max(1.0) as u32,
+            height,
+            cell_size,
+            rows: vec![0; height as usize + 1],
+            cells: Vec::new(),
             entries: Vec::new(),
             scratch: Vec::new(),
-            cursors: Vec::new(),
         }
     }
 
     /// Replaces the contents with `items`. Their order decides the order within a cell.
     #[allow(clippy::cast_possible_truncation)] // agent counts are far below u32::MAX
     pub fn rebuild(&mut self, items: impl IntoIterator<Item = (AgentId, Vec2, Scalar)>) {
-        // 1. Count entries per cell.
-        self.starts.fill(0);
         self.scratch.clear();
-        for (id, pos, radius) in items {
-            let cell = self.starts.index(self.starts.cell_of(pos));
-            self.starts.as_mut_slice()[cell] += 1;
-            self.scratch.push((cell, Entry { id, pos, radius }));
+        for (order, (id, pos, radius)) in items.into_iter().enumerate() {
+            let cell = self.cell_of(pos);
+            let index = u64::from(cell.y * self.width + cell.x);
+            self.scratch
+                .push(((index << 32) | order as u64, Entry { id, pos, radius }));
         }
+        // Keys are unique (they hold the order), so an unstable sort is deterministic.
+        self.scratch.sort_unstable_by_key(|&(key, _)| key);
 
-        // 2. Exclusive prefix sum: counts become start offsets.
-        let mut sum = 0;
-        for start in self.starts.as_mut_slice() {
-            let count = *start;
-            *start = sum;
-            sum += count;
-        }
-
-        // 3. Place every entry at its cell's next free slot.
-        self.cursors.clear();
-        self.cursors.extend_from_slice(self.starts.as_slice());
+        self.rows.fill(0);
+        self.cells.clear();
         self.entries.clear();
-        self.entries.resize(self.scratch.len(), Entry::default());
-        for &(cell, entry) in &self.scratch {
-            let slot = &mut self.cursors[cell];
-            self.entries[*slot as usize] = entry;
-            *slot += 1;
+        for &(key, entry) in &self.scratch {
+            let cell = (key >> 32) as u32;
+            self.rows[(cell / self.width) as usize + 1] += 1;
+            self.cells.push(cell);
+            self.entries.push(entry);
+        }
+        // Counts per row become each row's first offset.
+        for y in 1..self.rows.len() {
+            self.rows[y] += self.rows[y - 1];
         }
     }
 
@@ -83,12 +93,19 @@ impl SpatialHash {
     /// entry at `center` itself. Callers that want "neighbors" skip their own ID.
     pub fn for_each_within(&self, center: Vec2, radius: Scalar, mut visit: impl FnMut(&Entry)) {
         let r2 = radius * radius;
-        let area = self.starts.cells_around(center, radius);
+        let area = self.cells_around(center, radius);
         for y in area.min.y..=area.max.y {
-            // The cells of one row are contiguous in `entries`.
-            let first = self.start_of(Cell { x: area.min.x, y });
-            let last = self.end_of(Cell { x: area.max.x, y });
-            for entry in &self.entries[first..last] {
+            let (start, end) = (
+                self.rows[y as usize] as usize,
+                self.rows[y as usize + 1] as usize,
+            );
+            let (first, last) = (y * self.width + area.min.x, y * self.width + area.max.x);
+            let row = &self.cells[start..end];
+            let from = start + row.partition_point(|&c| c < first);
+            for (entry, &cell) in self.entries[from..end].iter().zip(&self.cells[from..end]) {
+                if cell > last {
+                    break;
+                }
                 if (entry.pos - center).length_squared() <= r2 {
                     visit(entry);
                 }
@@ -96,16 +113,24 @@ impl SpatialHash {
         }
     }
 
-    fn start_of(&self, cell: Cell) -> usize {
-        *self.starts.get(cell) as usize
+    /// The cell containing `pos`, clamped to the grid (as `Grid::cell_of`).
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    fn cell_of(&self, pos: Vec2) -> Cell {
+        // `as u32` saturates (negative → 0), identically on every target.
+        let x = ((pos.x / self.cell_size) as u32).min(self.width - 1);
+        let y = ((pos.y / self.cell_size) as u32).min(self.height - 1);
+        Cell { x, y }
     }
 
-    fn end_of(&self, cell: Cell) -> usize {
-        let next = self.starts.index(cell) + 1;
-        self.starts
-            .as_slice()
-            .get(next)
-            .map_or(self.entries.len(), |&s| s as usize)
+    fn cells_around(&self, center: Vec2, radius: Scalar) -> CellRect {
+        let r = Vec2 {
+            x: radius,
+            y: radius,
+        };
+        CellRect {
+            min: self.cell_of(center - r),
+            max: self.cell_of(center + r),
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 # Making the tick faster on large maps: options
 
-Large maps (1.3 M cells and more) with 5,000 agents or more bring the tick near its budget: 12 ms in WASM, or 12.5 ms between ticks at 4×. This page asks three questions: where a tick on Hochdorf goes, what work the tick does that it doesn't need to, and whether the pipeline can run on several threads. It ends with options, in the order to try them. Nothing here is built yet; the gains are estimates from the code, to be confirmed with `harness profile` after each change.
+Large maps (1.3 M cells and more) with 5,000 agents or more bring the tick near its budget: 12 ms in WASM, or 12.5 ms between ticks at 4×. This page asks three questions: where a tick on Hochdorf goes, what work the tick does that it doesn't need to, and whether the pipeline can run on several threads. It ends with options, in the order to try them. Options 1–3, A and B are built (December 2026): see *As built* at the end for what changed and what each measured.
 
 See [m13-hochdorf.md](m13-hochdorf.md) for the map, the mission and the fixes already made (flow fields built in slices, escape fields repaired locally, crossable borders from a list).
 
@@ -129,3 +129,42 @@ Where threads run:
 ## Frame pacing in the worker
 
 Separate from what a tick costs. At 4× the worker has 12.5 ms per tick, and at the peak of this run the worst tick of most minutes was 14–17 ms. When a step runs long the schedule falls behind, the next wake-up runs several ticks at once (up to `MAX_CATCH_UP`, 8), and snapshots arrive in bursts. The worker already measures `stepMs`. If it lowered the effective speed while `stepMs` stays above the tick interval, and the clock showed it (`4× (limited)`), the battle would run steadily slower instead of stuttering at the chosen speed.
+
+## As built (December 2026)
+
+Options 1–3, A (paths in chunks) and B (out of contact, less often) are in. Measured as above: Hochdorf's *Hold the line*, seed 42, its example defense, native, one thread, one run each on a quiet machine.
+
+| Native, Hochdorf | Before | 1 + 2 | + A | + A + B (now) |
+|---|---|---|---|---|
+| Mean tick | 6.44 ms | 3.07 ms | 3.29 ms | 2.85 ms |
+| Setup (`Sim::new`) | 189 ms | 189 ms | 500 ms | 514 ms |
+| `vision::update` | 2.61 ms | 0.23 ms | 0.22 ms | 0.22 ms |
+| `behavior::steer` | 0.64 ms | 0.32 ms | 0.43 ms | 0.31 ms |
+| `behavior::update_agents` | 0.65 ms | 0.26 ms | 0.24 ms | 0.20 ms |
+| `behavior::update_squads` + `arrivals` | 0.50 ms | 0.34 ms | 0.32 ms | 0.33 ms |
+| `movement::flow_fields::update` | 0.55 ms | 0.54 ms | 0.62 ms | 0.27 ms |
+| `spatial::rebuild` | 0.28 ms | 0.11 ms | 0.11 ms | 0.12 ms |
+| Worst tick | 29.9 ms | 10.2 ms | 16.2 ms (tick 0) | 13.3 ms |
+
+The "+ A" column is A before its last two fixes (plans kept when a change only makes ways cheaper; a plan's work counted in full); the last column has them. In WASM (`npm run perf`) the whole mission now steps at 3.38 ms mean (p95 4.5, p99 8.2), 7 ticks over 12 ms of 42,600; M13 measured 4.54 ms.
+
+**1. Occupancy, arrivals, the spatial hash.** `Arrivals` is built once in `pipeline.rs` before `update_squads` and lent to it, `update_agents` and `steer`; after `update_squads` its slots are made again only if a squad's objective changed (it broke or rallied), and shares follow orders, which don't change mid-tick. `Occupancy` has entries only for buildings someone sits in. The spatial hash sorts its entries by cell and keeps one offset per row, no map-sized grid; the visit order is the same as before, so the sums are too. No replay changed.
+
+**2. Kept sight** (`vision::sightlines`): as proposed. The largest single gain: vision went from 40 % of the tick to 8 %. The fog is identical; a test runs two worlds side by side, one forgetting every cast, through a move and a blown house.
+
+**3. SIMD** (`scripts/build-wasm.mjs`, `--no-simd` to compare): no measurable gain, 3.37 against 3.38 ms mean, with the same agents minute by minute. `test:determinism` passes on the SIMD build. It costs nothing to keep (every current browser and Node have simd128); it can go if a target lacks it.
+
+**A. Paths in chunks** (`movement::chunks`, `crossings`, `route`; architecture §4.8). Maps up to 65,536 cells are one chunk, so River town's fields are the exact whole-map fields of before: its battles are identical with B turned off (`harness battle` over seeds 1–8 against the old build). On Hochdorf, chunks are 16 × 16 cells: measuring both classes' crossings took 0.7 s at load with 32-cell chunks, 0.5 s with 16, and 0.3 s once a chunk of one ground skips the search. What A brings is not tick time but what M13 left open:
+- *Field latency.* A new order's plan is a search over about 21,000 nodes (about 2 ms), and the fine fields where its squad stands take a fraction of a millisecond each: the squad moves the next tick, not a second later.
+- *Memory.* A route keeps fine fields only where its squads are and are heading (a test squad crossing a 50-chunk map never had more than 4), 1.6 KB each, instead of 6.4 MB per field.
+- *Stale churn.* A change makes stale only the fine fields round it, and plans only when a crossing came or went or a way within a chunk got dearer. Replans took 8 ms over the whole battle.
+- *Paths.* A route can't loop and reaches the goal from every cell the exact field does (tests walk every cell of test maps at several chunk sizes); it's at most 4 % longer on open ground and about 12 % round water, in the worst cell.
+- *Cost.* Setup is about 0.3 s more on Hochdorf (each class's crossings, measured over every chunk; 8-way distance where a chunk is all one ground). Steering reads a chunk's field per cell, a little dearer than one field.
+
+**B. Out of contact, less often** (`behavior::Cadence`, `behavior.json`'s `outOfContact: { every: 4, margin: 50 }`). As proposed, plus: a squad whose order or state changed this tick is in contact for that tick, so it reacts at once (a new order, arriving, breaking); and a soldier who steers every 4 ticks turns 4 ticks' worth at once. `steer` −28 %, `update_agents` −18 %, for 0.07 ms of contact checks (each pair of enemy squads once). Weapons with long reach keep most of the front in contact (rockets 450 m), so the gain is mostly on the way in and in reserve. It changes play a little: River town's eight seeds keep 5 wins and 3 losses, with different medals. `every: 1` turns it off.
+
+**Still open.**
+- `behavior::arrivals` (0.28 ms) rebuilds every holder's share and slots each tick from inputs that rarely change; kept between ticks and redone on a change of orders, rosters or the map, it would be nearly free.
+- A tick where a large map change re-measures many chunks, or a plan coincides with fine builds, can still take 9–10 ms in `flow_fields::update` (one tick in the run, 13.3 ms in all; every other tick but the first stayed under 12 ms).
+- `move_agents` is now the largest system (28 %): threads (C) are what's left for it.
+- Balance after B: `test:slow`, `test:river`, `test:balance`.

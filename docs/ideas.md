@@ -159,6 +159,31 @@ Status: new · Size: M · Source: own idea
 **Idea:** for 60 seconds, enemy air abilities over one area are intercepted.
 **Notes:** the defensive answer to enemy helicopters and paratroopers. Its timing has to be read off the enemy's tells. An effect with an area and an end time that enemy air abilities check when they arrive. Needs enemy abilities that fly.
 
+### AWACS
+Status: new · Size: M · Source: own idea
+**Idea:** a plane that circles over an area for longer than the recon drone and sees much farther. Long reload. It needs a flight control building (the [air control post](implemented-ideas.md#abilities-come-from-assets-on-the-map) or one of its own).
+**Notes:** the big-picture sight: the drone looks at one spot, the AWACS shows a whole front for a minute or more. It's a `reveal` effect with a larger radius and an end time, as in the drone, only longer and wider. Once [AA team](#aa-team) or [SPAAG](#spaag) exist, it can be shot down more easily than a drone, and then the sight and the cooldown are lost. Is its circle fixed on the spot the player picks, or does it fly a path?
+
+### Rocket strike
+Status: new · Size: S · Source: own idea
+**Idea:** a pair of attack planes fires rockets at a chosen area. They arrive faster than the air strike and the rockets are more focused. Maybe they aim at the largest target on their approach.
+**Notes:** the quick, narrow cousin of the air strike: less area, shorter delay. "Largest target" needs a rule for what counts as large (the most soldiers, or the heaviest vehicle?) read from what's inside the zone when the planes arrive, not when it's cast. Content first: a new ability with its own `Delay` and `Impact`s, and the same air entry as the air strike. Both planes can be hit by [AA](#aa-team).
+
+### Guided bomb
+Status: new · Size: M · Source: own idea
+**Idea:** a fighter jet drops one guided bomb that picks the largest target in a zone as it approaches. Meant for tanks.
+**Notes:** the bomb finds its target late, so the player picks a zone, not a spot. It's the air-borne answer to armor when AT teams are too far away or dead. Needs a new effect primitive that chooses its target when it falls (`Impact` with `"place": "largest"` or similar). "Largest" the same as in the [Rocket strike](#rocket-strike). Does smoke or jamming spoil the guidance?
+
+### Dumb bomb
+Status: new · Size: S · Source: own idea
+**Idea:** a fighter jet drops one large unguided bomb. It does a great deal of damage in a small radius.
+**Notes:** the opposite of the [Guided bomb](#guided-bomb): you aim, it lands where you aimed, and the enemy can walk out of it during the flight. One `Impact` with a large damage and a small radius, so it may only need content. Could kill a [Bunker](#bunker) once structure damage per weapon exists.
+
+### Cruise missile
+Status: new · Size: M · Source: own idea
+**Idea:** takes a long while to fly in, slower than the fighters, but cheap. AA can bring it down easily.
+**Notes:** the price of cheap is time: the target may have moved by the time it lands, and the enemy gets warning. The missile is a small flying entity with a position and a lifetime, so AA has something to shoot at. Without AA it's the cheap way to hit a fixed target such as an enemy gun. Where does it start: an air entry, or a launcher structure?
+
 ### Loitering munition
 Status: new · Size: M · Source: own idea
 **Idea:** circles over an area for 30 seconds and dives onto the first vehicle it sees. AA can shoot it down, and jamming stops it.
