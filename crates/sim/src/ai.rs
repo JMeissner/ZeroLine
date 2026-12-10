@@ -24,7 +24,7 @@ pub mod scoring;
 mod view;
 
 pub use commanded::{Commanded, Course};
-pub use effort::{Effort, Infiltration, Leg, Probe};
+pub use effort::{Effort, Infiltration, Leg, Mark, MarkKind, Probe};
 pub use fit::{Situation, Why};
 pub use ledger::{Held, Ledger, Loss, Struck};
 pub use picture::Role;
@@ -206,6 +206,16 @@ impl Commander {
         match self {
             Commander::Scripted => Intel::Quiet,
             Commander::Commanded { doctrine, .. } => doctrine.intel(),
+        }
+    }
+
+    /// Every mark of its plan on the defender's map, effort by effort (plan M17).
+    pub fn marks(&self) -> Vec<Mark> {
+        match self {
+            Commander::Scripted => Vec::new(),
+            Commander::Commanded { doctrine, .. } => {
+                doctrine.efforts().iter().flat_map(Effort::marks).collect()
+            }
         }
     }
 }

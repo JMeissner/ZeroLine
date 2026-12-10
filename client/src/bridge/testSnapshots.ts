@@ -8,6 +8,7 @@ import {
   type EffectView,
   decodeSnapshot,
   type IncomingView,
+  type MarkView,
   type IntelView,
   LOSS_REASONS,
   type OutcomeView,
@@ -37,9 +38,9 @@ export type TestStrike = Omit<StrikeView, 'origin'> & { origin?: StrikeView['ori
 export type TestStructure = Omit<StructureView, 'asset'> & { asset?: StructureView['asset'] };
 
 export const TEST_LAYOUT: SnapshotLayout = {
-  version: 13,
+  version: 14,
   header: {
-    bytes: 104,
+    bytes: 108,
     version: 0,
     tick: 4,
     agentCount: 8,
@@ -66,6 +67,7 @@ export const TEST_LAYOUT: SnapshotLayout = {
     objective: 92,
     ticksLeft: 96,
     incomingCount: 100,
+    markCount: 104,
   },
   agent: { stride: 24, prevX: 0, prevY: 4, x: 8, y: 12, style: 16, facing: 20 },
   squad: {
@@ -88,6 +90,7 @@ export const TEST_LAYOUT: SnapshotLayout = {
   strike: { stride: 36, info: 0, fromX: 4, fromY: 8, toX: 12, toY: 16, first: 20, end: 24, originX: 28, originY: 32 },
   effect: { stride: 20, info: 0, x: 4, y: 8, radius: 12, end: 16 },
   incoming: { stride: 16, strike: 0, x: 4, y: 8, ticks: 12 },
+  mark: { stride: 12, info: 0, x: 4, y: 8 },
   fog: { stride: 4 },
 };
 
@@ -155,12 +158,13 @@ export type TestWorld = {
   strikes?: TestStrike[];
   effects?: EffectView[];
   incoming?: IncomingView[];
+  marks?: MarkView[];
 };
 
 export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOUT): ArrayBuffer {
   const { agents = [], squads = [], viewer = 'all', fog = [], phase = 'assault', budget = 0 } = world;
   const { zones = [], structures = [], sectors = [], momentum = 0 } = world;
-  const { abilities = [], strikes = [], effects = [], incoming = [] } = world;
+  const { abilities = [], strikes = [], effects = [], incoming = [], marks = [] } = world;
   const command = world.command ?? { points: 0, max: 0, progress: 0 };
   const waves = world.waves ?? { arrived: 0, total: 0, nextInTicks: undefined };
   const destroyed: DestructibleView[] =
@@ -176,7 +180,8 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   const strikesAt = abilitiesAt + abilities.length * ability.stride;
   const effectsAt = strikesAt + strikes.length * strike.stride;
   const incomingAt = effectsAt + effects.length * effect.stride;
-  const fogAt = incomingAt + incoming.length * incomingLayout.stride;
+  const marksAt = incomingAt + incoming.length * incomingLayout.stride;
+  const fogAt = marksAt + marks.length * layout.mark.stride;
   const buffer = new ArrayBuffer(fogAt + fog.length * layout.fog.stride);
   const view = new DataView(buffer);
   view.setUint32(header.version, layout.version, true);
@@ -212,6 +217,15 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   view.setUint32(header.strikeCount, strikes.length, true);
   view.setUint32(header.effectCount, effects.length, true);
   view.setUint32(header.incomingCount, incoming.length, true);
+  view.setUint32(header.markCount, marks.length, true);
+  marks.forEach((m, i) => {
+    const at = marksAt + i * layout.mark.stride;
+    const code = ['massing', 'attacking', 'fixing', 'bypassing', 'sieging'].indexOf(m.kind) + 1;
+    const flags = (m.armor ? 1 << 24 : 0) | (m.reserve === 'committed' ? 1 << 25 : 0);
+    view.setUint32(at + layout.mark.info, (code | (m.sector << 8) | flags) >>> 0, true);
+    view.setFloat32(at + layout.mark.x, m.at.x, true);
+    view.setFloat32(at + layout.mark.y, m.at.y, true);
+  });
   abilities.forEach((a, i) => {
     const at = abilitiesAt + i * ability.stride;
     view.setUint32(at + ability.def, a.def, true);

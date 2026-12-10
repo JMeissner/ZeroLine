@@ -3,8 +3,8 @@
 //! decoy). Its method (`ai::method`) moves it from state to state; most methods' main
 //! effort is a push (`ai::push`).
 
-use crate::ai::Intel;
 use crate::ai::push::Push;
+use crate::ai::{Intel, Reserve};
 use crate::core::clock::Tick;
 use crate::core::ids::SectorId;
 use crate::core::math::Vec2;
@@ -30,9 +30,11 @@ pub enum Effort {
         since: Tick,
         squads: Vec<SquadRef>,
     },
-    /// Vehicles (`squads`) race past the push's target to `target` (*Armored thrust*).
+    /// Vehicles (`squads`) race past the push's target to `target`, from its staging place
+    /// `from` (*Armored thrust*).
     Thrusting {
         target: SectorId,
+        from: Vec2,
         since: Tick,
         squads: Vec<SquadRef>,
     },
@@ -138,6 +140,56 @@ impl Effort {
         }
     }
 
+    /// Its marks on the defender's map (plan M17): what its reports told, never more (an
+    /// assembly not yet reported, probes and infiltrators are on the radio only).
+    pub fn marks(&self) -> Vec<Mark> {
+        let mark = |kind, sector, at| Mark {
+            kind,
+            sector,
+            at,
+            armor: false,
+            reserve: Reserve::Held,
+        };
+        match self {
+            Effort::Pushing(p) | Effort::Decoy { push: p, .. } => vec![match *p {
+                Push::Gathering {
+                    target,
+                    staging,
+                    armor,
+                    ..
+                }
+                | Push::Baiting {
+                    target,
+                    staging,
+                    armor,
+                    ..
+                } => Mark {
+                    armor,
+                    ..mark(MarkKind::Massing, target, staging)
+                },
+                Push::Attacking {
+                    target,
+                    staging,
+                    reserve,
+                    ..
+                } => Mark {
+                    reserve,
+                    ..mark(MarkKind::Attacking, target, staging)
+                },
+            }],
+            Effort::Fixing { target, line, .. } => vec![mark(MarkKind::Fixing, *target, *line)],
+            Effort::Thrusting { target, from, .. } => vec![Mark {
+                armor: true,
+                ..mark(MarkKind::Bypassing, *target, *from)
+            }],
+            Effort::Sieging { target, line, .. } => vec![mark(MarkKind::Sieging, *target, *line)],
+            Effort::Waiting
+            | Effort::Probing { .. }
+            | Effort::Assembling { .. }
+            | Effort::Infiltrating { .. } => Vec::new(),
+        }
+    }
+
     /// What the defender knows of it (the snapshot's intel): a push, a decoy and a siege
     /// show (a siege as a massing at its firing line).
     pub fn intel(&self) -> Option<Intel> {
@@ -154,6 +206,40 @@ impl Effort {
             | Effort::Thrusting { .. }
             | Effort::Assembling { .. }
             | Effort::Infiltrating { .. } => None,
+        }
+    }
+}
+
+/// One mark of the commander's plan on the defender's map: what a report told, where.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mark {
+    pub kind: MarkKind,
+    pub sector: SectorId,
+    /// The staging point (a massing, an attack's start, a bypass's start) or the firing line
+    /// (fixing, a siege).
+    pub at: Vec2,
+    pub armor: bool,
+    pub reserve: Reserve,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MarkKind {
+    Massing,
+    Attacking,
+    Fixing,
+    Bypassing,
+    Sieging,
+}
+
+impl MarkKind {
+    /// The snapshot's code.
+    pub fn code(self) -> u32 {
+        match self {
+            MarkKind::Massing => 1,
+            MarkKind::Attacking => 2,
+            MarkKind::Fixing => 3,
+            MarkKind::Bypassing => 4,
+            MarkKind::Sieging => 5,
         }
     }
 }

@@ -176,6 +176,19 @@ export type IntelView =
 
 export const QUIET: IntelView = { kind: 'quiet' };
 
+/** One mark of the enemy commander's plan (plan M17), effort by effort: a massing at a
+ * staging point, an attack going in from one, a group fixing a sector from its firing line,
+ * vehicles bypassing toward a sector from a staging point, or a siege from its firing line. */
+export type MarkView = {
+  kind: 'massing' | 'attacking' | 'fixing' | 'bypassing' | 'sieging';
+  sector: number;
+  at: { x: number; y: number };
+  armor: boolean;
+  reserve: 'held' | 'committed';
+};
+
+const MARK_KINDS: readonly MarkView['kind'][] = ['massing', 'attacking', 'fixing', 'bypassing', 'sieging'];
+
 /** The next-wave value of "none coming". */
 const NO_WAVE = 0xffffffff;
 
@@ -233,6 +246,8 @@ export type Snapshot = {
   momentum: number;
   waves: WavesView;
   intel: IntelView;
+  /** Every mark of the enemy commander's plan; `intel` is the first push's. */
+  marks: MarkView[];
   command: CommandView;
   abilities: AbilityView[];
   strikes: StrikeView[];
@@ -352,6 +367,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   const strikeCount = word(header.strikeCount);
   const effectCount = word(header.effectCount);
   const incomingCount = word(header.incomingCount);
+  const markCount = word(header.markCount);
 
   const squadsAt = header.bytes + agentCount * agent.stride;
   const destructiblesAt = squadsAt + squadCount * squad.stride;
@@ -362,14 +378,15 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   const strikesAt = abilitiesAt + abilityCount * ability.stride;
   const effectsAt = strikesAt + strikeCount * strike.stride;
   const incomingAt = effectsAt + effectCount * effect.stride;
-  const fogAt = incomingAt + incomingCount * layout.incoming.stride;
+  const marksAt = incomingAt + incomingCount * layout.incoming.stride;
+  const fogAt = marksAt + markCount * layout.mark.stride;
   const expected = fogAt + fogWords * fog.stride;
   if (buffer.byteLength !== expected) {
     throw new Error(
       `snapshot is ${buffer.byteLength} bytes, expected ${expected} for ${agentCount} agents, ` +
         `${squadCount} squads, ${destructibleCount} destructibles, ${zoneCount} zones, ` +
         `${structureCount} structures, ${sectorCount} sectors, ${abilityCount} abilities, ` +
-        `${strikeCount} strikes, ${effectCount} effects, ${incomingCount} incoming and ${fogWords} fog words`,
+        `${strikeCount} strikes, ${effectCount} effects, ${incomingCount} incoming, ${markCount} marks and ${fogWords} fog words`,
     );
   }
   const area = (at: number, origin: number, size: number): CellArea => {
@@ -463,6 +480,21 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
         ? { kind: 'attacking', sector: intelSector, from: intelAt, reserve: ((intelWord >>> 25) & 1) === 1 ? 'committed' : 'held' }
         : QUIET;
 
+  const marks: MarkView[] = [];
+  for (let i = 0; i < markCount; i++) {
+    const at = marksAt + i * layout.mark.stride;
+    const info = word(at + layout.mark.info);
+    const kind = MARK_KINDS[(info & 0xff) - 1];
+    if (!kind) continue;
+    marks.push({
+      kind,
+      sector: (info >>> 8) & 0xffff,
+      at: { x: float(at + layout.mark.x), y: float(at + layout.mark.y) },
+      armor: ((info >>> 24) & 1) === 1,
+      reserve: ((info >>> 25) & 1) === 1 ? 'committed' : 'held',
+    });
+  }
+
   const ticksLeft = word(header.ticksLeft);
   const agentWords = (agentCount * agent.stride) / WORD;
   return {
@@ -497,6 +529,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       nextInTicks: nextWave === NO_WAVE ? undefined : nextWave,
     },
     intel,
+    marks,
     command: { points: command & 0xff, max: (command >>> 8) & 0xff, progress: ((command >>> 16) & 0xff) / 255 },
     abilities,
     strikes,

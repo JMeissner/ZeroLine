@@ -126,9 +126,42 @@ impl Snapshot {
             + self.count(LAYOUT.header.structure_count) * LAYOUT.structure.stride as usize
     }
 
-    fn fog_start(&self) -> usize {
+    fn marks_start(&self) -> usize {
         self.incoming_start()
             + self.count(LAYOUT.header.incoming_count) * LAYOUT.incoming.stride as usize
+    }
+
+    fn fog_start(&self) -> usize {
+        self.marks_start() + self.count(LAYOUT.header.mark_count) * LAYOUT.mark.stride as usize
+    }
+
+    /// Every mark of the enemy commander's plan: its kind code (1 massing, 2 attacking, 3
+    /// fixing, 4 bypassing, 5 sieging), sector, armor, reserve committed, and point.
+    #[allow(clippy::cast_possible_truncation)] // packed fields
+    pub fn marks(
+        &self,
+    ) -> impl Iterator<
+        Item = (
+            u8,
+            crate::core::ids::SectorId,
+            bool,
+            bool,
+            crate::core::math::Vec2,
+        ),
+    > + '_ {
+        let r = LAYOUT.mark;
+        let start = self.marks_start();
+        (0..self.count(LAYOUT.header.mark_count)).map(move |i| {
+            let at = start + i * r.stride as usize;
+            let info = self.word(at + r.info as usize);
+            (
+                info as u8,
+                crate::core::ids::SectorId((info >> 8) as u16),
+                info & (1 << 24) != 0,
+                info & (1 << 25) != 0,
+                vec2(self.float(at + r.x as usize), self.float(at + r.y as usize)),
+            )
+        })
     }
 
     /// Every sector, in map order.

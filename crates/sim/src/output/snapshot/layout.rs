@@ -20,6 +20,7 @@ pub struct SnapshotLayout {
     pub strike: StrikeLayout,
     pub effect: EffectLayout,
     pub incoming: IncomingLayout,
+    pub mark: MarkLayout,
     pub fog: FogLayout,
 }
 
@@ -54,6 +55,7 @@ pub struct HeaderLayout {
     pub objective: u32,
     pub ticks_left: u32,
     pub incoming_count: u32,
+    pub mark_count: u32,
 }
 
 /// Offsets within one agent record.
@@ -204,6 +206,17 @@ pub struct IncomingLayout {
     pub ticks: u32,
 }
 
+/// Offsets within one mark of the enemy commander's plan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct MarkLayout {
+    pub stride: u32,
+    pub info: u32,
+    pub x: u32,
+    pub y: u32,
+}
+
 /// The fog section: `fogWords` words of `stride` bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -214,9 +227,9 @@ pub struct FogLayout {
 
 impl SnapshotLayout {
     pub const CURRENT: SnapshotLayout = SnapshotLayout {
-        version: 13,
+        version: 14,
         header: HeaderLayout {
-            bytes: 104,
+            bytes: 108,
             version: 0,
             tick: 4,
             agent_count: 8,
@@ -243,6 +256,7 @@ impl SnapshotLayout {
             objective: 92,
             ticks_left: 96,
             incoming_count: 100,
+            mark_count: 104,
         },
         agent: AgentLayout {
             stride: 24,
@@ -329,6 +343,12 @@ impl SnapshotLayout {
             x: 4,
             y: 8,
             ticks: 12,
+        },
+        mark: MarkLayout {
+            stride: 12,
+            info: 0,
+            x: 4,
+            y: 8,
         },
         fog: FogLayout { stride: 4 },
     };

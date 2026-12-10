@@ -1,13 +1,14 @@
-//! The packed snapshot (v13). The layout is defined **only here**; the client reads it from
+//! The packed snapshot (v14). The layout is defined **only here**; the client reads it from
 //! `SnapshotLayout::CURRENT` (sent over by the worker), never from its own copy.
 //!
 //! Little-endian, every field 4-byte aligned, so the client can read it through typed-array
 //! views without copying. Sections follow each other: header, agents, squads,
-//! destructibles, zones, structures, sectors, abilities, strikes, effects, incoming, fog.
+//! destructibles, zones, structures, sectors, abilities, strikes, effects, incoming, marks,
+//! fog.
 //!
 //! | Section       | Record                                                             | Bytes |
 //! |---------------|--------------------------------------------------------------------|-------|
-//! | header        | version, tick, agent count, squad count, destructible count, viewer (0 defender, 1 attacker, 255 all), fog words, phase (0 prep, 1 assault), the viewer's budget (0 for `All` and a side without one), zone count, structure count, sector count, momentum × 255, waves arrived, waves in total, ticks to the next wave at the current momentum (`u32::MAX` when none is coming, or in prep) (u32); the intel (u32): kind bits 0–7 (0 quiet, 1 massing, 2 attacking), sector bits 8–23, armor bit 24, reserve committed bit 25; the intel's staging point x, y (f32); the viewer's command points (u32): points bits 0–7, max 8–15, progress toward the next × 255 16–23 (0 for `All`); ability count, strike count, effect count (u32); the objective (u32): outcome bits 0–7 (0 none, 1 won, 2 lost), reason bits 8–15 (the `WinReason`/`LossReason` index), the lost sector bits 16–31; ticks left on the objective's clock (u32; `u32::MAX` without an objective, in prep, or once resolved); phase 2 is resolved; incoming count (u32) | 104 |
+//! | header        | version, tick, agent count, squad count, destructible count, viewer (0 defender, 1 attacker, 255 all), fog words, phase (0 prep, 1 assault), the viewer's budget (0 for `All` and a side without one), zone count, structure count, sector count, momentum × 255, waves arrived, waves in total, ticks to the next wave at the current momentum (`u32::MAX` when none is coming, or in prep) (u32); the intel (u32): kind bits 0–7 (0 quiet, 1 massing, 2 attacking), sector bits 8–23, armor bit 24, reserve committed bit 25; the intel's staging point x, y (f32); the viewer's command points (u32): points bits 0–7, max 8–15, progress toward the next × 255 16–23 (0 for `All`); ability count, strike count, effect count (u32); the objective (u32): outcome bits 0–7 (0 none, 1 won, 2 lost), reason bits 8–15 (the `WinReason`/`LossReason` index), the lost sector bits 16–31; ticks left on the objective's clock (u32; `u32::MAX` without an objective, in prep, or once resolved); phase 2 is resolved; incoming count, mark count (u32) | 108 |
 //! | agent         | `prev_x`, `prev_y`, x, y (f32); style (u32): side bits 0–7, visual state 8–11 (0 steady, 1 suppressed, 2 pinned, 3 routing), seated bit 12, its weapon's mount bits 13–14 (0 none, 1 setting up, 2 set up: a mortar), squad slot index 16–31; facing (u32): heading bits 0–15, bearing (where its weapon points: toward the target it's engaging, else the heading) 16–31, each a fraction of a full turn × 65536 | 24 |
 //! | squad         | ref index, ref version (u32); info (u32): unit bits 0–15, side 16–23, status 24–31; strength (u32): alive bits 0–15, mean suppression × 255 bits 16–23, morale × 255 bits 24–31 (own squads; 0 for enemies); centroid x, y, target x, y (f32); post (u32): kind bits 0–7 (0 none, 1 zone, 2 building), the zone's ref index or the destructible's index bits 8–31 (own squads; 0 for enemies) | 36 |
 //! | destructible  | state (u32): destroyed bit 0, the viewer's wiring × 127 / `wire.work` bits 1–7 (127 wired; 0 for buildings, `All`, and once destroyed), holder's side bits 8–15 (255 none), seated soldiers bits 16–31 | 4 |
@@ -18,6 +19,7 @@
 //! | strike        | every strike, in every view: info (u32): side bits 0–7, def 8–23, has an origin bit 24; from x, y, to x, y (f32; a point has `to = from`, a line's end is computed); ticks to the first impact (u32, 0 once landing; a plane's counts its flight in); ticks to the end (u32); origin x, y (f32; its gun, station or air entry, `from` when overhead) | 36 |
 //! | effect        | the viewer's own: info (u32): kind bits 0–7 (1 reveal), side 8–15; x, y, radius (f32); ticks to the end (u32) | 20 |
 //! | incoming      | every impact landing within `INCOMING_TICKS`, for every strike, in strike then timeline order: the strike's index in the strike section (u32); x, y (f32); ticks until it lands (u32, ≥ 1) | 16 |
+//! | mark          | every mark of the enemy commander's plan, effort by effort (plan M17): info (u32): kind bits 0–7 (1 massing, 2 attacking, 3 fixing, 4 bypassing, 5 sieging), sector bits 8–23, armor bit 24, reserve committed bit 25; x, y (f32): the staging point, or the firing line for fixing and a siege | 12 |
 //! | fog           | one bit per sight cell, row by row (bit `i % 32` of word `i / 32`): the viewer sees it | 4 per word |
 //!
 //! The snapshot is **fog-filtered** for its `View`: it holds the viewer's own agents and the
@@ -57,8 +59,8 @@ mod read;
 
 pub use layout::{
     AbilityLayout, AgentLayout, DestructibleLayout, EffectLayout, FogLayout, HeaderLayout,
-    IncomingLayout, SectorLayout, SnapshotLayout, SquadLayout, StrikeLayout, StructureLayout,
-    ZoneLayout,
+    IncomingLayout, MarkLayout, SectorLayout, SnapshotLayout, SquadLayout, StrikeLayout,
+    StructureLayout, ZoneLayout,
 };
 
 pub use pack::pack;

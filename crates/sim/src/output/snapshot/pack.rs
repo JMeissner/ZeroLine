@@ -1,8 +1,8 @@
 //! Packing a snapshot for one `View`: agents and squads in store order (only what the
 //! viewer may see), destructibles in map order, the viewer's zones and the structures it
 //! may see in store order, every sector in map order, the viewer's abilities in mission
-//! order, every strike and the viewer's effects in store order, the incoming impacts, then
-//! the viewer's fog.
+//! order, every strike and the viewer's effects in store order, the incoming impacts, the
+//! enemy commander's marks, then the viewer's fog.
 //! Visual states and where a weapon points are derived here, never stored.
 
 use slotmap::SecondaryMap;
@@ -14,7 +14,7 @@ use crate::demolition::Charges;
 mod abilities;
 mod agents;
 mod objective;
-use crate::ai::{Intel, Reserve};
+use crate::ai::{Intel, Mark, Reserve};
 use crate::behavior::{SquadStatus, SquadSummary, Stances, objective};
 use crate::content::Content;
 use crate::core::clock::Tick;
@@ -49,8 +49,9 @@ pub struct Sources<'a> {
     pub mission: &'a Mission,
     pub territory: &'a Territory,
     pub waves: Waves,
-    /// The enemy commander's plan, as the defender knows it.
+    /// The enemy commander's plan, as the defender knows it: its main mark, and every mark.
     pub intel: Intel,
+    pub marks: Vec<Mark>,
     pub economy: &'a Economy,
     pub abilities: &'a Abilities,
     pub effects: &'a Effects,
@@ -122,6 +123,7 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
         objective::objective_word(src.phase),
         objective::ticks_left(src),
         counts.incoming,
+        src.marks.len() as u32,
     ] {
         word(&mut bytes, v);
     }
@@ -132,6 +134,17 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     let structure_count = structure_records(src, view, &mut bytes);
     sectors(src, &mut bytes);
     abilities::sections(src, view, &mut bytes);
+    for m in &src.marks {
+        word(
+            &mut bytes,
+            m.kind.code()
+                | (u32::from(m.sector.0) << 8)
+                | (u32::from(m.armor) << 24)
+                | (u32::from(m.reserve == Reserve::Committed) << 25),
+        );
+        float(&mut bytes, m.at.x);
+        float(&mut bytes, m.at.y);
+    }
     for &w in fog {
         word(&mut bytes, w);
     }

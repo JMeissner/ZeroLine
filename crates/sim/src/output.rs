@@ -12,9 +12,10 @@ pub use hash::state_hash;
 pub use snapshot::{
     AbilityLayout, AbilityRecord, AgentLayout, AgentRecord, CommandRecord, DestructibleLayout,
     DestructibleRecord, EffectLayout, EffectRecord, FogLayout, HeaderLayout, INCOMING_TICKS,
-    IncomingLayout, IncomingRecord, Mount, NO_CLOCK, NO_WAVE, SectorLayout, SectorRecord, Snapshot,
-    SnapshotLayout, Sources, SquadLayout, SquadPost, SquadRecord, StrikeLayout, StrikeRecord,
-    StructureLayout, StructureRecord, View, Visual, ZoneLayout, ZoneRecord, pack, side_of,
+    IncomingLayout, IncomingRecord, MarkLayout, Mount, NO_CLOCK, NO_WAVE, SectorLayout,
+    SectorRecord, Snapshot, SnapshotLayout, Sources, SquadLayout, SquadPost, SquadRecord,
+    StrikeLayout, StrikeRecord, StructureLayout, StructureRecord, View, Visual, ZoneLayout,
+    ZoneRecord, pack, side_of,
 };
 
 use serde::Serialize;
@@ -81,6 +82,7 @@ pub fn snapshot(w: &World, view: View) -> Snapshot {
         territory: &w.territory,
         waves: w.waves,
         intel: w.commander.intel(),
+        marks: w.commander.marks(),
         economy: &w.economy,
         abilities: &w.abilities,
         effects: &w.effects,

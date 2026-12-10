@@ -43,6 +43,7 @@ impl Thrust<'_> {
             target,
             since,
             squads,
+            ..
         } = &efforts[1]
         {
             let left = all.iter().any(|s| squads.contains(&s.squad));
@@ -181,6 +182,7 @@ fn race(
     });
     efforts[1] = Effort::Thrusting {
         target: behind,
+        from: staging,
         since: view.clock(),
         squads: racing,
     };

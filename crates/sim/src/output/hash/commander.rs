@@ -82,10 +82,11 @@ fn hash_effort(h: &mut Fnv1a, effort: &Effort) {
         }
         Effort::Thrusting {
             target,
+            from,
             since,
             squads,
         } => {
-            h.u8(4).u16(target.0).u32(since.0);
+            h.u8(4).u16(target.0).f32(from.x).f32(from.y).u32(since.0);
             hash_squads(h, squads);
         }
         Effort::Decoy { push, squads } => {

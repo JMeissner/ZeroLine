@@ -1,13 +1,14 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Grid } from '../bridge/mapGrid';
 import type { MapDef, TickEvents } from '../bridge/protocol';
-import type { IntelView } from '../bridge/snapshot';
+import type { IntelView, MarkView, Snapshot } from '../bridge/snapshot';
 import {
   arrowPolygon,
   attackFade,
   type Conveyor,
   type Crossing,
   conveyor,
+  dashes,
   edgePointer,
   heading,
   nearestCellOf,
@@ -50,6 +51,19 @@ const FADE_TICKS = 200;
 const POP_FROM = 1.2;
 const POP_MS = 600;
 
+/** The other marks: a fixing group's dashes and gaps (screen px), and how strongly they draw. */
+const DASH_PX = 10;
+const GAP_PX = 7;
+const OTHER_ALPHA = 0.75;
+/** Their labels, by kind. */
+const MARK_LABELS: Record<MarkView['kind'], string> = {
+  massing: 'Massing',
+  attacking: 'Attacking',
+  fixing: 'Fixing',
+  bypassing: 'Bypassing',
+  sieging: 'Siege',
+};
+
 /** What the push runs from and to, once worked out for an intel. */
 type Course = { key: string; from: Point; to: Point };
 
@@ -63,6 +77,11 @@ type Course = { key: string; from: Point; to: Point };
  * push goes in: no ring, a block arrow from where its edge was to the target sector's
  * nearest edge, fading out 10 s later, and a thinner one when the reserve follows. A new
  * report pops the mark and label. Under the dots, over the territory.
+ *
+ * Every other mark of the plan (plan M17: another axis, an anvil, a decoy, a thrust, a
+ * siege) is drawn plain, without the animation: a ring for a massing or a siege, a block
+ * arrow for an attack or vehicles bypassing toward their sector, dashes from a firing line
+ * to the sector it fixes; each labelled.
  */
 export class IntelLayer implements Layer {
   readonly container = new Container();
@@ -73,22 +92,16 @@ export class IntelLayer implements Layer {
   private attackedAt: number | undefined;
   private committedAt: number | undefined;
   private reportAt = -Infinity;
+  /** The other marks' labels, as many as were needed so far. */
+  private readonly labels: Text[] = [];
+  /** Each other mark's target cell, by sector and point. */
+  private readonly ends = new Map<string, Point | undefined>();
 
   constructor(
     private readonly map: MapDef,
     private readonly sectors: Grid<number>,
   ) {
-    this.label = new Text({
-      text: '',
-      anchor: { x: 0, y: 0.5 },
-      style: {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: LABEL_PX,
-        fontWeight: '600',
-        fill: INTEL,
-        stroke: { color: LABEL_HALO, width: 3, alpha: 0.85, join: 'round' },
-      },
-    });
+    this.label = markLabel();
     this.label.visible = false;
     this.container.addChild(this.g, this.label);
   }
@@ -101,6 +114,8 @@ export class IntelLayer implements Layer {
   update({ snapshot, camera, view }: Frame): void {
     const g = this.g.clear();
     this.label.visible = false;
+    for (const l of this.labels) l.visible = false;
+    if (snapshot) this.others(g, snapshot, 1 / camera.zoom);
     const intel = snapshot?.intel;
     if (!snapshot || !intel || intel.kind === 'quiet') {
       this.attackedAt = undefined;
@@ -169,6 +184,61 @@ export class IntelLayer implements Layer {
     label.scale.set(px * scale);
   }
 
+  /** The marks but the main one (the snapshot's intel), plain. */
+  private others(g: Graphics, snapshot: Snapshot, px: number): void {
+    const main = snapshot.intel;
+    const isMain = (m: MarkView) =>
+      (main.kind === 'massing' && m.kind === 'massing' && m.sector === main.sector && m.at.x === main.at.x && m.at.y === main.at.y) ||
+      (main.kind === 'attacking' && m.kind === 'attacking' && m.sector === main.sector && m.at.x === main.from.x && m.at.y === main.from.y);
+    let used = 0;
+    for (const m of snapshot.marks) {
+      if (isMain(m)) continue;
+      const to = this.endOf(m);
+      if (!to) continue;
+      const style = { color: INTEL, alpha: OTHER_ALPHA };
+      const radius = INTEL_RING_PX * px;
+      switch (m.kind) {
+        case 'massing':
+        case 'sieging':
+          g.circle(m.at.x, m.at.y, radius).stroke({ width: INTEL_LINE_PX * px, ...style });
+          if (m.kind === 'sieging') {
+            for (const [a, b] of dashes(m.at, to, DASH_PX * px, GAP_PX * px)) g.moveTo(a.x, a.y).lineTo(b.x, b.y);
+            g.stroke({ width: INTEL_LINE_PX * px, ...style });
+          }
+          break;
+        case 'attacking':
+        case 'bypassing':
+          pushArrow(g, m.at, to, px, m.kind === 'bypassing' ? style : { ...style, alpha: OTHER_ALPHA * 0.7 });
+          break;
+        case 'fixing':
+          for (const [a, b] of dashes(m.at, to, DASH_PX * px, GAP_PX * px)) g.moveTo(a.x, a.y).lineTo(b.x, b.y);
+          g.stroke({ width: INTEL_LINE_PX * px, ...style });
+          break;
+      }
+      let label = this.labels[used];
+      if (!label) {
+        label = markLabel();
+        this.labels.push(label);
+        this.container.addChild(label);
+      }
+      used++;
+      label.visible = true;
+      label.text = m.armor && m.kind === 'massing' ? 'Armor massing' : MARK_LABELS[m.kind];
+      const left = to.x > m.at.x;
+      label.anchor.set(left ? 1 : 0, 0.5);
+      label.position.set(m.at.x + (left ? -1 : 1) * (radius + LABEL_GAP_PX * px), m.at.y);
+      label.scale.set(px);
+      label.alpha = OTHER_ALPHA;
+    }
+  }
+
+  /** The target cell nearest a mark's point, worked out once per sector and point. */
+  private endOf(m: MarkView): Point | undefined {
+    const key = `${m.sector}@${m.at.x},${m.at.y}`;
+    if (!this.ends.has(key)) this.ends.set(key, nearestCellOf(this.sectors, m.sector, m.at, this.map.cellSize));
+    return this.ends.get(key);
+  }
+
   /** The push's ends for `intel`, worked out once per staging point and sector. */
   private courseOf(intel: Exclude<IntelView, { kind: 'quiet' }>): Course | undefined {
     const from = intel.kind === 'massing' ? intel.at : intel.from;
@@ -179,6 +249,21 @@ export class IntelLayer implements Layer {
     }
     return this.course;
   }
+}
+
+/** A mark's label: small, bold, in the enemy's color with a halo. */
+function markLabel(): Text {
+  return new Text({
+    text: '',
+    anchor: { x: 0, y: 0.5 },
+    style: {
+      fontFamily: 'system-ui, sans-serif',
+      fontSize: LABEL_PX,
+      fontWeight: '600',
+      fill: INTEL,
+      stroke: { color: LABEL_HALO, width: 3, alpha: 0.85, join: 'round' },
+    },
+  });
 }
 
 /** Strokes a `vee` polyline with sharp corners. */

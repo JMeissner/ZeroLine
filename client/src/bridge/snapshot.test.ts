@@ -254,13 +254,26 @@ describe('decodeSnapshot', () => {
   });
 
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 14 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 13.*version 14/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 15 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 14.*version 15/);
   });
 
   it('rejects a truncated snapshot', () => {
-    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 106);
-    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 132/);
+    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 110);
+    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 136/);
+  });
+
+  it('reads every mark of the enemy commander\'s plan (v14)', () => {
+    const marks = [
+      { kind: 'fixing', sector: 2, at: { x: 10, y: 20 }, armor: false, reserve: 'held' },
+      { kind: 'massing', sector: 3, at: { x: 30, y: 40 }, armor: true, reserve: 'held' },
+      { kind: 'attacking', sector: 1, at: { x: 5, y: 6 }, armor: false, reserve: 'committed' },
+      { kind: 'bypassing', sector: 4, at: { x: 7, y: 8 }, armor: true, reserve: 'held' },
+      { kind: 'sieging', sector: 0, at: { x: 9, y: 1 }, armor: false, reserve: 'held' },
+    ] as const;
+    const snapshot = decodeSnapshot(packSnapshot(3, { marks: [...marks], fog: [1] , viewer: Side.Defender }), TEST_LAYOUT);
+    expect(snapshot.marks).toEqual(marks);
+    expect(snapshot.fog).toEqual(new Uint32Array([1]));
   });
 
   it('reads the command points, the abilities, the strikes and the effects (v12)', () => {
