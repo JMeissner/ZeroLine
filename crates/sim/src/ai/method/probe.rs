@@ -33,9 +33,8 @@
 //! target is cut. The snapshot's intel is the first strike's; probes are only on the radio.
 
 use crate::ai::effort::{Effort, Probe};
-use crate::ai::picture::Picture;
 use crate::ai::push::{self, Turn, zones};
-use crate::ai::scoring::{self, Scores};
+use crate::ai::scoring::{self, Scores, Weighing};
 use crate::ai::view::{CommanderView, OwnSquad};
 use crate::ai::{Decision, Report};
 use crate::content::{DoctrineTuning, Probing};
@@ -63,15 +62,14 @@ struct Finding {
 pub struct Recon<'a> {
     pub tuning: &'a DoctrineTuning,
     pub probing: Probing,
-    pub picture: &'a Picture,
+    pub weighing: Weighing<'a>,
 }
 
 impl Recon<'_> {
-    /// The scores of every candidate as the next probing would weigh them (`picture`
+    /// The scores of every candidate as the next probing would weigh them (the memory
     /// already updated).
     pub fn explain(self, view: &CommanderView<'_>) -> Vec<Scores> {
-        let target = &self.tuning.target;
-        scoring::score(view, self.picture, target.memory, None, &target.weights)
+        scoring::score(view, self.weighing, None)
     }
 
     /// One decision: each front's effort moves on, the squads get their standing orders, and
@@ -178,15 +176,7 @@ impl Recon<'_> {
         taken: &[SectorId],
     ) -> Vec<Scores> {
         let ground = ground(view, squads);
-        let target = &self.tuning.target;
-        let mut scores = scoring::score_around(
-            view,
-            self.picture,
-            target.memory,
-            None,
-            &target.weights,
-            scoring::center_of(squads),
-        );
+        let mut scores = scoring::score_around(view, self.weighing, None, squads);
         scores.retain(|s| !taken.contains(&s.sector) && borders(view, s.sector, &ground));
         // Forward only: nearer the enemy's home than any of its ground, while there's such.
         let steps = scoring::steps_to_enemy_home(view);
@@ -294,7 +284,7 @@ impl Recon<'_> {
                 } else {
                     0.0
                 };
-                let threat = scoring::threat(view, self.picture, memory, p.target);
+                let threat = scoring::threat(view, self.weighing.picture, memory, p.target);
                 let state = view.sector(p.target);
                 let taken = state.holder == me;
                 let arrived = mine.iter().any(|s| view.sector_at(s.centroid) == p.target);

@@ -1,11 +1,13 @@
 //! The commanded doctrine (plan M17): a doctrine from `doctrines.json`, played by its
-//! slots. It keeps one effort per axis (a massed attack) or per front (a probing one) and
-//! the picture of what its side has seen; its method moves the efforts.
+//! slots. It keeps one effort per axis (a massed attack) or per front (a probing one), the
+//! picture of what its side has seen and the ledger of what it has suffered; its method
+//! moves the efforts.
 
 use crate::ai::effort::Effort;
+use crate::ai::ledger::Ledger;
 use crate::ai::method::{Mass, Recon};
 use crate::ai::picture::Picture;
-use crate::ai::scoring::Scores;
+use crate::ai::scoring::{Scores, Weighing};
 use crate::ai::view::CommanderView;
 use crate::ai::{Decision, Doctrine, Intel};
 use crate::content::{DoctrineTuning, Method};
@@ -18,12 +20,18 @@ pub struct Commanded {
     /// One per axis or front, in order (the main front first).
     efforts: Vec<Effort>,
     picture: Picture,
+    ledger: Ledger,
 }
 
 impl Commanded {
     /// `tuning` for an attack with `fronts` fronts (at least the main one), on a map of
-    /// `sectors` sectors.
-    pub fn new(tuning: DoctrineTuning, fronts: usize, sectors: usize) -> Commanded {
+    /// `sectors` sectors, with `abilities` abilities in the content.
+    pub fn new(
+        tuning: DoctrineTuning,
+        fronts: usize,
+        sectors: usize,
+        abilities: usize,
+    ) -> Commanded {
         let efforts = match tuning.method {
             Method::Mass { axes } => axes,
             Method::Probe(_) => fronts,
@@ -32,6 +40,7 @@ impl Commanded {
             tuning,
             efforts: vec![Effort::Waiting; efforts.max(1)],
             picture: Picture::new(sectors),
+            ledger: Ledger::new(sectors, abilities),
         }
     }
 
@@ -57,21 +66,28 @@ impl Commanded {
         &self.picture
     }
 
+    pub fn ledger(&self) -> &Ledger {
+        &self.ledger
+    }
+
     /// The scores of every candidate as the next decision would weigh them.
     pub fn explain(&self, view: &CommanderView<'_>) -> Vec<Scores> {
         let mut picture = self.picture.clone();
         picture.update(view);
+        let mut ledger = self.ledger.clone();
+        ledger.update(view);
         let tuning = &self.tuning;
+        let weighing = Weighing {
+            picture: &picture,
+            ledger: &ledger,
+            targeting: tuning.target,
+        };
         match tuning.method {
-            Method::Mass { .. } => Mass {
-                tuning,
-                picture: &picture,
-            }
-            .explain(&self.efforts, view),
+            Method::Mass { .. } => Mass { tuning, weighing }.explain(&self.efforts, view),
             Method::Probe(probing) => Recon {
                 tuning,
                 probing,
-                picture: &picture,
+                weighing,
             }
             .explain(view),
         }
@@ -81,17 +97,22 @@ impl Commanded {
 impl Doctrine for Commanded {
     fn decide(&mut self, view: &CommanderView<'_>, rng: &mut Rng, out: &mut Decision) {
         self.picture.update(view);
+        self.ledger.update(view);
         let tuning = &self.tuning;
-        let picture = &self.picture;
+        let weighing = Weighing {
+            picture: &self.picture,
+            ledger: &self.ledger,
+            targeting: tuning.target,
+        };
         match tuning.method {
             Method::Mass { .. } => {
-                Mass { tuning, picture }.decide(&mut self.efforts, view, rng, out);
+                Mass { tuning, weighing }.decide(&mut self.efforts, view, rng, out);
             }
             Method::Probe(probing) => {
                 Recon {
                     tuning,
                     probing,
-                    picture,
+                    weighing,
                 }
                 .decide(&mut self.efforts, view, rng, out);
             }

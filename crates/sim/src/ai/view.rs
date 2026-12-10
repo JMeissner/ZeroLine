@@ -27,6 +27,10 @@ use crate::territory::{self, Territory};
 use crate::vision::Vision;
 use crate::zones::{self, ZoneRef, Zones};
 
+mod knows;
+
+pub use knows::StruckBy;
+
 /// What the commander's view is built from.
 pub struct Sources<'a> {
     pub side: Side,

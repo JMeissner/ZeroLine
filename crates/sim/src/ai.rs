@@ -12,6 +12,7 @@
 
 mod commanded;
 mod effort;
+mod ledger;
 mod method;
 mod picture;
 mod push;
@@ -20,9 +21,13 @@ mod view;
 
 pub use commanded::Commanded;
 pub use effort::{Effort, Probe};
+pub use ledger::{Held, Ledger, Loss, Struck};
+pub use picture::Role;
 pub use picture::{Picture, Sighting};
 pub use push::Push;
-pub use view::{CommanderView, OwnAbility, OwnSquad, OwnZone, SectorState, SeenSoldier, Sources};
+pub use view::{
+    CommanderView, OwnAbility, OwnSquad, OwnZone, SectorState, SeenSoldier, Sources, StruckBy,
+};
 
 use serde::Serialize;
 
@@ -132,6 +137,7 @@ impl Commander {
                         tuning,
                         1 + mission.fronts.len(),
                         map.sectors.len(),
+                        content.abilities().count(),
                     )),
                 }
             }

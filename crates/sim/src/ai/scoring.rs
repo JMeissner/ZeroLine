@@ -12,12 +12,16 @@
 //!   and half of what's remembered next to it, against the most of any candidate), `depth`
 //!   (1 − its steps to the enemy's home over the sector count), `reach` (1 − the distance
 //!   from the commander's squads to its staging place over the map's diagonal),
-//!   `persistence` (1 for the current target).
+//!   `persistence` (1 for the current target), `armorSafety` (1 − the anti-tank weapons
+//!   remembered in and around it against the most of any candidate, weighed by the share of
+//!   the squads that are armor: armor stays out of AT's way), `fresh` (1 − the soldiers it
+//!   has lost there against the most of any candidate: it avoids what cost it most).
 //! - **Pick:** the best; when others are within `tie` of it, the rng picks among them.
 
-use crate::ai::picture::Picture;
+use crate::ai::ledger::Ledger;
+use crate::ai::picture::{Picture, Role};
 use crate::ai::view::{CommanderView, OwnSquad};
-use crate::content::WeightsDef;
+use crate::content::Targeting;
 use crate::core::clock::Duration;
 use crate::core::ids::{MovementClassId, SectorId};
 use crate::core::math::{Scalar, Vec2};
@@ -31,7 +35,18 @@ pub struct Scores {
     pub depth: Scalar,
     pub reach: Scalar,
     pub persistence: Scalar,
+    pub armor_safety: Scalar,
+    pub fresh: Scalar,
     pub total: Scalar,
+}
+
+/// What a doctrine weighs the candidates with: what it remembers seeing and suffering, and
+/// its targeting.
+#[derive(Clone, Copy)]
+pub struct Weighing<'a> {
+    pub picture: &'a Picture,
+    pub ledger: &'a Ledger,
+    pub targeting: Targeting,
 }
 
 /// The sectors on the other side of each border some class can cross from `sector`.
@@ -124,12 +139,6 @@ pub fn steps_to_enemy_home(view: &CommanderView<'_>) -> Vec<Option<u32>> {
     steps
 }
 
-/// The commander's free squads' mean centroid (not shaken), if it has any.
-fn squads_center(view: &CommanderView<'_>) -> Option<Vec2> {
-    let free: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
-    center_of(&free)
-}
-
 /// The mean centroid of `squads`, if there are any.
 #[allow(clippy::cast_precision_loss)] // squad counts are small
 pub fn center_of(squads: &[OwnSquad]) -> Option<Vec2> {
@@ -139,17 +148,36 @@ pub fn center_of(squads: &[OwnSquad]) -> Option<Vec2> {
     (n > 0).then(|| sum / n as Scalar)
 }
 
+/// The share of `squads` that are armor, 0–1.
+#[allow(clippy::cast_precision_loss)] // squad counts are small
+fn armor_of(view: &CommanderView<'_>, squads: &[OwnSquad]) -> Scalar {
+    if squads.is_empty() {
+        return 0.0;
+    }
+    let armor = squads
+        .iter()
+        .filter(|s| view.unit(s.unit).armored())
+        .count();
+    armor as Scalar / squads.len() as Scalar
+}
+
 /// The enemy remembered in `sector`, and half of what's remembered in the enemy's sectors
-/// next to it: the threat `weakness` weighs.
-pub fn threat(
+/// next to it: the threat `weakness` weighs. With `role`, only soldiers of that role.
+pub fn threat_of(
     view: &CommanderView<'_>,
     picture: &Picture,
     memory: Duration,
     sector: SectorId,
+    role: Option<Role>,
 ) -> Scalar {
     let me = view.side();
     let now = view.clock();
-    let remembered = |s: SectorId| Scalar::from(picture.remembered(s, now, memory));
+    let remembered = |s: SectorId| {
+        Scalar::from(match role {
+            None => picture.remembered(s, now, memory),
+            Some(role) => picture.remembered_role(s, role, now, memory),
+        })
+    };
     let next: Scalar = view
         .borders()
         .iter()
@@ -168,34 +196,72 @@ pub fn threat(
     remembered(sector) + 0.5 * next
 }
 
-/// Every candidate's scores, in sector order. `current` is the target the doctrine is
-/// on, if any. `reach` is from all its free squads.
-pub fn score(
+/// The enemy remembered in and next to `sector` (`threat_of` every role).
+pub fn threat(
     view: &CommanderView<'_>,
     picture: &Picture,
     memory: Duration,
-    current: Option<SectorId>,
-    weights: &WeightsDef,
-) -> Vec<Scores> {
-    score_around(view, picture, memory, current, weights, squads_center(view))
+    sector: SectorId,
+) -> Scalar {
+    threat_of(view, picture, memory, sector, None)
 }
 
-/// `score`, with `reach` from `center` (some of the squads: one effort's).
+/// Every candidate's scores, in sector order. `current` is the target the doctrine is
+/// on, if any. `reach` is from all its free squads, and `armorSafety` weighs by their armor.
+pub fn score(
+    view: &CommanderView<'_>,
+    weighing: Weighing<'_>,
+    current: Option<SectorId>,
+) -> Vec<Scores> {
+    let free: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
+    score_around(view, weighing, current, &free)
+}
+
+/// 1 − each value against the most of them (1 for every one when the most is 0).
+fn against_most(values: &[Scalar]) -> Vec<Scalar> {
+    let most = values.iter().copied().fold(0.0, Scalar::max);
+    values
+        .iter()
+        .map(|&v| if most > 0.0 { 1.0 - v / most } else { 1.0 })
+        .collect()
+}
+
+/// `score`, with `reach` from `squads` (some of the squads: one effort's) and
+/// `armorSafety` weighed by their armor.
 #[allow(clippy::cast_precision_loss)] // sector counts and soldier counts are small
 pub fn score_around(
     view: &CommanderView<'_>,
-    picture: &Picture,
-    memory: Duration,
+    weighing: Weighing<'_>,
     current: Option<SectorId>,
-    weights: &WeightsDef,
-    center: Option<Vec2>,
+    squads: &[OwnSquad],
 ) -> Vec<Scores> {
+    let Weighing {
+        picture,
+        ledger,
+        targeting,
+    } = weighing;
+    let (memory, weights) = (targeting.memory, targeting.weights);
+    let center = center_of(squads);
+    let armor = armor_of(view, squads);
     let candidates = candidates(view);
     let threats: Vec<Scalar> = candidates
         .iter()
         .map(|&c| threat(view, picture, memory, c))
         .collect();
-    let most = threats.iter().copied().fold(0.0, Scalar::max);
+    let at: Vec<Scalar> = candidates
+        .iter()
+        .map(|&c| threat_of(view, picture, memory, c, Some(Role::AntiTank)))
+        .collect();
+    #[allow(clippy::cast_precision_loss)] // soldier counts
+    let lost: Vec<Scalar> = candidates
+        .iter()
+        .map(|&c| ledger.lost(c) as Scalar)
+        .collect();
+    let (weakness, armor_safety, fresh) = (
+        against_most(&threats),
+        against_most(&at),
+        against_most(&lost),
+    );
     let steps = steps_to_enemy_home(view);
     let count = view.sector_count().max(1) as Scalar;
     let bounds = view.bounds();
@@ -207,25 +273,30 @@ pub fn score_around(
     .max(1.0);
     candidates
         .iter()
-        .zip(&threats)
-        .map(|(&sector, &threat)| {
-            let weakness = if most > 0.0 { 1.0 - threat / most } else { 1.0 };
+        .enumerate()
+        .map(|(i, &sector)| {
             let depth = steps[sector.index()].map_or(0.0, |n| 1.0 - n as Scalar / count);
             let reach = match (center, staging_place(view, sector)) {
                 (Some(c), Some(at)) => (1.0 - (at - c).length() / diagonal).max(0.0),
                 _ => 0.0,
             };
             let persistence = if current == Some(sector) { 1.0 } else { 0.0 };
-            let total = weights.weakness * weakness
+            // The new terms add exactly 0 at weight 0, so the older doctrines score as
+            // they did.
+            let total = weights.weakness * weakness[i]
                 + weights.depth * depth
                 + weights.reach * reach
-                + weights.persistence * persistence;
+                + weights.persistence * persistence
+                + weights.armor_safety * armor * armor_safety[i]
+                + weights.fresh * fresh[i];
             Scores {
                 sector,
-                weakness,
+                weakness: weakness[i],
                 depth,
                 reach,
                 persistence,
+                armor_safety: armor_safety[i],
+                fresh: fresh[i],
                 total,
             }
         })

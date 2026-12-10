@@ -1,6 +1,6 @@
 //! The state hash of the enemy commander and of the doctrines.
 
-use crate::ai::{Commander, Effort, Picture, Push, Reserve};
+use crate::ai::{Commander, Effort, Ledger, Picture, Push, Reserve};
 use crate::content::{DoctrineTuning, Method};
 use crate::core::hash::Fnv1a;
 
@@ -18,6 +18,7 @@ pub(super) fn hash_commander(h: &mut Fnv1a, commander: &Commander) {
                 hash_effort(h, effort);
             }
             hash_picture(h, doctrine.picture());
+            hash_ledger(h, doctrine.ledger());
         }
     }
 }
@@ -83,6 +84,29 @@ fn hash_push(h: &mut Fnv1a, push: Push) {
 fn hash_picture(h: &mut Fnv1a, picture: &Picture) {
     for s in picture.sightings() {
         h.u16(s.soldiers).u32(s.at.0);
+        for r in s.roles {
+            h.u16(r);
+        }
+    }
+}
+
+fn hash_ledger(h: &mut Fnv1a, ledger: &Ledger) {
+    h.u32(u32::try_from(ledger.held().len()).unwrap_or(u32::MAX));
+    for held in ledger.held() {
+        h.u32(held.squad.index)
+            .u32(held.squad.version)
+            .u32(held.soldiers)
+            .u16(held.sector.0);
+    }
+    for loss in ledger.losses() {
+        h.u32(loss.soldiers).u32(loss.at.0);
+    }
+    for (ability, s) in ledger.strikes() {
+        h.u16(ability.0)
+            .f32(s.at.x)
+            .f32(s.at.y)
+            .u16(s.sector.0)
+            .u32(s.cast.0);
     }
 }
 
@@ -111,6 +135,8 @@ pub(super) fn hash_doctrine(h: &mut Fnv1a, d: &DoctrineTuning) {
         .f32(weights.depth)
         .f32(weights.reach)
         .f32(weights.persistence)
+        .f32(weights.armor_safety)
+        .f32(weights.fresh)
         .u32(timing.staging_min.0)
         .u32(timing.staging_max.0)
         .f32(timing.staging_size)

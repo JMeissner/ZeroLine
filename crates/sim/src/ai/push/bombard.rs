@@ -229,7 +229,9 @@ mod tests {
         let w = world(100.0, true);
         let content = &w.content;
         let doctrine = content.doctrine_id("steamroller").unwrap();
-        let mut s = Commanded::new(content.doctrine(doctrine).clone(), 1, w.map.sectors.len());
+        let abilities = content.abilities().count();
+        let sectors = w.map.sectors.len();
+        let mut s = Commanded::new(content.doctrine(doctrine).clone(), 1, sectors, abilities);
         let reads = commander_reads(&w);
         let view = reads.view();
         let mut rng = crate::core::rng::Rng::new(1, 1);
@@ -251,7 +253,7 @@ mod tests {
             .structure("artillery_gun", Side::Attacker, 0, 0)
             .build();
         let reads = commander_reads(&empty);
-        let mut waiting = Commanded::new(content.doctrine(doctrine).clone(), 1, 1);
+        let mut waiting = Commanded::new(content.doctrine(doctrine).clone(), 1, 1, abilities);
         let mut out = Decision::default();
         waiting.decide(&reads.view(), &mut rng, &mut out);
         assert_eq!(*waiting.effort(), Effort::Waiting);

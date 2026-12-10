@@ -89,6 +89,17 @@ pub struct WeightsDef {
     pub depth: Scalar,
     pub reach: Scalar,
     pub persistence: Scalar,
+    /// Armor keeps out of the way of the anti-tank weapons it has seen (0 by default).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub armor_safety: Scalar,
+    /// It avoids the sectors that cost it most (0 by default).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub fresh: Scalar,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if signature
+fn is_zero(v: &Scalar) -> bool {
+    *v == 0.0
 }
 
 /// When a gathering launches.

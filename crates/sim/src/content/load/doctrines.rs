@@ -132,6 +132,8 @@ fn target(r: &mut Report<'_>, target: &TargetingDef) {
         ("depth", w.depth),
         ("reach", w.reach),
         ("persistence", w.persistence),
+        ("armorSafety", w.armor_safety),
+        ("fresh", w.fresh),
     ];
     for (name, v) in weights {
         r.between(&format!("target weights {name}"), v, WEIGHT);

@@ -17,9 +17,8 @@
 
 use crate::ai::Decision;
 use crate::ai::effort::Effort;
-use crate::ai::picture::Picture;
 use crate::ai::push::{self, Turn, zones};
-use crate::ai::scoring::{self, Scores};
+use crate::ai::scoring::{self, Scores, Weighing};
 use crate::ai::view::{CommanderView, OwnSquad};
 use crate::content::DoctrineTuning;
 use crate::core::ids::SectorId;
@@ -31,24 +30,18 @@ use crate::forces::SquadOrder;
 #[derive(Clone, Copy)]
 pub struct Mass<'a> {
     pub tuning: &'a DoctrineTuning,
-    pub picture: &'a Picture,
+    pub weighing: Weighing<'a>,
 }
 
 impl Mass<'_> {
     /// The scores of every candidate as the next decision of the first axis would weigh
-    /// them (`picture` already updated).
+    /// them (the memory already updated).
     pub fn explain(self, efforts: &[Effort], view: &CommanderView<'_>) -> Vec<Scores> {
         let current = efforts
             .first()
             .and_then(Effort::push)
             .map(push::Push::target);
-        scoring::score(
-            view,
-            self.picture,
-            self.tuning.target.memory,
-            current,
-            &self.tuning.target.weights,
-        )
+        scoring::score(view, self.weighing, current)
     }
 
     /// One decision: every axis moves on, the squads get their standing orders, and at most
@@ -134,11 +127,9 @@ impl Mass<'_> {
         if squads.is_empty() {
             return Effort::Waiting;
         }
-        let target = &self.tuning.target;
-        let mut scores =
-            scoring::score(view, self.picture, target.memory, current, &target.weights);
+        let mut scores = scoring::score(view, self.weighing, current);
         scores.retain(|s| !taken.contains(&s.sector));
-        let Some(sector) = scoring::pick(&scores, target.tie, rng) else {
+        let Some(sector) = scoring::pick(&scores, self.tuning.target.tie, rng) else {
             return Effort::Waiting;
         };
         let Some(staging) = scoring::staging_place(view, sector) else {
