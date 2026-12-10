@@ -106,7 +106,11 @@ impl Mass<'_> {
             Effort::Waiting if self.ending == Ending::Continue && all.len() > active => {
                 self.gather(view, all, None, &taken, rng, out)
             }
-            Effort::Waiting | Effort::Probing { .. } => efforts[i].clone(),
+            // (A mass never probes, fixes or thrusts.)
+            Effort::Waiting
+            | Effort::Probing { .. }
+            | Effort::Fixing { .. }
+            | Effort::Thrusting { .. } => efforts[i].clone(),
             Effort::Pushing(p) => match push::advance(*p, self.tuning, view, squads, out) {
                 Turn::Goes(p) => Effort::Pushing(p),
                 // Taken: on to the next, staging from the taken ground. Spent, cut, or

@@ -31,6 +31,15 @@ pub enum Method {
         axes: usize,
     },
     Probe(Probing),
+    /// Pushes on every candidate, at most `most` at once.
+    Broad {
+        most: usize,
+    },
+    /// `anvil`: the share of its squads that fix the neighbour, 0–1.
+    PinAndFlank {
+        anvil: Scalar,
+    },
+    Bypass,
 }
 
 /// *Recon in force*'s probing, validated.
@@ -115,6 +124,9 @@ impl DoctrineTuning {
                     time: Duration::from_seconds(time),
                     resistance,
                 }),
+                MethodDef::Broad { most } => Method::Broad { most: count(most) },
+                MethodDef::PinAndFlank { anvil } => Method::PinAndFlank { anvil },
+                MethodDef::Bypass => Method::Bypass,
             },
             target: Targeting {
                 weights: def.target.weights,

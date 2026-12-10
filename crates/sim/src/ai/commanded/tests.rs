@@ -199,13 +199,19 @@ fn a_pool_plays_the_doctrine_that_fits_and_says_why() {
             .iter_mut()
             .find(|d| d.id == "broad_front")
             .unwrap();
-        b.fit.armor = 1.0;
+        b.fit = crate::content::FitDef {
+            armor: 1.0,
+            ..Default::default()
+        };
         let s = c
             .doctrines
             .iter_mut()
             .find(|d| d.id == "steamroller")
             .unwrap();
-        s.fit.base = 0.2;
+        s.fit = crate::content::FitDef {
+            base: 0.2,
+            ..Default::default()
+        };
     };
     let playing = |w: &World| match (course(w), &w.commander) {
         (Course::Playing { why, .. }, Commander::Commanded { doctrine, .. }) => {

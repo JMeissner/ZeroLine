@@ -12,14 +12,14 @@
 use crate::ai::effort::Effort;
 use crate::ai::fit::{Situation, Why};
 use crate::ai::ledger::Ledger;
-use crate::ai::method::{Ending, Mass, Recon};
+use crate::ai::method::{self, Ending};
 use crate::ai::picture::Picture;
 use crate::ai::plan::Plan;
 use crate::ai::push::Over;
 use crate::ai::scoring::{Scores, Weighing};
 use crate::ai::view::CommanderView;
 use crate::ai::{Decision, Doctrine, Intel, Report, Tactic};
-use crate::content::{Content, DoctrineTuning, Method};
+use crate::content::{Content, DoctrineTuning};
 use crate::core::clock::Duration;
 use crate::core::ids::DoctrineId;
 use crate::core::math::Scalar;
@@ -212,10 +212,7 @@ impl Commanded {
         out: &mut Decision,
     ) -> Course {
         let (id, tuning) = &self.doctrines[i];
-        let efforts = match tuning.method {
-            Method::Mass { axes } => axes,
-            Method::Probe(_) => self.fronts,
-        };
+        let efforts = method::efforts(tuning.method, self.fronts);
         self.efforts = vec![Effort::Waiting; efforts.max(1)];
         if report {
             out.reports.push(Report::Changing {
@@ -252,21 +249,7 @@ impl Commanded {
             ledger: &ledger,
             targeting: tuning.target,
         };
-        match tuning.method {
-            Method::Mass { .. } => Mass {
-                tuning,
-                weighing,
-                ending: Ending::Continue,
-            }
-            .explain(&self.efforts, view),
-            Method::Probe(probing) => Recon {
-                tuning,
-                probing,
-                weighing,
-                ending: Ending::Continue,
-            }
-            .explain(view),
-        }
+        method::explain(tuning, weighing, &self.efforts, view)
     }
 }
 
@@ -287,25 +270,7 @@ impl Doctrine for Commanded {
             ledger: &self.ledger,
             targeting: tuning.target,
         };
-        match tuning.method {
-            Method::Mass { .. } => {
-                Mass {
-                    tuning,
-                    weighing,
-                    ending,
-                }
-                .decide(&mut self.efforts, view, rng, out);
-            }
-            Method::Probe(probing) => {
-                Recon {
-                    tuning,
-                    probing,
-                    weighing,
-                    ending,
-                }
-                .decide(&mut self.efforts, view, rng, out);
-            }
-        }
+        method::decide(tuning, weighing, ending, &mut self.efforts, view, rng, out);
         for over in std::mem::take(&mut out.ends) {
             if let Over::Spent { .. } = over {
                 self.plan.set_back();

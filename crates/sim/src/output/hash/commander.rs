@@ -1,6 +1,6 @@
 //! The state hash of the enemy commander and of the doctrines.
 
-use crate::ai::{Commander, Effort, Ledger, Picture, Push, Reserve};
+use crate::ai::{Commander, Course, Effort, Ledger, Picture, Push, Reserve};
 use crate::content::{DoctrineTuning, Method};
 use crate::core::hash::Fnv1a;
 
@@ -19,6 +19,30 @@ pub(super) fn hash_commander(h: &mut Fnv1a, commander: &Commander) {
             }
             hash_picture(h, doctrine.picture());
             hash_ledger(h, doctrine.ledger());
+            let plan = doctrine.plan();
+            h.u32(u32::try_from(plan.at()).unwrap_or(u32::MAX))
+                .u32(plan.setbacks());
+            match doctrine.course() {
+                Course::Starting => {
+                    h.u8(0);
+                }
+                Course::Playing {
+                    doctrine,
+                    why,
+                    pushes,
+                } => {
+                    h.u8(1)
+                        .u32(u32::try_from(doctrine).unwrap_or(u32::MAX))
+                        .u8(why as u8)
+                        .u32(pushes);
+                }
+                Course::Changing { doctrine } => {
+                    h.u8(2).u32(u32::try_from(doctrine).unwrap_or(u32::MAX));
+                }
+            }
+            for j in doctrine.jitter() {
+                h.f32(*j);
+            }
         }
     }
 }
@@ -47,6 +71,30 @@ fn hash_effort(h: &mut Fnv1a, effort: &Effort) {
             h.u8(2);
             hash_push(h, *push);
         }
+        Effort::Fixing {
+            target,
+            line,
+            since,
+            squads,
+        } => {
+            h.u8(3).u16(target.0).f32(line.x).f32(line.y).u32(since.0);
+            hash_squads(h, squads);
+        }
+        Effort::Thrusting {
+            target,
+            since,
+            squads,
+        } => {
+            h.u8(4).u16(target.0).u32(since.0);
+            hash_squads(h, squads);
+        }
+    }
+}
+
+fn hash_squads(h: &mut Fnv1a, squads: &[crate::forces::SquadRef]) {
+    h.u32(u32::try_from(squads.len()).unwrap_or(u32::MAX));
+    for s in squads {
+        h.u32(s.index).u32(s.version);
     }
 }
 
@@ -127,6 +175,15 @@ pub(super) fn hash_doctrine(h: &mut Fnv1a, d: &DoctrineTuning) {
                 .f32(r.losses)
                 .f32(r.seen)
                 .f32(r.progress);
+        }
+        Method::Broad { most } => {
+            h.u8(2).u32(u32::try_from(most).unwrap_or(u32::MAX));
+        }
+        Method::PinAndFlank { anvil } => {
+            h.u8(3).f32(anvil);
+        }
+        Method::Bypass => {
+            h.u8(4);
         }
     }
     h.u32(target.memory.0)

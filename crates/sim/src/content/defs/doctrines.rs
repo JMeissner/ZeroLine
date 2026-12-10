@@ -82,6 +82,15 @@ pub enum MethodDef {
         time: Scalar,
         resistance: ResistanceDef,
     },
+    /// *Broad front*: a push on every sector it can attack (at most `most`) at once, no
+    /// reserve; new squads go to the attack that got furthest.
+    Broad { most: u32 },
+    /// *Hammer and anvil*: `anvil` of its squads fix the sector next to the target from a
+    /// firing line at its edge, never going in, while the rest push on the target.
+    PinAndFlank { anvil: Scalar },
+    /// *Armored thrust*: a push on the target, whose vehicles race past it at the launch to
+    /// the sector behind it; the infantry clears the target.
+    Bypass,
 }
 
 fn one_axis() -> u32 {

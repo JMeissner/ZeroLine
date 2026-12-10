@@ -184,6 +184,8 @@ pub fn note(record: &mut Record, events: &EventQueue<PresentationEvent>, r: &Rea
                 Report::Probing { .. }
                 | Report::ReserveCommitted { .. }
                 | Report::Regrouping
+                | Report::Fixing { .. }
+                | Report::Bypassing { .. }
                 | Report::Changing { .. } => {}
             },
             PresentationEvent::StrikeCalled { side, ability, at } => {

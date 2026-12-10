@@ -21,6 +21,20 @@ pub enum Effort {
     },
     /// A push gathers or goes in.
     Pushing(Push),
+    /// `squads` keep `target` under fire from a firing line at `line`, never going in
+    /// (*Hammer and anvil*'s anvil).
+    Fixing {
+        target: SectorId,
+        line: Vec2,
+        since: Tick,
+        squads: Vec<SquadRef>,
+    },
+    /// Vehicles (`squads`) race past the push's target to `target` (*Armored thrust*).
+    Thrusting {
+        target: SectorId,
+        since: Tick,
+        squads: Vec<SquadRef>,
+    },
 }
 
 /// One probe: a few squads sent at one candidate.
@@ -37,7 +51,23 @@ impl Effort {
     pub fn push(&self) -> Option<Push> {
         match self {
             Effort::Pushing(p) => Some(*p),
-            Effort::Waiting | Effort::Probing { .. } => None,
+            Effort::Waiting
+            | Effort::Probing { .. }
+            | Effort::Fixing { .. }
+            | Effort::Thrusting { .. } => None,
+        }
+    }
+
+    /// The squads it holds by name (a probe's, an anvil's, a thrust's): none for a push,
+    /// whose squads are dealt to it every decision.
+    pub fn squads(&self) -> Vec<crate::forces::SquadRef> {
+        match self {
+            Effort::Waiting | Effort::Pushing(_) => Vec::new(),
+            Effort::Probing { probes, .. } => probes
+                .iter()
+                .flat_map(|p| p.squads.iter().copied())
+                .collect(),
+            Effort::Fixing { squads, .. } | Effort::Thrusting { squads, .. } => squads.clone(),
         }
     }
 
@@ -47,6 +77,7 @@ impl Effort {
             Effort::Waiting => Vec::new(),
             Effort::Probing { probes, .. } => probes.iter().map(|p| p.target).collect(),
             Effort::Pushing(p) => vec![p.target()],
+            Effort::Fixing { target, .. } | Effort::Thrusting { target, .. } => vec![*target],
         }
     }
 

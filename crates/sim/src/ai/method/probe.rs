@@ -105,7 +105,7 @@ impl Recon<'_> {
             let squads = of(i);
             let size = self.tuning.timing.staging_size;
             match effort {
-                Effort::Waiting => {}
+                Effort::Waiting | Effort::Fixing { .. } | Effort::Thrusting { .. } => {}
                 Effort::Probing {
                     assembly, probes, ..
                 } => {
@@ -149,6 +149,8 @@ impl Recon<'_> {
         match &efforts[i] {
             Effort::Waiting if self.ending == Ending::WindDown => Effort::Waiting,
             Effort::Waiting => self.probe(view, squads, &taken, rng, out),
+            // (A probing commander never fixes or thrusts.)
+            Effort::Fixing { .. } | Effort::Thrusting { .. } => efforts[i].clone(),
             Effort::Probing { since, probes, .. } => {
                 let findings = self.findings(view, probes);
                 let over = view.clock().0.saturating_sub(since.0) >= self.probing.time.0

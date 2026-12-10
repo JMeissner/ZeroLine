@@ -18,6 +18,8 @@ mod method;
 mod picture;
 mod plan;
 mod push;
+#[cfg(test)]
+mod scenario;
 pub mod scoring;
 mod view;
 
@@ -94,6 +96,11 @@ pub enum Report {
     ReserveCommitted { sector: SectorId },
     /// The push is spent.
     Regrouping,
+    /// A group keeps `sector` under fire from its edge, without going in (*Hammer and
+    /// anvil*'s anvil).
+    Fixing { sector: SectorId },
+    /// Vehicles race past the push's target toward `sector`, behind it (*Armored thrust*).
+    Bypassing { sector: SectorId },
     /// The commander changes doctrine (plan M17): what it plays now, how it attacks, and
     /// why it picked it.
     Changing {
@@ -110,6 +117,9 @@ pub enum Report {
 pub enum Tactic {
     Mass,
     Probe,
+    Broad,
+    PinAndFlank,
+    Bypass,
 }
 
 impl Tactic {
@@ -117,6 +127,9 @@ impl Tactic {
         match method {
             Method::Mass { .. } => Tactic::Mass,
             Method::Probe(_) => Tactic::Probe,
+            Method::Broad { .. } => Tactic::Broad,
+            Method::PinAndFlank { .. } => Tactic::PinAndFlank,
+            Method::Bypass => Tactic::Bypass,
         }
     }
 }

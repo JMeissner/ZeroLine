@@ -40,7 +40,7 @@
     ]
   },
   "attack": {
-    "doctrine": "broad_front",
+    "doctrine": "three_axes",
     "interval": 75,
     "waves": [
       {

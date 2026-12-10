@@ -95,6 +95,9 @@ fn method(r: &mut Report<'_>, method: &MethodDef) {
                 r.push("method resistance must not all be 0".into());
             }
         }
+        MethodDef::Broad { most } => r.between_u32("method most", most, AXES),
+        MethodDef::PinAndFlank { anvil } => r.between("method anvil", anvil, (0.05, 0.8)),
+        MethodDef::Bypass => {}
     }
 }
 
