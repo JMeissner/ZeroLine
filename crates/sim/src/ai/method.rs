@@ -6,6 +6,11 @@
 //! - `broad`: a push on every sector at once, no reserve (*Broad front*).
 //! - `anvil`: a push on the target while a group fixes its neighbour (*Hammer and anvil*).
 //! - `bypass`: a push whose vehicles race past the target (*Armored thrust*).
+//! - `feint`: a decoy masses openly, the real push is reported late (*Feint*).
+//! - `siege`: a push that shells from a firing line before it goes in (*Siege*).
+//! - `infiltrate`: small groups through cover toward the rear (*Infiltrator*).
+//!
+//! Any method's pushes may send a bait first (`timing.bait`, *Cooldown hunter*).
 //!
 //! A new method is one module here, one `Method` variant and one `kind` in
 //! `doctrines.json`.
@@ -15,29 +20,37 @@ use crate::ai::effort::Effort;
 use crate::ai::push::{Push, bombard};
 use crate::ai::scoring::{self, Scores, Weighing};
 use crate::ai::view::CommanderView;
+use crate::ai::view::OwnSquad;
 use crate::content::{DoctrineTuning, Method};
 use crate::core::ids::SectorId;
+use crate::core::math::{Scalar, Vec2};
 use crate::core::rng::Rng;
 
 pub mod anvil;
 pub mod broad;
 pub mod bypass;
+pub mod feint;
+pub mod infiltrate;
 pub mod mass;
 pub mod probe;
+pub mod siege;
 
 pub use anvil::Pin;
 pub use broad::Broad;
 pub use bypass::Thrust;
+pub use feint::Feint;
+pub use infiltrate::Infiltrate;
 pub use mass::Mass;
 pub use probe::Recon;
+pub use siege::Siege;
 
 /// How many efforts `method` starts with, for an attack with `fronts` fronts.
 pub fn efforts(method: Method, fronts: usize) -> usize {
     match method {
         Method::Mass { axes } => axes,
         Method::Probe(_) => fronts,
-        Method::Broad { .. } => 1,
-        Method::PinAndFlank { .. } | Method::Bypass => 2,
+        Method::Broad { .. } | Method::Siege { .. } | Method::Infiltrate { .. } => 1,
+        Method::PinAndFlank { .. } | Method::Bypass | Method::Feint { .. } => 2,
     }
 }
 
@@ -85,6 +98,30 @@ pub fn decide(
             ending,
         }
         .decide(efforts, view, rng, out),
+        Method::Feint { decoy, warning } => Feint {
+            tuning,
+            weighing,
+            ending,
+            decoy,
+            warning,
+        }
+        .decide(efforts, view, rng, out),
+        Method::Siege { cracked, max } => Siege {
+            tuning,
+            weighing,
+            ending,
+            cracked,
+            max,
+        }
+        .decide(efforts, view, rng, out),
+        Method::Infiltrate { squads, groups } => Infiltrate {
+            tuning,
+            weighing,
+            ending,
+            squads,
+            groups,
+        }
+        .decide(efforts, view, rng, out),
     }
 }
 
@@ -109,7 +146,12 @@ pub fn explain(
             ending: Ending::Continue,
         }
         .explain(view),
-        Method::Broad { .. } | Method::PinAndFlank { .. } | Method::Bypass => {
+        Method::Broad { .. }
+        | Method::PinAndFlank { .. }
+        | Method::Bypass
+        | Method::Feint { .. }
+        | Method::Siege { .. }
+        | Method::Infiltrate { .. } => {
             let current = efforts.first().and_then(Effort::push).map(Push::target);
             scoring::score(view, weighing, current)
         }
@@ -139,4 +181,30 @@ pub(super) fn bombard_first(
     {
         out.commands.push(cast);
     }
+}
+
+/// How many steps back toward its start a firing line on ground its squad can't stand on
+/// moves, at most.
+const SNAP_STEPS: u16 = 10;
+
+/// The point `distance` out from `from` toward `goal` (or `goal` itself when that's nearer),
+/// moved back toward `from` until `squad` can stand there.
+pub(super) fn firing_line(
+    view: &CommanderView<'_>,
+    squad: &OwnSquad,
+    from: Vec2,
+    goal: Vec2,
+    distance: Scalar,
+) -> Vec2 {
+    let toward = goal - from;
+    let length = toward.length();
+    if length <= 0.0 {
+        return from;
+    }
+    let at = from + toward * (distance.min(length) / length);
+    let class = view.unit(squad.unit).movement;
+    (0..=SNAP_STEPS)
+        .map(|k| at.lerp(from, Scalar::from(k) / Scalar::from(SNAP_STEPS)))
+        .find(|&p| view.passable(class, p))
+        .unwrap_or(from)
 }

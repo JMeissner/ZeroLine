@@ -122,7 +122,8 @@ impl Respond {
 /// The reports as a timeline: `P Mill 3s · M Old town 12s · A 48s · R 71s · G 90s ·
 /// C Steamroller (setbacks) 95s` (a probe at a sector, massing on a sector, the push going
 /// in, the reserve committed, regrouping, a change of doctrine and why; `F` an anvil
-/// fixing a sector, `B` vehicles bypassing toward one), seconds of the assault.
+/// fixing a sector, `B` vehicles bypassing toward one, `S` a siege of one, `I` a group
+/// infiltrating through one), seconds of the assault.
 pub fn timeline(sim: &Sim, reports: &[(u32, Report)]) -> String {
     let name = |s: sim::core::ids::SectorId| sim.map().sectors.get(s).name.clone();
     let parts: Vec<String> = reports
@@ -138,6 +139,8 @@ pub fn timeline(sim: &Sim, reports: &[(u32, Report)]) -> String {
             Report::Regrouping => format!("G {t}s"),
             Report::Fixing { sector } => format!("F {} {t}s", name(*sector)),
             Report::Bypassing { sector } => format!("B {} {t}s", name(*sector)),
+            Report::Sieging { sector } => format!("S {} {t}s", name(*sector)),
+            Report::Infiltrating { through } => format!("I {} {t}s", name(*through)),
             Report::Changing { doctrine, why, .. } => {
                 let doctrine = &sim.content().doctrine(*doctrine).name;
                 format!("C {doctrine} ({why:?}) {t}s")

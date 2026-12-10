@@ -186,6 +186,8 @@ pub fn note(record: &mut Record, events: &EventQueue<PresentationEvent>, r: &Rea
                 | Report::Regrouping
                 | Report::Fixing { .. }
                 | Report::Bypassing { .. }
+                | Report::Sieging { .. }
+                | Report::Infiltrating { .. }
                 | Report::Changing { .. } => {}
             },
             PresentationEvent::StrikeCalled { side, ability, at } => {

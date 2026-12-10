@@ -40,6 +40,20 @@ pub enum Method {
         anvil: Scalar,
     },
     Bypass,
+    /// `decoy`: its share, 0–1; `warning`: how long before the real push goes in its massing
+    /// is reported.
+    Feint {
+        decoy: Scalar,
+        warning: Duration,
+    },
+    Siege {
+        cracked: Scalar,
+        max: Duration,
+    },
+    Infiltrate {
+        squads: usize,
+        groups: usize,
+    },
 }
 
 /// *Recon in force*'s probing, validated.
@@ -69,6 +83,14 @@ pub struct Timing {
     /// The staging zone's side, m.
     pub staging_size: Scalar,
     pub launch: Scalar,
+    pub bait: Option<Bait>,
+}
+
+/// The bait a push sends ahead, validated.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bait {
+    pub share: Scalar,
+    pub wait: Duration,
 }
 
 /// How every push goes in.
@@ -127,6 +149,18 @@ impl DoctrineTuning {
                 MethodDef::Broad { most } => Method::Broad { most: count(most) },
                 MethodDef::PinAndFlank { anvil } => Method::PinAndFlank { anvil },
                 MethodDef::Bypass => Method::Bypass,
+                MethodDef::Feint { decoy, warning } => Method::Feint {
+                    decoy,
+                    warning: Duration::from_seconds(warning),
+                },
+                MethodDef::Siege { cracked, max } => Method::Siege {
+                    cracked,
+                    max: Duration::from_seconds(max),
+                },
+                MethodDef::Infiltrate { squads, groups } => Method::Infiltrate {
+                    squads: count(squads),
+                    groups: count(groups),
+                },
             },
             target: Targeting {
                 weights: def.target.weights,
@@ -138,6 +172,10 @@ impl DoctrineTuning {
                 staging_max: Duration::from_seconds(t.staging.max),
                 staging_size: t.staging.size,
                 launch: t.launch,
+                bait: t.bait.map(|b| Bait {
+                    share: b.share,
+                    wait: Duration::from_seconds(b.wait),
+                }),
             },
             push: PushTuning {
                 reserve: p.reserve,

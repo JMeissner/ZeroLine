@@ -1,6 +1,6 @@
 //! The state hash of the enemy commander and of the doctrines.
 
-use crate::ai::{Commander, Course, Effort, Ledger, Picture, Push, Reserve};
+use crate::ai::{Commander, Course, Effort, Ledger, Leg, Picture, Push, Reserve};
 use crate::content::{DoctrineTuning, Method};
 use crate::core::hash::Fnv1a;
 
@@ -88,6 +88,38 @@ fn hash_effort(h: &mut Fnv1a, effort: &Effort) {
             h.u8(4).u16(target.0).u32(since.0);
             hash_squads(h, squads);
         }
+        Effort::Decoy { push, squads } => {
+            h.u8(5);
+            hash_push(h, *push);
+            hash_squads(h, squads);
+        }
+        Effort::Assembling { target, at, since } => {
+            h.u8(6).u16(target.0).f32(at.x).f32(at.y).u32(since.0);
+        }
+        Effort::Sieging {
+            target,
+            line,
+            since,
+            seen,
+        } => {
+            h.u8(7)
+                .u16(target.0)
+                .f32(line.x)
+                .f32(line.y)
+                .u32(since.0)
+                .u16(*seen);
+        }
+        Effort::Infiltrating { groups } => {
+            h.u8(8).u32(u32::try_from(groups.len()).unwrap_or(u32::MAX));
+            for g in groups {
+                h.u16(g.target.0)
+                    .u16(g.through.0)
+                    .f32(g.via.x)
+                    .f32(g.via.y)
+                    .u8(u8::from(g.leg == Leg::Goal));
+                hash_squads(h, &g.squads);
+            }
+        }
     }
 }
 
@@ -111,6 +143,18 @@ fn hash_push(h: &mut Fnv1a, push: Push) {
             .f32(staging.x)
             .f32(staging.y)
             .u32(since.0)
+            .u8(u8::from(armor)),
+        Push::Baiting {
+            target,
+            staging,
+            sent,
+            armor,
+        } => h
+            .u8(3)
+            .u16(target.0)
+            .f32(staging.x)
+            .f32(staging.y)
+            .u32(sent.0)
             .u8(u8::from(armor)),
         Push::Attacking {
             target,
@@ -185,6 +229,17 @@ pub(super) fn hash_doctrine(h: &mut Fnv1a, d: &DoctrineTuning) {
         Method::Bypass => {
             h.u8(4);
         }
+        Method::Feint { decoy, warning } => {
+            h.u8(5).f32(decoy).u32(warning.0);
+        }
+        Method::Siege { cracked, max } => {
+            h.u8(6).f32(cracked).u32(max.0);
+        }
+        Method::Infiltrate { squads, groups } => {
+            h.u8(7)
+                .u32(u32::try_from(squads).unwrap_or(u32::MAX))
+                .u32(u32::try_from(groups).unwrap_or(u32::MAX));
+        }
     }
     h.u32(target.memory.0)
         .f32(target.tie)
@@ -198,6 +253,8 @@ pub(super) fn hash_doctrine(h: &mut Fnv1a, d: &DoctrineTuning) {
         .u32(timing.staging_max.0)
         .f32(timing.staging_size)
         .f32(timing.launch)
+        .f32(timing.bait.map_or(0.0, |b| b.share))
+        .u32(timing.bait.map_or(0, |b| b.wait.0))
         .f32(push.reserve)
         .f32(push.commit_capture)
         .f32(push.spent)

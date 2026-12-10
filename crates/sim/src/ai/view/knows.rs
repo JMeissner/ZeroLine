@@ -8,6 +8,7 @@ use crate::content::TargetDef;
 use crate::core::clock::Tick;
 use crate::core::ids::{AbilityDefId, UnitDefId};
 use crate::core::math::{Scalar, Vec2};
+use crate::map::GroundKind;
 
 /// A weapon keeps ground under fire when its suppression per second reaches this: an MG's
 /// 0.8, an HMG's 0.67; a rifle's is 0.02, an autocannon's 0.15.
@@ -45,6 +46,18 @@ impl CommanderView<'_> {
         } else {
             Role::Infantry
         }
+    }
+
+    /// Whether `at` is in cover by the map's ground (a forest, a building, rubble): public,
+    /// like the map itself.
+    pub fn cover(&self, at: Vec2) -> bool {
+        let map = self.src.map;
+        map.cell_at(at).is_some_and(|c| {
+            matches!(
+                map.bare_ground(c),
+                GroundKind::Forest | GroundKind::Building | GroundKind::Rubble
+            )
+        })
     }
 
     /// The enemy's strikes in flight that land within `FELT` of one of its own soldiers, in

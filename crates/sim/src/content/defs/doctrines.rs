@@ -91,6 +91,16 @@ pub enum MethodDef {
     /// *Armored thrust*: a push on the target, whose vehicles race past it at the launch to
     /// the sector behind it; the infantry clears the target.
     Bypass,
+    /// *Feint*: `decoy` of its squads mass openly on one sector and fix it, while the rest
+    /// assemble opposite the real target, reported only `warning` s before they go in.
+    Feint { decoy: Scalar, warning: Scalar },
+    /// *Siege*: after the gathering its squads move up to a firing line and shell the target;
+    /// they go in when the enemy seen there is down to `cracked` of what they saw when the
+    /// siege began, or after `max` s.
+    Siege { cracked: Scalar, max: Scalar },
+    /// *Infiltrator*: groups of `squads` squads slip through cover toward sectors behind the
+    /// line, up to `groups` at once; never a massed push.
+    Infiltrate { squads: u32, groups: u32 },
 }
 
 fn one_axis() -> u32 {
@@ -154,6 +164,21 @@ pub struct TimingDef {
     pub staging: StagingDef,
     /// The share of a push's squads that must stand in the staging zone before it launches.
     pub launch: Scalar,
+    /// *Cooldown hunter*: when the push is due, a showy share goes first; the rest launch
+    /// once a strike of the enemy's lands on it (its guns are reloading), or after `wait`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bait: Option<BaitDef>,
+}
+
+/// The bait a push sends ahead before it launches.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct BaitDef {
+    /// Its share of the squads in the zone.
+    pub share: Scalar,
+    /// The longest the rest wait for a strike, s.
+    pub wait: Scalar,
 }
 
 /// The gathering before a push.

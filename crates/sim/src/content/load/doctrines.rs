@@ -98,6 +98,18 @@ fn method(r: &mut Report<'_>, method: &MethodDef) {
         MethodDef::Broad { most } => r.between_u32("method most", most, AXES),
         MethodDef::PinAndFlank { anvil } => r.between("method anvil", anvil, (0.05, 0.8)),
         MethodDef::Bypass => {}
+        MethodDef::Feint { decoy, warning } => {
+            r.between("method decoy", decoy, (0.05, 0.6));
+            r.between("method warning", warning, (20.0, 300.0));
+        }
+        MethodDef::Siege { cracked, max } => {
+            r.between("method cracked", cracked, UNIT);
+            r.between("method max", max, ATTACK);
+        }
+        MethodDef::Infiltrate { squads, groups } => {
+            r.between_u32("method squads", squads, PROBE_SQUADS);
+            r.between_u32("method groups", groups, WIDTH);
+        }
     }
 }
 
@@ -117,6 +129,10 @@ fn timing(r: &mut Report<'_>, timing: &TimingDef, zone_max_side: Scalar) {
         (MIN_SIZE, zone_max_side),
     );
     r.between("timing launch", timing.launch, UNIT);
+    if let Some(bait) = timing.bait {
+        r.between("timing bait share", bait.share, (0.05, 0.6));
+        r.between("timing bait wait", bait.wait, STAGING);
+    }
 }
 
 fn push(r: &mut Report<'_>, push: &PushDef) {

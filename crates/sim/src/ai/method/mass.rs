@@ -110,7 +110,11 @@ impl Mass<'_> {
             Effort::Waiting
             | Effort::Probing { .. }
             | Effort::Fixing { .. }
-            | Effort::Thrusting { .. } => efforts[i].clone(),
+            | Effort::Thrusting { .. }
+            | Effort::Decoy { .. }
+            | Effort::Assembling { .. }
+            | Effort::Sieging { .. }
+            | Effort::Infiltrating { .. } => efforts[i].clone(),
             Effort::Pushing(p) => match push::advance(*p, self.tuning, view, squads, out) {
                 Turn::Goes(p) => Effort::Pushing(p),
                 // Taken: on to the next, staging from the taken ground. Spent, cut, or

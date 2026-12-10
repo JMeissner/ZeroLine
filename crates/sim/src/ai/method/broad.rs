@@ -61,6 +61,9 @@ impl Broad<'_> {
                 Push::Gathering { staging, .. } => {
                     zones::standing_orders(staging, true, &refs, size, view, out);
                 }
+                Push::Baiting { staging, .. } => {
+                    zones::standing_orders(staging, false, &refs, size, view, out);
+                }
                 // Everyone it gets goes straight in, but what fires from behind.
                 Push::Attacking { target, .. } => {
                     let goal = view.rally_point(target);

@@ -35,6 +35,14 @@ pub enum Push {
         since: Tick,
         armor: bool,
     },
+    /// A showy share went in at `sent`; the rest wait in the zone for the enemy's guns to
+    /// fire on it, to launch while they reload (*Cooldown hunter*, `push::bait`).
+    Baiting {
+        target: SectorId,
+        staging: Vec2,
+        sent: Tick,
+        armor: bool,
+    },
     /// The push goes in; the reserve waits in the staging zone until it's committed.
     Attacking {
         target: SectorId,
@@ -49,13 +57,17 @@ pub enum Push {
 impl Push {
     pub fn target(self) -> SectorId {
         match self {
-            Push::Gathering { target, .. } | Push::Attacking { target, .. } => target,
+            Push::Gathering { target, .. }
+            | Push::Baiting { target, .. }
+            | Push::Attacking { target, .. } => target,
         }
     }
 
     pub fn staging(self) -> Vec2 {
         match self {
-            Push::Gathering { staging, .. } | Push::Attacking { staging, .. } => staging,
+            Push::Gathering { staging, .. }
+            | Push::Baiting { staging, .. }
+            | Push::Attacking { staging, .. } => staging,
         }
     }
 
@@ -64,7 +76,8 @@ impl Push {
     pub fn standing(self) -> (Vec2, bool) {
         match self {
             Push::Gathering { staging, .. } => (staging, true),
-            Push::Attacking { staging, .. } => (staging, false),
+            // The bait isn't called back.
+            Push::Baiting { staging, .. } | Push::Attacking { staging, .. } => (staging, false),
         }
     }
 
@@ -72,6 +85,12 @@ impl Push {
     pub fn intel(self) -> Intel {
         match self {
             Push::Gathering {
+                target,
+                staging,
+                armor,
+                ..
+            }
+            | Push::Baiting {
                 target,
                 staging,
                 armor,
@@ -145,34 +164,37 @@ pub fn advance(
         Push::Gathering {
             target,
             staging,
-            since,
+            armor,
             ..
         } => {
-            let elapsed = now.0.saturating_sub(since.0);
-            let mut here: Vec<&OwnSquad> = squads
-                .iter()
-                .filter(|s| zones::in_zone(staging, s.centroid, tuning.timing.staging_size))
-                .collect();
-            #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-            #[allow(clippy::cast_sign_loss)] // a share of a small count
-            let needed = (tuning.timing.launch * squads.len() as Scalar).ceil() as usize;
-            let late = elapsed >= tuning.timing.staging_max.0;
-            let due =
-                (elapsed >= tuning.timing.staging_min.0 && here.len() >= needed.max(1)) || late;
-            if !due {
+            let Some(here) = gathered(push, tuning, view, squads) else {
+                return Turn::Goes(push);
+            };
+            if let Some(b) = tuning.timing.bait
+                && let Some(baiting) = bait::send(b, view, &here, target, staging, armor, out)
+            {
+                return Turn::Goes(baiting);
+            }
+            go(push, tuning, view, squads, &here, out)
+        }
+        Push::Baiting { target, .. } if squads.is_empty() => Turn::Over(Over::Empty { target }),
+        Push::Baiting { target, .. } if !scoring::candidates(view).contains(&target) => {
+            Turn::Over(Over::Cut { target })
+        }
+        Push::Baiting { staging, sent, .. } => {
+            let wait = tuning.timing.bait.map_or(0, |b| b.wait.0);
+            if !bait::drawn(view, sent) && now.0.saturating_sub(sent.0) < wait {
                 return Turn::Goes(push);
             }
+            let size = tuning.timing.staging_size;
+            let mut here: Vec<&OwnSquad> = squads
+                .iter()
+                .filter(|s| zones::in_zone(staging, s.centroid, size))
+                .collect();
             if here.is_empty() {
-                // Late, and nobody made it to the zone: the push goes from where it is.
                 here = squads.iter().collect();
             }
-            match launch(tuning, view, &here, target, staging, out) {
-                Some(launched) => {
-                    support::orders(tuning, view, squads, target, staging, out);
-                    Turn::Goes(launched)
-                }
-                None => Turn::Goes(push),
-            }
+            go(push, tuning, view, squads, &here, out)
         }
         Push::Attacking { target, .. } if view.sector(target).holder == view.side() => {
             Turn::Over(Over::Taken)
@@ -226,6 +248,59 @@ pub fn advance(
                 reserve: Reserve::Committed,
             })
         }
+    }
+}
+
+/// The squads of a gathering standing in its zone, once it's due to launch: `staging.min`
+/// has passed and `launch` of its `squads` stand there, or `staging.max` has passed (then,
+/// if nobody made it, every squad from where it is). `None` while it isn't due.
+pub fn gathered<'s>(
+    push: Push,
+    tuning: &DoctrineTuning,
+    view: &CommanderView<'_>,
+    squads: &'s [OwnSquad],
+) -> Option<Vec<&'s OwnSquad>> {
+    let Push::Gathering { staging, since, .. } = push else {
+        return None;
+    };
+    let timing = &tuning.timing;
+    let elapsed = view.clock().0.saturating_sub(since.0);
+    let mut here: Vec<&OwnSquad> = squads
+        .iter()
+        .filter(|s| zones::in_zone(staging, s.centroid, timing.staging_size))
+        .collect();
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    #[allow(clippy::cast_sign_loss)] // a share of a small count
+    let needed = (timing.launch * squads.len() as Scalar).ceil() as usize;
+    let late = elapsed >= timing.staging_max.0;
+    let due = (elapsed >= timing.staging_min.0 && here.len() >= needed.max(1)) || late;
+    if !due {
+        return None;
+    }
+    if here.is_empty() {
+        // Late, and nobody made it to the zone: the push goes from where it is.
+        here = squads.iter().collect();
+    }
+    Some(here)
+}
+
+/// The launch of `push` with the squads `here`, and its fire support; it goes on gathering
+/// when none of them can go.
+pub fn go(
+    push: Push,
+    tuning: &DoctrineTuning,
+    view: &CommanderView<'_>,
+    squads: &[OwnSquad],
+    here: &[&OwnSquad],
+    out: &mut Decision,
+) -> Turn {
+    let (target, staging) = (push.target(), push.staging());
+    match launch(tuning, view, here, target, staging, out) {
+        Some(launched) => {
+            support::orders(tuning, view, squads, target, staging, out);
+            Turn::Goes(launched)
+        }
+        None => Turn::Goes(push),
     }
 }
 
@@ -319,6 +394,7 @@ pub fn assault(squad: SquadRef, to: Vec2) -> Command {
     Command::new(Order::Assault { squad, to })
 }
 
+pub mod bait;
 pub mod bombard;
 pub mod support;
 pub mod zones;

@@ -19,13 +19,9 @@ use crate::ai::view::{CommanderView, OwnSquad};
 use crate::ai::{Decision, Report};
 use crate::content::DoctrineTuning;
 use crate::core::ids::SectorId;
-use crate::core::math::{Scalar, Vec2};
+use crate::core::math::Scalar;
 use crate::core::rng::Rng;
 use crate::forces::SquadRef;
-
-/// How many steps toward its staging place a firing line on ground the anvil can't stand on
-/// moves, at most.
-const SNAP_STEPS: u16 = 10;
 
 /// What the method reads.
 #[derive(Clone, Copy)]
@@ -158,7 +154,7 @@ impl Pin<'_> {
             .map(|s| view.weapon_range(s.unit))
             .fold(Scalar::INFINITY, Scalar::min);
         let from = scoring::staging_place(view, sector)?;
-        let at = firing_line(
+        let at = super::firing_line(
             view,
             chosen[0],
             from,
@@ -180,28 +176,6 @@ fn borders(view: &CommanderView<'_>, a: SectorId, b: SectorId) -> bool {
     view.borders()
         .iter()
         .any(|x| (x.a == a && x.b == b) || (x.a == b && x.b == a))
-}
-
-/// The point `distance` out from `from` toward `goal` (or `goal` itself when that's nearer),
-/// moved back toward `from` until `squad` can stand there.
-fn firing_line(
-    view: &CommanderView<'_>,
-    squad: &OwnSquad,
-    from: Vec2,
-    goal: Vec2,
-    distance: Scalar,
-) -> Vec2 {
-    let toward = goal - from;
-    let length = toward.length();
-    if length <= 0.0 {
-        return from;
-    }
-    let at = from + toward * (distance.min(length) / length);
-    let class = view.unit(squad.unit).movement;
-    (0..=SNAP_STEPS)
-        .map(|k| at.lerp(from, Scalar::from(k) / Scalar::from(SNAP_STEPS)))
-        .find(|&p| view.passable(class, p))
-        .unwrap_or(from)
 }
 
 #[cfg(test)]

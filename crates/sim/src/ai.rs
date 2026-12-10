@@ -24,7 +24,7 @@ pub mod scoring;
 mod view;
 
 pub use commanded::{Commanded, Course};
-pub use effort::{Effort, Probe};
+pub use effort::{Effort, Infiltration, Leg, Probe};
 pub use fit::{Situation, Why};
 pub use ledger::{Held, Ledger, Loss, Struck};
 pub use picture::Role;
@@ -101,6 +101,11 @@ pub enum Report {
     Fixing { sector: SectorId },
     /// Vehicles race past the push's target toward `sector`, behind it (*Armored thrust*).
     Bypassing { sector: SectorId },
+    /// The push moves up to a firing line and shells `sector` before it goes in (*Siege*).
+    Sieging { sector: SectorId },
+    /// A small group slips through `through` (the sector it passes, never its goal)
+    /// (*Infiltrator*).
+    Infiltrating { through: SectorId },
     /// The commander changes doctrine (plan M17): what it plays now, how it attacks, and
     /// why it picked it.
     Changing {
@@ -120,6 +125,9 @@ pub enum Tactic {
     Broad,
     PinAndFlank,
     Bypass,
+    Feint,
+    Siege,
+    Infiltrate,
 }
 
 impl Tactic {
@@ -130,6 +138,9 @@ impl Tactic {
             Method::Broad { .. } => Tactic::Broad,
             Method::PinAndFlank { .. } => Tactic::PinAndFlank,
             Method::Bypass => Tactic::Bypass,
+            Method::Feint { .. } => Tactic::Feint,
+            Method::Siege { .. } => Tactic::Siege,
+            Method::Infiltrate { .. } => Tactic::Infiltrate,
         }
     }
 }
