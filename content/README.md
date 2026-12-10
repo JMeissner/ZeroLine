@@ -267,32 +267,34 @@ A class also says how it turns:
 
 ## Doctrines (`doctrines.json`)
 
-How the enemy commander plays. A mission names its doctrine by `id`. Its `plan` says how it picks where to push; every doctrine then runs its pushes the same way (`staging` to `bombard` below). There are three: `steamroller` (River town: one push at a time) and `broad_front` (Hochdorf: three at once, quicker to launch, nearer targets) play *Steamroller*; `recon_in_force` (Linthal) probes first and then strikes the weakest spot:
+How the enemy commander plays. A mission names its doctrine by `id`. A doctrine is built from slots (plan M17): its `method` (how it attacks), `target` (how it scores where), `timing` (when a gathering launches), `push` (how every push goes in) and `support` (the abilities it calls in). There are three: `steamroller` (River town: one push at a time) and `broad_front` (Hochdorf: three at once, quicker to launch, nearer targets) mass their pushes; `recon_in_force` (Linthal) probes first and then strikes the weakest spot:
 
 ```json
 [ { "id": "steamroller", "name": "Steamroller", "period": 1,
-    "staging": { "min": 30, "max": 120, "size": 40 },
-    "launch": 0.8, "reserve": 0.25, "commit": { "capture": 0.4 }, "spent": 0.35,
-    "attack": { "max": 240 }, "memory": 60, "tie": 0.1,
-    "weights": { "weakness": 0.3, "depth": 0.3, "reach": 0.3, "persistence": 0.6 },
-    "bombard": { "ability": "artillery_barrage", "min": 4, "clear": 1.5 } } ]
+    "method": { "kind": "mass" },
+    "target": { "weights": { "weakness": 0.3, "depth": 0.3, "reach": 0.3, "persistence": 0.6 },
+                "memory": 60, "tie": 0.1 },
+    "timing": { "staging": { "min": 30, "max": 120, "size": 40 }, "launch": 0.8 },
+    "push": { "reserve": 0.25, "commit": { "capture": 0.4 }, "spent": 0.35, "attack": { "max": 240 },
+              "fireSupport": { "standoff": 0.8, "scoot": 80 } },
+    "support": { "bombard": { "ability": "artillery_barrage", "min": 4, "clear": 1.5 } } } ]
 ```
 
 | Field | Meaning |
 |---|---|
-| `plan` | Optional, `{ "kind": "steamroller", "axes": 1 }` by default. `kind` `steamroller`: `axes` (1–8, 1 by default) pushes go on at once, each on its own target. Squads are dealt out every decision: one assaulting a push's target stays in that push; the others go to the nearest staging point, each push taking at most an even share. The snapshot's intel shows the first active push; the radio reports every push. `kind` `probe` (*Recon in force*): `width` (1–8), `squads` (1–20), `time` (5–600 s) and `resistance { losses, seen, progress }` (0–10 each, not all 0): see below |
 | `period` | How often the commander decides, s (0.05–10) |
-| `staging` | `{ min, max }`: a push launches no sooner than `min` s after it's reported, and at the latest after `max` (0–600, `min ≤ max`); `size`: the staging zone's side, m (4 – `orders.zone.maxSide`) |
-| `launch` | The share of the push's squads that must stand in the staging zone before it launches (0–1) |
-| `reserve` | The share of the squads in the zone held back when it launches (0–1) |
-| `commit.capture` | The target's capture progress at which the reserve follows (0–1) |
-| `spent` | A push whose soldiers left (shaken or not) drop below this share of those launched is spent (0–1) |
-| `attack.max` | A push that hasn't taken its target after this long is spent, s (10–1,200) |
-| `memory` | How long a sighting of the enemy counts, s (0–600) |
-| `tie` | Candidates scoring within this of the best are picked by the seed (0–1) |
-| `weights` | Each term of a target's score (0–10, not all 0): see below |
-| `fireSupport` | `standoff` (0.1–1), `scoot` (0–300 m): see *Fire support* below |
-| `bombard` | Optional: `ability` (an area ability's `id`), `min` (1–100), `clear` (0–5): see *Shelling* below |
+| `method` | `kind` `mass` (*Steamroller*): `axes` (1–8, 1 by default) pushes go on at once, each on its own target. Squads are dealt out every decision: one assaulting a push's target stays in that push; the others go to the nearest staging point, each push taking at most an even share. The snapshot's intel shows the first active push; the radio reports every push. `kind` `probe` (*Recon in force*): `width` (1–8), `squads` (1–20), `time` (5–600 s) and `resistance { losses, seen, progress }` (0–10 each, not all 0): see below |
+| `target.weights` | Each term of a target's score (0–10, not all 0): see below |
+| `target.memory` | How long a sighting of the enemy counts, s (0–600) |
+| `target.tie` | Candidates scoring within this of the best are picked by the seed (0–1) |
+| `timing.staging` | `{ min, max }`: a push launches no sooner than `min` s after it's reported, and at the latest after `max` (0–600, `min ≤ max`); `size`: the staging zone's side, m (4 – `orders.zone.maxSide`) |
+| `timing.launch` | The share of the push's squads that must stand in the staging zone before it launches (0–1) |
+| `push.reserve` | The share of the squads in the zone held back when it launches (0–1) |
+| `push.commit.capture` | The target's capture progress at which the reserve follows (0–1) |
+| `push.spent` | A push whose soldiers left (shaken or not) drop below this share of those launched is spent (0–1) |
+| `push.attack.max` | A push that hasn't taken its target after this long is spent, s (10–1,200) |
+| `push.fireSupport` | `standoff` (0.1–1), `scoot` (0–300 m): see *Fire support* below |
+| `support.bombard` | Optional: `ability` (an area ability's `id`), `min` (1–100), `clear` (0–5): see *Shelling* below |
 
 **How *Steamroller* plays.** One push at a time, on one axis:
 
@@ -304,7 +306,7 @@ How the enemy commander plays. A mission names its doctrine by `id`. Its `plan` 
 - **Fire support.** Squads whose weapon lobs (an arc `trajectory`: the mortar, the rocket truck) neither go in nor stay as the reserve. When the push launches, each drives to a firing spot `standoff` × its range back from the target's rally point, toward the staging point: one of three across that line, `scoot` m apart. It fires from there at what its side sees. Each time it starts reloading a salvo, it drives to whichever of the three is farthest from it ("shoot and scoot"). Probes never take them. The reserve is line infantry (units that can `garrison`): vehicles, armored or not, always go in.
 - **Shelling.** While a push gathers or goes in, at each decision: if the mission gives the attacker `bombard.ability`, it's ready and the attacker can pay, it aims at the enemy soldier it sees in the target with the most seen soldiers within the ability's radius. It casts if that's at least `min` soldiers and none of its own stand within `clear` × the radius. It fires only at what it sees: taken ground, which sees farther, makes it reach farther. A mission without enemy artillery is an easier mission, not an error.
 
-**How *Recon in force* plays** (`"plan": { "kind": "probe", "width": 3, "squads": 2, "time": 50, "resistance": { "losses": 1, "seen": 1, "progress": 1 } }`). It feels out the line, then throws everything at the spot that gave least:
+**How *Recon in force* plays** (`"method": { "kind": "probe", "width": 3, "squads": 2, "time": 50, "resistance": { "losses": 1, "seen": 1, "progress": 1 } }`). It feels out the line, then throws everything at the spot that gave least:
 
 - **Where it looks.** Only forward, and only from its own ground: the candidates bordering a sector it holds where its squads stand, and of those, the ones fewer steps from the defender's home than that ground (while there are any). An open sector off to the side or behind isn't worth a push.
 - **Probing.** It scores those candidates as *Steamroller* does (`reach` from its own squads) and sends a probe of `squads` squads at each of the best `width`: line infantry, the longest reach first, nearest where the probe sets off, never more than half its squads. Each probe assaults its target's rally point, and the radio says so: `Enemy probing Linthal`. Everyone else, and every new wave, assembles in a zone at its own staging point nearest the probes' staging places. The snapshot's intel stays quiet.

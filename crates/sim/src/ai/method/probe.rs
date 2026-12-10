@@ -32,54 +32,18 @@
 //! `Massing` is followed by `Attacking` on the same sector, or by a new probing when the
 //! target is cut. The snapshot's intel is the first strike's; probes are only on the radio.
 
+use crate::ai::effort::{Effort, Probe};
 use crate::ai::picture::Picture;
-use crate::ai::push::{self, Push, Turn, bombard, zones};
+use crate::ai::push::{self, Turn, zones};
 use crate::ai::scoring::{self, Scores};
 use crate::ai::view::{CommanderView, OwnSquad};
-use crate::ai::{Decision, Doctrine, Intel, Report};
+use crate::ai::{Decision, Report};
 use crate::content::{DoctrineTuning, Probing};
-use crate::core::clock::{Duration, Tick};
 use crate::core::ids::SectorId;
 use crate::core::math::{Scalar, Vec2};
 use crate::core::rng::Rng;
-use crate::forces::SquadRef;
 
-/// What one front's squads are doing.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Effort {
-    /// No squads yet, or nothing to attack.
-    Waiting,
-    /// Probes go in; everyone else assembles at `assembly`.
-    Probing {
-        since: Tick,
-        assembly: Vec2,
-        probes: Vec<Probe>,
-    },
-    /// Everything at the weakest spot.
-    Striking(Push),
-}
-
-impl Effort {
-    /// The sectors it's going at: its probes' targets, or its strike's.
-    fn targets(&self) -> Vec<SectorId> {
-        match self {
-            Effort::Waiting => Vec::new(),
-            Effort::Probing { probes, .. } => probes.iter().map(|p| p.target).collect(),
-            Effort::Striking(p) => p.target().into_iter().collect(),
-        }
-    }
-}
-
-/// One probe: a few squads sent at one candidate.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Probe {
-    pub target: SectorId,
-    pub squads: Vec<SquadRef>,
-    /// Soldiers sent in.
-    pub launched: u32,
-}
-
-/// What a probe found, so far.
+/// What one probe found, so far.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Finding {
     target: SectorId,
@@ -94,70 +58,133 @@ struct Finding {
     answered: bool,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct ReconInForce {
-    tuning: DoctrineTuning,
-    probing: Probing,
-    /// One per front: the main one first.
-    efforts: Vec<Effort>,
-    picture: Picture,
+/// What the method reads: the doctrine, its probing and what the commander remembers.
+#[derive(Clone, Copy)]
+pub struct Recon<'a> {
+    pub tuning: &'a DoctrineTuning,
+    pub probing: Probing,
+    pub picture: &'a Picture,
 }
 
-impl ReconInForce {
-    /// For an attack with `fronts` fronts (at least the main one).
-    pub fn new(
-        tuning: DoctrineTuning,
-        probing: Probing,
-        fronts: usize,
-        sectors: usize,
-    ) -> ReconInForce {
-        ReconInForce {
-            tuning,
-            probing,
-            efforts: vec![Effort::Waiting; fronts.max(1)],
-            picture: Picture::new(sectors),
+impl Recon<'_> {
+    /// The scores of every candidate as the next probing would weigh them (`picture`
+    /// already updated).
+    pub fn explain(self, view: &CommanderView<'_>) -> Vec<Scores> {
+        let target = &self.tuning.target;
+        scoring::score(view, self.picture, target.memory, None, &target.weights)
+    }
+
+    /// One decision: each front's effort moves on, the squads get their standing orders, and
+    /// at most one bombardment.
+    pub fn decide(
+        self,
+        efforts: &mut [Effort],
+        view: &CommanderView<'_>,
+        rng: &mut Rng,
+        out: &mut Decision,
+    ) {
+        let all: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
+        // Each front's squads (a squad of a front this doctrine doesn't know joins the main).
+        let fronts = efforts.len();
+        let effort_of = |s: &OwnSquad| {
+            if s.front.index() < fronts {
+                s.front.index()
+            } else {
+                0
+            }
+        };
+        let of = |i: usize| -> Vec<OwnSquad> {
+            all.iter().copied().filter(|s| effort_of(s) == i).collect()
+        };
+        for i in 0..fronts {
+            let squads = of(i);
+            efforts[i] = self.next(efforts, i, view, &squads, rng, out);
         }
-    }
-
-    pub fn period(&self) -> Duration {
-        self.tuning.period
-    }
-
-    /// The main front's effort.
-    pub fn effort(&self) -> &Effort {
-        &self.efforts[0]
-    }
-
-    /// Every front's effort, the main one first.
-    pub fn efforts(&self) -> &[Effort] {
-        &self.efforts
-    }
-
-    /// The sectors the other efforts than `i` are going at.
-    fn taken(&self, i: usize) -> Vec<SectorId> {
-        self.efforts
+        let mut keep: Vec<Vec2> = Vec::new();
+        for (i, effort) in efforts.iter().enumerate() {
+            let squads = of(i);
+            let size = self.tuning.timing.staging_size;
+            match effort {
+                Effort::Waiting => {}
+                Effort::Probing {
+                    assembly, probes, ..
+                } => {
+                    let main: Vec<&OwnSquad> = squads
+                        .iter()
+                        .filter(|s| !probes.iter().any(|p| p.squads.contains(&s.squad)))
+                        .collect();
+                    zones::standing_orders(*assembly, true, &main, size, view, out);
+                    keep.push(*assembly);
+                }
+                Effort::Pushing(p) => {
+                    let (at, all_in) = p.standing();
+                    let everyone: Vec<&OwnSquad> = squads.iter().collect();
+                    zones::standing_orders(at, all_in, &everyone, size, view, out);
+                    keep.push(at);
+                }
+            }
+        }
+        if !keep.is_empty() {
+            zones::erase_unheld(&keep, view, out);
+        }
+        let targets: Vec<SectorId> = efforts
             .iter()
-            .enumerate()
-            .filter(|(j, _)| *j != i)
-            .flat_map(|(_, e)| e.targets())
-            .collect()
+            .filter_map(Effort::push)
+            .map(push::Push::target)
+            .collect();
+        super::bombard_first(self.tuning, &targets, view, out);
+    }
+
+    /// The next state of effort `i`, with its `squads` (none shaken).
+    fn next(
+        self,
+        efforts: &[Effort],
+        i: usize,
+        view: &CommanderView<'_>,
+        squads: &[OwnSquad],
+        rng: &mut Rng,
+        out: &mut Decision,
+    ) -> Effort {
+        let taken = taken(efforts, i);
+        match &efforts[i] {
+            Effort::Waiting => self.probe(view, squads, &taken, rng, out),
+            Effort::Probing { since, probes, .. } => {
+                let findings = self.findings(view, probes);
+                let over = view.clock().0.saturating_sub(since.0) >= self.probing.time.0
+                    || findings.iter().any(|f| f.taken)
+                    || findings.iter().all(|f| f.answered);
+                if !over {
+                    return efforts[i].clone();
+                }
+                match self.weakest(view, &findings, squads, &taken, rng) {
+                    Some(target) => strike(view, squads, target, out),
+                    None => Effort::Waiting,
+                }
+            }
+            Effort::Pushing(p) => match push::advance(*p, self.tuning, view, squads, out) {
+                Turn::Goes(p) => Effort::Pushing(p),
+                // Over: feel out the line again from where it now runs.
+                Turn::Over(_) => self.probe(view, squads, &taken, rng, out),
+            },
+        }
     }
 
     /// The candidates scored with `reach` from `squads`, but those in `taken` and those
     /// not next to the effort's ground.
     fn scores(
-        &self,
+        self,
         view: &CommanderView<'_>,
         squads: &[OwnSquad],
         taken: &[SectorId],
     ) -> Vec<Scores> {
         let ground = ground(view, squads);
+        let target = &self.tuning.target;
         let mut scores = scoring::score_around(
             view,
-            &self.picture,
-            self.tuning.memory,
+            self.picture,
+            target.memory,
             None,
-            &self.tuning.weights,
+            &target.weights,
             scoring::center_of(squads),
         );
         scores.retain(|s| !taken.contains(&s.sector) && borders(view, s.sector, &ground));
@@ -175,28 +202,11 @@ impl ReconInForce {
         scores
     }
 
-    pub fn picture(&self) -> &Picture {
-        &self.picture
-    }
-
-    /// The scores of every candidate as the next probing would weigh them.
-    pub fn explain(&self, view: &CommanderView<'_>) -> Vec<Scores> {
-        let mut picture = self.picture.clone();
-        picture.update(view);
-        scoring::score(
-            view,
-            &picture,
-            self.tuning.memory,
-            None,
-            &self.tuning.weights,
-        )
-    }
-
     /// Sends the probes at the best-scored candidates and assembles the rest, or strikes
     /// the best straight away with too few squads to probe. `Waiting` with nothing to
     /// attack.
     fn probe(
-        &self,
+        self,
         view: &CommanderView<'_>,
         squads: &[OwnSquad],
         taken: &[SectorId],
@@ -250,7 +260,7 @@ impl ReconInForce {
         }
         if probes.is_empty() {
             // Too few to probe with: at the best, as *Steamroller* would.
-            return match scoring::pick(&scores, self.tuning.tie, rng) {
+            return match scoring::pick(&scores, self.tuning.target.tie, rng) {
                 Some(target) => strike(view, squads, target, out),
                 None => Effort::Waiting,
             };
@@ -266,9 +276,10 @@ impl ReconInForce {
     }
 
     /// What each probe found so far, in probe order.
-    fn findings(&self, view: &CommanderView<'_>, probes: &[Probe]) -> Vec<Finding> {
+    fn findings(self, view: &CommanderView<'_>, probes: &[Probe]) -> Vec<Finding> {
         let me = view.side();
         let candidates = scoring::candidates(view);
+        let memory = self.tuning.target.memory;
         probes
             .iter()
             .map(|p| {
@@ -283,12 +294,12 @@ impl ReconInForce {
                 } else {
                     0.0
                 };
-                let threat = scoring::threat(view, &self.picture, self.tuning.memory, p.target);
+                let threat = scoring::threat(view, self.picture, memory, p.target);
                 let state = view.sector(p.target);
                 let taken = state.holder == me;
                 let arrived = mine.iter().any(|s| view.sector_at(s.centroid) == p.target);
                 #[allow(clippy::cast_precision_loss)]
-                let spent = (left as Scalar) < self.tuning.spent * p.launched as Scalar;
+                let spent = (left as Scalar) < self.tuning.push.spent * p.launched as Scalar;
                 let cut = !taken && !candidates.contains(&p.target);
                 Finding {
                     target: p.target,
@@ -305,13 +316,14 @@ impl ReconInForce {
     /// Where to strike after a probing: beyond a probe that took its target, or the probed
     /// candidate that resisted least, or (every probed target cut off) the best-scored one.
     fn weakest(
-        &self,
+        self,
         view: &CommanderView<'_>,
         findings: &[Finding],
         squads: &[OwnSquad],
         taken: &[SectorId],
         rng: &mut Rng,
     ) -> Option<SectorId> {
+        let tie = self.tuning.target.tie;
         let candidates: Vec<SectorId> = scoring::candidates(view)
             .into_iter()
             .filter(|c| !taken.contains(c))
@@ -329,7 +341,7 @@ impl ReconInForce {
                     })
                 })
                 .collect();
-            if let Some(target) = scoring::pick(&beyond, self.tuning.tie, rng) {
+            if let Some(target) = scoring::pick(&beyond, tie, rng) {
                 return Some(target);
             }
         }
@@ -338,7 +350,7 @@ impl ReconInForce {
             .filter(|f| candidates.contains(&f.target))
             .collect();
         if open.is_empty() {
-            return scoring::pick(&scores, self.tuning.tie, rng);
+            return scoring::pick(&scores, tie, rng);
         }
         let most = open.iter().map(|f| f.threat).fold(0.0, Scalar::max);
         let weights = self.probing.resistance;
@@ -359,7 +371,7 @@ impl ReconInForce {
                 .map_or(Scalar::NEG_INFINITY, |s| s.total)
         };
         open.iter()
-            .filter(|f| resistance(f) - least <= self.tuning.tie)
+            .filter(|f| resistance(f) - least <= tie)
             .max_by(|a, b| {
                 score_of(a.target)
                     .total_cmp(&score_of(b.target))
@@ -369,115 +381,14 @@ impl ReconInForce {
     }
 }
 
-impl ReconInForce {
-    /// The next state of effort `i`, with its `squads` (none shaken).
-    fn next(
-        &self,
-        i: usize,
-        view: &CommanderView<'_>,
-        squads: &[OwnSquad],
-        rng: &mut Rng,
-        out: &mut Decision,
-    ) -> Effort {
-        let taken = self.taken(i);
-        match &self.efforts[i] {
-            Effort::Waiting => self.probe(view, squads, &taken, rng, out),
-            Effort::Probing { since, probes, .. } => {
-                let findings = self.findings(view, probes);
-                let over = view.clock().0.saturating_sub(since.0) >= self.probing.time.0
-                    || findings.iter().any(|f| f.taken)
-                    || findings.iter().all(|f| f.answered);
-                if !over {
-                    return self.efforts[i].clone();
-                }
-                match self.weakest(view, &findings, squads, &taken, rng) {
-                    Some(target) => strike(view, squads, target, out),
-                    None => Effort::Waiting,
-                }
-            }
-            Effort::Striking(p) => match push::advance(*p, &self.tuning, view, squads, out) {
-                Turn::Goes(p) => Effort::Striking(p),
-                // Over: feel out the line again from where it now runs.
-                Turn::Over(_) => self.probe(view, squads, &taken, rng, out),
-            },
-        }
-    }
-}
-
-impl Doctrine for ReconInForce {
-    fn decide(&mut self, view: &CommanderView<'_>, rng: &mut Rng, out: &mut Decision) {
-        self.picture.update(view);
-        let all: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
-        // Each front's squads (a squad of a front this doctrine doesn't know joins the main).
-        let fronts = self.efforts.len();
-        let effort_of = |s: &OwnSquad| {
-            if s.front.index() < fronts {
-                s.front.index()
-            } else {
-                0
-            }
-        };
-        let of = |i: usize| -> Vec<OwnSquad> {
-            all.iter().copied().filter(|s| effort_of(s) == i).collect()
-        };
-        for i in 0..fronts {
-            let squads = of(i);
-            self.efforts[i] = self.next(i, view, &squads, rng, out);
-        }
-        let mut keep: Vec<Vec2> = Vec::new();
-        for (i, effort) in self.efforts.iter().enumerate() {
-            let squads = of(i);
-            match effort {
-                Effort::Waiting => {}
-                Effort::Probing {
-                    assembly, probes, ..
-                } => {
-                    let main: Vec<&OwnSquad> = squads
-                        .iter()
-                        .filter(|s| !probes.iter().any(|p| p.squads.contains(&s.squad)))
-                        .collect();
-                    let size = self.tuning.staging_size;
-                    zones::standing_orders(*assembly, true, &main, size, view, out);
-                    keep.push(*assembly);
-                }
-                Effort::Striking(p) => {
-                    if let Some((at, all_in)) = p.standing() {
-                        let everyone: Vec<&OwnSquad> = squads.iter().collect();
-                        let size = self.tuning.staging_size;
-                        zones::standing_orders(at, all_in, &everyone, size, view, out);
-                        keep.push(at);
-                    }
-                }
-            }
-        }
-        if !keep.is_empty() {
-            zones::erase_unheld(&keep, view, out);
-        }
-        // One cast a decision at most: for the first strike that has something to shell.
-        if let Some(tuning) = self.tuning.bombard
-            && let Some(cast) = self
-                .efforts
-                .iter()
-                .filter_map(|e| match e {
-                    Effort::Striking(p) => p.target(),
-                    _ => None,
-                })
-                .find_map(|target| bombard::bombard(view, tuning, target))
-        {
-            out.commands.push(cast);
-        }
-    }
-
-    /// The first strike (the snapshot shows one); quiet while every front probes or waits.
-    fn intel(&self) -> Intel {
-        self.efforts
-            .iter()
-            .find_map(|e| match e {
-                Effort::Striking(p) if p.staging().is_some() => Some(p.intel()),
-                _ => None,
-            })
-            .unwrap_or(Intel::Quiet)
-    }
+/// The sectors the other efforts than `i` are going at.
+fn taken(efforts: &[Effort], i: usize) -> Vec<SectorId> {
+    efforts
+        .iter()
+        .enumerate()
+        .filter(|(j, _)| *j != i)
+        .flat_map(|(_, e)| e.targets())
+        .collect()
 }
 
 /// An effort's ground: the sectors its side holds where its squads stand. Empty when none
@@ -533,7 +444,7 @@ fn strike(
     out: &mut Decision,
 ) -> Effort {
     match scoring::staging_place(view, target) {
-        Some(staging) => Effort::Striking(push::gather_on(view, squads, target, staging, out)),
+        Some(staging) => Effort::Pushing(push::gather_on(view, squads, target, staging, out)),
         None => Effort::Waiting,
     }
 }

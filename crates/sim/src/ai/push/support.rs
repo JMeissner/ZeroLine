@@ -67,7 +67,7 @@ fn spots(
         b => b,
     };
     let across = vec2(-back.y, back.x);
-    let fire = tuning.fire_support;
+    let fire = tuning.push.fire_support;
     let middle = rally + back * (fire.standoff * view.weapon_range(s.unit));
     let class = view.unit(s.unit).movement;
     [-1.0, 0.0, 1.0].map(|k: Scalar| {

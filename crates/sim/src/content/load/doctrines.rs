@@ -1,7 +1,9 @@
 //! Checks of the doctrines (`doctrines.json`).
 
 use crate::content::DoctrineTuning;
-use crate::content::defs::{AbilityDef, DoctrineDef, PlanDef, TargetDef};
+use crate::content::defs::{
+    AbilityDef, CallInsDef, DoctrineDef, MethodDef, PushDef, TargetDef, TargetingDef, TimingDef,
+};
 use crate::content::load::{ContentProblem, ContentSubject, Report};
 use crate::core::ids::AbilityDefId;
 use crate::core::math::Scalar;
@@ -51,73 +53,11 @@ pub(super) fn doctrines(
         }
         r.name(&d.name);
         r.between("period", d.period, PERIOD);
-        match d.plan {
-            PlanDef::Steamroller { axes } => r.between_u32("plan axes", axes, AXES),
-            PlanDef::Probe {
-                width,
-                squads,
-                time,
-                resistance,
-            } => {
-                r.between_u32("plan width", width, WIDTH);
-                r.between_u32("plan squads", squads, PROBE_SQUADS);
-                r.between("plan time", time, PROBE_TIME);
-                let terms = [
-                    ("losses", resistance.losses),
-                    ("seen", resistance.seen),
-                    ("progress", resistance.progress),
-                ];
-                for (name, v) in terms {
-                    r.between(&format!("plan resistance {name}"), v, WEIGHT);
-                }
-                if terms.iter().all(|(_, v)| *v == 0.0) {
-                    r.push("plan resistance must not all be 0".into());
-                }
-            }
-        }
-        let s = &d.staging;
-        r.between("staging min", s.min, STAGING);
-        r.between("staging max", s.max, STAGING);
-        if s.min.is_finite() && s.max.is_finite() && s.min > s.max {
-            r.push(format!(
-                "staging min ({}) is more than max ({})",
-                s.min, s.max
-            ));
-        }
-        r.between("staging size", s.size, (MIN_SIZE, zone_max_side));
-        r.between("launch", d.launch, UNIT);
-        r.between("reserve", d.reserve, UNIT);
-        r.between("commit capture", d.commit.capture, UNIT);
-        r.between("spent", d.spent, UNIT);
-        r.between("tie", d.tie, UNIT);
-        r.between("attack max", d.attack.max, ATTACK);
-        r.between("memory", d.memory, MEMORY);
-        r.between("fireSupport standoff", d.fire_support.standoff, (0.1, 1.0));
-        r.between("fireSupport scoot", d.fire_support.scoot, (0.0, 300.0));
-        let w = &d.weights;
-        let weights = [
-            ("weakness", w.weakness),
-            ("depth", w.depth),
-            ("reach", w.reach),
-            ("persistence", w.persistence),
-        ];
-        for (name, v) in weights {
-            r.between(&format!("weights {name}"), v, WEIGHT);
-        }
-        if weights.iter().all(|(_, v)| *v == 0.0) {
-            r.push("weights must not all be 0".into());
-        }
-        if let Some(b) = &d.bombard {
-            match abilities.iter().find(|a| a.id == b.ability) {
-                None => r.push(format!("bombard: no ability \"{}\"", b.ability)),
-                Some(a) if !matches!(a.target, TargetDef::Area { .. }) => {
-                    r.push(format!("bombard: \"{}\" needs an area target", b.ability));
-                }
-                Some(_) => {}
-            }
-            r.between_u32("bombard min", b.min, BOMBARD_MIN);
-            r.between("bombard clear", b.clear, CLEAR);
-        }
+        method(&mut r, &d.method);
+        timing(&mut r, &d.timing, zone_max_side);
+        push(&mut r, &d.push);
+        target(&mut r, &d.target);
+        support(&mut r, &d.support, abilities);
     }
     let ability = |id: &str| {
         let i = abilities.iter().position(|a| a.id == id)?;
@@ -126,4 +66,98 @@ pub(super) fn doctrines(
     defs.iter()
         .map(|d| DoctrineTuning::new(d, ability))
         .collect()
+}
+
+fn method(r: &mut Report<'_>, method: &MethodDef) {
+    match *method {
+        MethodDef::Mass { axes } => r.between_u32("method axes", axes, AXES),
+        MethodDef::Probe {
+            width,
+            squads,
+            time,
+            resistance,
+        } => {
+            r.between_u32("method width", width, WIDTH);
+            r.between_u32("method squads", squads, PROBE_SQUADS);
+            r.between("method time", time, PROBE_TIME);
+            let terms = [
+                ("losses", resistance.losses),
+                ("seen", resistance.seen),
+                ("progress", resistance.progress),
+            ];
+            for (name, v) in terms {
+                r.between(&format!("method resistance {name}"), v, WEIGHT);
+            }
+            if terms.iter().all(|(_, v)| *v == 0.0) {
+                r.push("method resistance must not all be 0".into());
+            }
+        }
+    }
+}
+
+fn timing(r: &mut Report<'_>, timing: &TimingDef, zone_max_side: Scalar) {
+    let staging = &timing.staging;
+    r.between("timing staging min", staging.min, STAGING);
+    r.between("timing staging max", staging.max, STAGING);
+    if staging.min.is_finite() && staging.max.is_finite() && staging.min > staging.max {
+        r.push(format!(
+            "timing staging min ({}) is more than max ({})",
+            staging.min, staging.max
+        ));
+    }
+    r.between(
+        "timing staging size",
+        staging.size,
+        (MIN_SIZE, zone_max_side),
+    );
+    r.between("timing launch", timing.launch, UNIT);
+}
+
+fn push(r: &mut Report<'_>, push: &PushDef) {
+    r.between("push reserve", push.reserve, UNIT);
+    r.between("push commit capture", push.commit.capture, UNIT);
+    r.between("push spent", push.spent, UNIT);
+    r.between("push attack max", push.attack.max, ATTACK);
+    let fire = push.fire_support;
+    r.between("push fireSupport standoff", fire.standoff, (0.1, 1.0));
+    r.between("push fireSupport scoot", fire.scoot, (0.0, 300.0));
+}
+
+fn target(r: &mut Report<'_>, target: &TargetingDef) {
+    r.between("target tie", target.tie, UNIT);
+    r.between("target memory", target.memory, MEMORY);
+    let w = &target.weights;
+    let weights = [
+        ("weakness", w.weakness),
+        ("depth", w.depth),
+        ("reach", w.reach),
+        ("persistence", w.persistence),
+    ];
+    for (name, v) in weights {
+        r.between(&format!("target weights {name}"), v, WEIGHT);
+    }
+    if weights.iter().all(|(_, v)| *v == 0.0) {
+        r.push("target weights must not all be 0".into());
+    }
+}
+
+fn support(r: &mut Report<'_>, support: &CallInsDef, abilities: &[AbilityDef]) {
+    let Some(bombard) = &support.bombard else {
+        return;
+    };
+    match abilities.iter().find(|a| a.id == bombard.ability) {
+        None => r.push(format!(
+            "support bombard: no ability \"{}\"",
+            bombard.ability
+        )),
+        Some(a) if !matches!(a.target, TargetDef::Area { .. }) => {
+            r.push(format!(
+                "support bombard: \"{}\" needs an area target",
+                bombard.ability
+            ));
+        }
+        Some(_) => {}
+    }
+    r.between_u32("support bombard min", bombard.min, BOMBARD_MIN);
+    r.between("support bombard clear", bombard.clear, CLEAR);
 }

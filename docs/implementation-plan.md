@@ -267,6 +267,27 @@ Two new defender units, sold in prep:
 **Plan:** [plans/m16-mortar-at-gun.md](plans/m16-mortar-at-gun.md)
 **Status:** implemented, 2026-12-08 (see the plan's *As built*). The user's checks: `npm run check`, `test:slow`, `test:river`, `test:balance`, `test:determinism`, `test:e2e`.
 
+### M17: Enemy commander overhaul
+The enemy commander gets doctrines built from data slots (target, timing, method, support, traits), which makes mixing them cheap. A mission lists doctrine phases in order and can end on a pool; from a pool the commander picks by situation. The commander also:
+- learns what it saw, by unit type;
+- remembers its losses;
+- watches the defender's strikes;
+- adapts mid-push;
+- uses a drone and an air strike;
+- picks each wave's entry.
+
+New doctrines: *Hammer and anvil*, *Armored thrust*, *Feint*, *Cooldown hunter*, *Infiltrator*, *Siege* and *Broad front*. Reports stay true. New report kinds and map marks, radio lines with personality, and a debrief section keep it readable. A seeded wave generator is the groundwork for endless mode.
+
+**Done when:**
+- *Steamroller* and *Recon in force* play exactly as before (same outcomes over the same seeds).
+- Each new doctrine is beatable by a defense that reads its reports.
+- An endless test mission stays varied over 20+ waves.
+- The tick stays within 12 ms.
+- `npm run check` passes.
+
+**Plan:** [plans/m17-commander-overhaul.md](plans/m17-commander-overhaul.md)
+**Status:** in progress.
+
 ---
 
 ## Order and dependencies

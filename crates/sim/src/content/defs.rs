@@ -21,8 +21,8 @@ pub use behavior::{
     SupportDef,
 };
 pub use doctrines::{
-    AttackDef, BombardDef, CommitDef, DoctrineDef, FireSupportDef, PlanDef, ResistanceDef,
-    StagingDef, WeightsDef,
+    AttackDef, BombardDef, CallInsDef, CommitDef, DoctrineDef, FireSupportDef, MethodDef, PushDef,
+    ResistanceDef, StagingDef, TargetingDef, TimingDef, WeightsDef,
 };
 pub use guns::{CrewDef, MobilityDef, TrajectoryDef};
 pub use structures::{

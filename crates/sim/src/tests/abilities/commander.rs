@@ -54,6 +54,7 @@ mod slow {
             let clear = w
                 .content
                 .doctrine(w.content.doctrine_id("steamroller").unwrap())
+                .support
                 .bombard
                 .unwrap()
                 .clear;

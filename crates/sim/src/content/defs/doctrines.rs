@@ -1,56 +1,45 @@
-//! `content/doctrines.json`: how the enemy commander plays (plan M8, Decision 13).
+//! `content/doctrines.json`: how the enemy commander plays (plan M8, Decision 13; plan M17).
+//!
+//! A doctrine is built from slots: its `method` (how it attacks: where its efforts go and
+//! how they move), its `target` (how it scores where to attack), its `timing` (when a
+//! gathering launches), its `push` (how every push goes in), and its `support` (the
+//! abilities it calls in).
 
 use serde::{Deserialize, Serialize};
 
 use crate::core::math::Scalar;
 
-/// One doctrine's tuning. Every doctrine runs pushes (`ai::push`) with the same fields; its
-/// `plan` says how it picks where (none: *Steamroller* on one axis).
+/// One doctrine.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub struct DoctrineDef {
     pub id: String,
     pub name: String,
-    #[serde(default, skip_serializing_if = "PlanDef::is_default")]
-    pub plan: PlanDef,
     /// How often the commander decides, s.
     pub period: Scalar,
-    pub staging: StagingDef,
-    /// The share of a push's squads that must stand in the staging zone before it launches.
-    pub launch: Scalar,
-    /// The share of the squads in the zone held back when the push launches.
-    pub reserve: Scalar,
-    pub commit: CommitDef,
-    /// The push is spent when its fighting soldiers drop below this share of those launched.
-    pub spent: Scalar,
-    pub attack: AttackDef,
-    /// How long a sighting of the enemy is remembered, s.
-    pub memory: Scalar,
-    /// Scores closer than this are a tie, which the rng breaks.
-    pub tie: Scalar,
-    pub weights: WeightsDef,
-    /// Where squads whose weapon lobs (a mortar, a rocket truck) fire from in an attack.
-    #[serde(rename = "fireSupport")]
-    pub fire_support: FireSupportDef,
-    /// Shelling what it sees in the target while a push gathers and goes in; none: never.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bombard: Option<BombardDef>,
+    pub method: MethodDef,
+    pub target: TargetingDef,
+    pub timing: TimingDef,
+    pub push: PushDef,
+    #[serde(default, skip_serializing_if = "CallInsDef::is_empty")]
+    pub support: CallInsDef,
 }
 
-/// How a doctrine picks where to push.
+/// How a doctrine attacks.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
-pub enum PlanDef {
-    /// *Steamroller*: scores the candidates and pushes on the best, on `axes` axes at once,
-    /// each on its own target (1: one axis at a time).
-    Steamroller {
+pub enum MethodDef {
+    /// Massed pushes (*Steamroller*): scores the candidates and masses on the best, on `axes`
+    /// axes at once, each on its own target (1: one axis at a time).
+    Mass {
         #[serde(default = "one_axis")]
         axes: u32,
     },
-    /// *Recon in force*: sends `squads` squads at each of up to `width` candidates for `time`
-    /// s while the rest assemble, then pushes with everything on the one that resisted least.
+    /// Probes, then strikes (*Recon in force*): sends `squads` squads at each of up to
+    /// `width` candidates for `time` s while the rest assemble, then pushes with everything
+    /// on the one that resisted least.
     Probe {
         width: u32,
         squads: u32,
@@ -58,19 +47,6 @@ pub enum PlanDef {
         time: Scalar,
         resistance: ResistanceDef,
     },
-}
-
-impl Default for PlanDef {
-    fn default() -> PlanDef {
-        PlanDef::Steamroller { axes: 1 }
-    }
-}
-
-impl PlanDef {
-    #[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if signature
-    fn is_default(plan: &PlanDef) -> bool {
-        *plan == PlanDef::default()
-    }
 }
 
 fn one_axis() -> u32 {
@@ -92,30 +68,37 @@ pub struct ResistanceDef {
     pub progress: Scalar,
 }
 
-/// When the commander calls in an area ability (plan M9, Decision 10).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
-pub struct BombardDef {
-    /// An ability `id` with an area target. Used only if the mission gives it to the side.
-    pub ability: String,
-    /// The fewest seen enemy soldiers within its radius worth a cast.
-    pub min: u32,
-    /// No cast with an own soldier within `clear` × the radius of the aim point.
-    pub clear: Scalar,
-}
-
-/// Where a push's squads that lob their rounds fire from: `standoff` × their range back from
-/// the target's rally point, toward the staging point; after each salvo they drive `scoot` m
-/// across that line to fire from elsewhere ("shoot and scoot").
+/// How the doctrine scores where to attack (`ai::scoring`).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
-pub struct FireSupportDef {
-    /// A share of the weapon's range, 0–1.
-    pub standoff: Scalar,
-    /// m.
-    pub scoot: Scalar,
+pub struct TargetingDef {
+    pub weights: WeightsDef,
+    /// How long a sighting of the enemy is remembered, s.
+    pub memory: Scalar,
+    /// Scores closer than this are a tie, which the rng breaks.
+    pub tie: Scalar,
+}
+
+/// The weight of each term of a sector's score (`ai::scoring`).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct WeightsDef {
+    pub weakness: Scalar,
+    pub depth: Scalar,
+    pub reach: Scalar,
+    pub persistence: Scalar,
+}
+
+/// When a gathering launches.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct TimingDef {
+    pub staging: StagingDef,
+    /// The share of a push's squads that must stand in the staging zone before it launches.
+    pub launch: Scalar,
 }
 
 /// The gathering before a push.
@@ -129,6 +112,22 @@ pub struct StagingDef {
     pub max: Scalar,
     /// The staging zone's side, m.
     pub size: Scalar,
+}
+
+/// How every push goes in, whatever the method.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct PushDef {
+    /// The share of the squads in the zone held back when the push launches.
+    pub reserve: Scalar,
+    pub commit: CommitDef,
+    /// The push is spent when its fighting soldiers drop below this share of those launched.
+    pub spent: Scalar,
+    pub attack: AttackDef,
+    /// Where squads whose weapon lobs (a mortar, a rocket truck) fire from in an attack.
+    #[serde(rename = "fireSupport")]
+    pub fire_support: FireSupportDef,
 }
 
 /// When the reserve goes in.
@@ -149,13 +148,45 @@ pub struct AttackDef {
     pub max: Scalar,
 }
 
-/// The weight of each term of a sector's score (`ai::scoring`).
+/// Where a push's squads that lob their rounds fire from: `standoff` × their range back from
+/// the target's rally point, toward the staging point; after each salvo they drive `scoot` m
+/// across that line to fire from elsewhere ("shoot and scoot").
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
-pub struct WeightsDef {
-    pub weakness: Scalar,
-    pub depth: Scalar,
-    pub reach: Scalar,
-    pub persistence: Scalar,
+pub struct FireSupportDef {
+    /// A share of the weapon's range, 0–1.
+    pub standoff: Scalar,
+    /// m.
+    pub scoot: Scalar,
+}
+
+/// The abilities the commander calls in. Each is used only if the mission gives it to the
+/// side; at most one cast a decision.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct CallInsDef {
+    /// Shelling what it sees in the target while a push gathers and goes in; none: never.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bombard: Option<BombardDef>,
+}
+
+impl CallInsDef {
+    fn is_empty(&self) -> bool {
+        self.bombard.is_none()
+    }
+}
+
+/// When the commander calls in an area ability (plan M9, Decision 10).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct BombardDef {
+    /// An ability `id` with an area target. Used only if the mission gives it to the side.
+    pub ability: String,
+    /// The fewest seen enemy soldiers within its radius worth a cast.
+    pub min: u32,
+    /// No cast with an own soldier within `clear` × the radius of the aim point.
+    pub clear: Scalar,
 }

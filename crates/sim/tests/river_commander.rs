@@ -58,6 +58,7 @@ fn the_first_push_is_telegraphed() {
     let staging_min = {
         let c = s.content();
         c.doctrine(c.doctrine_id("steamroller").unwrap())
+            .timing
             .staging_min
             .0
     };

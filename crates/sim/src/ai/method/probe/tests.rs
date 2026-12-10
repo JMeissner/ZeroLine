@@ -2,9 +2,9 @@
 //! both crossings, the strike where they met least, and probing again once it's over.
 
 use super::*;
-use crate::ai::{Commander, Report};
-use crate::content::{ContentDef, PlanDef};
-use crate::forces::{Side, SquadOrder};
+use crate::ai::{Commander, Effort, Intel, Push, Report};
+use crate::content::{ContentDef, MethodDef};
+use crate::forces::{Side, SquadOrder, SquadRef};
 use crate::output::{PresentationEvent, View};
 use crate::testing::{TestWorld, at, step, two_axis};
 use crate::world::World;
@@ -108,8 +108,8 @@ fn world(
 
 fn effort(w: &World) -> &Effort {
     match &w.commander {
-        Commander::ReconInForce { doctrine, .. } => doctrine.effort(),
-        _ => panic!("not recon in force"),
+        Commander::Commanded { doctrine, .. } => doctrine.effort(),
+        Commander::Scripted => panic!("not recon in force"),
     }
 }
 
@@ -199,7 +199,7 @@ fn it_probes_the_best_candidates_with_line_infantry_and_assembles_the_rest() {
 fn it_strikes_where_the_probes_met_least_with_everything() {
     // Time enough for both probes to get their answer.
     let patient = |d: &mut crate::content::DoctrineDef| {
-        if let PlanDef::Probe { time, .. } = &mut d.plan {
+        if let MethodDef::Probe { time, .. } = &mut d.method {
             *time = 300.0;
         }
     };
@@ -246,7 +246,7 @@ fn probing_ends_at_its_time_when_some_probe_has_no_answer_yet() {
     let mut w = world(
         &[("rifle_squad", 6)],
         |d| {
-            if let PlanDef::Probe { time, .. } = &mut d.plan {
+            if let MethodDef::Probe { time, .. } = &mut d.method {
                 *time = 20.0;
             }
         },
@@ -261,13 +261,13 @@ fn probing_ends_at_its_time_when_some_probe_has_no_answer_yet() {
     assert_eq!(massed - probed, 20 * SECOND);
     assert!(matches!(
         effort(&w),
-        Effort::Striking(Push::Gathering { .. })
+        Effort::Pushing(Push::Gathering { .. })
     ));
 }
 
 #[test]
 fn once_the_strike_is_over_it_probes_again() {
-    let mut w = world(&[("rifle_squad", 6)], |d| d.attack.max = 10.0, |w| w);
+    let mut w = world(&[("rifle_squad", 6)], |d| d.push.attack.max = 10.0, |w| w);
     let mut log = Log::default();
     let regrouped = |_: &World, l: &Log| l.reports.iter().any(|(_, r)| *r == Report::Regrouping);
     assert!(run_until(&mut w, &mut log, 400 * SECOND, regrouped));
@@ -296,7 +296,7 @@ fn with_one_squad_it_strikes_without_probing() {
     assert_eq!(log.probing(), []);
     assert!(matches!(
         effort(&w),
-        Effort::Striking(Push::Gathering { .. })
+        Effort::Pushing(Push::Gathering { .. })
     ));
 }
 
@@ -326,7 +326,7 @@ fn each_front_probes_and_strikes_with_its_own_squads_at_its_own_targets() {
         .probing()
         .len()
         >= 2));
-    let Commander::ReconInForce { doctrine, .. } = &w.commander else {
+    let Commander::Commanded { doctrine, .. } = &w.commander else {
         panic!("recon");
     };
     let efforts = doctrine.efforts().to_vec();

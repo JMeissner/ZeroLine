@@ -105,6 +105,7 @@ fn staging_min() -> u32 {
     let content = crate::testing::shipped_content();
     content
         .doctrine(content.doctrine_id("steamroller").unwrap())
+        .timing
         .staging_min
         .0
 }
@@ -260,6 +261,7 @@ fn the_reserve_follows_a_push_that_is_winning() {
                     .doctrine_id("steamroller")
                     .unwrap(),
             )
+            .push
             .commit_capture;
         let mut reached: Option<u32> = None;
         for _ in 0..400 * TICKS_PER_SECOND {

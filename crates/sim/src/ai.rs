@@ -10,24 +10,25 @@
 //! The commander has its own rng stream, so a decision drawing a number doesn't shift the
 //! combat rolls after it.
 
+mod commanded;
+mod effort;
+mod method;
 mod picture;
 mod push;
-mod recon;
 pub mod scoring;
-mod steamroller;
 mod view;
 
+pub use commanded::Commanded;
+pub use effort::{Effort, Probe};
 pub use picture::{Picture, Sighting};
 pub use push::Push;
-pub use recon::{Effort, Probe, ReconInForce};
-pub use steamroller::Steamroller;
 pub use view::{CommanderView, OwnAbility, OwnSquad, OwnZone, SectorState, SeenSoldier, Sources};
 
 use serde::Serialize;
 
 use crate::abilities::Abilities;
 use crate::combat::Combat;
-use crate::content::{Content, Plan};
+use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::events::EventQueue;
 use crate::core::ids::SectorId;
@@ -46,8 +47,8 @@ use crate::zones::Zones;
 /// The commander's rng stream: independent of the simulation's for the same seed.
 const AI_STREAM: u64 = 0x0041_4943_4d44; // "AICMD"
 
-/// A way of commanding an attack: *Steamroller* and *Recon in force* (and the tests' fixed
-/// command list; `Scripted` aside).
+/// A way of commanding an attack: a doctrine from `doctrines.json` (`Commanded`), or the
+/// tests' fixed command list (`Scripted` aside).
 pub trait Doctrine {
     /// Called every `period` with what its side knows. Returns commands through `out`, and
     /// reports what the enemy is allowed to learn.
@@ -112,13 +113,9 @@ pub enum Intel {
 pub enum Commander {
     /// The mission's waves carry their own orders; no decisions, no intel.
     Scripted,
-    Steamroller {
+    Commanded {
         rng: Rng,
-        doctrine: Steamroller,
-    },
-    ReconInForce {
-        rng: Rng,
-        doctrine: ReconInForce,
+        doctrine: Box<Commanded>,
     },
 }
 
@@ -129,22 +126,13 @@ impl Commander {
             CommanderKind::Scripted => Commander::Scripted,
             CommanderKind::Doctrine(id) => {
                 let tuning = content.doctrine(id).clone();
-                let rng = Rng::new(seed, AI_STREAM);
-                let sectors = map.sectors.len();
-                match tuning.plan {
-                    Plan::Steamroller { axes } => Commander::Steamroller {
-                        rng,
-                        doctrine: Steamroller::new(tuning, axes, sectors),
-                    },
-                    Plan::Probe(probing) => Commander::ReconInForce {
-                        rng,
-                        doctrine: ReconInForce::new(
-                            tuning,
-                            probing,
-                            1 + mission.fronts.len(),
-                            sectors,
-                        ),
-                    },
+                Commander::Commanded {
+                    rng: Rng::new(seed, AI_STREAM),
+                    doctrine: Box::new(Commanded::new(
+                        tuning,
+                        1 + mission.fronts.len(),
+                        map.sectors.len(),
+                    )),
                 }
             }
         }
@@ -153,8 +141,7 @@ impl Commander {
     pub fn intel(&self) -> Intel {
         match self {
             Commander::Scripted => Intel::Quiet,
-            Commander::Steamroller { doctrine, .. } => doctrine.intel(),
-            Commander::ReconInForce { doctrine, .. } => doctrine.intel(),
+            Commander::Commanded { doctrine, .. } => doctrine.intel(),
         }
     }
 }
@@ -214,14 +201,9 @@ pub fn decide(
     };
     match commander {
         Commander::Scripted => {}
-        Commander::Steamroller { rng, doctrine } => {
+        Commander::Commanded { rng, doctrine } => {
             if r.clock.0.is_multiple_of(doctrine.period().0.max(1)) {
-                run(doctrine, rng, &r.view(), commands, out);
-            }
-        }
-        Commander::ReconInForce { rng, doctrine } => {
-            if r.clock.0.is_multiple_of(doctrine.period().0.max(1)) {
-                run(doctrine, rng, &r.view(), commands, out);
+                run(doctrine.as_mut(), rng, &r.view(), commands, out);
             }
         }
     }
@@ -250,8 +232,7 @@ pub fn run<D: Doctrine>(
 pub fn explain(commander: &Commander, r: &Reads<'_>) -> Vec<scoring::Scores> {
     match commander {
         Commander::Scripted => Vec::new(),
-        Commander::Steamroller { doctrine, .. } => doctrine.explain(&r.view()),
-        Commander::ReconInForce { doctrine, .. } => doctrine.explain(&r.view()),
+        Commander::Commanded { doctrine, .. } => doctrine.explain(&r.view()),
     }
 }
 

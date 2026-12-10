@@ -19,7 +19,11 @@ fn limited() -> World {
 
 fn guns(w: &World) -> usize {
     let gun = structure(w, "artillery_gun");
-    w.map.structures().iter().filter(|(_, s)| s.def == gun).count()
+    w.map
+        .structures()
+        .iter()
+        .filter(|(_, s)| s.def == gun)
+        .count()
 }
 
 #[test]

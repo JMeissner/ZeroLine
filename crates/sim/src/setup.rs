@@ -444,7 +444,10 @@ fn limits(
     for (id, &most) in limits {
         let field = format!("start.limits.{id}");
         let Some(s) = content.structure_id(id) else {
-            return Err(FieldError::new(field, format!("unknown structure \"{id}\"")));
+            return Err(FieldError::new(
+                field,
+                format!("unknown structure \"{id}\""),
+            ));
         };
         if !sold.contains(&s) {
             return Err(FieldError::new(

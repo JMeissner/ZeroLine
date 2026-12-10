@@ -19,7 +19,7 @@ fn impact(place: ImpactPlace) -> StepDef {
 fn with(steps: Vec<StepDef>) -> ContentDef {
     let mut def = TestContent::new().build();
     for d in &mut def.doctrines {
-        d.bombard = None;
+        d.support.bombard = None;
     }
     def.abilities = vec![AbilityDef {
         id: "test".into(),
@@ -287,23 +287,23 @@ fn steps_after_a_repeat_start_count_times_interval_after_it() {
 #[test]
 fn bombard_needs_an_area_ability() {
     let mut def = TestContent::new().build();
-    def.doctrines[0].bombard.as_mut().unwrap().ability = "air_strike".into();
-    def.doctrines[0].bombard.as_mut().unwrap().min = 0;
+    def.doctrines[0].support.bombard.as_mut().unwrap().ability = "air_strike".into();
+    def.doctrines[0].support.bombard.as_mut().unwrap().min = 0;
     assert_eq!(
         messages(&def),
         [
-            "doctrines[0]: bombard: \"air_strike\" needs an area target",
-            "doctrines[0]: bombard min must be between 1 and 100, got 0",
+            "doctrines[0]: support bombard: \"air_strike\" needs an area target",
+            "doctrines[0]: support bombard min must be between 1 and 100, got 0",
         ]
     );
-    def.doctrines[0].bombard.as_mut().unwrap().ability = "mortar".into();
-    def.doctrines[0].bombard.as_mut().unwrap().min = 4;
-    def.doctrines[0].bombard.as_mut().unwrap().clear = 6.0;
+    def.doctrines[0].support.bombard.as_mut().unwrap().ability = "mortar".into();
+    def.doctrines[0].support.bombard.as_mut().unwrap().min = 4;
+    def.doctrines[0].support.bombard.as_mut().unwrap().clear = 6.0;
     assert_eq!(
         messages(&def),
         [
-            "doctrines[0]: bombard: no ability \"mortar\"",
-            "doctrines[0]: bombard clear must be between 0 and 5, got 6",
+            "doctrines[0]: support bombard: no ability \"mortar\"",
+            "doctrines[0]: support bombard clear must be between 0 and 5, got 6",
         ]
     );
 }

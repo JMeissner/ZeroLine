@@ -1,41 +1,30 @@
 //! The validated doctrines (`doctrines.json`), with times in ticks.
 
 use crate::content::Content;
-use crate::content::defs::{DoctrineDef, FireSupportDef, PlanDef, ResistanceDef, WeightsDef};
+use crate::content::defs::{DoctrineDef, FireSupportDef, MethodDef, ResistanceDef, WeightsDef};
 use crate::core::clock::Duration;
 use crate::core::ids::{AbilityDefId, DoctrineId};
 use crate::core::math::Scalar;
 
-/// One doctrine's tuning, validated (plan M8, Decision 13).
+/// One doctrine, validated (plan M8, Decision 13; plan M17): its slots.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DoctrineTuning {
     pub id: String,
     pub name: String,
-    pub plan: Plan,
     /// How often the commander decides (at least every tick).
     pub period: Duration,
-    pub staging_min: Duration,
-    pub staging_max: Duration,
-    /// The staging zone's side, m.
-    pub staging_size: Scalar,
-    pub launch: Scalar,
-    pub reserve: Scalar,
-    pub commit_capture: Scalar,
-    pub spent: Scalar,
-    pub attack_max: Duration,
-    pub memory: Duration,
-    pub tie: Scalar,
-    pub weights: WeightsDef,
-    /// Where squads that lob their rounds fire from, and how far they scoot.
-    pub fire_support: FireSupportDef,
-    pub bombard: Option<Bombard>,
+    pub method: Method,
+    pub target: Targeting,
+    pub timing: Timing,
+    pub push: PushTuning,
+    pub support: CallIns,
 }
 
-/// How the doctrine picks where to push, validated.
+/// How the doctrine attacks, validated.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Plan {
-    /// Pushes at once, at least 1.
-    Steamroller {
+pub enum Method {
+    /// Massed pushes on `axes` axes at once, at least 1.
+    Mass {
         axes: usize,
     },
     Probe(Probing),
@@ -50,6 +39,41 @@ pub struct Probing {
     pub squads: usize,
     pub time: Duration,
     pub resistance: ResistanceDef,
+}
+
+/// How the doctrine scores where to attack.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Targeting {
+    pub weights: WeightsDef,
+    pub memory: Duration,
+    pub tie: Scalar,
+}
+
+/// When a gathering launches.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Timing {
+    pub staging_min: Duration,
+    pub staging_max: Duration,
+    /// The staging zone's side, m.
+    pub staging_size: Scalar,
+    pub launch: Scalar,
+}
+
+/// How every push goes in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PushTuning {
+    pub reserve: Scalar,
+    pub commit_capture: Scalar,
+    pub spent: Scalar,
+    pub attack_max: Duration,
+    /// Where squads that lob their rounds fire from, and how far they scoot.
+    pub fire_support: FireSupportDef,
+}
+
+/// The abilities the commander calls in, validated.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CallIns {
+    pub bombard: Option<Bombard>,
 }
 
 /// When to call in an area ability, validated.
@@ -68,45 +92,54 @@ impl DoctrineTuning {
         def: &DoctrineDef,
         ability: impl Fn(&str) -> Option<AbilityDefId>,
     ) -> DoctrineTuning {
+        let count = |n: u32| usize::try_from(n).unwrap_or(1).max(1);
+        let t = &def.timing;
+        let p = &def.push;
         DoctrineTuning {
             id: def.id.clone(),
             name: def.name.clone(),
-            plan: match def.plan {
-                PlanDef::Steamroller { axes } => Plan::Steamroller {
-                    axes: usize::try_from(axes).unwrap_or(1).max(1),
-                },
-                PlanDef::Probe {
+            period: Duration(Duration::from_seconds(def.period).0.max(1)),
+            method: match def.method {
+                MethodDef::Mass { axes } => Method::Mass { axes: count(axes) },
+                MethodDef::Probe {
                     width,
                     squads,
                     time,
                     resistance,
-                } => Plan::Probe(Probing {
-                    width: usize::try_from(width).unwrap_or(1).max(1),
-                    squads: usize::try_from(squads).unwrap_or(1).max(1),
+                } => Method::Probe(Probing {
+                    width: count(width),
+                    squads: count(squads),
                     time: Duration::from_seconds(time),
                     resistance,
                 }),
             },
-            period: Duration(Duration::from_seconds(def.period).0.max(1)),
-            staging_min: Duration::from_seconds(def.staging.min),
-            staging_max: Duration::from_seconds(def.staging.max),
-            staging_size: def.staging.size,
-            launch: def.launch,
-            reserve: def.reserve,
-            commit_capture: def.commit.capture,
-            spent: def.spent,
-            attack_max: Duration::from_seconds(def.attack.max),
-            memory: Duration::from_seconds(def.memory),
-            tie: def.tie,
-            weights: def.weights,
-            fire_support: def.fire_support,
-            bombard: def.bombard.as_ref().and_then(|b| {
-                Some(Bombard {
-                    ability: ability(&b.ability)?,
-                    min: b.min,
-                    clear: b.clear,
-                })
-            }),
+            target: Targeting {
+                weights: def.target.weights,
+                memory: Duration::from_seconds(def.target.memory),
+                tie: def.target.tie,
+            },
+            timing: Timing {
+                staging_min: Duration::from_seconds(t.staging.min),
+                staging_max: Duration::from_seconds(t.staging.max),
+                staging_size: t.staging.size,
+                launch: t.launch,
+            },
+            push: PushTuning {
+                reserve: p.reserve,
+                commit_capture: p.commit.capture,
+                spent: p.spent,
+                attack_max: Duration::from_seconds(p.attack.max),
+                fire_support: p.fire_support,
+            },
+            support: CallIns {
+                bombard: def.support.bombard.as_ref().and_then(|b| {
+                    Some(Bombard {
+                        ability: ability(&b.ability)?,
+                        min: b.min,
+                        clear: b.clear,
+                    })
+                }),
+            },
         }
     }
 }

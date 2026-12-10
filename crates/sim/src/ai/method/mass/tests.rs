@@ -1,7 +1,7 @@
 //! *Steamroller*'s push, one rule each, on the two-axis map through the full pipeline.
 
 use super::*;
-use crate::ai::{Report, Reserve};
+use crate::ai::{Commander, Effort, Intel, Push, Report, Reserve};
 use crate::content::ContentDef;
 use crate::core::ids::DestructibleId;
 use crate::forces::Side;
@@ -94,10 +94,11 @@ fn world(wave: &[(&str, u32)], tune: impl FnOnce(&mut ContentDef)) -> TestWorld 
         .waves(600.0, &[&groups])
 }
 
-fn push(w: &World) -> Push {
+/// The first axis's effort.
+fn push(w: &World) -> Effort {
     match &w.commander {
-        crate::ai::Commander::Steamroller { doctrine, .. } => doctrine.push(),
-        _ => panic!("not a steamroller"),
+        Commander::Commanded { doctrine, .. } => doctrine.effort().clone(),
+        Commander::Scripted => panic!("not a steamroller"),
     }
 }
 
@@ -116,14 +117,17 @@ fn it_waits_for_a_squad_then_masses_once_and_sends_everyone_to_one_zone() {
     let mut log = Log::default();
     run(&mut w, &mut log, 1);
     // It decided before the first wave arrived (this tick).
-    assert_eq!(push(&w), Push::Waiting);
+    assert_eq!(push(&w), Effort::Waiting);
     run(&mut w, &mut log, 3 * SECOND);
     let massing = log.massing();
     assert_eq!(massing.len(), 1, "{:?}", log.reports);
     let (tick, sector, staging) = massing[0];
     assert_eq!(tick, SECOND);
     assert!([NORTH, SOUTH].contains(&sector));
-    assert!(matches!(push(&w), Push::Gathering { target, .. } if target == sector));
+    assert!(matches!(
+        push(&w),
+        Effort::Pushing(Push::Gathering { target, .. }) if target == sector
+    ));
     let zones: Vec<_> = w
         .zones
         .iter()
@@ -153,8 +157,8 @@ fn it_waits_for_a_squad_then_masses_once_and_sends_everyone_to_one_zone() {
 #[test]
 fn it_launches_no_sooner_than_staging_min_and_once_enough_stand_in_the_zone() {
     let mut w = world(&[("rifle_squad", 3)], |c| {
-        c.doctrines[0].staging.min = 150.0;
-        c.doctrines[0].staging.max = 300.0;
+        c.doctrines[0].timing.staging.min = 150.0;
+        c.doctrines[0].timing.staging.max = 300.0;
     })
     .build();
     let mut log = Log::default();
@@ -168,9 +172,9 @@ fn it_launches_no_sooner_than_staging_min_and_once_enough_stand_in_the_zone() {
     assert_eq!(attacked - massed, 150 * SECOND);
     // And late arrivals: with `launch` 1 and staging.min 0 it waits for all three.
     let mut w = world(&[("rifle_squad", 3)], |c| {
-        c.doctrines[0].staging.min = 0.0;
-        c.doctrines[0].staging.max = 300.0;
-        c.doctrines[0].launch = 1.0;
+        c.doctrines[0].timing.staging.min = 0.0;
+        c.doctrines[0].timing.staging.max = 300.0;
+        c.doctrines[0].timing.launch = 1.0;
     })
     .build();
     let mut log = Log::default();
@@ -185,9 +189,9 @@ fn it_launches_no_sooner_than_staging_min_and_once_enough_stand_in_the_zone() {
 #[test]
 fn it_launches_at_staging_max_regardless() {
     let mut w = world(&[("rifle_squad", 3)], |c| {
-        c.doctrines[0].staging.min = 0.0;
-        c.doctrines[0].staging.max = 5.0;
-        c.doctrines[0].launch = 1.0;
+        c.doctrines[0].timing.staging.min = 0.0;
+        c.doctrines[0].timing.staging.max = 5.0;
+        c.doctrines[0].timing.launch = 1.0;
     })
     .build();
     let mut log = Log::default();
@@ -332,10 +336,10 @@ fn the_reserve_is_committed_at_the_capture_and_a_taken_sector_stages_the_next_pu
     );
     assert!(matches!(
         push(&w),
-        Push::Attacking {
+        Effort::Pushing(Push::Attacking {
             reserve: Reserve::Committed,
             ..
-        }
+        })
     ));
     // Taken: the next push gathers on the taken ground, at its rally point.
     let taken =
@@ -350,7 +354,10 @@ fn the_reserve_is_committed_at_the_capture_and_a_taken_sector_stages_the_next_pu
 #[test]
 fn a_push_is_spent_by_time_or_losses_and_its_survivors_regroup() {
     // By time: `attack.max` 10 s.
-    let mut w = world(&[("rifle_squad", 3)], |c| c.doctrines[0].attack.max = 10.0).build();
+    let mut w = world(&[("rifle_squad", 3)], |c| {
+        c.doctrines[0].push.attack.max = 10.0;
+    })
+    .build();
     let mut log = Log::default();
     let regrouping = |_: &World, l: &Log| l.count(|r| *r == Report::Regrouping) > 0;
     assert!(run_until(&mut w, &mut log, 150 * SECOND, regrouping));
@@ -469,17 +476,20 @@ fn every_command_the_push_issues_is_accepted() {
     assert_ne!(log.massing().len(), 0);
 }
 
+/// Every axis's push.
 fn pushes(w: &World) -> Vec<Push> {
     match &w.commander {
-        crate::ai::Commander::Steamroller { doctrine, .. } => doctrine.pushes().to_vec(),
-        _ => panic!("not a steamroller"),
+        Commander::Commanded { doctrine, .. } => {
+            doctrine.efforts().iter().filter_map(Effort::push).collect()
+        }
+        Commander::Scripted => panic!("not a steamroller"),
     }
 }
 
 #[test]
 fn with_two_axes_it_masses_on_both_targets_and_shares_the_squads() {
     let mut w = world(&[("rifle_squad", 6)], |c| {
-        c.doctrines[0].plan = crate::content::PlanDef::Steamroller { axes: 2 };
+        c.doctrines[0].method = crate::content::MethodDef::Mass { axes: 2 };
     })
     .build();
     let mut log = Log::default();

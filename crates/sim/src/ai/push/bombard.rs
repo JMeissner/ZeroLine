@@ -55,8 +55,7 @@ pub fn bombard(view: &CommanderView<'_>, tuning: Bombard, target: SectorId) -> O
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ai::Steamroller;
-    use crate::ai::{Decision, Doctrine, Push};
+    use crate::ai::{Commanded, Decision, Doctrine, Effort, Push};
     use crate::content::Bombard;
     use crate::core::clock::Tick;
     use crate::core::events::{Cast, EventQueue};
@@ -230,14 +229,17 @@ mod tests {
         let w = world(100.0, true);
         let content = &w.content;
         let doctrine = content.doctrine_id("steamroller").unwrap();
-        let mut s = Steamroller::new(content.doctrine(doctrine).clone(), 1, w.map.sectors.len());
+        let mut s = Commanded::new(content.doctrine(doctrine).clone(), 1, w.map.sectors.len());
         let reads = commander_reads(&w);
         let view = reads.view();
         let mut rng = crate::core::rng::Rng::new(1, 1);
         // Gathering on the west: the pre-bombardment.
         let mut out = Decision::default();
         s.decide(&view, &mut rng, &mut out);
-        assert!(matches!(s.push(), Push::Gathering { target: WEST, .. }));
+        assert!(matches!(
+            s.effort(),
+            Effort::Pushing(Push::Gathering { target: WEST, .. })
+        ));
         assert!(
             out.commands
                 .iter()
@@ -249,10 +251,10 @@ mod tests {
             .structure("artillery_gun", Side::Attacker, 0, 0)
             .build();
         let reads = commander_reads(&empty);
-        let mut waiting = Steamroller::new(content.doctrine(doctrine).clone(), 1, 1);
+        let mut waiting = Commanded::new(content.doctrine(doctrine).clone(), 1, 1);
         let mut out = Decision::default();
         waiting.decide(&reads.view(), &mut rng, &mut out);
-        assert_eq!(waiting.push(), Push::Waiting);
+        assert_eq!(*waiting.effort(), Effort::Waiting);
         assert_eq!(out.commands, []);
     }
 }

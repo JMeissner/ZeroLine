@@ -27,8 +27,6 @@ use crate::orders::{Command, Order};
 /// One push.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Push {
-    /// No squads to push with (before the first wave arrives), or nothing to attack.
-    Waiting,
     /// Every squad walks to the staging zone at `staging`, opposite `target`; `armor`: with
     /// vehicles that can go in.
     Gathering {
@@ -49,34 +47,30 @@ pub enum Push {
 }
 
 impl Push {
-    pub fn target(self) -> Option<SectorId> {
+    pub fn target(self) -> SectorId {
         match self {
-            Push::Waiting => None,
-            Push::Gathering { target, .. } | Push::Attacking { target, .. } => Some(target),
+            Push::Gathering { target, .. } | Push::Attacking { target, .. } => target,
         }
     }
 
-    pub fn staging(self) -> Option<Vec2> {
+    pub fn staging(self) -> Vec2 {
         match self {
-            Push::Waiting => None,
-            Push::Gathering { staging, .. } | Push::Attacking { staging, .. } => Some(staging),
+            Push::Gathering { staging, .. } | Push::Attacking { staging, .. } => staging,
         }
     }
 
     /// Where its squads stand by: the staging zone, and whether every squad goes there (a
-    /// gathering) or only those that just arrived (an attack). `None` while it waits.
-    pub fn standing(self) -> Option<(Vec2, bool)> {
+    /// gathering) or only those that just arrived (an attack).
+    pub fn standing(self) -> (Vec2, bool) {
         match self {
-            Push::Waiting => None,
-            Push::Gathering { staging, .. } => Some((staging, true)),
-            Push::Attacking { staging, .. } => Some((staging, false)),
+            Push::Gathering { staging, .. } => (staging, true),
+            Push::Attacking { staging, .. } => (staging, false),
         }
     }
 
     /// What the defender knows of it (the snapshot's intel).
     pub fn intel(self) -> Intel {
         match self {
-            Push::Waiting => Intel::Quiet,
             Push::Gathering {
                 target,
                 staging,
@@ -134,8 +128,7 @@ impl Over {
 }
 
 /// The next turn of a gathering or attacking `push` with its `squads` (none shaken): the
-/// launch when it's due, the reserve's commitment, or why it's over. `Waiting` is the
-/// doctrine's to start; it goes on as it is here.
+/// launch when it's due, the reserve's commitment, or why it's over.
 pub fn advance(
     push: Push,
     tuning: &DoctrineTuning,
@@ -145,7 +138,6 @@ pub fn advance(
 ) -> Turn {
     let now = view.clock();
     match push {
-        Push::Waiting => Turn::Goes(push),
         Push::Gathering { target, .. } if squads.is_empty() => Turn::Over(Over::Empty { target }),
         Push::Gathering { target, .. } if !scoring::candidates(view).contains(&target) => {
             Turn::Over(Over::Cut { target })
@@ -159,13 +151,14 @@ pub fn advance(
             let elapsed = now.0.saturating_sub(since.0);
             let mut here: Vec<&OwnSquad> = squads
                 .iter()
-                .filter(|s| zones::in_zone(staging, s.centroid, tuning.staging_size))
+                .filter(|s| zones::in_zone(staging, s.centroid, tuning.timing.staging_size))
                 .collect();
             #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
             #[allow(clippy::cast_sign_loss)] // a share of a small count
-            let needed = (tuning.launch * squads.len() as Scalar).ceil() as usize;
-            let late = elapsed >= tuning.staging_max.0;
-            let due = (elapsed >= tuning.staging_min.0 && here.len() >= needed.max(1)) || late;
+            let needed = (tuning.timing.launch * squads.len() as Scalar).ceil() as usize;
+            let late = elapsed >= tuning.timing.staging_max.0;
+            let due =
+                (elapsed >= tuning.timing.staging_min.0 && here.len() >= needed.max(1)) || late;
             if !due {
                 return Turn::Goes(push);
             }
@@ -202,15 +195,15 @@ pub fn advance(
                 .map(|s| s.soldiers)
                 .sum();
             #[allow(clippy::cast_precision_loss)] // soldier counts are small
-            let spent = (fighting as Scalar) < tuning.spent * launched as Scalar
-                || now.0.saturating_sub(since.0) >= tuning.attack_max.0;
+            let spent = (fighting as Scalar) < tuning.push.spent * launched as Scalar
+                || now.0.saturating_sub(since.0) >= tuning.push.attack_max.0;
             if spent {
                 out.reports.push(Report::Regrouping);
                 return Turn::Over(Over::Spent { target });
             }
             support::orders(tuning, view, squads, target, staging, out);
-            let commit =
-                reserve == Reserve::Held && view.sector(target).capture >= tuning.commit_capture;
+            let commit = reserve == Reserve::Held
+                && view.sector(target).capture >= tuning.push.commit_capture;
             if !commit {
                 return Turn::Goes(push);
             }
@@ -282,8 +275,8 @@ fn launch(
     }
     #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
     #[allow(clippy::cast_sign_loss)] // a share of a small count
-    let reserve =
-        ((tuning.reserve * here.len() as Scalar).round() as usize).saturating_sub(cannot.len());
+    let reserve = ((tuning.push.reserve * here.len() as Scalar).round() as usize)
+        .saturating_sub(cannot.len());
     // The reserve: line infantry (squads that can hold a house, the longest reach) nearest
     // the center; vehicles and short-range assault squads go first.
     can.sort_by(|a, b| {

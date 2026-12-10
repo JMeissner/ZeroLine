@@ -17,6 +17,7 @@ const SOUTH: SectorId = SectorId(3);
 fn weights() -> WeightsDef {
     shipped_content()
         .doctrine(shipped_content().doctrine_id("steamroller").unwrap())
+        .target
         .weights
 }
 
