@@ -96,6 +96,14 @@ impl Ledger {
         }
     }
 
+    /// Whether a strike of the enemy's landed on its soldiers within `within` before `now`.
+    pub fn shelled(&self, now: Tick, within: crate::core::clock::Duration) -> bool {
+        self.struck
+            .iter()
+            .flatten()
+            .any(|s| now.0.saturating_sub(s.cast.0) <= within.0)
+    }
+
     /// Its soldiers lost in `sector` so far.
     pub fn lost(&self, sector: SectorId) -> u32 {
         self.lost[sector.index()].soldiers

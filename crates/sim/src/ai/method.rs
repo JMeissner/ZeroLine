@@ -26,6 +26,7 @@ use crate::core::ids::SectorId;
 use crate::core::math::{Scalar, Vec2};
 use crate::core::rng::Rng;
 
+mod adapt;
 pub mod anvil;
 pub mod broad;
 pub mod bypass;

@@ -71,14 +71,16 @@ impl Feint<'_> {
                     efforts[1] = self.reveal(view, &main, target, at, out);
                 }
             }
-            (_, Effort::Pushing(p)) => match push::advance(*p, self.tuning, view, &main, out) {
-                Turn::Goes(p) => efforts[1] = Effort::Pushing(p),
-                Turn::Over(over) => {
-                    out.ends.push(over);
-                    efforts[0] = Effort::Waiting;
-                    efforts[1] = Effort::Waiting;
+            (_, Effort::Pushing(p)) => {
+                match super::adapt::advance(self.tuning, self.weighing, *p, view, &main, &[], out) {
+                    Turn::Goes(p) => efforts[1] = Effort::Pushing(p),
+                    Turn::Over(over) => {
+                        out.ends.push(over);
+                        efforts[0] = Effort::Waiting;
+                        efforts[1] = Effort::Waiting;
+                    }
                 }
-            },
+            }
             _ => {}
         }
         self.stand(efforts, view, &all, out);
@@ -96,7 +98,7 @@ impl Feint<'_> {
         out: &mut Decision,
     ) -> (Effort, Effort) {
         let scores = scoring::score(view, self.weighing, None);
-        let Some(real) = scoring::pick(&scores, self.tuning.target.tie, rng) else {
+        let Some(real) = super::adapt::pick(self.tuning, &scores, None, rng, out) else {
             return (Effort::Waiting, Effort::Waiting);
         };
         let Some(at) = scoring::staging_place(view, real) else {
@@ -224,12 +226,14 @@ impl Feint<'_> {
                 target,
                 staging,
                 armor,
+                resolve,
                 ..
             } => Push::Gathering {
                 target,
                 staging,
                 since,
                 armor,
+                resolve,
             },
             other => other,
         })

@@ -123,7 +123,8 @@ impl Respond {
 /// C Steamroller (setbacks) 95s` (a probe at a sector, massing on a sector, the push going
 /// in, the reserve committed, regrouping, a change of doctrine and why; `F` an anvil
 /// fixing a sector, `B` vehicles bypassing toward one, `S` a siege of one, `I` a group
-/// infiltrating through one), seconds of the assault.
+/// infiltrating through one, `X` avoiding one that cost too much, `H` shifting to one, `E`
+/// exploiting a breakthrough toward one), seconds of the assault.
 pub fn timeline(sim: &Sim, reports: &[(u32, Report)]) -> String {
     let name = |s: sim::core::ids::SectorId| sim.map().sectors.get(s).name.clone();
     let parts: Vec<String> = reports
@@ -136,7 +137,10 @@ pub fn timeline(sim: &Sim, reports: &[(u32, Report)]) -> String {
             }
             Report::Attacking { .. } => format!("A {t}s"),
             Report::ReserveCommitted { .. } => format!("R {t}s"),
-            Report::Regrouping => format!("G {t}s"),
+            Report::Regrouping { .. } => format!("G {t}s"),
+            Report::Avoiding { sector } => format!("X {} {t}s", name(*sector)),
+            Report::Shifting { to, .. } => format!("H {} {t}s", name(*to)),
+            Report::Exploiting { sector } => format!("E {} {t}s", name(*sector)),
             Report::Fixing { sector } => format!("F {} {t}s", name(*sector)),
             Report::Bypassing { sector } => format!("B {} {t}s", name(*sector)),
             Report::Sieging { sector } => format!("S {} {t}s", name(*sector)),

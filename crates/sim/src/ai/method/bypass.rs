@@ -64,7 +64,7 @@ impl Thrust<'_> {
             }
             Effort::Pushing(p) => {
                 let before = out.commands.len();
-                match push::advance(*p, self.tuning, view, &main, out) {
+                match super::adapt::advance(self.tuning, self.weighing, *p, view, &main, &[], out) {
                     Turn::Goes(next) => {
                         let launched = matches!(p, Push::Gathering { .. })
                             && matches!(next, Push::Attacking { .. });
@@ -114,7 +114,7 @@ impl Thrust<'_> {
         out: &mut Decision,
     ) -> Effort {
         let scores = scoring::score_around(view, self.weighing, current, squads);
-        let Some(target) = scoring::pick(&scores, self.tuning.target.tie, rng) else {
+        let Some(target) = super::adapt::pick(self.tuning, &scores, current, rng, out) else {
             return Effort::Waiting;
         };
         match scoring::staging_place(view, target) {

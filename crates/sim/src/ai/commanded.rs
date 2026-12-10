@@ -264,7 +264,26 @@ impl Doctrine for Commanded {
             Course::Playing { .. } => Ending::Continue,
             Course::Changing { .. } => Ending::WindDown,
         };
-        let tuning = &self.doctrines[self.playing()].1;
+        let base = &self.doctrines[self.playing()].1;
+        // A doctrine that learns spreads out after being shelled: wider staging zones.
+        let spread = base.traits.learns.filter(|_| {
+            self.ledger
+                .shelled(view.clock(), crate::ai::fit::SHELLED_FOR)
+        });
+        let wider;
+        let tuning = match spread {
+            Some(l) => {
+                wider = DoctrineTuning {
+                    timing: crate::content::Timing {
+                        staging_size: base.timing.staging_size * l.spread,
+                        ..base.timing
+                    },
+                    ..base.clone()
+                };
+                &wider
+            }
+            None => base,
+        };
         let weighing = Weighing {
             picture: &self.picture,
             ledger: &self.ledger,

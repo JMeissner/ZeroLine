@@ -12,7 +12,9 @@ struct Fixed(Vec<Command>);
 impl Doctrine for Fixed {
     fn decide(&mut self, _: &CommanderView<'_>, _: &mut Rng, out: &mut Decision) {
         out.commands.append(&mut self.0);
-        out.reports.push(Report::Regrouping);
+        out.reports.push(Report::Regrouping {
+            sector: crate::core::ids::SectorId(0),
+        });
     }
 
     fn intel(&self) -> Intel {
@@ -66,7 +68,9 @@ fn a_doctrines_commands_reach_orders_as_the_attackers() {
     assert_eq!(
         reports,
         [PresentationEvent::Intel {
-            report: Report::Regrouping
+            report: Report::Regrouping {
+                sector: crate::core::ids::SectorId(0)
+            }
         }]
     );
     for c in queue.drain() {

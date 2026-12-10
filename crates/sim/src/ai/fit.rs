@@ -13,7 +13,7 @@ use crate::core::clock::Duration;
 use crate::core::math::Scalar;
 
 /// How long after a strike landed on its soldiers it counts as shelled.
-const SHELLED_FOR: Duration = Duration(60 * crate::core::clock::TICKS_PER_SECOND);
+pub const SHELLED_FOR: Duration = Duration(60 * crate::core::clock::TICKS_PER_SECOND);
 /// Setbacks count up to this many.
 const SETBACKS: u32 = 3;
 /// The front counts as wide from this many candidates.
@@ -83,9 +83,7 @@ impl Situation {
                 n as Scalar / all as Scalar
             }
         };
-        let shelled = ledger
-            .strikes()
-            .any(|(_, s)| now.0.saturating_sub(s.cast.0) <= SHELLED_FOR.0);
+        let shelled = ledger.shelled(now, SHELLED_FOR);
         let candidates = scoring::candidates(view).len().min(WIDE);
         Situation {
             armor,

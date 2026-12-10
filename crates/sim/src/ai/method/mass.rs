@@ -115,7 +115,15 @@ impl Mass<'_> {
             | Effort::Assembling { .. }
             | Effort::Sieging { .. }
             | Effort::Infiltrating { .. } => efforts[i].clone(),
-            Effort::Pushing(p) => match push::advance(*p, self.tuning, view, squads, out) {
+            Effort::Pushing(p) => match super::adapt::advance(
+                self.tuning,
+                self.weighing,
+                *p,
+                view,
+                squads,
+                &taken,
+                out,
+            ) {
                 Turn::Goes(p) => Effort::Pushing(p),
                 // Taken: on to the next, staging from the taken ground. Spent, cut, or
                 // nobody left: gather again, wherever is best now.
@@ -149,7 +157,7 @@ impl Mass<'_> {
         }
         let mut scores = scoring::score(view, self.weighing, current);
         scores.retain(|s| !taken.contains(&s.sector));
-        let Some(sector) = scoring::pick(&scores, self.tuning.target.tie, rng) else {
+        let Some(sector) = super::adapt::pick(self.tuning, &scores, current, rng, out) else {
             return Effort::Waiting;
         };
         let Some(staging) = scoring::staging_place(view, sector) else {

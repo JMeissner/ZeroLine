@@ -30,7 +30,7 @@ pub use ledger::{Held, Ledger, Loss, Struck};
 pub use picture::Role;
 pub use picture::{Picture, Sighting};
 pub use plan::Plan;
-pub use push::{Over, Push};
+pub use push::{Over, Push, Resolve};
 pub use view::{
     CommanderView, OwnAbility, OwnSquad, OwnZone, SectorState, SeenSoldier, Sources, StruckBy,
 };
@@ -94,8 +94,14 @@ pub enum Report {
     Attacking { sector: SectorId },
     /// The reserve follows it.
     ReserveCommitted { sector: SectorId },
-    /// The push is spent.
-    Regrouping,
+    /// The push on `sector` is spent.
+    Regrouping { sector: SectorId },
+    /// It leaves `sector` alone for what it cost it (`learns`).
+    Avoiding { sector: SectorId },
+    /// The gathering opposite `from` moves to `to`: `from` was reinforced in sight (`adapts`).
+    Shifting { from: SectorId, to: SectorId },
+    /// A sector fell fast: it pushes straight on through toward `sector` (`adapts`).
+    Exploiting { sector: SectorId },
     /// A group keeps `sector` under fire from its edge, without going in (*Hammer and
     /// anvil*'s anvil).
     Fixing { sector: SectorId },

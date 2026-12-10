@@ -269,12 +269,16 @@ fn probing_ends_at_its_time_when_some_probe_has_no_answer_yet() {
 fn once_the_strike_is_over_it_probes_again() {
     let mut w = world(&[("rifle_squad", 6)], |d| d.push.attack.max = 10.0, |w| w);
     let mut log = Log::default();
-    let regrouped = |_: &World, l: &Log| l.reports.iter().any(|(_, r)| *r == Report::Regrouping);
+    let regrouped = |_: &World, l: &Log| {
+        l.reports
+            .iter()
+            .any(|(_, r)| matches!(r, Report::Regrouping { .. }))
+    };
     assert!(run_until(&mut w, &mut log, 400 * SECOND, regrouped));
     let (spent, _) = *log
         .reports
         .iter()
-        .find(|(_, r)| *r == Report::Regrouping)
+        .find(|(_, r)| matches!(r, Report::Regrouping { .. }))
         .expect("regrouped");
     // The same decision sends new probes.
     assert!(

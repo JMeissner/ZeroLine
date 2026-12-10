@@ -61,6 +61,20 @@ pub(super) fn doctrines(
         target(&mut r, &d.target);
         support(&mut r, &d.support, abilities);
         fit(&mut r, &d.fit);
+        if let Some(l) = d.traits.learns {
+            r.between("traits learns fresh", l.fresh, WEIGHT);
+            r.between("traits learns spread", l.spread, (1.0, 4.0));
+            let wide = d.timing.staging.size * l.spread;
+            if wide > zone_max_side {
+                r.push(format!(
+                    "traits learns spread: a staging zone {wide} m wide is more than the {zone_max_side} m a zone may be"
+                ));
+            }
+        }
+        if let Some(a) = d.traits.adapts {
+            r.between("traits adapts shift", a.shift, (0.0, 10.0));
+            r.between("traits adapts exploit", a.exploit, (0.0, 600.0));
+        }
     }
     let ability = |id: &str| {
         let i = abilities.iter().position(|a| a.id == id)?;

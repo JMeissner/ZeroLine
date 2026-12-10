@@ -28,6 +28,48 @@ pub struct DoctrineDef {
     /// to pick from (all 0 by default).
     #[serde(default, skip_serializing_if = "FitDef::is_neutral")]
     pub fit: FitDef,
+    /// How it learns and adapts as the battle goes (none by default).
+    #[serde(default, skip_serializing_if = "TraitsDef::is_empty")]
+    pub traits: TraitsDef,
+}
+
+/// A doctrine's traits (plan M17): each is optional.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct TraitsDef {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub learns: Option<LearnsDef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adapts: Option<AdaptsDef>,
+}
+
+impl TraitsDef {
+    fn is_empty(&self) -> bool {
+        self.learns.is_none() && self.adapts.is_none()
+    }
+}
+
+/// It learns from what it suffered: `fresh` is added to its `fresh` weight (it avoids the
+/// sectors that cost it most, and says so), and after being shelled its staging zones are
+/// `spread` times as wide.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct LearnsDef {
+    pub fresh: Scalar,
+    pub spread: Scalar,
+}
+
+/// It adapts mid-push: a gathering shifts once to another target that scores `shift` more
+/// than its own (its own reinforced in sight); a target taken within `exploit` s of the
+/// launch, it pushes straight on through.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct AdaptsDef {
+    pub shift: Scalar,
+    pub exploit: Scalar,
 }
 
 /// How much a doctrine suits each situation the commander can read (`ai::fit`): its fit is

@@ -137,12 +137,14 @@ fn hash_push(h: &mut Fnv1a, push: Push) {
             staging,
             since,
             armor,
+            resolve,
         } => h
             .u8(1)
             .u16(target.0)
             .f32(staging.x)
             .f32(staging.y)
             .u32(since.0)
+            .u8(u8::from(resolve == crate::ai::Resolve::Shifted))
             .u8(u8::from(armor)),
         Push::Baiting {
             target,
@@ -265,6 +267,10 @@ pub(super) fn hash_doctrine(h: &mut Fnv1a, d: &DoctrineTuning) {
         None => h.u8(0),
         Some(b) => h.u8(1).u16(b.ability.0).u32(b.min).f32(b.clear),
     };
+    let t = d.traits;
+    h.f32(t.learns.map_or(0.0, |l| l.spread))
+        .f32(t.adapts.map_or(-1.0, |a| a.shift))
+        .u32(t.adapts.map_or(0, |a| a.exploit.0));
     let f = d.fit;
     for v in [
         f.base,

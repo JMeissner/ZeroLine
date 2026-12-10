@@ -53,18 +53,23 @@ impl Pin<'_> {
             Effort::Waiting if self.ending == Ending::Continue && all.len() >= 2 => {
                 (efforts[0], efforts[1]) = self.start(view, &all, None, rng, out);
             }
-            Effort::Pushing(p) => match push::advance(*p, self.tuning, view, &hammer, out) {
-                Turn::Goes(p) => efforts[0] = Effort::Pushing(p),
-                Turn::Over(over) => {
-                    out.ends.push(over);
-                    (efforts[0], efforts[1]) = match self.ending {
-                        Ending::Continue if all.len() >= 2 => {
-                            self.start(view, &all, over.current(), rng, out)
-                        }
-                        Ending::Continue | Ending::WindDown => (Effort::Waiting, Effort::Waiting),
-                    };
+            Effort::Pushing(p) => {
+                match super::adapt::advance(self.tuning, self.weighing, *p, view, &hammer, &[], out)
+                {
+                    Turn::Goes(p) => efforts[0] = Effort::Pushing(p),
+                    Turn::Over(over) => {
+                        out.ends.push(over);
+                        (efforts[0], efforts[1]) = match self.ending {
+                            Ending::Continue if all.len() >= 2 => {
+                                self.start(view, &all, over.current(), rng, out)
+                            }
+                            Ending::Continue | Ending::WindDown => {
+                                (Effort::Waiting, Effort::Waiting)
+                            }
+                        };
+                    }
                 }
-            },
+            }
             _ => {}
         }
         let size = self.tuning.timing.staging_size;
@@ -100,7 +105,7 @@ impl Pin<'_> {
         out: &mut Decision,
     ) -> (Effort, Effort) {
         let scores = scoring::score(view, self.weighing, current);
-        let Some(target) = scoring::pick(&scores, self.tuning.target.tie, rng) else {
+        let Some(target) = super::adapt::pick(self.tuning, &scores, current, rng, out) else {
             return (Effort::Waiting, Effort::Waiting);
         };
         let Some(staging) = scoring::staging_place(view, target) else {

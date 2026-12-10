@@ -183,7 +183,10 @@ pub fn note(record: &mut Record, events: &EventQueue<PresentationEvent>, r: &Rea
                 Report::Attacking { sector } => moment(record, Moment::Attacking { sector }),
                 Report::Probing { .. }
                 | Report::ReserveCommitted { .. }
-                | Report::Regrouping
+                | Report::Regrouping { .. }
+                | Report::Avoiding { .. }
+                | Report::Shifting { .. }
+                | Report::Exploiting { .. }
                 | Report::Fixing { .. }
                 | Report::Bypassing { .. }
                 | Report::Sieging { .. }

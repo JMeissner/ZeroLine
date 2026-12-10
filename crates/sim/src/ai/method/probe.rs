@@ -178,7 +178,15 @@ impl Recon<'_> {
                     None => Effort::Waiting,
                 }
             }
-            Effort::Pushing(p) => match push::advance(*p, self.tuning, view, squads, out) {
+            Effort::Pushing(p) => match super::adapt::advance(
+                self.tuning,
+                self.weighing,
+                *p,
+                view,
+                squads,
+                &taken,
+                out,
+            ) {
                 Turn::Goes(p) => Effort::Pushing(p),
                 // Over: feel out the line again from where it now runs.
                 Turn::Over(over) => {

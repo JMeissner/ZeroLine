@@ -359,13 +359,13 @@ fn a_push_is_spent_by_time_or_losses_and_its_survivors_regroup() {
     })
     .build();
     let mut log = Log::default();
-    let regrouping = |_: &World, l: &Log| l.count(|r| *r == Report::Regrouping) > 0;
+    let regrouping = |_: &World, l: &Log| l.count(|r| matches!(r, Report::Regrouping { .. })) > 0;
     assert!(run_until(&mut w, &mut log, 150 * SECOND, regrouping));
     let (attacked, _) = log.attacking()[0];
     let (spent, _) = *log
         .reports
         .iter()
-        .find(|(_, r)| *r == Report::Regrouping)
+        .find(|(_, r)| matches!(r, Report::Regrouping { .. }))
         .unwrap();
     assert_eq!(spent - attacked, 10 * SECOND);
     // A new gathering, in the same decision; next decision everyone is back in a zone.

@@ -88,7 +88,7 @@ impl Siege<'_> {
         rng: &mut Rng,
         out: &mut Decision,
     ) -> Effort {
-        match push::advance(p, self.tuning, view, squads, out) {
+        match super::adapt::advance(self.tuning, self.weighing, p, view, squads, &[], out) {
             Turn::Goes(p) => Effort::Pushing(p),
             Turn::Over(over) => self.over(over, view, squads, rng, out),
         }
@@ -120,7 +120,7 @@ impl Siege<'_> {
         out: &mut Decision,
     ) -> Effort {
         let scores = scoring::score(view, self.weighing, current);
-        let Some(target) = scoring::pick(&scores, self.tuning.target.tie, rng) else {
+        let Some(target) = super::adapt::pick(self.tuning, &scores, current, rng, out) else {
             return Effort::Waiting;
         };
         match scoring::staging_place(view, target) {
@@ -209,6 +209,7 @@ impl Siege<'_> {
             staging: line,
             since,
             armor: false,
+            resolve: push::Resolve::Firm,
         };
         match push::go(from, self.tuning, view, squads, &here, out) {
             Turn::Goes(p @ Push::Attacking { .. }) => Effort::Pushing(p),

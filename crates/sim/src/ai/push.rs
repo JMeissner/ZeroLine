@@ -34,6 +34,9 @@ pub enum Push {
         staging: Vec2,
         since: Tick,
         armor: bool,
+        /// Whether it has shifted from another target already (an adaptive doctrine shifts
+        /// once a push).
+        resolve: Resolve,
     },
     /// A showy share went in at `sent`; the rest wait in the zone for the enemy's guns to
     /// fire on it, to launch while they reload (*Cooldown hunter*, `push::bait`).
@@ -220,7 +223,7 @@ pub fn advance(
             let spent = (fighting as Scalar) < tuning.push.spent * launched as Scalar
                 || now.0.saturating_sub(since.0) >= tuning.push.attack_max.0;
             if spent {
-                out.reports.push(Report::Regrouping);
+                out.reports.push(Report::Regrouping { sector: target });
                 return Turn::Over(Over::Spent { target });
             }
             support::orders(tuning, view, squads, target, staging, out);
@@ -327,7 +330,15 @@ pub fn gather_on(
         staging,
         since: view.clock(),
         armor,
+        resolve: Resolve::Firm,
     }
+}
+
+/// Whether a gathering has shifted from another target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Resolve {
+    Firm,
+    Shifted,
 }
 
 /// Sends all but the reserve of the squads `here` (those in the zone) in, reporting

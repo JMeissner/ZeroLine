@@ -21,6 +21,27 @@ pub struct DoctrineTuning {
     pub push: PushTuning,
     pub support: CallIns,
     pub fit: FitDef,
+    pub traits: Traits,
+}
+
+/// A doctrine's traits, validated.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Traits {
+    /// After being shelled, its staging zones are this many times as wide (its `fresh`
+    /// weight already has what it learns).
+    pub learns: Option<Learns>,
+    pub adapts: Option<Adapts>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Learns {
+    pub spread: Scalar,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Adapts {
+    pub shift: Scalar,
+    pub exploit: Duration,
 }
 
 /// How the doctrine attacks, validated.
@@ -163,7 +184,10 @@ impl DoctrineTuning {
                 },
             },
             target: Targeting {
-                weights: def.target.weights,
+                weights: WeightsDef {
+                    fresh: def.target.weights.fresh + def.traits.learns.map_or(0.0, |l| l.fresh),
+                    ..def.target.weights
+                },
                 memory: Duration::from_seconds(def.target.memory),
                 tie: def.target.tie,
             },
@@ -194,6 +218,13 @@ impl DoctrineTuning {
                 }),
             },
             fit: def.fit,
+            traits: Traits {
+                learns: def.traits.learns.map(|l| Learns { spread: l.spread }),
+                adapts: def.traits.adapts.map(|a| Adapts {
+                    shift: a.shift,
+                    exploit: Duration::from_seconds(a.exploit),
+                }),
+            },
         }
     }
 }
