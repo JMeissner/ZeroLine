@@ -57,6 +57,7 @@ fn attack() -> Attack {
     Attack {
         interval: 60.0,
         phases: Vec::new(),
+        generate: None,
         waves: vec![WaveDef {
             groups: vec![WaveGroupDef {
                 unit: "mg_team".into(),

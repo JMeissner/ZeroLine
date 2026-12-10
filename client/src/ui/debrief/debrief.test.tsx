@@ -10,6 +10,7 @@ const LOST: DebriefView = {
   mission: 'River town · Hold the line',
   title: 'Old town fell at 11:20',
   story: ['It started at Old town.', 'Then Church hill at 11:20.'],
+  enemy: ['It opened with recon in force.', 'At 2:33 it switched to a siege because its guns were ready.'],
   held: 680,
   seconds: 900,
   heldNote: '3:40 short',

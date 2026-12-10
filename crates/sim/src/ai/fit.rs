@@ -100,9 +100,9 @@ impl Situation {
         }
     }
 
-    /// How well a doctrine of `fit` suits it (`playing`: the one it plays now), and why:
-    /// its biggest term, if any is above 0.
-    pub fn fit(&self, fit: &FitDef, playing: bool) -> (Scalar, Why) {
+    /// How well a doctrine of `fit` suits it (`worn`: 1 for the one it plays now, less for
+    /// those it played before, 0 for the rest), and why: its biggest term, if any is above 0.
+    pub fn fit(&self, fit: &FitDef, worn: Scalar) -> (Scalar, Why) {
         let terms = [
             (fit.armor * self.armor, Why::Armor),
             (fit.anti_tank * self.anti_tank, Why::AntiTank),
@@ -112,7 +112,7 @@ impl Situation {
             (fit.artillery * self.artillery, Why::Artillery),
             (fit.wide * self.wide, Why::Wide),
         ];
-        let repeat = if playing { fit.repeat } else { 0.0 };
+        let repeat = fit.repeat * worn;
         let total = fit.base + repeat + terms.iter().map(|(v, _)| v).sum::<Scalar>();
         // The biggest term first; ties: the first listed.
         let why = terms
@@ -124,7 +124,7 @@ impl Situation {
                 },
             )
             .1;
-        let why = if why == Why::Habit && !playing && fit.repeat < 0.0 {
+        let why = if why == Why::Habit && worn == 0.0 && fit.repeat < 0.0 {
             Why::Change
         } else {
             why
@@ -155,7 +155,7 @@ mod tests {
             shelled: 0.3,
             ..FitDef::default()
         };
-        let (total, why) = s.fit(&fit, false);
+        let (total, why) = s.fit(&fit, 0.0);
         assert!((total - (0.2 + 0.5 - 0.2 + 0.3)).abs() < 1e-6, "{total}");
         assert_eq!(why, Why::Armor);
         // Playing it: `repeat` counts.
@@ -163,16 +163,18 @@ mod tests {
             repeat: -0.5,
             ..fit
         };
-        assert!((s.fit(&tired, true).0 - (total - 0.5)).abs() < 1e-6);
+        assert!((s.fit(&tired, 1.0).0 - (total - 0.5)).abs() < 1e-6);
+        // One it played before: worn by half, half the penalty.
+        assert!((s.fit(&tired, 0.5).0 - (total - 0.25)).abs() < 1e-6);
         // Nothing above 0: habit, or a change for one that doesn't like to repeat itself.
         assert_eq!(
-            Situation::default().fit(&FitDef::default(), false).1,
+            Situation::default().fit(&FitDef::default(), 0.0).1,
             Why::Habit
         );
         let changing = FitDef {
             repeat: -1.0,
             ..FitDef::default()
         };
-        assert_eq!(Situation::default().fit(&changing, false).1, Why::Change);
+        assert_eq!(Situation::default().fit(&changing, 0.0).1, Why::Change);
     }
 }

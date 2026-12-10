@@ -18,6 +18,7 @@ use crate::forces::{Forces, Side, SquadOrder};
 use crate::map::Map;
 use crate::mission::{CommanderKind, FrontRule, Group, Wave, WaveGroup};
 use crate::setup::doctrines::{self, PhaseDef};
+use crate::setup::generate::{self, GenerateDef};
 use crate::setup::{FieldError, MAX_AGENTS};
 
 /// The most waves an attack may have.
@@ -45,7 +46,12 @@ pub struct Attack {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fronts: Vec<FrontDef>,
     /// The first arrives when the assault starts; each next one when the wave clock is due.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub waves: Vec<WaveDef>,
+    /// Instead of `waves` (with a doctrine): the waves drawn from a mix, each a little
+    /// stronger than the last (the groundwork for endless mode).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generate: Option<GenerateDef>,
 }
 
 /// A front of the attack after the main one: wave groups from its `entries` are held until
@@ -81,6 +87,7 @@ impl Default for Attack {
             interval: 60.0,
             fronts: Vec::new(),
             waves: Vec::new(),
+            generate: None,
         }
     }
 }
@@ -121,6 +128,26 @@ pub struct Checked {
     pub commander: CommanderKind,
 }
 
+/// The attack's waves: listed, or generated (which needs a doctrine).
+fn wave_defs<'a>(
+    attack: &'a Attack,
+    commander: &CommanderKind,
+    content: &Content,
+) -> Result<std::borrow::Cow<'a, [WaveDef]>, FieldError> {
+    match &attack.generate {
+        None => Ok(std::borrow::Cow::Borrowed(&attack.waves)),
+        Some(_) if !attack.waves.is_empty() => Err(FieldError::new(
+            "attack.generate",
+            "give waves or generate them, not both",
+        )),
+        Some(_) if matches!(commander, CommanderKind::Scripted) => Err(FieldError::new(
+            "attack.generate",
+            "generated waves need a doctrine to command them",
+        )),
+        Some(def) => Ok(std::borrow::Cow::Owned(generate::expand(def, content)?)),
+    }
+}
+
 /// Checks the attack and resolves it. `placed` is the agents the setup places itself; with
 /// every wave they must stay under `MAX_AGENTS`. Each wave must fit at its entries (checked
 /// by spawning it on scratch forces).
@@ -144,10 +171,11 @@ pub fn waves(
             format!("at most {MAX_WAVES} waves, got {}", attack.waves.len()),
         ));
     }
+    let defs = wave_defs(attack, &commander, content)?;
     let (fronts, front_of) = fronts(&attack.fronts, map)?;
     let mut total = placed;
-    let mut waves = Vec::with_capacity(attack.waves.len());
-    for (w, wave) in attack.waves.iter().enumerate() {
+    let mut waves = Vec::with_capacity(defs.len());
+    for (w, wave) in defs.iter().enumerate() {
         let mut groups = Vec::with_capacity(wave.groups.len());
         for (g, group) in wave.groups.iter().enumerate() {
             let field = |name: &str| format!("attack.waves[{w}].groups[{g}].{name}");

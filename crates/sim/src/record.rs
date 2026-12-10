@@ -8,7 +8,7 @@ pub use breach::{Breach, breach};
 
 use serde::Serialize;
 
-use crate::ai::Report;
+use crate::ai::{Report, Tactic, Why};
 use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::events::EventQueue;
@@ -86,6 +86,21 @@ pub enum Moment {
     Wave {
         wave: u16,
     },
+    /// The enemy commander attacks by `tactic`, for `why`: from its first push, and again
+    /// at each change of tactic (plan M17).
+    Plays {
+        tactic: Tactic,
+        why: Why,
+    },
+    /// Its push on `sector` was spent.
+    Spent {
+        sector: SectorId,
+    },
+    /// It moved a gathering from opposite `from` to opposite `to`.
+    Shifted {
+        from: SectorId,
+        to: SectorId,
+    },
 }
 
 /// A moment and the tick it happened in.
@@ -121,6 +136,8 @@ pub struct Reads<'a> {
     pub forces: &'a Forces,
     pub map: &'a Map,
     pub clock: Tick,
+    /// How the enemy commander attacks now, and why (`Commander::playing`).
+    pub playing: Option<(Tactic, Why)>,
 }
 
 /// Adds this tick's events to the record.
@@ -140,6 +157,15 @@ pub fn note(record: &mut Record, events: &EventQueue<PresentationEvent>, r: &Rea
             moment,
         });
     };
+    if let Some((tactic, why)) = r.playing {
+        let last = record.moments.iter().rev().find_map(|t| match t.moment {
+            Moment::Plays { tactic, .. } => Some(tactic),
+            _ => None,
+        });
+        if last != Some(tactic) {
+            moment(record, Moment::Plays { tactic, why });
+        }
+    }
     for event in events {
         match *event {
             PresentationEvent::AssaultStarted => {
@@ -181,11 +207,11 @@ pub fn note(record: &mut Record, events: &EventQueue<PresentationEvent>, r: &Rea
                     moment(record, Moment::Massing { sector, at });
                 }
                 Report::Attacking { sector } => moment(record, Moment::Attacking { sector }),
+                Report::Regrouping { sector } => moment(record, Moment::Spent { sector }),
+                Report::Shifting { from, to } => moment(record, Moment::Shifted { from, to }),
                 Report::Probing { .. }
                 | Report::ReserveCommitted { .. }
-                | Report::Regrouping { .. }
                 | Report::Avoiding { .. }
-                | Report::Shifting { .. }
                 | Report::Exploiting { .. }
                 | Report::Column { .. }
                 | Report::Fixing { .. }

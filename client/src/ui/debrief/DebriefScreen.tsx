@@ -184,6 +184,16 @@ export function DebriefScreen({ onTryAgain, onChangeDefense, onMissions, onPlayN
             ))}
           </section>
         )}
+        {d.enemy.length > 0 && (
+          <section className="story" aria-label="How the enemy fought" data-testid="debrief-enemy">
+            <h2>How the enemy fought</h2>
+            {d.enemy.map((line) => (
+              <p key={line} className="muted">
+                {line}
+              </p>
+            ))}
+          </section>
+        )}
         <MomentumChart samples={d.momentum} length={d.held} breaks={d.breakSeconds} />
         <dl className="stats">
           {d.stats.map((s) => (

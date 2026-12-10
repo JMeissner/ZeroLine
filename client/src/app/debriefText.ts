@@ -9,6 +9,7 @@ type Side = 'defender' | 'attacker';
 import type { BreakView, DebriefView } from '../state/store';
 import { countdownText } from '../ui/format';
 import { listText } from './briefingText';
+import { enemyStory } from './debriefEnemy';
 import { timeline } from './debriefTimeline';
 import { sectorAt } from './strikeText';
 
@@ -112,6 +113,7 @@ export function debriefView(result: MissionResult, map: MapDef, catalog?: Catalo
     mission: name ? `${map.name} · ${name}` : map.name,
     title: debriefTitle(result, map),
     story: story(result, map, at),
+    enemy: enemyStory(result, map),
     held: result.held,
     seconds,
     heldNote: heldNote(result, seconds),

@@ -20,6 +20,8 @@ fn with(steps: Vec<StepDef>) -> ContentDef {
     let mut def = TestContent::new().build();
     for d in &mut def.doctrines {
         d.support.bombard = None;
+        d.support.air_strike = None;
+        d.support.drone = None;
     }
     def.abilities = vec![AbilityDef {
         id: "test".into(),

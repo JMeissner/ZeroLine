@@ -39,6 +39,8 @@ fn the_summary_counts_outcomes() {
         decided: None,
         objective: false,
         ledger: Ledger::default(),
+        reports: Vec::new(),
+        played: Vec::new(),
     };
     let map = river_town();
     let results = [

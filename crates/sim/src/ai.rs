@@ -207,6 +207,17 @@ impl Commander {
         }
     }
 
+    /// How it attacks now and why (`None`: scripted, not started yet, or changing).
+    pub fn playing(&self) -> Option<(Tactic, Why)> {
+        match self {
+            Commander::Commanded { doctrine, .. } => match doctrine.course() {
+                Course::Playing { why, .. } => Some((Tactic::of(doctrine.tuning().method), why)),
+                Course::Starting | Course::Changing { .. } => None,
+            },
+            Commander::Scripted => None,
+        }
+    }
+
     pub fn intel(&self) -> Intel {
         match self {
             Commander::Scripted => Intel::Quiet,

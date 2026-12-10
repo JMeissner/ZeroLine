@@ -6,8 +6,9 @@
 //! push's staging zone. Everyone else (a new wave) goes to the attack that got furthest
 //! (the highest capture), straight in; while none is attacking yet, to the nearest
 //! gathering with room. The pushes go in rounds: a new one opens only once every push of
-//! the last round is over, and then it masses on every sector again. Reports are always true: each push reports its `Massing` and
-//! `Attacking`, so the radio fills with massings at once: the tell.
+//! the last round is over, and then it masses on every sector again. Reports are always
+//! true: each push reports its `Massing` and `Attacking`, so the radio fills with massings
+//! at once: the tell.
 
 use crate::ai::Decision;
 use crate::ai::effort::Effort;

@@ -347,6 +347,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
                 forces: &w.forces,
                 map: &w.map,
                 clock: w.clock,
+                playing: w.commander.playing(),
             },
         );
     });

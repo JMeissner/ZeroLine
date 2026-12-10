@@ -132,6 +132,7 @@ pub fn starter(map: &Map, t: &StarterTemplate) -> MissionSetup {
         attack: Attack {
             doctrine: doctrine.then(|| t.doctrine.clone()),
             phases: Vec::new(),
+            generate: None,
             interval: t.interval,
             fronts: Vec::new(),
             waves,

@@ -10,6 +10,7 @@ import mapStyle from '../../../content/map-style.json';
 import riverBattle from '../../../content/debug/river-battle.json';
 import riverBreach from '../../../content/debug/river-breach.json';
 import riverCrossing from '../../../content/debug/river-crossing.json';
+import riverTownEndless from '../../../content/debug/river-town-endless.json';
 import riverHold from '../../../content/debug/river-hold.json';
 import riverHoldQuiet from '../../../content/debug/river-hold-quiet.json';
 import riverWire from '../../../content/debug/river-wire.json';
@@ -60,7 +61,8 @@ const CONTENT = { units, weapons, movement, combat, behavior, structures, orders
 /** The missions by id. The list shows the ones `content/menu.json` names; `?mission=<id>`
  * opens any of them: a mission with an objective at its briefing, a debug battle
  * (`river-crossing`, `river-battle`, `river-breach`: both sides placed) straight away.
- * `river-hold`, `river-hold-quiet` and `river-wire` are short missions for the e2e tests.
+ * `river-hold`, `river-hold-quiet` and `river-wire` are short missions for the e2e tests;
+ * `river-town-endless` tries the enemy commander's pool over generated waves (plan M17).
  * Casts, like the content. */
 const MISSIONS = {
   'river-town': riverTown,
@@ -72,6 +74,7 @@ const MISSIONS = {
   'river-hold': riverHold,
   'river-hold-quiet': riverHoldQuiet,
   'river-wire': riverWire,
+  'river-town-endless': riverTownEndless,
 } as unknown as Record<string, MissionSetup>;
 /** The missions made for maps from the editor: `content/missions/<map>/<id>.json` (not the
  * examples), keyed `<map>/<id>`. Each plays on its own map (`?map=<map>`). */

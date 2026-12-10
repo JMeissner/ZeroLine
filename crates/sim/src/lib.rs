@@ -248,6 +248,20 @@ impl Sim {
         self.world.commander.intel()
     }
 
+    /// The doctrine the enemy commander plays now, and why it picked it (the AI debug
+    /// channel, for `harness battle --ai`): `None` for a scripted attack and before it has
+    /// squads to command.
+    pub fn doctrine(&self) -> Option<(content::DoctrineTuning, ai::Why)> {
+        match &self.world.commander {
+            ai::Commander::Commanded { doctrine, .. } => match doctrine.course() {
+                ai::Course::Playing { why, .. } => Some((doctrine.tuning().clone(), why)),
+                ai::Course::Changing { .. } => Some((doctrine.tuning().clone(), ai::Why::Change)),
+                ai::Course::Starting => None,
+            },
+            ai::Commander::Scripted => None,
+        }
+    }
+
     /// The scores of every candidate target as the enemy commander would weigh them now
     /// (the AI debug channel, for `harness battle --explain`). Empty for a scripted attack.
     pub fn explain(&self) -> Vec<ai::scoring::Scores> {

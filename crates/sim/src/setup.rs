@@ -10,6 +10,7 @@ mod abilities;
 mod attack;
 mod defense;
 mod doctrines;
+mod generate;
 mod objective;
 mod starter;
 mod territory;
@@ -20,6 +21,7 @@ pub use defense::{
     Defense, DefenseLine, DefensePiece, DefensePlace, DefenseSquad, DefenseStructure, DefenseZone,
 };
 pub use doctrines::{PhaseDef, UntilDef};
+pub use generate::{GenerateDef, MixDef, expand as generated_waves};
 pub use objective::{Briefing, ObjectiveDef, ScoreDef};
 pub use starter::{StarterGroup, StarterTemplate, starter};
 

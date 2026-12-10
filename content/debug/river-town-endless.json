@@ -1,0 +1,209 @@
+{
+  "player": "defender",
+  "briefing": {
+    "name": "Endless (test)",
+    "text": "A test of the enemy commander: a mix of every doctrine, picked by what it sees and suffers, against waves that grow. Hold West road and Church hill."
+  },
+  "objective": {
+    "kind": "holdTheLine",
+    "keep": [
+      "West road",
+      "Church hill"
+    ],
+    "seconds": 1500
+  },
+  "score": {
+    "per": {
+      "held": 400,
+      "retaken": 200,
+      "kept": 10,
+      "budget": 1,
+      "secondsLeft": 5
+    },
+    "tiers": {
+      "silver": 1740,
+      "gold": 1850,
+      "platinum": 2450,
+      "diamond": 2750
+    }
+  },
+  "home": {
+    "defender": {
+      "x": 150,
+      "y": 201
+    },
+    "attacker": {
+      "x": 600,
+      "y": 201
+    }
+  },
+  "territory": {
+    "defender": [
+      "West road",
+      "North crossing",
+      "Old town",
+      "Church hill",
+      "Mill quarter"
+    ],
+    "attacker": [
+      "East fields",
+      "East suburb",
+      "South woods"
+    ]
+  },
+  "attack": {
+    "phases": [
+      {
+        "doctrines": [
+          "recon_in_force"
+        ],
+        "until": {
+          "kind": "wave",
+          "wave": 2
+        }
+      },
+      {
+        "doctrines": [
+          "steamroller",
+          "broad_front",
+          "hammer_and_anvil",
+          "armored_thrust",
+          "feint",
+          "cooldown_hunter",
+          "siege",
+          "infiltrator",
+          "recon_in_force"
+        ],
+        "stint": 1
+      }
+    ],
+    "interval": 60,
+    "generate": {
+      "waves": 24,
+      "start": 30,
+      "grow": 4,
+      "mix": [
+        {
+          "unit": "rifle_squad",
+          "weight": 6
+        },
+        {
+          "unit": "assault_squad",
+          "weight": 3
+        },
+        {
+          "unit": "militia",
+          "weight": 2,
+          "fromWave": 3
+        },
+        {
+          "unit": "apc",
+          "weight": 1,
+          "fromWave": 2
+        },
+        {
+          "unit": "humvee",
+          "weight": 1,
+          "fromWave": 4
+        },
+        {
+          "unit": "tank",
+          "weight": 1,
+          "fromWave": 7
+        },
+        {
+          "unit": "rocket_truck",
+          "weight": 1,
+          "fromWave": 10
+        }
+      ],
+      "from": [
+        "Main road",
+        "North road",
+        "Forest track"
+      ],
+      "seed": 17
+    }
+  },
+  "abilities": {
+    "defender": {
+      "use": [
+        "artillery_barrage",
+        "recon_drone",
+        "air_strike"
+      ],
+      "airEntries": [
+        "West air",
+        "Southwest air"
+      ]
+    },
+    "attacker": {
+      "use": [
+        "artillery_barrage",
+        "recon_drone",
+        "air_strike"
+      ],
+      "airEntries": [
+        "East air"
+      ],
+      "assets": [
+        {
+          "structure": "artillery_gun",
+          "at": {
+            "x": 308,
+            "y": 110
+          }
+        },
+        {
+          "structure": "drone_station",
+          "at": {
+            "x": 300,
+            "y": 30
+          }
+        },
+        {
+          "structure": "air_control_post",
+          "at": {
+            "x": 305,
+            "y": 120
+          }
+        }
+      ]
+    }
+  },
+  "start": {
+    "kind": "prep",
+    "budget": 2330,
+    "deploy": [
+      "West road",
+      "Church hill",
+      "North crossing",
+      "Old town",
+      "Mill quarter"
+    ],
+    "units": [
+      "rifle_squad",
+      "mg_team",
+      "at_team",
+      "engineers",
+      "sniper_team",
+      "mortar_team",
+      "at_gun"
+    ],
+    "structures": [
+      "sandbags",
+      "roadblock",
+      "minefield",
+      "trench",
+      "at_mines",
+      "artillery_gun",
+      "drone_station",
+      "air_control_post"
+    ],
+    "limits": {
+      "artillery_gun": 2,
+      "drone_station": 2,
+      "air_control_post": 2
+    }
+  }
+}

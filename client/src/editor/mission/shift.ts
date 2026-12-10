@@ -21,7 +21,7 @@ export function shiftMission(m: MissionSetup, s: Shift): MissionSetup {
       ...next,
       attack: {
         ...next.attack,
-        waves: next.attack.waves.map((w) => ({
+        waves: (next.attack.waves ?? []).map((w) => ({
           groups: w.groups.map((g) => {
             const o = order(g.order, s);
             return o ? { ...g, order: o } : g;

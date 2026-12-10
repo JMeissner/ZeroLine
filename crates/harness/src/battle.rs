@@ -64,8 +64,11 @@ pub struct Result {
     pub waves: Vec<u32>,
     /// The highest momentum, 0–1.
     pub peak_momentum: f32,
-    /// The commander's reports, as a timeline (`respond::timeline`).
+    /// The commander's reports, as a timeline (`respond::timeline`), and as they came.
     pub timeline: String,
+    pub reports: Vec<(u32, Report)>,
+    /// The doctrines it played: from the second, which, and why (`--ai`).
+    pub played: Vec<(u32, String, String)>,
     /// The commander's commands `orders` rejected.
     pub rejected: usize,
     /// Per side (defender, attacker): command points spent, and strikes called.
@@ -165,6 +168,7 @@ pub fn fight(
         }
     };
     let mut reports: Vec<(u32, Report)> = Vec::new();
+    let mut played: Vec<(u32, String, String)> = Vec::new();
     let mut rejected = 0;
     let mut answers = Vec::new();
     let mut target = None;
@@ -195,7 +199,7 @@ pub fn fight(
                 match e {
                     PresentationEvent::WaveArrived { wave } => {
                         waves.push(elapsed);
-                        start[1] += wave_soldiers(content, setup, usize::from(*wave));
+                        start[1] += wave_soldiers(&sim, usize::from(*wave));
                     }
                     PresentationEvent::Intel { report } => {
                         reports.push((elapsed, *report));
@@ -235,6 +239,13 @@ pub fn fight(
             }
             peak_momentum = peak_momentum.max(sim.territory().momentum());
         }
+        if let Some((doctrine, why)) = sim.doctrine()
+            && played
+                .last()
+                .is_none_or(|(_, name, _)| *name != doctrine.name)
+        {
+            played.push((elapsed, doctrine.name.clone(), format!("{why:?}")));
+        }
         elapsed += 1;
         ledger.muster(&sim);
         (routed, standing) = squads(&sim);
@@ -257,6 +268,8 @@ pub fn fight(
         waves,
         peak_momentum,
         timeline: timeline(&sim, &reports),
+        reports,
+        played,
         rejected,
         spent,
         strikes,
@@ -325,19 +338,12 @@ fn explain(sim: &Sim, seed: u64, elapsed: u32, scores: &[sim::ai::scoring::Score
     format!("seed {seed} · {elapsed} s: {}", parts.join(" · "))
 }
 
-/// The soldiers in wave `i` of the setup's attack.
-fn wave_soldiers(content: &ContentDef, setup: &MissionSetup, i: usize) -> usize {
-    setup.attack.waves.get(i).map_or(0, |wave| {
+/// The soldiers in wave `i` of the mission (listed or generated).
+fn wave_soldiers(sim: &Sim, i: usize) -> usize {
+    sim.mission().waves.get(i).map_or(0, |wave| {
         wave.groups
             .iter()
-            .map(|g| {
-                let size = content
-                    .units
-                    .iter()
-                    .find(|u| u.id == g.unit)
-                    .map_or(0, |u| u.squad_size);
-                (g.count * size) as usize
-            })
+            .map(|g| (g.count * sim.content().unit(g.unit).squad_size) as usize)
             .sum()
     })
 }
@@ -421,8 +427,14 @@ pub fn run(args: &BattleArgs) -> std::result::Result<(), Box<dyn std::error::Err
     let results = battle.fight_all(args.seeds.clone(), args.explain)?;
     for r in &results {
         println!("{}", line(&battle.map, r));
+        if args.ai {
+            println!("  {}", commander::line(&battle.map, r));
+        }
     }
     println!("{}", summary(&battle.map, &results));
+    if args.ai {
+        println!("{}", commander::summary(&results));
+    }
     if args.ledger {
         let content =
             sim::content::Content::load(&battle.content).map_err(|e| format!("content: {e:?}"))?;
@@ -447,6 +459,7 @@ pub fn total(results: &[Result]) -> Ledger {
 }
 
 pub mod args;
+pub mod commander;
 pub mod ledger;
 mod outcome;
 #[cfg(test)]

@@ -1,9 +1,11 @@
 // The debrief's timeline (plan M11.1, Decision 15): the assault's start, each wave, each
-// break (numbered as on the map), each massing report, and the end. A static record; it
+// break (numbered as on the map), each massing report, each switch of the enemy's tactic
+// (plan M17), and the end. A static record; it
 // doesn't jump a replay.
 import type { MapDef, MissionResult } from '../bridge/protocol';
 import type { TimelineMark } from '../state/store';
 import { countdownText } from '../ui/format';
+import { TACTIC_NAME } from './debriefEnemy';
 
 const TICKS_PER_SECOND = 20;
 
@@ -16,6 +18,7 @@ export function timeline(result: MissionResult, map: MapDef, player: 'defender' 
   };
   const marks: TimelineMark[] = [mark(result.since, 'Assault', 'start')];
   let broke = 0;
+  let opened = false;
   for (const { tick, moment } of result.moments) {
     switch (moment.kind) {
       case 'wave':
@@ -27,6 +30,11 @@ export function timeline(result: MissionResult, map: MapDef, player: 'defender' 
         break;
       case 'massing':
         marks.push(mark(tick, `Massing · ${name(moment.sector)}`, 'report'));
+        break;
+      case 'plays':
+        // Its opening isn't a change.
+        if (opened) marks.push(mark(tick, `Switch · ${TACTIC_NAME[moment.tactic]}`, 'report'));
+        opened = true;
         break;
       default:
         break;

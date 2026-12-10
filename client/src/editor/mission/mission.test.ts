@@ -54,7 +54,7 @@ describe('mission edits', () => {
     const two = addWave(MISSION, 'Gate', 'rifle_squad');
     expect(two.attack?.waves).toHaveLength(2);
     const more = addGroup(two, 1, { unit: 'mg_team', count: 1, from: 'Gate' });
-    expect(more.attack?.waves[1]?.groups).toHaveLength(2);
+    expect(more.attack?.waves?.[1]?.groups).toHaveLength(2);
     expect(arrivals(more)).toEqual([0, 90]);
     expect(removeWave(more, 0).attack?.waves).toHaveLength(1);
     expect(setAttack(MISSION, { doctrine: 'none' }).attack).not.toHaveProperty('doctrine');
@@ -69,7 +69,7 @@ describe('renames reach the missions', () => {
     expect(sector.objective?.keep).toEqual(['West road']);
     expect(sector.start.kind === 'prep' && sector.start.deploy).toEqual(['West road', 'Middle']);
     const entry = renameInMission(MISSION, { kind: 'entry', from: 'Gate', to: 'East gate' });
-    expect(entry.attack?.waves[0]?.groups[0]?.from).toBe('East gate');
+    expect(entry.attack?.waves?.[0]?.groups[0]?.from).toBe('East gate');
     const bridge = renameInMission(MISSION, { kind: 'destructible', from: 'Old bridge', to: 'Stone bridge' });
     expect(bridge.start.kind === 'prep' && bridge.start.defense?.squads?.[0]?.to).toEqual({ kind: 'wire', bridge: 'Stone bridge' });
   });

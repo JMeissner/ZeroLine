@@ -100,7 +100,10 @@ fn the_air_strike_runs_along_what_it_sees_in_its_target_from_its_own_side() {
     assert_eq!(id, "air_strike");
     // Flown from the east bank, where its squads are, westward over the bridge's end.
     assert!(toward.x < from.x, "{from:?} → {toward:?}");
-    assert!(f32::midpoint(from.x, toward.x) < 204.0, "{from:?} → {toward:?}");
+    assert!(
+        f32::midpoint(from.x, toward.x) < 204.0,
+        "{from:?} → {toward:?}"
+    );
 }
 
 #[test]

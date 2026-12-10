@@ -51,6 +51,9 @@ pub struct Commanded {
     /// Per doctrine: a seeded nudge to its fit, drawn at each change in a pool, so close
     /// fits aren't decided by the list's order alone.
     jitter: Vec<Scalar>,
+    /// Per doctrine: how worn it is, 1 for the one just started, halving with each change
+    /// after it, so a pool doesn't swing back to what it just played (`fit.repeat`).
+    worn: Vec<Scalar>,
     /// The attack's fronts (at least the main one): a probing doctrine's efforts.
     fronts: usize,
     /// One per axis or front, in order (the main front first).
@@ -59,21 +62,6 @@ pub struct Commanded {
     ledger: Ledger,
     route: Route,
 }
-
-/// Where it sends its next wave, of the entries the mission lets it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Route {
-    /// Nothing chosen (yet, or for a wave that has arrived).
-    Open,
-    Chosen {
-        wave: u16,
-        entry: usize,
-    },
-}
-
-/// How long before a wave arrives the commander picks its entry (and reports it).
-const ROUTE_LEAD: crate::core::clock::Duration =
-    crate::core::clock::Duration(30 * crate::core::clock::TICKS_PER_SECOND);
 
 impl Commanded {
     /// The commander of `phases` for an attack with `fronts` fronts (at least the main one),
@@ -96,6 +84,7 @@ impl Commanded {
             plan: Plan::new(phases),
             course: Course::Starting,
             jitter: vec![0.0; count],
+            worn: vec![0.0; count],
             fronts: fronts.max(1),
             efforts: vec![Effort::Waiting],
             picture: Picture::new(sectors),
@@ -127,6 +116,10 @@ impl Commanded {
         &self.jitter
     }
 
+    pub fn worn(&self) -> &[Scalar] {
+        &self.worn
+    }
+
     /// Every effort, the first (the main front, the first axis) first.
     pub fn efforts(&self) -> &[Effort] {
         &self.efforts
@@ -147,53 +140,6 @@ impl Commanded {
 
     pub fn route(&self) -> Route {
         self.route
-    }
-
-    /// The entry it chose for wave `wave`.
-    pub fn route_for(&self, wave: u16) -> Option<usize> {
-        match self.route {
-            Route::Chosen { wave: w, entry } if w == wave => Some(entry),
-            Route::Chosen { .. } | Route::Open => None,
-        }
-    }
-
-    /// Picks the next wave's entry `ROUTE_LEAD` before it arrives, once: of those the
-    /// mission lets it, the one nearest the staging place of the target it likes best now
-    /// (`Column`).
-    fn pick_entry(&mut self, view: &CommanderView<'_>, out: &mut Decision) {
-        let Some(next) = view.next_wave() else {
-            return;
-        };
-        if self.route_for(next.wave).is_some() || next.in_ticks > ROUTE_LEAD.0 {
-            return;
-        }
-        let tuning = &self.doctrines[self.playing()].1;
-        let weighing = Weighing {
-            picture: &self.picture,
-            ledger: &self.ledger,
-            targeting: tuning.target,
-        };
-        let scores = crate::ai::scoring::score(view, weighing, None);
-        let toward = scores
-            .iter()
-            .max_by(|a, b| a.total.total_cmp(&b.total).then(b.sector.cmp(&a.sector)))
-            .and_then(|s| crate::ai::scoring::staging_place(view, s.sector));
-        let entries: Vec<_> = view.entries().collect();
-        let entry = (0..entries.len().min(64))
-            .filter(|&e| next.choices & (1 << e) != 0)
-            .min_by(|&a, &b| {
-                let d = |e: usize| toward.map_or(0.0, |t| (entries[e] - t).length_squared());
-                d(a).total_cmp(&d(b)).then(a.cmp(&b))
-            });
-        if let Some(entry) = entry {
-            self.route = Route::Chosen {
-                wave: next.wave,
-                entry,
-            };
-            out.reports.push(Report::Column {
-                entry: u16::try_from(entry).unwrap_or(u16::MAX),
-            });
-        }
     }
 
     fn playing(&self) -> usize {
@@ -225,14 +171,10 @@ impl Commanded {
             memory,
             self.plan.setbacks(),
         );
-        let playing = match self.course {
-            Course::Playing { doctrine, .. } => Some(doctrine),
-            Course::Starting | Course::Changing { .. } => None,
-        };
         let mut best: Option<(Scalar, usize, Why)> = None;
         for &d in &phase.doctrines {
             let i = self.index_of(d);
-            let (fit, why) = situation.fit(&self.doctrines[i].1.fit, playing == Some(i));
+            let (fit, why) = situation.fit(&self.doctrines[i].1.fit, self.worn[i]);
             let fit = fit + self.jitter[i];
             if best.is_none_or(|(b, _, _)| fit > b) {
                 best = Some((fit, i, why));
@@ -241,8 +183,9 @@ impl Commanded {
         best.map_or((0, Why::Plan), |(_, i, why)| (i, why))
     }
 
-    /// The course after this decision's look at the plan and the situation.
-    fn steer(&mut self, view: &CommanderView<'_>, rng: &mut Rng, out: &mut Decision) {
+    /// The course after this decision's look at the plan and the situation, and the
+    /// doctrine it wants.
+    fn steer(&mut self, view: &CommanderView<'_>, rng: &mut Rng, out: &mut Decision) -> usize {
         self.plan.advance(view);
         let (want, why) = self.pick(view);
         let phase_has =
@@ -267,6 +210,7 @@ impl Commanded {
             }
             course => course,
         };
+        want
     }
 
     /// Starts playing doctrine `i`: its efforts, a new nudge for the pool, and (`report`)
@@ -289,8 +233,14 @@ impl Commanded {
                 why,
             });
         }
-        // A pool's next pick gets a fresh nudge, within the doctrines' tie.
-        if self.plan.phase().doctrines.len() > 1 {
+        // What it played before wears off (a pool's next pick weighs it).
+        for w in &mut self.worn {
+            *w *= 0.5;
+        }
+        self.worn[i] = 1.0;
+        // A pool's next pick gets a fresh nudge, within the doctrines' tie (drawn at every
+        // start of a plan with a pool, so its first pick is nudged too).
+        if self.plan.phases().iter().any(|p| p.doctrines.len() > 1) {
             for (j, (_, t)) in self.doctrines.iter().enumerate() {
                 let tie = t.target.tie;
                 #[allow(clippy::cast_precision_loss)] // a draw below 1,000
@@ -325,11 +275,21 @@ impl Doctrine for Commanded {
     fn decide(&mut self, view: &CommanderView<'_>, rng: &mut Rng, out: &mut Decision) {
         self.picture.update(view);
         self.ledger.update(view);
-        self.steer(view, rng, out);
+        let want = self.steer(view, rng, out);
         self.pick_entry(view, out);
         let ending = match self.course {
             // Nobody to command yet.
             Course::Starting => return,
+            // The stint's last push is on and it wants another doctrine: a push that ends
+            // now isn't followed by another of this one.
+            Course::Playing {
+                doctrine, pushes, ..
+            } if doctrine != want
+                && pushes.saturating_add(1) >= self.plan.phase().stint
+                && self.efforts.iter().any(|e| *e != Effort::Waiting) =>
+            {
+                Ending::WindDown
+            }
             Course::Playing { .. } => Ending::Continue,
             Course::Changing { .. } => Ending::WindDown,
         };
@@ -378,5 +338,8 @@ impl Doctrine for Commanded {
     }
 }
 
+mod route;
 #[cfg(test)]
 mod tests;
+
+pub use route::Route;

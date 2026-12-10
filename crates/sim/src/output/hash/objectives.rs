@@ -38,6 +38,9 @@ pub(super) fn hash_record(h: &mut Fnv1a, record: &crate::record::Record) {
         Moment::Wired { bridge, side } => h.u8(6).u16(bridge.0).u8(side as u8),
         Moment::Blown { bridge } => h.u8(7).u16(bridge.0),
         Moment::Wave { wave } => h.u8(8).u16(wave),
+        Moment::Plays { tactic, why } => h.u8(9).u8(tactic as u8).u8(why as u8),
+        Moment::Spent { sector } => h.u8(10).u16(sector.0),
+        Moment::Shifted { from, to } => h.u8(11).u16(from.0).u16(to.0),
     };
 }
 

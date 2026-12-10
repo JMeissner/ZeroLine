@@ -30,6 +30,16 @@ fn world() -> World {
 }
 
 fn note_at(w: &World, record: &mut Record, tick: u32, events: &[PresentationEvent]) {
+    note_playing(w, record, tick, events, None);
+}
+
+fn note_playing(
+    w: &World,
+    record: &mut Record,
+    tick: u32,
+    events: &[PresentationEvent],
+    playing: Option<(Tactic, Why)>,
+) {
     let mut q = EventQueue::default();
     for e in events {
         q.push(e.clone());
@@ -43,6 +53,7 @@ fn note_at(w: &World, record: &mut Record, tick: u32, events: &[PresentationEven
             forces: &w.forces,
             map: &w.map,
             clock: Tick(tick),
+            playing,
         },
     );
 }
@@ -52,6 +63,48 @@ fn taken(sector: SectorId, by: Side) -> PresentationEvent {
         sector: sector.0,
         by,
     }
+}
+
+#[test]
+fn the_commanders_tactic_lands_once_per_change_with_its_spent_pushes_and_shifts() {
+    let w = world();
+    let mut r = Record::default();
+    let siege = Some((Tactic::Siege, Why::Artillery));
+    note_playing(&w, &mut r, 1, &[], None);
+    note_playing(&w, &mut r, 2, &[], Some((Tactic::Probe, Why::Plan)));
+    note_playing(&w, &mut r, 3, &[], Some((Tactic::Probe, Why::Plan)));
+    // Changing: nothing is played.
+    note_playing(&w, &mut r, 4, &[], None);
+    let shift = PresentationEvent::Intel {
+        report: Report::Shifting { from: A, to: B },
+    };
+    note_playing(&w, &mut r, 5, &[shift], siege);
+    let spent = PresentationEvent::Intel {
+        report: Report::Regrouping { sector: B },
+    };
+    note_playing(&w, &mut r, 6, &[spent], siege);
+    let got: Vec<(u32, Moment)> = r.moments().iter().map(|t| (t.tick, t.moment)).collect();
+    assert_eq!(
+        got,
+        vec![
+            (
+                2,
+                Moment::Plays {
+                    tactic: Tactic::Probe,
+                    why: Why::Plan
+                }
+            ),
+            (
+                5,
+                Moment::Plays {
+                    tactic: Tactic::Siege,
+                    why: Why::Artillery
+                }
+            ),
+            (5, Moment::Shifted { from: A, to: B }),
+            (6, Moment::Spent { sector: B }),
+        ]
+    );
 }
 
 #[test]

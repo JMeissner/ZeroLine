@@ -31,7 +31,7 @@ export function renameInMission(m: MissionSetup, r: Renamed): MissionSetup {
     }
     case 'entry': {
       if (!m.attack) return m;
-      return { ...m, attack: { ...m.attack, waves: m.attack.waves.map((w) => ({ groups: w.groups.map((g) => (g.from === r.from ? { ...g, from: r.to } : g)) })) } };
+      return { ...m, attack: { ...m.attack, waves: (m.attack.waves ?? []).map((w) => ({ groups: w.groups.map((g) => (g.from === r.from ? { ...g, from: r.to } : g)) })) } };
     }
     case 'destructible': {
       let next = m;

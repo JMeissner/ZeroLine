@@ -199,6 +199,9 @@ export type DebriefView = {
   title: string;
   /** How it went: the breach, and every loss after it. */
   story: string[];
+  /** How the enemy fought: its tactics, when it changed and why, its failed pushes (none
+   * when the waves were scripted). */
+  enemy: string[];
   /** Game seconds held, and the objective's seconds. */
   held: number;
   seconds: number;

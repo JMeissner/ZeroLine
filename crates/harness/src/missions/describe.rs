@@ -147,17 +147,51 @@ pub fn describe(file: &str, setup: &MissionSetup, map: &MapDef, content: &Conten
     out
 }
 
+/// Who commands the attack: `doctrine steamroller`, `phases: … then a pool of …`.
+fn commander(a: &sim::setup::Attack) -> String {
+    match (&a.doctrine, a.phases.as_slice()) {
+        (Some(d), _) => format!("doctrine {d}"),
+        (None, []) => "scripted (no doctrine)".to_owned(),
+        (None, phases) => {
+            let phase = |p: &sim::setup::PhaseDef| {
+                let names = p.doctrines.join(" / ");
+                let pool = if p.doctrines.len() > 1 {
+                    "a pool of "
+                } else {
+                    ""
+                };
+                match &p.until {
+                    None => format!("{pool}{names}"),
+                    Some(u) => format!("{pool}{names} until {u:?}"),
+                }
+            };
+            format!(
+                "phases: {}",
+                phases.iter().map(phase).collect::<Vec<_>>().join(", then ")
+            )
+        }
+    }
+}
+
 fn waves(out: &mut String, setup: &MissionSetup, map: &MapDef, content: &ContentDef) {
     let a = &setup.attack;
+    let commander = commander(a);
     let _ = writeln!(
         out,
-        "\nattack: {}, a wave every {} s at momentum 0",
-        a.doctrine.as_deref().map_or_else(
-            || "scripted (no doctrine)".to_owned(),
-            |d| format!("doctrine {d}")
-        ),
+        "\nattack: {commander}, a wave every {} s at momentum 0",
         a.interval
     );
+    let generated = a.generate.as_ref().and_then(|g| {
+        let content = sim::content::Content::load(content).ok()?;
+        let waves = sim::setup::generated_waves(g, &content).ok()?;
+        let _ = writeln!(
+            out,
+            "  generated: {} waves from seed {}, at least {} soldiers and {} more each wave",
+            g.waves, g.seed, g.start, g.grow
+        );
+        Some(waves)
+    });
+    let listed = generated.as_ref().unwrap_or(&a.waves);
     for (i, f) in a.fronts.iter().enumerate() {
         let sim::setup::OpensDef::Taken { sector } = &f.opens;
         let _ = writeln!(
@@ -170,7 +204,7 @@ fn waves(out: &mut String, setup: &MissionSetup, map: &MapDef, content: &Content
     let unit = |id: &str| content.units.iter().find(|u| u.id == id);
     let mut used: Vec<&str> = Vec::new();
     let (mut squads_all, mut soldiers_all, mut armour_all) = (0, 0, 0);
-    for (i, wave) in a.waves.iter().enumerate() {
+    for (i, wave) in listed.iter().enumerate() {
         let (mut squads, mut soldiers, mut armour) = (0, 0, 0);
         let mut parts: Vec<String> = Vec::new();
         for g in &wave.groups {
@@ -185,7 +219,12 @@ fn waves(out: &mut String, setup: &MissionSetup, map: &MapDef, content: &Content
             if !used.contains(&g.from.as_str()) {
                 used.push(&g.from);
             }
-            parts.push(format!("{} ×{} from {}", g.unit, g.count, g.from));
+            let or = if g.or.is_empty() {
+                String::new()
+            } else {
+                format!(" (or {})", g.or.join(", "))
+            };
+            parts.push(format!("{} ×{} from {}{or}", g.unit, g.count, g.from));
         }
         #[allow(clippy::cast_precision_loss)] // a few waves
         let at = i as f32 * a.interval;
@@ -203,7 +242,7 @@ fn waves(out: &mut String, setup: &MissionSetup, map: &MapDef, content: &Content
     let _ = writeln!(
         out,
         "  in all: {} waves, {squads_all} squads, {soldiers_all} soldiers, {armour_all} in armour",
-        a.waves.len()
+        listed.len()
     );
     let unused: Vec<&str> = map
         .entries

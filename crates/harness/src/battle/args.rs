@@ -49,6 +49,10 @@ pub struct BattleArgs {
     /// Print the candidates' scores whenever the commander picks a new target.
     #[arg(long)]
     pub explain: bool,
+    /// After each battle, how the enemy commander fought: the doctrines it played and why,
+    /// its reports by kind and its targets; then the same over every battle.
+    #[arg(long)]
+    pub ai: bool,
     /// Drop a side's abilities from the mission (`defender` or `attacker`; repeatable),
     /// to compare with and without.
     #[arg(long = "without-abilities", value_parser = crate::battle::parse_side)]

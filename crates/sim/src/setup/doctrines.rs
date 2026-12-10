@@ -144,7 +144,10 @@ fn until(
 ) -> Result<Until, FieldError> {
     match until {
         UntilDef::Wave { wave } => {
-            let waves = attack.waves.len();
+            let waves = attack
+                .generate
+                .as_ref()
+                .map_or(attack.waves.len(), |g| g.waves as usize);
             match u16::try_from(*wave) {
                 Ok(n) if n >= 1 && usize::from(n) <= waves => Ok(Until::Wave(n)),
                 _ => Err(FieldError::new(

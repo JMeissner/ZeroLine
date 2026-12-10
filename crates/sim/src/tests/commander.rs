@@ -20,6 +20,7 @@ use crate::tests::matchups::line;
 use crate::world::World;
 
 pub(crate) mod reading;
+mod truth;
 
 const TICKS_PER_SECOND: u32 = 20;
 const SEEDS: u64 = 20;
@@ -33,6 +34,8 @@ const NORTH_BRIDGE: DestructibleId = DestructibleId(0);
 pub(crate) struct Run {
     pub(crate) reports: Vec<(u32, Report)>,
     pub(crate) rejected: Vec<String>,
+    /// The sectors the attacker took, with ticks.
+    pub(crate) taken: Vec<(u32, SectorId)>,
 }
 
 impl Run {
@@ -65,6 +68,10 @@ pub(crate) fn tick(w: &mut World, run: &mut Run, commands: &[Command]) -> Vec<Pr
             PresentationEvent::CommanderRejected { reason, command } => {
                 run.rejected.push(format!("{reason}: {command:?}"));
             }
+            PresentationEvent::SectorTaken {
+                sector,
+                by: Side::Attacker,
+            } => run.taken.push((t, SectorId(*sector))),
             _ => {}
         }
     }

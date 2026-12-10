@@ -3,8 +3,9 @@
 //! place toward the target by `push.fireSupport.standoff` × their shortest reach, while the
 //! bombardment works the target. They go in (`Attacking`, with the reserve as any push's)
 //! once the enemy seen in the target is down to `cracked` of the most seen there since the
-//! siege began, or at once if they stand on the line and have seen nobody, or after `max`. The tell: a long, patient bombardment from a line that doesn't
-//! move. The counter: depth, and units out of the shelling until the assault comes.
+//! siege began, or at once if they stand on the line and have seen nobody, or after `max`.
+//! The tell: a long, patient bombardment from a line that doesn't move. The counter: depth,
+//! and units out of the shelling until the assault comes.
 
 use crate::ai::effort::Effort;
 use crate::ai::method::Ending;

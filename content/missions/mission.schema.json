@@ -13,8 +13,7 @@
       "description": "The attacker's waves; none by default.",
       "$ref": "#/$defs/Attack",
       "default": {
-        "interval": 60.0,
-        "waves": []
+        "interval": 60.0
       }
     },
     "briefing": {
@@ -119,6 +118,17 @@
             "$ref": "#/$defs/FrontDef"
           }
         },
+        "generate": {
+          "description": "Instead of `waves` (with a doctrine): the waves drawn from a mix, each a little\nstronger than the last (the groundwork for endless mode).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GenerateDef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "interval": {
           "description": "Seconds between waves at momentum 0.",
           "type": "number",
@@ -141,8 +151,7 @@
       },
       "additionalProperties": false,
       "required": [
-        "interval",
-        "waves"
+        "interval"
       ]
     },
     "Briefing": {
@@ -505,6 +514,86 @@
       "required": [
         "entries",
         "opens"
+      ]
+    },
+    "GenerateDef": {
+      "description": "How an attack's waves are generated.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Entry names: the waves come in at the first, or at one of the others the commander\npicks.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "grow": {
+          "description": "How many more each wave after it has.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "mix": {
+          "description": "The units, each with its weight in the draw.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MixDef"
+          }
+        },
+        "seed": {
+          "description": "The draw's seed (0 by default).",
+          "type": "integer",
+          "format": "uint64",
+          "default": 0,
+          "minimum": 0
+        },
+        "start": {
+          "description": "The first wave's soldiers, at least.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "waves": {
+          "description": "How many waves.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "waves",
+        "start",
+        "grow",
+        "mix",
+        "from"
+      ]
+    },
+    "MixDef": {
+      "description": "One unit of the mix.",
+      "type": "object",
+      "properties": {
+        "fromWave": {
+          "description": "The first wave it comes in (1 by default: from the start).",
+          "type": "integer",
+          "format": "uint32",
+          "default": 1,
+          "minimum": 0
+        },
+        "unit": {
+          "description": "A unit `id` from `units.json`.",
+          "type": "string"
+        },
+        "weight": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "weight"
       ]
     },
     "ObjectiveDef": {

@@ -15,7 +15,7 @@ export type FirstWaveRoad = { entry: string; squads: number; vehicles: number; i
 export function firstWaveRoads(setup: MissionSetup, units: readonly UnitFacts[]): FirstWaveRoad[] {
   const roads = new Map<string, FirstWaveRoad>();
   const byId = new Map(units.map((u) => [u.id, u]));
-  for (const group of setup.attack?.waves[0]?.groups ?? []) {
+  for (const group of setup.attack?.waves?.[0]?.groups ?? []) {
     const unit = byId.get(group.unit);
     const road = roads.get(group.from) ?? { entry: group.from, squads: 0, vehicles: 0, infantry: false, armor: false };
     if (unit && unit.armor > 0) {

@@ -96,6 +96,7 @@ fn args(mission: &str) -> BattleArgs {
         seconds: None,
         set: Vec::new(),
         ledger: false,
+        ai: false,
     }
 }
 

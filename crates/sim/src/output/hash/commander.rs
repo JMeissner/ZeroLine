@@ -43,6 +43,9 @@ pub(super) fn hash_commander(h: &mut Fnv1a, commander: &Commander) {
             for j in doctrine.jitter() {
                 h.f32(*j);
             }
+            for w in doctrine.worn() {
+                h.f32(*w);
+            }
             match doctrine.route() {
                 crate::ai::Route::Open => h.u8(0),
                 crate::ai::Route::Chosen { wave, entry } => h
