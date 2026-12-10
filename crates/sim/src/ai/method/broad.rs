@@ -5,7 +5,8 @@
 //! Its squads stay with their push: those assaulting a push's target, and those holding a
 //! push's staging zone. Everyone else (a new wave) goes to the attack that got furthest
 //! (the highest capture), straight in; while none is attacking yet, to the nearest
-//! gathering with room. Reports are always true: each push reports its `Massing` and
+//! gathering with room. The pushes go in rounds: a new one opens only once every push of
+//! the last round is over, and then it masses on every sector again. Reports are always true: each push reports its `Massing` and
 //! `Attacking`, so the radio fills with massings at once: the tell.
 
 use crate::ai::Decision;
@@ -41,16 +42,22 @@ impl Broad<'_> {
         out: &mut Decision,
     ) {
         let all: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
-        let fronts = scoring::candidates(view).len().clamp(1, self.most);
+        // Never more pushes than squads to push with.
+        let fronts = scoring::candidates(view)
+            .len()
+            .clamp(1, self.most)
+            .min(all.len().max(1));
         while efforts.len() < fronts {
             efforts.push(Effort::Waiting);
         }
         while efforts.len() > fronts && efforts.last() == Some(&Effort::Waiting) {
             efforts.pop();
         }
+        // New pushes open together, once every push of the last round is over.
+        let round = efforts.iter().all(|e| e.push().is_none());
         for i in 0..efforts.len() {
             let share = shares(efforts, view, &all)[i].clone();
-            efforts[i] = self.next(efforts, i, view, &share, &all, rng, out);
+            efforts[i] = self.next(efforts, i, round, view, &share, &all, rng, out);
         }
         let shares = shares(efforts, view, &all);
         let size = self.tuning.timing.staging_size;
@@ -97,6 +104,7 @@ impl Broad<'_> {
         self,
         efforts: &[Effort],
         i: usize,
+        round: bool,
         view: &CommanderView<'_>,
         squads: &[OwnSquad],
         all: &[OwnSquad],
@@ -110,19 +118,14 @@ impl Broad<'_> {
             .flat_map(|(_, e)| e.targets())
             .collect();
         match &efforts[i] {
-            Effort::Waiting if self.ending == Ending::Continue && !all.is_empty() => {
+            Effort::Waiting if self.ending == Ending::Continue && round && !all.is_empty() => {
                 self.gather(view, all, &taken, rng, out)
             }
             Effort::Pushing(p) => match push::advance(*p, self.tuning, view, squads, out) {
                 Turn::Goes(p) => Effort::Pushing(p),
                 Turn::Over(over) => {
                     out.ends.push(over);
-                    match self.ending {
-                        Ending::Continue if !all.is_empty() => {
-                            self.gather(view, all, &taken, rng, out)
-                        }
-                        Ending::Continue | Ending::WindDown => Effort::Waiting,
-                    }
+                    Effort::Waiting
                 }
             },
             other => other.clone(),

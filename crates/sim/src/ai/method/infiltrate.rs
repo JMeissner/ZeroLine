@@ -17,7 +17,7 @@ use crate::ai::scoring::{self, Weighing};
 use crate::ai::view::{CommanderView, OwnSquad};
 use crate::ai::{Decision, Report};
 use crate::content::DoctrineTuning;
-use crate::core::ids::SectorId;
+use crate::core::ids::{MovementClassId, SectorId};
 use crate::core::math::{Scalar, Vec2};
 use crate::core::rng::Rng;
 use crate::forces::SquadRef;
@@ -129,7 +129,9 @@ impl Infiltrate<'_> {
         let target = behind(view, through).unwrap_or(through);
         let from = middle(&mine.iter().collect::<Vec<_>>())?;
         let goal = view.rally_point(target);
-        let via = cover(view, through, from, goal).unwrap_or_else(|| view.rally_point(through));
+        let class = view.unit(mine[0].unit).movement;
+        let via =
+            cover(view, class, through, from, goal).unwrap_or_else(|| view.rally_point(through));
         idle.drain(..self.squads);
         for s in &mine {
             out.commands.push(advance(s.squad, via));
@@ -182,11 +184,17 @@ fn behind(view: &CommanderView<'_>, through: SectorId) -> Option<SectorId> {
         .min_by_key(|s| (steps[s.index()].unwrap_or(u32::MAX), *s))
 }
 
-/// The point in cover in `sector` nearest the line from `from` to `goal`, looked for
-/// around the middle of that line (ties: the first found, row by row).
+/// The point in cover in `sector` that `class` can stand on nearest the line from `from` to
+/// `goal`, looked for around the middle of that line (ties: the first found, row by row).
 #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
 #[allow(clippy::cast_sign_loss)] // a small, positive count
-fn cover(view: &CommanderView<'_>, sector: SectorId, from: Vec2, goal: Vec2) -> Option<Vec2> {
+fn cover(
+    view: &CommanderView<'_>,
+    class: MovementClassId,
+    sector: SectorId,
+    from: Vec2,
+    goal: Vec2,
+) -> Option<Vec2> {
     let rally = view.rally_point(sector);
     let around = from.lerp(goal, 0.5).lerp(rally, 0.5);
     let n = (2.0 * LOOK / STEP) as u32;
@@ -197,7 +205,7 @@ fn cover(view: &CommanderView<'_>, sector: SectorId, from: Vec2, goal: Vec2) -> 
                 x: around.x - LOOK + x as Scalar * STEP,
                 y: around.y - LOOK + y as Scalar * STEP,
             };
-            if view.sector_at(p) != sector || !view.cover(p) {
+            if view.sector_at(p) != sector || !view.cover(p) || !view.passable(class, p) {
                 continue;
             }
             let d = to_line(p, from, goal);
