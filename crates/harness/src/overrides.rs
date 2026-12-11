@@ -15,7 +15,7 @@ use serde_json::Value;
 use sim::{ContentDef, MissionSetup};
 
 /// The content files, in the order `load_content` reads them.
-pub const FILES: [&str; 10] = [
+pub const FILES: [&str; 11] = [
     "units",
     "weapons",
     "movement",
@@ -26,6 +26,7 @@ pub const FILES: [&str; 10] = [
     "territory",
     "doctrines",
     "abilities",
+    "air",
 ];
 
 /// One `--set`: a dotted path and the value it gets.
@@ -111,6 +112,7 @@ pub fn apply(
         territory: file(c, "territory")?,
         doctrines: file(c, "doctrines")?,
         abilities: file(c, "abilities")?,
+        air: file(c, "air")?,
     };
     let mission = serde_json::from_value(mission).map_err(|e| format!("the mission: {e}"))?;
     Ok((content, mission))

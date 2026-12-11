@@ -21,6 +21,10 @@
 // - Humvee: motorized infantry, the cross with an upright line through it
 //   (`GR.IC.FF.INFANTRY MOTORIZED`).
 // - rocket truck: the rocket's upward arrow over a wheeled vehicle's two wheels.
+// - air defense (plan M18): the dome over the frame's bottom (`GR.IC.AIR DEFENSE`), with a
+//   missile's upward arrow (the AA team, the SAM carrier) or a gun's barrel (the Flak tank,
+//   the AA gun) above it; a tracked vehicle's oval in the dome (the Flak tank, the SAM
+//   carrier), a towed gun's two wheels (the AA gun).
 // The ability buildings (`ASSET_MARKS`), filled marks from the same icon set:
 // - artillery gun: field artillery's solid dot (`GR.IC.FIELD ARTILLERY`);
 // - drone station: the unmanned aerial vehicle's chevron (`GR.IC.UNMANNED AERIAL VEHICLE`);
@@ -45,6 +49,11 @@ export const ENEMY_MARK = { x: 6.6, y: 4.4, scale: 0.45 } as const;
 const INFANTRY = 'M1 1L23 15M23 1L1 15';
 const ARMOUR = 'M15.67 5.2C19.33 5.2 19.33 10.8 15.67 10.8H8.33C4.67 10.8 4.67 5.2 8.33 5.2Z';
 const HEAVY = 'M10.5 11.4V14.2M13.5 11.4V14.2M10.5 12.8H13.5';
+const DOME = 'M1 15C1 8.5 23 8.5 23 15';
+const MISSILE = 'M12 9V2.6M10.2 4.4L12 2.6L13.8 4.4';
+const BARREL = 'M12 9V2.6M10.8 2.6H13.2';
+const TRACKED = 'M9.2 11.6H14.8C16.3 11.6 16.3 13.8 14.8 13.8H9.2C7.7 13.8 7.7 11.6 9.2 11.6Z';
+const WHEELS = 'M10 13A1 1 0 1 1 8 13A1 1 0 1 1 10 13M16 13A1 1 0 1 1 14 13A1 1 0 1 1 16 13';
 
 /** Each unit's mark, by unit id. Every unit in `content/units.json` has one. */
 export const UNIT_MARKS: Readonly<Record<string, string>> = {
@@ -62,6 +71,10 @@ export const UNIT_MARKS: Readonly<Record<string, string>> = {
   forward_observer: `${INFANTRY}M9.5 6L12 2.2L14.5 6Z`,
   humvee: `${INFANTRY}M12 1V15`,
   rocket_truck: 'M12 2.5V10.5M9.5 5L12 2.5L14.5 5M10 13A1 1 0 1 1 8 13A1 1 0 1 1 10 13M16 13A1 1 0 1 1 14 13A1 1 0 1 1 16 13',
+  aa_team: `${DOME}${MISSILE}`,
+  flak_tank: `${DOME}${BARREL}${TRACKED}`,
+  sam_carrier: `${DOME}${MISSILE}${TRACKED}`,
+  aa_gun: `${DOME}${BARREL}${WHEELS}`,
 };
 
 /** Each ability building's mark, by structure id: filled, not stroked. */

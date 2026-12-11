@@ -13,14 +13,16 @@
 //! slower as the crew falls. A weapon that fires in salvos holds its fire while it reloads
 //! (`salvos`).
 
+use crate::air::Air;
 use crate::combat::Shell;
+use crate::combat::anti_air;
 use crate::combat::hit_chance::hit_chance;
 use crate::combat::salvos::{self, Launcher};
 use crate::combat::targets::range_bonus;
 use crate::combat::{Aim, Combat};
 use crate::content::{Content, Crew, Picks, Trajectory, Unit, Weapon};
 use crate::core::clock::{Duration, Tick};
-use crate::core::events::{Blast, BlastArea, Cause, EventQueue, Explosion, Fired, Hit};
+use crate::core::events::{AirHit, Blast, BlastArea, Cause, EventQueue, Explosion, Fired, Hit};
 use crate::core::ids::AgentId;
 use crate::core::math::{Scalar, Vec2};
 use crate::core::rng::Rng;
@@ -41,6 +43,8 @@ pub(super) struct Field<'a> {
     pub rosters: &'a Rosters,
     pub map: &'a Map,
     pub vision: &'a Vision,
+    /// What flies, for AA (plan M18).
+    pub air: &'a Air,
     pub content: &'a Content,
     pub clock: Tick,
 }
@@ -49,6 +53,8 @@ pub(super) struct Field<'a> {
 pub(super) struct Out<'a> {
     pub rng: &'a mut Rng,
     pub hits: &'a mut EventQueue<Hit>,
+    /// Shots at aircraft (plan M18).
+    pub air_hits: &'a mut EventQueue<AirHit>,
     pub fired: &'a mut EventQueue<Fired>,
     pub explosions: &'a mut EventQueue<Explosion>,
     /// The shells lobbed this tick.
@@ -89,6 +95,36 @@ pub(super) fn soldier(
     {
         return Aim::Searching { next_scan: f.clock };
     }
+    // Aircraft first, for a weapon that reaches them (plan M18); one that reaches only the
+    // air never looks at the ground.
+    let weapon_id = unit.weapon;
+    let weapon = f.content.weapon(weapon_id);
+    if let Some(fire) = weapon.targets.air() {
+        let air = anti_air::soldier(
+            f,
+            out,
+            id,
+            me,
+            squad.side,
+            unit,
+            (weapon_id, weapon),
+            fire,
+            aim,
+        );
+        if let Some(next) = air {
+            return next;
+        }
+        if !weapon.targets.ground() {
+            return Aim::Searching {
+                next_scan: f.clock + f.content.combat().scan,
+            };
+        }
+    }
+    // An aircraft he aimed at is gone or out of reach: he looks on the ground now.
+    let aim = match aim {
+        Aim::Tracking { .. } => Aim::Searching { next_scan: f.clock },
+        Aim::Searching { .. } | Aim::Engaging { .. } => aim,
+    };
     // Reloading: he keeps his target, if he has one, and fires again once loaded.
     if let Some((_, until)) = salvos::reloading(out.launchers, id, f.clock) {
         return match aim {
@@ -96,7 +132,11 @@ pub(super) fn soldier(
                 target,
                 next_shot: next_shot.max(until),
             },
-            Aim::Searching { next_scan } => Aim::Searching {
+            Aim::Searching { next_scan }
+            | Aim::Tracking {
+                next_shot: next_scan,
+                ..
+            } => Aim::Searching {
                 next_scan: next_scan.max(until),
             },
         };
@@ -117,7 +157,7 @@ pub(super) fn soldier(
                 None => search(combat, f, out, me),
             }
         }
-        Aim::Searching { .. } => search(combat, f, out, me),
+        Aim::Searching { .. } | Aim::Tracking { .. } => search(combat, f, out, me),
     }
 }
 
@@ -411,7 +451,13 @@ fn lob(
 /// When `me` (`id`), who just fired, fires next: his weapon's interval, longer while he's
 /// suppressed and while his served crew is short of hands, with a little jitter; after a
 /// salvo's last round, its reload.
-fn next_shot(f: &Field<'_>, out: &mut Out<'_>, id: AgentId, me: &Agent, weapon: &Weapon) -> Tick {
+pub(super) fn next_shot(
+    f: &Field<'_>,
+    out: &mut Out<'_>,
+    id: AgentId,
+    me: &Agent,
+    weapon: &Weapon,
+) -> Tick {
     let rules = f.content.combat();
     let unit = f.content.unit(unit_of(f, me));
     let alive = f.rosters.get(me.squad).map_or(1, |r| r.members.len());

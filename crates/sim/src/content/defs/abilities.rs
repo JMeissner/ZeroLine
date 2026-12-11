@@ -29,6 +29,10 @@ pub struct AbilityDef {
     /// Where its shells, drone or plane come from (plan M15, Decision 6).
     #[serde(default, skip_serializing_if = "ApproachDef::is_none")]
     pub approach: ApproachDef,
+    /// The aircraft that fly it (plan M18): AA can shoot them down, and a downed one's
+    /// impacts don't happen. Without one nothing flies that AA could hit (shells).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carrier: Option<crate::content::defs::CarrierDef>,
 }
 
 /// The structures an ability is cast from, how far they reach and how often each fires.

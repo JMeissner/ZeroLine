@@ -10,6 +10,7 @@ use serde::Serialize;
 use crate::core::grid::CellRect;
 use crate::core::ids::{
     AbilityDefId, AgentId, DestructibleId, SquadId, StructureDefId, StructureId, UnitDefId,
+    WeaponDefId,
 };
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{Side, SquadOrder};
@@ -182,6 +183,9 @@ pub enum Blast {
     Demolition,
     /// The shell of this weapon (an index into the catalog's weapons), fired by `side`.
     Weapon { weapon: u16, side: Side },
+    /// An aircraft of this kind (an index into the catalog's aircraft), flown by `side`,
+    /// crashed (plan M18).
+    Crash { aircraft: u16, side: Side },
 }
 
 /// An agent's health reached zero this tick. `forces::despawn_dead` removes it.
@@ -214,6 +218,22 @@ pub struct Cast {
     pub reload: crate::abilities::Reload,
     /// Where the strike comes from.
     pub origin: crate::abilities::Origin,
+}
+
+/// A strike with a carrier started this tick: `air::fly` launches its aircraft (plan M18).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Launch {
+    pub strike: crate::core::ids::StrikeId,
+}
+
+/// A shot at an aircraft (`combat::fire`), for `air::apply_hits`: `damage` 0 on a miss.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AirHit {
+    pub aircraft: crate::core::ids::AircraftId,
+    pub damage: Scalar,
+    /// Who fired, with what.
+    pub side: Side,
+    pub weapon: WeaponDefId,
 }
 
 /// A blast: every agent in its area takes one hit (`combat::explode` turns it into `Hit`s),

@@ -19,6 +19,8 @@ slotmap::new_key_type! {
     pub struct StrikeId;
     /// A temporary condition on the battlefield (`abilities::Effects`).
     pub struct EffectId;
+    /// Something flying (`air::Air`).
+    pub struct AircraftId;
 }
 
 /// A slotmap key split into two `u32`s (index, version), so it crosses to JS without a
@@ -93,6 +95,16 @@ impl AbilityDefId {
 /// A weapon: an index into `Content`'s weapons, in `weapons.json` order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct WeaponDefId(pub u16);
+
+/// An aircraft kind: an index into `Content`'s aircraft, in `air.json` order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct AircraftDefId(pub u16);
+
+impl AircraftDefId {
+    pub fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
 
 /// A doctrine: an index into `Content`'s doctrines, in `doctrines.json` order.
 #[derive(

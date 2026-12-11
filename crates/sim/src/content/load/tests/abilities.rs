@@ -32,6 +32,7 @@ fn with(steps: Vec<StepDef>) -> ContentDef {
         look: AbilityLook::Shells,
         assets: None,
         approach: crate::content::ApproachDef::None,
+        carrier: None,
         steps,
     }];
     def
@@ -167,6 +168,7 @@ fn assets_and_approaches_are_checked() {
             "ability \"recon_drone\": approach \"asset\" needs assets to come from",
             "ability \"air_strike\": assets: structures must name at least one structure",
             "ability \"air_strike\": approach speed must be between 10 and 500, got 600",
+            "ability \"air_strike\": approach speed (600) must be the carrier's (120)",
         ]
     );
 }

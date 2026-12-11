@@ -68,6 +68,7 @@ fn content() -> ContentDef {
         territory: serde_json::from_str(include_str!("../../../content/territory.json")).unwrap(),
         doctrines: serde_json::from_str(include_str!("../../../content/doctrines.json")).unwrap(),
         abilities: serde_json::from_str(include_str!("../../../content/abilities.json")).unwrap(),
+        air: serde_json::from_str(include_str!("../../../content/air.json")).unwrap(),
     }
 }
 
@@ -141,6 +142,7 @@ fn demo(until: u32) -> Sim {
     sim
 }
 
+#[allow(clippy::too_many_lines)] // one bench per system of the tick
 fn tick(c: &mut Criterion) {
     let mut sim = demo(WARMUP_TICKS);
     let agents = sim.agent_count();
@@ -223,6 +225,7 @@ fn tick(c: &mut Criterion) {
         let (mut hits, mut explosions) = (EventQueue::default(), EventQueue::default());
         let mut fired = EventQueue::default();
         let mut out = EventQueue::default();
+        let (air, mut air_hits) = (sim::air::Air::default(), EventQueue::default());
         b.iter(|| {
             sim::combat::fire(
                 &mut combat,
@@ -230,10 +233,12 @@ fn tick(c: &mut Criterion) {
                 &rosters,
                 map,
                 &vision,
+                &air,
                 &content,
                 Tick(tick),
                 &mut rng,
                 &mut hits,
+                &mut air_hits,
                 &mut fired,
                 &mut explosions,
                 &mut out,
@@ -537,10 +542,12 @@ fn abilities(c: &mut Criterion) {
             effects,
             &content,
             &sim::map::Structures::default(),
+            &sim::air::Air::default(),
             0.0,
             Tick(t),
             casts,
             rng,
+            &mut EventQueue::default(),
             &mut explosions,
             &mut EventQueue::default(),
         );

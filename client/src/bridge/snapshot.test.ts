@@ -254,13 +254,26 @@ describe('decodeSnapshot', () => {
   });
 
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 15 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 14.*version 15/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 16 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 15.*version 16/);
   });
 
   it('rejects a truncated snapshot', () => {
-    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 110);
-    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 136/);
+    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 120);
+    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 140/);
+  });
+
+  it('reads the aircraft the viewer knows of (v15)', () => {
+    const aircraft = [
+      { ref: { index: 1, version: 1 }, side: Side.Defender, def: 0, health: 1, at: { x: 10, y: 20 }, heading: 0.5, fallingTicks: undefined },
+      { ref: { index: 2, version: 3 }, side: Side.Attacker, def: 1, health: 0, at: { x: -30, y: 40 }, heading: -2, fallingTicks: 0 },
+      { ref: { index: 3, version: 1 }, side: Side.Attacker, def: 0, health: 0.4, at: { x: 5, y: 6 }, heading: 3, fallingTicks: 41 },
+    ];
+    const snapshot = decodeSnapshot(packSnapshot(3, { aircraft, fog: [1], viewer: Side.Defender }), TEST_LAYOUT);
+    expect(snapshot.aircraft.map((a) => ({ ...a, health: Math.round(a.health * 255) / 255 }))).toEqual(
+      aircraft.map((a) => ({ ...a, health: Math.round(a.health * 255) / 255, heading: Math.fround(a.heading) })),
+    );
+    expect(snapshot.fog).toEqual(new Uint32Array([1]));
   });
 
   it('reads every mark of the enemy commander\'s plan (v14)', () => {

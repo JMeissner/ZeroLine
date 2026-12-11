@@ -21,6 +21,7 @@ pub struct SnapshotLayout {
     pub effect: EffectLayout,
     pub incoming: IncomingLayout,
     pub mark: MarkLayout,
+    pub aircraft: AircraftLayout,
     pub fog: FogLayout,
 }
 
@@ -56,6 +57,7 @@ pub struct HeaderLayout {
     pub ticks_left: u32,
     pub incoming_count: u32,
     pub mark_count: u32,
+    pub aircraft_count: u32,
 }
 
 /// Offsets within one agent record.
@@ -217,6 +219,24 @@ pub struct MarkLayout {
     pub y: u32,
 }
 
+/// Offsets within one aircraft record (plan M18).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct AircraftLayout {
+    pub stride: u32,
+    pub index: u32,
+    pub version: u32,
+    /// Side bits 0–7, def bits 8–23, health × 255 bits 24–31.
+    pub info: u32,
+    pub x: u32,
+    pub y: u32,
+    /// rad.
+    pub heading: u32,
+    /// 0 while it flies; once shot down, the ticks it has fallen + 1.
+    pub fall: u32,
+}
+
 /// The fog section: `fogWords` words of `stride` bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -227,9 +247,9 @@ pub struct FogLayout {
 
 impl SnapshotLayout {
     pub const CURRENT: SnapshotLayout = SnapshotLayout {
-        version: 14,
+        version: 15,
         header: HeaderLayout {
-            bytes: 108,
+            bytes: 112,
             version: 0,
             tick: 4,
             agent_count: 8,
@@ -257,6 +277,7 @@ impl SnapshotLayout {
             ticks_left: 96,
             incoming_count: 100,
             mark_count: 104,
+            aircraft_count: 108,
         },
         agent: AgentLayout {
             stride: 24,
@@ -349,6 +370,16 @@ impl SnapshotLayout {
             info: 0,
             x: 4,
             y: 8,
+        },
+        aircraft: AircraftLayout {
+            stride: 28,
+            index: 0,
+            version: 4,
+            info: 8,
+            x: 12,
+            y: 16,
+            heading: 20,
+            fall: 24,
         },
         fog: FogLayout { stride: 4 },
     };

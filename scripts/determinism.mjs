@@ -106,6 +106,7 @@ function content() {
     territory: read(`${CONTENT}/territory.json`),
     doctrines: read(`${CONTENT}/doctrines.json`),
     abilities: read(`${CONTENT}/abilities.json`),
+    air: read(`${CONTENT}/air.json`),
   };
 }
 

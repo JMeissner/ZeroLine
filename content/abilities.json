@@ -17,6 +17,7 @@
     "look": "drone",
     "assets": { "structures": ["drone_station"] },
     "approach": { "kind": "asset" },
+    "carrier": { "aircraft": "recon_drone" },
     "steps": [
       { "kind": "delay", "seconds": 4 },
       { "kind": "reveal", "radius": 100, "seconds": 20 }
@@ -26,6 +27,7 @@
     "look": "bombs",
     "assets": { "structures": ["air_control_post"] },
     "approach": { "kind": "airEntry", "speed": 120 },
+    "carrier": { "aircraft": "bomber_jet" },
     "steps": [
       { "kind": "delay", "seconds": 2 },
       { "kind": "repeat", "count": 16, "interval": 0.1,

@@ -16,6 +16,8 @@ export type CueContext = {
   ticksPerSecond: number;
   weapons: readonly string[];
   units: readonly string[];
+  /** Aircraft ids by catalog index (none in older callers: every crash plays the default). */
+  aircraft?: readonly string[];
   /** Per ability: its id and the seconds from the cast to its first impact. */
   abilities: readonly { id: string; warning: number }[];
   destructibles: readonly { kind: 'bridge' | 'building'; at: Vec2 }[];
@@ -64,6 +66,12 @@ export function eventCue(event: PresentationEvent, tick: number, ctx: CueContext
   switch (event.kind) {
     case 'shot':
       return undefined;
+    case 'airShot':
+      return cue([`airShot:${ctx.weapons[event.weapon] ?? ''}`, 'airShot'], event.from);
+    case 'aircraftDowned':
+      return cue(['aircraftDowned'], event.at);
+    case 'aircraftCrashed':
+      return cue([`aircraftCrashed:${ctx.aircraft?.[event.aircraft] ?? ''}`, 'aircraftCrashed'], event.at);
     case 'channel': // silent: the explosion it comes from is heard
       return cue(['channel'], event.from);
     case 'explosion': {

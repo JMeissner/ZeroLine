@@ -6,6 +6,7 @@
 //! problem) and turns string ids into index newtypes assigned in file order.
 
 mod abilities;
+mod air;
 mod catalog;
 pub mod defs;
 mod doctrines;
@@ -16,10 +17,12 @@ mod structures;
 mod territory;
 
 pub use abilities::{Ability, Action, Assets, Beat, TargetShape, compile};
+pub use air::{AirFire, AirRules, Aircraft, Carrier, Targets};
 pub use catalog::{
-    Catalog, CatalogAbility, CatalogAirEntry, CatalogAssets, CatalogClass, CatalogCommandPoints,
-    CatalogMission, CatalogObjective, CatalogScore, CatalogSideAbilities, CatalogStructure,
-    CatalogStructureEffect, CatalogUnit, CatalogWeapon, SightGridInfo,
+    Catalog, CatalogAbility, CatalogAirEntry, CatalogAircraft, CatalogAssets, CatalogCarrier,
+    CatalogClass, CatalogCommandPoints, CatalogMission, CatalogObjective, CatalogScore,
+    CatalogSideAbilities, CatalogStructure, CatalogStructureEffect, CatalogUnit, CatalogWeapon,
+    SightGridInfo,
 };
 pub use defs::{
     AbilityDef, AbilityLook, AmmoDef, ApproachDef, AssetsDef, ImpactPlace, ReachDef, StepDef,
@@ -38,6 +41,7 @@ pub use defs::{
     FitDef, LearnsDef, MethodDef, PushDef, ResistanceDef, StagingDef, TargetingDef, TimingDef,
     TraitsDef, WeightsDef,
 };
+pub use defs::{AirDef, AirFireDef, AircraftDef, CarrierDef, CrashDef, TargetsDef};
 pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 pub use doctrines::{
     Adapts, Bait, Bombard, CallIns, DoctrineTuning, Drone, Learns, Method, Probing, PushTuning,
@@ -69,6 +73,8 @@ pub struct Content {
     territory: TerritoryRules,
     doctrines: Vec<DoctrineTuning>,
     abilities: Vec<Ability>,
+    air: AirRules,
+    aircraft: Vec<Aircraft>,
 }
 
 /// A validated unit definition.
@@ -146,6 +152,8 @@ pub struct Weapon {
     pub set_up: Duration,
     /// Its salvo, if it fires in salvos.
     pub salvo: Option<Salvo>,
+    /// What it fires at, and how it fires at aircraft (plan M18).
+    pub targets: Targets,
 }
 
 impl Weapon {

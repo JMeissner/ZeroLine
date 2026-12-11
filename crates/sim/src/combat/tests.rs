@@ -32,10 +32,12 @@ fn fire_once(w: &mut World) -> (Vec<Hit>, Vec<PresentationEvent>) {
         &w.rosters,
         &w.map,
         &w.vision,
+        &w.air,
         &w.content,
         w.clock,
         &mut w.rng,
         &mut w.events.hits,
+        &mut w.events.air_hits,
         &mut w.events.fired,
         &mut w.events.explosions,
         &mut w.events.out,
@@ -430,6 +432,7 @@ fn a_pinned_target_is_harder_to_hit() {
     assert!(prone < open * (1.0 - cover / 2.0), "{prone} vs {open}");
 }
 
+mod anti_air;
 mod at_gun;
 mod mortar;
 mod salvo;

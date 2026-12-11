@@ -1,10 +1,18 @@
 import { Container, Graphics, Rectangle, type Renderer, Sprite, type Texture } from 'pixi.js';
 import type { Catalog, TickEvents } from '../bridge/protocol';
+import { aircraftLook } from './aircraft';
 import type { Layer } from './Layer';
 import { WRECK_TINT } from './palette';
+import { bomberArt, droneArt } from './unitArt';
 import { type HullLook, lookOf } from './unitLooks';
 import { HULL_PX } from './vehicles';
-import { MAX_WRECKS, wrecksOf } from './wrecks';
+import { CRASH_M, crashesOf, MAX_WRECKS, wrecksOf } from './wrecks';
+
+/** A crashed aircraft's texture, px long. */
+const CRASH_PX = 64;
+/** A crash wreck's greys: burnt metal, and the scorch it lies in. */
+const BURNT = 0x5e5854;
+const CRASH_SCORCH = 0x24201e;
 
 const MARGIN_PX = 2;
 /** The wreck's greys, which its side's muted tint colors: the hull, the soot on it, the
@@ -24,15 +32,27 @@ const BARREL = 0x161616;
  */
 export class WreckLayer implements Layer {
   readonly container = new Container();
-  private readonly textures = new Map<HullLook, Texture>();
+  /** By hull look (a vehicle's), or `crash:<look>` (an aircraft's). */
+  private readonly textures = new Map<HullLook | string, Texture>();
 
   constructor(
     private readonly renderer: Renderer,
     private readonly catalog: Catalog,
   ) {}
 
-  /** The steps behind a snapshot: a vehicle that died leaves a wreck. */
+  /** The steps behind a snapshot: a vehicle that died leaves a wreck, and so does an
+   * aircraft that crashed (burnt, in a scorch, the way it was flying). */
   addEvents(events: readonly TickEvents[]): void {
+    for (const c of crashesOf(events)) {
+      const look = aircraftLook(this.catalog.aircraft[c.aircraft]?.id);
+      const sprite = new Sprite(this.crashTexture(look));
+      sprite.anchor.set(0.5);
+      sprite.position.set(c.at.x, c.at.y);
+      sprite.rotation = c.heading;
+      sprite.scale.set(CRASH_M[look] / CRASH_PX);
+      sprite.tint = WRECK_TINT[c.side];
+      this.container.addChild(sprite);
+    }
     for (const w of wrecksOf(events, this.catalog.units)) {
       const unit = this.catalog.units[w.unit];
       const look = lookOf(unit?.id);
@@ -46,6 +66,22 @@ export class WreckLayer implements Layer {
       this.container.addChild(sprite);
     }
     while (this.container.children.length > MAX_WRECKS) this.container.children[0]?.destroy();
+  }
+
+  /** A crashed aircraft: a scorch on the ground, and its silhouette burnt in it. */
+  private crashTexture(look: 'bomber' | 'drone'): Texture {
+    const key = `crash:${look}`;
+    const cached = this.textures.get(key);
+    if (cached) return cached;
+    const art = look === 'drone' ? droneArt(CRASH_PX, BURNT) : bomberArt(CRASH_PX, BURNT);
+    const scorch = new Graphics().ellipse(CRASH_PX / 2, CRASH_PX / 2, CRASH_PX * 0.55, CRASH_PX * 0.4).fill({ color: CRASH_SCORCH, alpha: 0.55 });
+    const g = new Graphics();
+    g.addChild(scorch, art.g);
+    art.g.tint = BURNT;
+    const texture = this.renderer.generateTexture({ target: g, frame: new Rectangle(-CRASH_PX * 0.1, -CRASH_PX * 0.1, CRASH_PX * 1.2, CRASH_PX * 1.2) });
+    g.destroy({ children: true });
+    this.textures.set(key, texture);
+    return texture;
   }
 
   /** Nothing moves: the sprites are placed when the events come. */

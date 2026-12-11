@@ -3,7 +3,8 @@
 //! telegraph), the viewer's effects (every one for `View::All`), and every impact landing
 //! within `INCOMING_TICKS` (in every view, as the telegraph is).
 
-use crate::abilities::{Availability, Impact, Origin, assets};
+use crate::abilities::{Availability, Delivery, Impact, Origin, assets, delivery};
+use crate::content::Action;
 use crate::core::clock::Tick;
 use crate::core::ids::{AbilityDefId, StructureId};
 use crate::forces::Side;
@@ -63,14 +64,34 @@ pub(super) fn command_word(src: &Sources<'_>, view: View) -> u32 {
 }
 
 /// Every impact landing in the next `INCOMING_TICKS`, with its strike's index in the strike
-/// section (store order), in strike then timeline order.
+/// section (store order), in strike then timeline order: none of a carrier shot down, and a
+/// damaged carrier's where it will land (plan M18).
 fn incoming<'a>(src: &'a Sources<'a>) -> impl Iterator<Item = (u32, Impact)> + 'a {
     let (now, until) = (src.clock, Tick(src.clock.0 + INCOMING_TICKS));
     src.abilities
         .strikes()
         .zip(0u32..)
-        .flat_map(move |((_, s), i)| {
-            s.impacts_between(src.content.ability(s.ability), now, until)
+        .flat_map(move |((id, s), i)| {
+            let ability = src.content.ability(s.ability);
+            s.impacts_between(ability, now, until)
+                .filter_map(move |impact| {
+                    let beat = usize::from(impact.beat);
+                    match delivery(src.air, src.content, id, s, beat, now) {
+                        Delivery::Lost => None,
+                        Delivery::Overhead => Some(impact),
+                        Delivery::Carried { spread, .. } => {
+                            let Action::Impact {
+                                place, index, of, ..
+                            } = ability.timeline[beat].action
+                            else {
+                                return Some(impact);
+                            };
+                            let at =
+                                s.impact_point_off(ability, place, index, of, impact.beat, spread);
+                            Some(Impact { at, ..impact })
+                        }
+                    }
+                })
                 .map(move |impact| (i, impact))
         })
 }

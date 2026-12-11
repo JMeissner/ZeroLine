@@ -59,6 +59,8 @@ pub struct Sources<'a> {
     pub charges: &'a Charges,
     /// Who each soldier aims at (for where a turret points).
     pub combat: &'a Combat,
+    /// What flies (plan M18).
+    pub air: &'a crate::air::Air,
 }
 
 #[allow(clippy::cast_possible_truncation)] // counts are far below u32::MAX
@@ -124,6 +126,7 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
         objective::ticks_left(src),
         counts.incoming,
         src.marks.len() as u32,
+        0,
     ] {
         word(&mut bytes, v);
     }
@@ -145,6 +148,7 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
         float(&mut bytes, m.at.x);
         float(&mut bytes, m.at.y);
     }
+    let aircraft_count = aircraft(src, view, &mut bytes);
     for &w in fog {
         word(&mut bytes, w);
     }
@@ -156,7 +160,42 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     patch(&mut bytes, LAYOUT.header.squad_count, squads);
     patch(&mut bytes, LAYOUT.header.zone_count, zone_count);
     patch(&mut bytes, LAYOUT.header.structure_count, structure_count);
+    patch(&mut bytes, LAYOUT.header.aircraft_count, aircraft_count);
     Snapshot { bytes }
+}
+
+/// The aircraft the viewer knows of (plan M18): its side's own and the enemy's it tracks
+/// (every one for `All`), in the order they took off. Returns how many.
+#[allow(clippy::cast_possible_truncation)] // a handful of aircraft
+fn aircraft(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> u32 {
+    let mut n = 0;
+    for (id, a) in src.air.iter() {
+        let known = match view {
+            View::All => true,
+            View::Side { side } => src.vision.knows_aircraft(side, a.side, id),
+        };
+        if !known {
+            continue;
+        }
+        let (index, version) = crate::core::ids::key_parts(id);
+        let fall = a
+            .crashes_at(src.content)
+            .map_or(0, |at| src.clock.0 + src.content.air().fall.0 + 1 - at.0);
+        word(bytes, index);
+        word(bytes, version);
+        word(
+            bytes,
+            u32::from(a.side as u8)
+                | (u32::from(a.def.0) << 8)
+                | (unit_byte(a.health_share(src.content)) << 24),
+        );
+        float(bytes, a.pos.x);
+        float(bytes, a.pos.y);
+        float(bytes, a.heading);
+        word(bytes, fall);
+        n += 1;
+    }
+    n
 }
 
 /// The intel word and its point (the staging point; the origin when quiet).

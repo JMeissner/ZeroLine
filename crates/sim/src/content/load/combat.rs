@@ -2,7 +2,7 @@
 
 use crate::content::defs::{Calibre, CombatDef, TrajectoryDef, WeaponDef};
 use crate::content::load::{ContentProblem, ContentSubject, Report};
-use crate::content::{Salvo, Trajectory, Weapon};
+use crate::content::{Salvo, Targets, Trajectory, Weapon};
 use crate::core::clock::{Duration, TICK_SECONDS};
 use crate::core::math::Scalar;
 use crate::map::GroundKind;
@@ -56,6 +56,10 @@ pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) ->
             ));
         }
         match w.trajectory {
+            // A weapon that fires only at aircraft does nothing on the ground.
+            TrajectoryDef::Direct if w.targets == crate::content::defs::TargetsDef::Air => {
+                r.non_negative("damage", w.damage);
+            }
             TrajectoryDef::Direct => r.positive("damage", w.damage),
             TrajectoryDef::Arc { min_range, flight } => {
                 // A lobbed shell does only its blast: a hit or miss is where it lands.
@@ -96,6 +100,7 @@ pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) ->
             r.between("blast suppression", b.suppression, UNIT);
             r.between("blast scatter", b.scatter, SCATTER);
         }
+        super::air::weapon(w, &mut r);
         seen.push(&w.id);
     }
     defs.iter()
@@ -117,6 +122,7 @@ pub(super) fn weapons(defs: &[WeaponDef], problems: &mut Vec<ContentProblem>) ->
             trajectory: Trajectory::new(w.trajectory),
             set_up: Duration::from_seconds(w.set_up),
             salvo: w.salvo.map(Salvo::new),
+            targets: Targets::new(w.targets, w.air),
         })
         .collect()
 }

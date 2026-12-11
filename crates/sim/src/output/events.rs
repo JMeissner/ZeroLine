@@ -41,6 +41,34 @@ pub enum PresentationEvent {
         side: Side,
         by: Cause,
     },
+    /// A soldier of `side` at `from` fired at an aircraft over `to` (plan M18). Sent to
+    /// every view: AA fire is seen from far.
+    AirShot {
+        from: Vec2,
+        to: Vec2,
+        /// Index into the catalog's weapons.
+        weapon: u16,
+        side: Side,
+        hit: bool,
+    },
+    /// An aircraft of `side` (`aircraft`: an index into the catalog's aircraft) was shot
+    /// down over `at` by `by`'s `weapon` (an index into the catalog's weapons). It falls
+    /// for `air.fall` seconds, then crashes.
+    AircraftDowned {
+        at: Vec2,
+        aircraft: u16,
+        side: Side,
+        by: Side,
+        weapon: u16,
+    },
+    /// A downed aircraft hit the ground at `at`, heading `heading` (rad: where its wreck
+    /// points).
+    AircraftCrashed {
+        at: Vec2,
+        heading: Scalar,
+        aircraft: u16,
+        side: Side,
+    },
     /// A blast of `radius` m at `at`, and where it came from.
     Explosion {
         at: Vec2,

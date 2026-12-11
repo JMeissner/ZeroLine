@@ -3,13 +3,14 @@
 
 use crate::abilities::{Abilities, Effects};
 use crate::ai::Commander;
+use crate::air::Air;
 use crate::behavior::Behavior;
 use crate::combat::Combat;
 use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::events::{
-    Broke, Build, Cast, Clear, Collapse, Death, Demolish, Deploy, EventQueue, Explosion, Fired,
-    Hit, MapChanged, MineSpent, StartAssault, Withdraw, Work,
+    AirHit, Broke, Build, Cast, Clear, Collapse, Death, Demolish, Deploy, EventQueue, Explosion,
+    Fired, Hit, Launch, MapChanged, MineSpent, StartAssault, Withdraw, Work,
 };
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
@@ -66,6 +67,8 @@ pub struct World {
     pub abilities: Abilities,
     /// Temporary conditions (reveals). Written only by `abilities::run`.
     pub effects: Effects,
+    /// What flies: the strikes' aircraft. Written only by `air`.
+    pub air: Air,
     /// Each side's work on each bridge. Written only by `demolition::wire`.
     pub charges: Charges,
     /// Counts and moments of the battle. Written only by `record::note`.
@@ -92,6 +95,10 @@ pub struct Events {
     pub work: EventQueue<Work>,
     pub demolish: EventQueue<Demolish>,
     pub cast: EventQueue<Cast>,
+    /// Strikes with a carrier started this tick (`abilities::run`), for `air::fly`.
+    pub launches: EventQueue<Launch>,
+    /// Shots at aircraft this tick (`combat::fire`), for `air::apply_hits`.
+    pub air_hits: EventQueue<AirHit>,
     pub map_changed: EventQueue<MapChanged>,
     pub explosions: EventQueue<Explosion>,
     pub collapses: EventQueue<Collapse>,
@@ -141,6 +148,7 @@ impl World {
             combat: Combat::default(),
             abilities,
             effects: Effects::default(),
+            air: Air::default(),
             charges,
             record: Record::default(),
             rosters: Rosters::default(),

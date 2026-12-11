@@ -15,6 +15,7 @@ use crate::territory::Rally;
 use crate::world::World;
 
 mod abilities;
+mod air;
 mod commander;
 mod guns;
 mod objectives;
@@ -62,6 +63,7 @@ pub fn state_hash(w: &World) -> u64 {
     }
     commander::hash_commander(&mut h, &w.commander);
     abilities::hash_state(&mut h, w);
+    air::hash_state(&mut h, w);
     for (_, work) in w.charges.all() {
         for d in work {
             h.u32(d.0);
@@ -89,6 +91,13 @@ pub fn state_hash(w: &World) -> u64 {
         match *aim {
             Aim::Searching { next_scan } => h.u8(0).u32(next_scan.0),
             Aim::Engaging { target, next_shot } => h.u8(1).u64(id_bits(target)).u32(next_shot.0),
+            Aim::Tracking {
+                aircraft,
+                next_shot,
+            } => h
+                .u8(2)
+                .u64(slotmap::Key::data(&aircraft).as_ffi())
+                .u32(next_shot.0),
         };
     }
     for (id, candidates) in w.combat.all_candidates() {
@@ -522,6 +531,8 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
                 Look::Rocket => 1,
                 Look::Shell => 2,
                 Look::Lob => 3,
+                Look::Flak => 4,
+                Look::Missile => 5,
             })
             .u8(match wp.picks {
                 Picks::Nearest => 0,
@@ -542,5 +553,7 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
             Some(s) => h.u8(1).u32(s.rounds).u32(s.reload.0),
             None => h.u8(0),
         };
+        air::hash_targets(h, wp.targets);
     }
+    air::hash_content(h, content);
 }

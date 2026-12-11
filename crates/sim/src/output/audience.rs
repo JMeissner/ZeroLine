@@ -54,6 +54,9 @@ pub fn of(event: &PresentationEvent, vision: &Vision, map: &Map, player: Side) -
     };
     match event {
         PresentationEvent::Shot { .. }
+        | PresentationEvent::AirShot { .. }
+        | PresentationEvent::AircraftDowned { .. }
+        | PresentationEvent::AircraftCrashed { .. }
         | PresentationEvent::Explosion { .. }
         | PresentationEvent::Channel { .. }
         | PresentationEvent::Demolished { .. }

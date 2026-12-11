@@ -1,8 +1,9 @@
 //! `--ledger`: why a battle went the way it did. One line per unit type and side (squads,
 //! soldiers, lost, broke, kills, kills per 100 command points, shots, hits), one per ability
-//! (casts, kills, soldiers pinned by its impacts) and one per structure (built, lost, and for
-//! an ability's asset the shots it fired and how many ran out of ammo; mine kills), summed over
-//! every seed.
+//! (casts, kills, soldiers pinned by its impacts), one per structure (built, lost, and for
+//! an ability's asset the shots it fired and how many ran out of ammo; mine kills), one per
+//! aircraft kind (sorties, shot down, soldiers its crashes killed) and one per unit that fired
+//! at aircraft (shots, hits, aircraft it shot down), summed over every seed.
 //!
 //! A kill is credited by its `Killed { by }`: a shot to the unit of the killer's side that
 //! carries the weapon (each unit has its own weapon in the shipped content; with a shared
@@ -28,6 +29,19 @@ pub struct UnitLine {
     pub armor: u32,
     pub shots: u32,
     pub hits: u32,
+    /// Shots at aircraft, those that hit, and the aircraft it shot down (plan M18).
+    pub air_shots: u32,
+    pub air_hits: u32,
+    pub downed: u32,
+}
+
+/// One aircraft kind on one side (plan M18).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AircraftLine {
+    pub sorties: u32,
+    pub downed: u32,
+    /// Soldiers (of either side) killed where its downed ones crashed.
+    pub crash_kills: u32,
 }
 
 /// One ability on one side.
@@ -60,6 +74,7 @@ pub struct Ledger {
     pub units: [Vec<UnitLine>; 2],
     pub abilities: [Vec<AbilityLine>; 2],
     pub structures: [Vec<StructureLine>; 2],
+    pub aircraft: [Vec<AircraftLine>; 2],
     /// Soldiers killed by bridges blown, per side of the dead.
     pub demolition_kills: [u32; 2],
     /// Squads already counted.
@@ -89,6 +104,10 @@ impl Ledger {
 
     fn ability(&mut self, side: Side, ability: u16) -> &mut AbilityLine {
         grow(&mut self.abilities[side as usize], usize::from(ability))
+    }
+
+    fn aircraft(&mut self, side: Side, aircraft: u16) -> &mut AircraftLine {
+        grow(&mut self.aircraft[side as usize], usize::from(aircraft))
     }
 
     /// The unit of `side` that fires `weapon`.
@@ -197,6 +216,9 @@ impl Ledger {
                         Cause::Blast {
                             from: Blast::Demolition,
                         } => self.demolition_kills[side as usize] += 1,
+                        Cause::Blast {
+                            from: Blast::Crash { aircraft, side: by },
+                        } => self.aircraft(by, aircraft).crash_kills += 1,
                     }
                 }
                 PresentationEvent::Shot {
@@ -213,6 +235,10 @@ impl Ledger {
                 }
                 PresentationEvent::StrikeCalled { side, ability, .. } => {
                     self.ability(side, ability).casts += 1;
+                    self.air(sim, e);
+                }
+                PresentationEvent::AirShot { .. } | PresentationEvent::AircraftDowned { .. } => {
+                    self.air(sim, e);
                 }
                 PresentationEvent::Explosion {
                     at,
@@ -236,6 +262,41 @@ impl Ledger {
         }
     }
 
+    /// An event of the air (plan M18): a strike's sorties, a shot at an aircraft, an aircraft
+    /// shot down.
+    fn air(&mut self, sim: &Sim, e: &PresentationEvent) {
+        match *e {
+            PresentationEvent::StrikeCalled { side, ability, .. } => {
+                let def = sim.content().ability(sim::core::ids::AbilityDefId(ability));
+                if let Some(c) = def.carrier {
+                    self.aircraft(side, c.aircraft.0).sorties += u32::from(c.count);
+                }
+            }
+            PresentationEvent::AirShot {
+                weapon, side, hit, ..
+            } => {
+                if let Some(u) = Self::shooter(sim, weapon) {
+                    let line = self.unit(side, u);
+                    line.air_shots += 1;
+                    line.air_hits += u32::from(hit);
+                }
+            }
+            PresentationEvent::AircraftDowned {
+                aircraft,
+                side,
+                by,
+                weapon,
+                ..
+            } => {
+                self.aircraft(side, aircraft).downed += 1;
+                if let Some(u) = Self::shooter(sim, weapon) {
+                    self.unit(by, u).downed += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Adds another battle's tallies.
     pub fn add(&mut self, other: &Ledger) {
         for side in 0..2 {
@@ -249,6 +310,15 @@ impl Ledger {
                 mine.armor += l.armor;
                 mine.shots += l.shots;
                 mine.hits += l.hits;
+                mine.air_shots += l.air_shots;
+                mine.air_hits += l.air_hits;
+                mine.downed += l.downed;
+            }
+            for (i, l) in other.aircraft[side].iter().enumerate() {
+                let mine = grow(&mut self.aircraft[side], i);
+                mine.sorties += l.sorties;
+                mine.downed += l.downed;
+                mine.crash_kills += l.crash_kills;
             }
             for (i, l) in other.abilities[side].iter().enumerate() {
                 let mine = grow(&mut self.abilities[side], i);
@@ -375,12 +445,73 @@ pub fn table(content: &sim::content::Content, ledger: &Ledger) -> String {
         }
     }
     structure_rows(&mut s, content, ledger);
+    air_rows(&mut s, content, ledger);
     let _ = write!(
         s,
         "bridges blown: killed D {} · A {}",
         ledger.demolition_kills[0], ledger.demolition_kills[1]
     );
     s
+}
+
+/// The aircraft rows (sorties, shot down, crash kills) and the AA rows (air shots, hits,
+/// aircraft shot down), only for what flew or fired.
+fn air_rows(s: &mut String, content: &sim::content::Content, ledger: &Ledger) {
+    let flew = ledger.aircraft.iter().flatten().any(|l| l.sorties > 0);
+    let fired = ledger.units.iter().flatten().any(|l| l.air_shots > 0);
+    if !flew && !fired {
+        return;
+    }
+    let _ = writeln!(
+        *s,
+        "{:<20} {:<4} {:>7} {:>6} {:>12}",
+        "aircraft", "side", "sorties", "downed", "crash kills"
+    );
+    for side in [Side::Defender, Side::Attacker] {
+        for (i, l) in ledger.aircraft[side as usize].iter().enumerate() {
+            if l.sorties == 0 {
+                continue;
+            }
+            let kind =
+                content.aircraft(sim::core::ids::AircraftDefId(u16::try_from(i).unwrap_or(0)));
+            let _ = writeln!(
+                *s,
+                "{:<20} {:<4} {:>7} {:>6} {:>12}",
+                kind.name,
+                side_letter(side),
+                l.sorties,
+                l.downed,
+                l.crash_kills
+            );
+        }
+    }
+    let _ = writeln!(
+        *s,
+        "{:<20} {:<4} {:>9} {:>12} {:>6}",
+        "anti-air", "side", "air shots", "hits", "downed"
+    );
+    for side in [Side::Defender, Side::Attacker] {
+        for (i, l) in ledger.units[side as usize].iter().enumerate() {
+            if l.air_shots == 0 {
+                continue;
+            }
+            let unit = content.unit(sim::core::ids::UnitDefId(u16::try_from(i).unwrap_or(0)));
+            let hit = UnitLine {
+                shots: l.air_shots,
+                hits: l.air_hits,
+                ..UnitLine::default()
+            };
+            let _ = writeln!(
+                *s,
+                "{:<20} {:<4} {:>9} {:>12} {:>6}",
+                unit.name,
+                side_letter(side),
+                l.air_shots,
+                hits(&hit),
+                l.downed
+            );
+        }
+    }
 }
 
 /// The structure rows: built, lost, and for an ability's asset what it fired and how many

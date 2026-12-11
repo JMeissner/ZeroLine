@@ -288,6 +288,42 @@ New doctrines: *Hammer and anvil*, *Armored thrust*, *Feint*, *Cooldown hunter*,
 **Plan:** [plans/m17-commander-overhaul.md](plans/m17-commander-overhaul.md)
 **Status:** implemented, 2026-12-10 (see the plan's *As built*). The user's checks: `npm run check`, `test:slow`, `test:river`, `test:determinism`, `test:e2e`.
 
+### M18–M23: Air and anti-air
+Six milestones that put aircraft in the simulation and give both sides AA and air abilities. The decisions and the shared model are in [plans/air-and-anti-air.md](plans/air-and-anti-air.md); each milestone gets its own plan when work on it starts.
+
+### M18: Aircraft and the first AA
+Aircraft become sim entities with a position, health and a flight (`content/air.json`, a new `air` system). Weapons can reach the air (`targets`, an `air` block with range, ceiling and tracking). The air strike's plane and the recon drone fly as aircraft. New units: **AA team**, **Flak tank**, **SAM carrier** and **AA gun**. A damaged aircraft's bombs scatter; a destroyed one cancels the rest of its strike and crashes.
+**Done when:**
+- AA shoots down the air strike's plane and the recon drone, which stops the bombs or ends the reveal.
+- The Flak tank kills helicopters and drones but struggles against jets; the SAM carrier kills jets.
+- Aircraft are drawn from the snapshot, with AA fire, smoke, the fall and a crash wreck.
+- `harness battle --ledger` shows sorties, losses and AA kills.
+- The tick stays within 12 ms.
+- `npm run check` passes.
+
+**Plan:** [plans/m18-aircraft-aa.md](plans/m18-aircraft-aa.md)
+**Status:** implemented, 2026-12-11 (see the plan's *As built*). The user's checks: `npm run check`, `test:slow`, `test:river`, `test:determinism`, `test:e2e`.
+
+### M19: Air search radar and SAM battery
+The **Air search radar** structure: a side tracks enemy aircraft within its range, gets an early-warning radio line, and its AA in coverage fires farther. The **SAM battery**, an emplaced launcher with full range only while a radar covers it. Coverage rings in prep, and known enemy AA along an air ability's flight path while it's aimed. Crash wrecks look broken: a downed aircraft's wreck is missing pieces, with 2–3 of them scattered around it.
+**Done when:** without a radar, enemy aircraft show and are fired on only near own soldiers; with one, from far out. The SAM battery's range follows its radar. A crashed bomber or drone reads as broken apart, not as a whole silhouette. `npm run check` passes.
+
+### M20: The strike family
+**Rocket strike**, **Dumb bomb**, **Guided bomb** and **Cruise missile**, with a new impact place `largest` (the heaviest vehicle seen, else the densest group).
+**Done when:** each can be cast and shot down, the guided bomb finds a vehicle that moved in its zone, and `npm run check` passes.
+
+### M21: Loiter and sensing
+**AWACS**, **Armor radar sweep**, **Loitering munition** and **Fighter cover** (fighters that shoot enemy aircraft over an area).
+**Done when:** each works as its idea says, the AWACS's reveal ends when it's shot down, fighter cover downs enemy aircraft in its area, and `npm run check` passes.
+
+### M22: Helipad, helicopters and drops
+The **Helipad** structure; the **Gunship**, **Airlift** (an own squad flown to a spot, lost with its helicopter) and **Paratroopers** (a real squad on landing).
+**Done when:** each can be cast and shot down, airlifted and dropped squads take orders on landing, and `npm run check` passes.
+
+### M23: The commander's air war and missions
+The enemy commander remembers the defender's AA, scores the threat along a flight path, shells AA and radars before an air cast, escorts its pushes with its own AA, and casts the new abilities. The shipped missions that get air and AA are decided with the user and balanced.
+**Done when:** the commander loses fewer aircraft to AA it has seen than to AA it hasn't, the chosen missions hold their balance targets, and `npm run check` passes.
+
 ---
 
 ## Order and dependencies
@@ -299,6 +335,8 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8 → M9 → M10 → M1
 ```
 
 M12 and M13 don't depend on each other and can be built in either order. The playtest (M14) needs both. M15 (ability assets) is the first milestone after the slice; it needs no playtest result.
+
+Air and anti-air: M18 → M19 → M20 / M21 / M22 (in any order) → M23. M18 needs M15's assets and M16's emplaced units; M23 needs M17's commander.
 
 The riskiest questions are answered early:
 - simulation performance and determinism (M1)

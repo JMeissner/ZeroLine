@@ -131,8 +131,13 @@ impl Snapshot {
             + self.count(LAYOUT.header.incoming_count) * LAYOUT.incoming.stride as usize
     }
 
-    fn fog_start(&self) -> usize {
+    fn aircraft_start(&self) -> usize {
         self.marks_start() + self.count(LAYOUT.header.mark_count) * LAYOUT.mark.stride as usize
+    }
+
+    fn fog_start(&self) -> usize {
+        self.aircraft_start()
+            + self.count(LAYOUT.header.aircraft_count) * LAYOUT.aircraft.stride as usize
     }
 
     /// Every mark of the enemy commander's plan: its kind code (1 massing, 2 attacking, 3

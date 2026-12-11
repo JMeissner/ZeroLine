@@ -54,5 +54,21 @@
   { "id": "rocket_truck", "name": "Rocket truck", "squadSize": 1, "speed": 6.0, "movement": "vehicle", "radius": 1.5,
     "health": 300, "armor": 0, "sight": 150, "weapon": "rockets",
     "nerve": 1.5, "cover": 0, "garrison": false, "cost": 300,
-    "role": "Fires a salvo of rockets from far back, then drives off.", "strong": ["Infantry in the open", "Long range"], "weak": ["Anything that reaches it", "Air strikes"] }
+    "role": "Fires a salvo of rockets from far back, then drives off.", "strong": ["Infantry in the open", "Long range"], "weak": ["Anything that reaches it", "Air strikes"] },
+  { "id": "aa_team", "name": "AA team", "squadSize": 3, "speed": 1.3, "movement": "foot", "radius": 0.4,
+    "health": 100, "armor": 0, "sight": 150, "weapon": "manpad",
+    "nerve": 1.2, "cover": 8, "garrison": true, "cost": 140,
+    "role": "Shoots down aircraft with missiles. Nothing for the ground.", "strong": ["Aircraft", "Drones"], "weak": ["Infantry", "Armor"] },
+  { "id": "flak_tank", "name": "Flak tank", "squadSize": 1, "speed": 5.0, "movement": "vehicle", "radius": 1.5,
+    "health": 600, "armor": 1, "sight": 150, "weapon": "flak_twin",
+    "nerve": 2.0, "cover": 0, "garrison": false, "cost": 300,
+    "role": "Twin guns that shred drones and helicopters, and infantry in the open.", "strong": ["Drones", "Helicopters", "Infantry in the open"], "weak": ["Fast jets", "AT teams"] },
+  { "id": "sam_carrier", "name": "SAM carrier", "squadSize": 1, "speed": 5.0, "movement": "vehicle", "radius": 1.5,
+    "health": 500, "armor": 1, "sight": 150, "weapon": "sam_short",
+    "nerve": 2.0, "cover": 0, "garrison": false, "cost": 450,
+    "role": "Missiles that bring down jets far out. Nothing for the ground.", "strong": ["Jets", "Aircraft far out"], "weak": ["Infantry", "AT teams"] },
+  { "id": "aa_gun", "name": "AA gun", "squadSize": 1, "speed": 0.5, "movement": "foot", "radius": 1.3,
+    "health": 300, "armor": 0, "sight": 160, "weapon": "aa_twin",
+    "nerve": 3.0, "cover": 0, "garrison": false, "mobility": { "kind": "emplaced", "arc": 360, "shield": 0.3 }, "cost": 180,
+    "role": "A twin gun that never moves. It turns all the way round, at aircraft or the ground.", "strong": ["Drones", "Helicopters", "Infantry"], "weak": ["Shelling", "Fast jets"] }
 ]

@@ -303,6 +303,27 @@ output::collect               + who may get each event (from the fog at the end 
 
 A strike cast this tick plays its beats at `at = 0` this tick, so a delay of 0 hits at once.
 
+**As built (M18): aircraft.** A new store, `Air` (`crates/sim/src/air/`), and three lines (docs/plans/m18-aircraft-aa.md):
+
+```
+abilities::run                + reads last tick's Air: a beat whose carrier is gone or falling is
+                              skipped, a damaged one's impact lands off its point; a reveal
+                              carried by a drone ends when it falls; a strike with a carrier
+                              pushes Launch
+air::fly                      launches this tick's carriers, moves every aircraft along its
+                              Flight (a pure function of the tick), crashes the downed whose
+                              fall is over (Explosion, Blast::Crash), drops the done
+mission::reinforce … map::demolish, vision::update   as before
+vision::track                 the enemy aircraft each side tracks (within air.sight of a squad)
+… combat::fire                + Aim::Tracking: a weapon that reaches the air fires at a tracked
+                              aircraft in reach before the ground; AirHit, Fired, AirShot
+combat::explode
+air::apply_hits               AirHit off health; at none, Falling (AircraftDowned)
+forces::apply_hits …          as before
+```
+
+An aircraft *follows* its strike's timeline (a plane reaches its run when the first bomb is due, as `Strike::start` always said), so a strike lands exactly as before unless its carrier is hit: River town's battles don't change.
+
 **As built (M10).** An early return at the top, and four lines at the end:
 
 ```
@@ -400,7 +421,9 @@ Each module exposes **data types** and **system functions** through its module f
 | Where a shaken squad runs (`Rally` in its state) | `behavior::update_squads` | reads last tick's territory (`territory::rally_pick`) |
 | Command points | `economy::accrue` (the income) | `orders` spends through `Economy::spend_points` |
 | Strikes in flight, cooldowns | `abilities::run` | `Cast` requests from `orders` (checked and paid for there) |
-| Effects (reveals) | `abilities::run` (created from beats, removed at `ends_at`) | — (`vision` reads them) |
+| Effects (reveals) | `abilities::run` (created from beats, removed at `ends_at`, or when the drone that carries one falls) | — (`vision` reads them) |
+| Aircraft (place, health, flight) | `air::fly` (launch, move, crash), `air::apply_hits` (health, shot down) | `Launch` from `abilities::run`; `AirHit` from `combat::fire` |
+| Tracked aircraft per side | `vision::track` (rebuilt every tick) | — (reads `Air`, squads, rosters) |
 | Map destructibles, ground grid | `map::demolish` | `Demolish` events (the debug command, and a `blow` of a wired bridge); emits `MapChanged` |
 | Phase | `mission::start_assault` (prep → assault), `mission::resolve` (→ resolved) | `StartAssault` request (from `orders`, accepted only in prep); `Verdict` from `objectives::judge` |
 | Charges (each side's work on each bridge) | `demolition::wire` | — (reads squads, rosters, agents, the map); wired is derived |

@@ -8,23 +8,29 @@ import type { CatalogUnit } from '../bridge/protocol';
 import type { SquadView } from '../bridge/snapshot';
 
 /** The silhouette above a dot: an MG on its bipod, a launcher tube, a submachine gun, a
- * spade, a scoped rifle, a mortar on its baseplate, a pair of binoculars. */
-export type Marker = 'mg' | 'launcher' | 'smg' | 'spade' | 'scope' | 'mortar' | 'binoculars';
+ * spade, a scoped rifle, a mortar on its baseplate, a pair of binoculars, an AA missile
+ * tube. */
+export type Marker = 'mg' | 'launcher' | 'smg' | 'spade' | 'scope' | 'mortar' | 'binoculars' | 'manpad';
 
 /** A hull, `2 × radius` long and `width` × that wide: a plain rounded box (the APC), a
- * body with a chamfered nose and an engine deck at the back (the tank), a gun's carriage:
- * wheels on an axle and its two trail legs spread behind (the AT gun), a truck: a cab at the
- * front and a flat bed behind it (the rocket truck), or a Humvee: wide and low, its four
- * wheels showing at the sides, a long hood, the windshield, the cabin roof and a short bed.
- * The placeholder art is generated; real art later is an image and a changed entry here. */
-export type HullLook = { kind: 'box' | 'chamfered' | 'trail' | 'truck' | 'humvee'; width: number };
+ * body with a chamfered nose and an engine deck at the back (the tank, the Flak tank, the
+ * SAM carrier), a gun's carriage: wheels on an axle and its two trail legs spread behind
+ * (the AT gun), a truck: a cab at the front and a flat bed behind it (the rocket truck), a
+ * Humvee: wide and low, its four wheels showing at the sides, a long hood, the windshield,
+ * the cabin roof and a short bed, or a cross carriage: four legs out from the middle to
+ * their pads, in a ring of sandbags (the AA gun). The placeholder art is generated; real art
+ * later is an image and a changed entry here. */
+export type HullLook = { kind: 'box' | 'chamfered' | 'trail' | 'truck' | 'humvee' | 'cross'; width: number };
 
 /** A turret on the hull: round (`ring`, the APC's), an angular wedge with a hatch and a
  * gun with a fume extractor (`wedge`, a tank's), a gun behind its bent shield plate
- * (`shield`, the AT gun's), or a box of launch tubes (`rack`, the rocket truck's); its pivot
- * `pivot` × the hull's length ahead of the hull's middle (negative: behind), `size` × the
- * hull's width across, and its barrel `barrel` turret radii long. */
-export type TurretLook = { shape: 'ring' | 'wedge' | 'shield' | 'rack'; pivot: number; size: number; barrel: number };
+ * (`shield`, the AT gun's), a box of launch tubes (`rack`, the rocket truck's), a boxy
+ * turret with a long thin barrel at each side and a radar dish at its back (`twin`, the Flak
+ * tank's and the AA gun's), or two boxes of four missile tubes either side of a radar
+ * (`missiles`, the SAM carrier's); its pivot `pivot` × the hull's length ahead of the hull's
+ * middle (negative: behind), `size` × the hull's width across, and its barrel `barrel`
+ * turret radii long. */
+export type TurretLook = { shape: 'ring' | 'wedge' | 'shield' | 'rack' | 'twin' | 'missiles'; pivot: number; size: number; barrel: number };
 
 export type UnitLook =
   | { kind: 'dot' }
@@ -48,6 +54,10 @@ const UNIT_LOOKS: Readonly<Record<string, UnitLook>> = {
   apc: { kind: 'vehicle', hull: { kind: 'box', width: 0.6 }, turret: { shape: 'ring', pivot: -0.08, size: 0.62, barrel: 2.2 } },
   tank: { kind: 'vehicle', hull: { kind: 'chamfered', width: 0.66 }, turret: { shape: 'wedge', pivot: 0.02, size: 0.62, barrel: 4.6 } },
   at_gun: { kind: 'vehicle', hull: { kind: 'trail', width: 0.8 }, turret: { shape: 'shield', pivot: 0.15, size: 0.7, barrel: 5 } },
+  aa_team: { kind: 'marked', marker: 'manpad' },
+  flak_tank: { kind: 'vehicle', hull: { kind: 'chamfered', width: 0.62 }, turret: { shape: 'twin', pivot: -0.04, size: 0.66, barrel: 3.6 } },
+  sam_carrier: { kind: 'vehicle', hull: { kind: 'chamfered', width: 0.62 }, turret: { shape: 'missiles', pivot: -0.06, size: 0.8, barrel: 1.6 } },
+  aa_gun: { kind: 'vehicle', hull: { kind: 'cross', width: 1 }, turret: { shape: 'twin', pivot: 0, size: 0.5, barrel: 3.4 } },
 };
 
 /** The look of a unit by its id: a plain dot for one not in the table. */

@@ -11,6 +11,11 @@
 //! An ability cast from assets (plan M15) reloads the asset that fired and counts its shot
 //! (`AssetUse`); one without them sets its side's cooldown.
 //!
+//! An ability with a carrier (plan M18) launches its aircraft (`Launch`, for `air::fly`),
+//! and each of its beats is delivered by one of them: a beat whose carrier is shot down or
+//! gone doesn't happen, a damaged carrier's impact lands off its point, and a reveal lasts
+//! only while its carrier flies.
+//!
 //! The runner has no state per primitive: "what happens next" is one index into a list
 //! fixed at load.
 
@@ -25,10 +30,11 @@ pub use strike::{Impact, Strike, line_end};
 
 use slotmap::{SecondaryMap, SlotMap};
 
-use crate::content::Content;
+use crate::air::{Air, Carried};
+use crate::content::{Ability, Action, Content};
 use crate::core::clock::{Duration, Tick};
-use crate::core::events::{Cast, EventQueue, Explosion};
-use crate::core::ids::{AbilityDefId, EffectId, StrikeId, StructureId};
+use crate::core::events::{Cast, EventQueue, Explosion, Launch};
+use crate::core::ids::{AbilityDefId, AircraftId, EffectId, StrikeId, StructureId};
 use crate::core::math::{Scalar, Vec2};
 use crate::core::rng::Rng;
 use crate::forces::{PerSide, Side};
@@ -111,6 +117,10 @@ impl Abilities {
         self.strikes.iter()
     }
 
+    pub fn strike(&self, id: StrikeId) -> Option<&Strike> {
+        self.strikes.get(id)
+    }
+
     /// The tick `side` may use `ability` again.
     pub fn ready_at(&self, side: Side, ability: AbilityDefId) -> Tick {
         self.ready_at[ability.index()].get(side)
@@ -148,12 +158,71 @@ impl Effects {
     }
 }
 
-/// A condition with a lifetime (code rule 3): it holds until `ends_at`.
+/// A condition with a lifetime (code rule 3): it holds until `ends_at`, or, carried by an
+/// aircraft, until that's shot down.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Effect {
     pub side: Side,
     pub kind: EffectKind,
     pub ends_at: Tick,
+    pub source: EffectSource,
+}
+
+/// What an effect comes from (plan M18).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum EffectSource {
+    /// Nothing that can be shot down.
+    Overhead,
+    /// This aircraft (a drone): the effect ends when it's shot down.
+    Carried(AircraftId),
+}
+
+/// How a strike's beat is delivered (plan M18).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Delivery {
+    /// By nothing that flies (shells), or before its carriers took off.
+    Overhead,
+    /// By this aircraft, its impact up to `spread` m off its point.
+    Carried { by: AircraftId, spread: Scalar },
+    /// Its carrier is shot down or gone: the beat doesn't happen.
+    Lost,
+}
+
+/// Which of its carriers delivers `ability`'s `beat`-th beat, if it has carriers: an impact
+/// by its place among the impacts, anything else the first.
+pub fn carrier_of(ability: &Ability, beat: usize) -> Option<u8> {
+    let carrier = ability.carrier?;
+    Some(match ability.timeline.get(beat)?.action {
+        Action::Impact { .. } => {
+            let before = ability.timeline[..beat]
+                .iter()
+                .filter(|b| matches!(b.action, Action::Impact { .. }))
+                .count();
+            carrier.of_impact(u16::try_from(before).unwrap_or(u16::MAX))
+        }
+        Action::Reveal { .. } => 0,
+    })
+}
+
+/// How the `beat`-th beat of strike `id` is delivered, by last tick's aircraft. On its cast's
+/// own tick its carriers haven't taken off yet: it's delivered from overhead.
+pub fn delivery(
+    air: &Air,
+    content: &Content,
+    id: StrikeId,
+    strike: &Strike,
+    beat: usize,
+    clock: Tick,
+) -> Delivery {
+    let ability = content.ability(strike.ability);
+    match carrier_of(ability, beat) {
+        None => Delivery::Overhead,
+        Some(_) if strike.cast == clock => Delivery::Overhead,
+        Some(k) => match air.carried(content, id, k) {
+            Carried::Flying { id, spread } => Delivery::Carried { by: id, spread },
+            Carried::Lost => Delivery::Lost,
+        },
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -191,24 +260,33 @@ pub fn cooldown(
     }
 }
 
-/// One tick of abilities: ends the effects past their time, forgets the assets that are
-/// gone, starts this tick's casts (the reload of their side or asset, the asset's shot,
-/// `StrikeCalled`, a seed from `rng` each), does every strike's due beats in slot order, and
-/// removes the strikes that have played their last.
+/// One tick of abilities: ends the effects past their time (and those whose carrier was
+/// shot down), forgets the assets that are gone, starts this tick's casts (the reload of
+/// their side or asset, the asset's shot, `StrikeCalled`, a seed from `rng` each, a `Launch`
+/// for one with a carrier), does every strike's due beats in slot order (those of a lost
+/// carrier skipped), and removes the strikes that have played their last.
 #[allow(clippy::too_many_arguments)] // the stores a strike touches, spelled out
 pub fn run(
     abilities: &mut Abilities,
     effects: &mut Effects,
     content: &Content,
     structures: &Structures,
+    air: &Air,
     momentum: Scalar,
     clock: Tick,
     casts: &EventQueue<Cast>,
     rng: &mut Rng,
+    launches: &mut EventQueue<Launch>,
     explosions: &mut EventQueue<Explosion>,
     out: &mut EventQueue<PresentationEvent>,
 ) {
-    effects.effects.retain(|_, e| e.ends_at > clock);
+    effects.effects.retain(|_, e| {
+        e.ends_at > clock
+            && match e.source {
+                EffectSource::Overhead => true,
+                EffectSource::Carried(id) => air.flying(id),
+            }
+    });
     abilities
         .assets
         .retain(|id, _| structures.get(id).is_some());
@@ -241,19 +319,24 @@ pub fn run(
             ability: cast.ability.0,
             at: strike.center(content.ability(cast.ability)),
         });
-        abilities.strikes.insert(strike);
+        let id = abilities.strikes.insert(strike);
+        if content.ability(cast.ability).carrier.is_some() {
+            launches.push(Launch { strike: id });
+        }
     }
-    for (_, strike) in &mut abilities.strikes {
+    for (id, strike) in &mut abilities.strikes {
         let ability = content.ability(strike.ability);
         let start = strike.start(ability);
         while let Some(b) = ability.timeline.get(usize::from(strike.next))
             && start + b.at <= clock
         {
+            let by = delivery(air, content, id, strike, usize::from(strike.next), clock);
             beat::play(
                 strike,
                 ability,
                 b.action,
                 strike.next,
+                by,
                 clock,
                 explosions,
                 effects,

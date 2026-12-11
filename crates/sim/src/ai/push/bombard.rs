@@ -194,10 +194,12 @@ mod tests {
             &mut w.effects,
             &w.content,
             w.map.structures(),
+            &w.air,
             0.0,
             Tick(0),
             &casts,
             &mut w.rng,
+            &mut EventQueue::default(),
             &mut EventQueue::default(),
             &mut EventQueue::default(),
         );

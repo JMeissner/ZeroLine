@@ -10,12 +10,12 @@ pub use audience::Audience;
 pub use events::PresentationEvent;
 pub use hash::state_hash;
 pub use snapshot::{
-    AbilityLayout, AbilityRecord, AgentLayout, AgentRecord, CommandRecord, DestructibleLayout,
-    DestructibleRecord, EffectLayout, EffectRecord, FogLayout, HeaderLayout, INCOMING_TICKS,
-    IncomingLayout, IncomingRecord, MarkLayout, Mount, NO_CLOCK, NO_WAVE, SectorLayout,
-    SectorRecord, Snapshot, SnapshotLayout, Sources, SquadLayout, SquadPost, SquadRecord,
-    StrikeLayout, StrikeRecord, StructureLayout, StructureRecord, View, Visual, ZoneLayout,
-    ZoneRecord, pack, side_of,
+    AbilityLayout, AbilityRecord, AgentLayout, AgentRecord, AircraftLayout, CommandRecord,
+    DestructibleLayout, DestructibleRecord, EffectLayout, EffectRecord, FogLayout, HeaderLayout,
+    INCOMING_TICKS, IncomingLayout, IncomingRecord, MarkLayout, Mount, NO_CLOCK, NO_WAVE,
+    SectorLayout, SectorRecord, Snapshot, SnapshotLayout, Sources, SquadLayout, SquadPost,
+    SquadRecord, StrikeLayout, StrikeRecord, StructureLayout, StructureRecord, View, Visual,
+    ZoneLayout, ZoneRecord, pack, side_of,
 };
 
 use serde::Serialize;
@@ -88,6 +88,7 @@ pub fn snapshot(w: &World, view: View) -> Snapshot {
         effects: &w.effects,
         charges: &w.charges,
         combat: &w.combat,
+        air: &w.air,
     };
     pack(&sources, view)
 }
@@ -104,6 +105,8 @@ pub fn collect(events: &mut Events, vision: &Vision, map: &Map, mission: &Missio
     events.work.clear();
     events.demolish.clear();
     events.cast.clear();
+    events.launches.clear();
+    events.air_hits.clear();
     events.map_changed.clear();
     events.explosions.clear();
     events.collapses.clear();

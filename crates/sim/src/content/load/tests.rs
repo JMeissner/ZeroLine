@@ -5,6 +5,7 @@ use crate::content::defs::UnitDef;
 use crate::core::ids::UnitDefId;
 use crate::testing::{TestContent, shipped_content_def};
 mod abilities;
+mod air;
 mod doctrines;
 mod guns;
 
@@ -19,7 +20,7 @@ fn messages(def: &ContentDef) -> Vec<String> {
 fn the_shipped_content_parses_and_is_valid() {
     let def = shipped_content_def();
     let content = Content::load(&def).expect("content/*.json is valid");
-    assert_eq!(content.units().count(), 14);
+    assert_eq!(content.units().count(), 18);
     let armor = content.unit_id("apc").unwrap();
     assert_eq!(content.class_of(armor).id, "vehicle");
     assert!(!content.class_of(armor).passable(GroundKind::Ford));
@@ -144,6 +145,7 @@ fn there_is_at_least_one_unit_and_class() {
     for a in &mut def.abilities {
         a.assets = None;
         a.approach = crate::content::ApproachDef::None;
+        a.carrier = None;
     }
     assert_eq!(
         messages(&def),

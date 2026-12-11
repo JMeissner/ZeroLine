@@ -10,8 +10,11 @@
 //! A lobbed shell (a mortar's, `Trajectory::Arc`) flies over cover at what its side sees and
 //! hits nobody when fired: it's a `Shell` in the air, an `Explosion` where it lands.
 //! A weapon that fires in salvos (a rocket truck's) reloads after each (`salvos`).
+//! A weapon that reaches the air fires at the aircraft its side tracks before anything on
+//! the ground (`anti_air`, plan M18).
 //! `explode` turns blasts into hits.
 
+mod anti_air;
 mod channel;
 mod fire;
 mod hit_chance;
@@ -27,10 +30,13 @@ pub use targets::MAX_CANDIDATES;
 
 use slotmap::SecondaryMap;
 
+use crate::air::Air;
 use crate::content::Content;
 use crate::core::clock::Tick;
-use crate::core::events::{Blast, BlastArea, Cause, Collapse, EventQueue, Explosion, Fired, Hit};
-use crate::core::ids::{AgentId, SquadId, WeaponDefId};
+use crate::core::events::{
+    AirHit, Blast, BlastArea, Cause, Collapse, EventQueue, Explosion, Fired, Hit,
+};
+use crate::core::ids::{AgentId, AircraftId, SquadId, WeaponDefId};
 use crate::core::math::{Scalar, Vec2};
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
@@ -46,6 +52,11 @@ pub enum Aim {
     Searching { next_scan: Tick },
     /// Fires at `target` at `next_shot`, if it's still a valid target then.
     Engaging { target: AgentId, next_shot: Tick },
+    /// Fires at the aircraft at `next_shot`, if it's still in reach then (plan M18).
+    Tracking {
+        aircraft: AircraftId,
+        next_shot: Tick,
+    },
 }
 
 /// A lobbed shell in the air: it bursts at `at` (where it was aimed) at `lands_at`, with its
@@ -180,10 +191,12 @@ pub fn fire(
     rosters: &Rosters,
     map: &Map,
     vision: &Vision,
+    air: &Air,
     content: &Content,
     clock: Tick,
     rng: &mut Rng,
     hits: &mut EventQueue<Hit>,
+    air_hits: &mut EventQueue<AirHit>,
     fired: &mut EventQueue<Fired>,
     explosions: &mut EventQueue<Explosion>,
     out: &mut EventQueue<PresentationEvent>,
@@ -205,6 +218,7 @@ pub fn fire(
         rosters,
         map,
         vision,
+        air,
         content,
         clock,
     };
@@ -225,6 +239,7 @@ pub fn fire(
     let mut out = fire::Out {
         rng,
         hits,
+        air_hits,
         fired,
         explosions,
         shells: &mut lobbed,

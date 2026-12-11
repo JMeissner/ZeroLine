@@ -15,7 +15,7 @@ pub fn load_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
 
 /// The content, assembled from `units.json`, `weapons.json`, `movement.json`,
 /// `combat.json`, `behavior.json`, `structures.json`, `orders.json`, `territory.json`,
-/// `doctrines.json` and `abilities.json` in `dir`.
+/// `doctrines.json`, `abilities.json` and `air.json` in `dir`.
 pub fn load_content(dir: &Path) -> Result<ContentDef, String> {
     Ok(ContentDef {
         units: load_json(&dir.join("units.json"))?,
@@ -28,6 +28,7 @@ pub fn load_content(dir: &Path) -> Result<ContentDef, String> {
         territory: load_json(&dir.join("territory.json"))?,
         doctrines: load_json(&dir.join("doctrines.json"))?,
         abilities: load_json(&dir.join("abilities.json"))?,
+        air: load_json(&dir.join("air.json"))?,
     })
 }
 

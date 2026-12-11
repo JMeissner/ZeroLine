@@ -194,6 +194,22 @@ const NO_WAVE = 0xffffffff;
 
 /** Prep (buy and place a defense), the assault, or resolved (the battle is over and the
  * world stands still). */
+/** An aircraft the viewer knows of (plan M18): its own side's, or an enemy one its side
+ * tracks. `ref` names it across snapshots (to interpolate it). */
+export type AircraftView = {
+  ref: { index: number; version: number };
+  side: Side;
+  /** Index into the catalog's aircraft. */
+  def: number;
+  /** Its health over its kind's, 0–1. */
+  health: number;
+  at: Vec2;
+  /** rad, 0 = +x. */
+  heading: number;
+  /** Ticks since it was shot down; none while it flies. */
+  fallingTicks: number | undefined;
+};
+
 export type Phase = 'prep' | 'assault' | 'resolved';
 
 /** Why a battle was won, in the order of the sim's `WinReason` codes. */
@@ -254,6 +270,8 @@ export type Snapshot = {
   effects: EffectView[];
   /** The impacts landing in the next 1.5 s, every strike's (`flights.ts` draws them). */
   incoming: IncomingView[];
+  /** What flies that the viewer knows of, in the order it took off. */
+  aircraft: AircraftView[];
   /** One bit per sight cell, row by row (bit `i % 32` of word `i / 32`): the viewer sees
    * it. Empty for the `all` view. */
   fog: Uint32Array;
@@ -368,6 +386,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   const effectCount = word(header.effectCount);
   const incomingCount = word(header.incomingCount);
   const markCount = word(header.markCount);
+  const aircraftCount = word(header.aircraftCount);
 
   const squadsAt = header.bytes + agentCount * agent.stride;
   const destructiblesAt = squadsAt + squadCount * squad.stride;
@@ -379,14 +398,16 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   const effectsAt = strikesAt + strikeCount * strike.stride;
   const incomingAt = effectsAt + effectCount * effect.stride;
   const marksAt = incomingAt + incomingCount * layout.incoming.stride;
-  const fogAt = marksAt + markCount * layout.mark.stride;
+  const aircraftAt = marksAt + markCount * layout.mark.stride;
+  const fogAt = aircraftAt + aircraftCount * layout.aircraft.stride;
   const expected = fogAt + fogWords * fog.stride;
   if (buffer.byteLength !== expected) {
     throw new Error(
       `snapshot is ${buffer.byteLength} bytes, expected ${expected} for ${agentCount} agents, ` +
         `${squadCount} squads, ${destructibleCount} destructibles, ${zoneCount} zones, ` +
         `${structureCount} structures, ${sectorCount} sectors, ${abilityCount} abilities, ` +
-        `${strikeCount} strikes, ${effectCount} effects, ${incomingCount} incoming, ${markCount} marks and ${fogWords} fog words`,
+        `${strikeCount} strikes, ${effectCount} effects, ${incomingCount} incoming, ${markCount} marks, ` +
+        `${aircraftCount} aircraft and ${fogWords} fog words`,
     );
   }
   const area = (at: number, origin: number, size: number): CellArea => {
@@ -495,6 +516,22 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
     });
   }
 
+  const aircraft: AircraftView[] = [];
+  for (let i = 0; i < aircraftCount; i++) {
+    const at = aircraftAt + i * layout.aircraft.stride;
+    const info = word(at + layout.aircraft.info);
+    const fall = word(at + layout.aircraft.fall);
+    aircraft.push({
+      ref: { index: word(at + layout.aircraft.index), version: word(at + layout.aircraft.version) },
+      side: (info & 0xff) as Side,
+      def: (info >>> 8) & 0xffff,
+      health: (info >>> 24) / 255,
+      at: { x: float(at + layout.aircraft.x), y: float(at + layout.aircraft.y) },
+      heading: float(at + layout.aircraft.heading),
+      fallingTicks: fall === 0 ? undefined : fall - 1,
+    });
+  }
+
   const ticksLeft = word(header.ticksLeft);
   const agentWords = (agentCount * agent.stride) / WORD;
   return {
@@ -535,6 +572,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
     strikes,
     effects,
     incoming,
+    aircraft,
     fog: new Uint32Array(buffer, fogAt, fogWords),
   };
 }

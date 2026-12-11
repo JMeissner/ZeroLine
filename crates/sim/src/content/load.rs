@@ -4,6 +4,7 @@
 use std::fmt;
 
 mod abilities;
+mod air;
 mod behavior;
 mod combat;
 mod doctrines;
@@ -60,6 +61,9 @@ pub enum ContentSubject {
     Ability(String),
     /// By index in `abilities.json` (an id that's missing or used twice).
     Abilities(usize),
+    /// `air.json`'s rules.
+    Air,
+    Aircraft(String),
 }
 
 impl fmt::Display for ContentProblem {
@@ -78,6 +82,8 @@ impl fmt::Display for ContentProblem {
             ContentSubject::Doctrine(i) => write!(f, "doctrines[{i}]: ")?,
             ContentSubject::Ability(id) => write!(f, "ability \"{id}\": ")?,
             ContentSubject::Abilities(i) => write!(f, "abilities[{i}]: ")?,
+            ContentSubject::Air => write!(f, "air: ")?,
+            ContentSubject::Aircraft(id) => write!(f, "aircraft \"{id}\": ")?,
         }
         f.write_str(&self.problem)
     }
@@ -173,13 +179,14 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
     let classes = classes(&def.movement.classes, &mut problems);
     steering(&def.movement.steering, &mut problems);
     let weapons = combat::weapons(&def.weapons, &mut problems);
+    let (air, aircraft) = air::air(&def.air, &mut problems);
     combat::combat(&def.combat, &mut problems);
     behavior::behavior(&def.behavior, &mut problems);
     let units = units(def, &mut problems);
     let structures = structures::structures(&def.structures, &def.movement.classes, &mut problems);
     structures::orders(def.orders, &mut problems);
     territory::territory(&def.territory, &mut problems);
-    let abilities = abilities::abilities(&def.abilities, &def.structures, &mut problems);
+    let abilities = abilities::abilities(&def.abilities, &def.structures, &def.air, &mut problems);
     let doctrines = doctrines::doctrines(
         &def.doctrines,
         &def.abilities,
@@ -206,6 +213,8 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
             territory: TerritoryRules::new(&def.territory),
             doctrines,
             abilities,
+            air,
+            aircraft,
         })
     } else {
         Err(problems)

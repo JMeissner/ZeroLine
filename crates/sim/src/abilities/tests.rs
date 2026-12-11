@@ -9,8 +9,8 @@ use crate::world::World;
 
 const SECOND: u32 = 20;
 
-/// Every blast and presentation event of `ticks` ticks of the runner, from tick 0, with
-/// `casts` cast at tick 0. Returns `(tick, blast)`.
+/// Every blast of `ticks` ticks of the runner and the flight of its aircraft (`air::fly`,
+/// as in the tick), from tick 0, with `casts` cast at tick 0. Returns `(tick, blast)`.
 fn play(w: &mut World, casts: &[Cast], ticks: u32) -> Vec<(u32, Explosion)> {
     let mut blasts = Vec::new();
     for t in 0..ticks {
@@ -22,15 +22,28 @@ fn play(w: &mut World, casts: &[Cast], ticks: u32) -> Vec<(u32, Explosion)> {
         }
         let mut explosions = EventQueue::default();
         let mut out = EventQueue::default();
+        let mut launches = EventQueue::default();
         run(
             &mut w.abilities,
             &mut w.effects,
             &w.content,
             w.map.structures(),
+            &w.air,
             w.territory.momentum(),
             Tick(t),
             &queue,
             &mut w.rng,
+            &mut launches,
+            &mut explosions,
+            &mut out,
+        );
+        crate::air::fly(
+            &mut w.air,
+            &w.abilities,
+            &w.content,
+            w.map.bounds(),
+            Tick(t),
+            &launches,
             &mut explosions,
             &mut out,
         );
@@ -119,6 +132,8 @@ fn a_reveal_creates_one_effect_that_ends_on_time() {
     let drone = cast(&w, "recon_drone", Side::Attacker, point(5.0, 6.0));
     play(&mut w, &[drone], 4 * SECOND + 1);
     let effects: Vec<Effect> = w.effects.iter().map(|(_, e)| *e).collect();
+    // The drone that carries it is the one in the air.
+    let (drone_id, _) = w.air.iter().next().expect("the drone flies");
     assert_eq!(
         effects,
         [Effect {
@@ -128,6 +143,7 @@ fn a_reveal_creates_one_effect_that_ends_on_time() {
                 radius: 100.0
             },
             ends_at: Tick(24 * SECOND),
+            source: crate::abilities::EffectSource::Carried(drone_id),
         }]
     );
     // The strike is done with its one beat.
@@ -138,10 +154,12 @@ fn a_reveal_creates_one_effect_that_ends_on_time() {
             &mut w.effects,
             &w.content,
             w.map.structures(),
+            &w.air,
             0.0,
             Tick(t),
             &EventQueue::default(),
             &mut w.rng,
+            &mut EventQueue::default(),
             &mut EventQueue::default(),
             &mut EventQueue::default(),
         );
@@ -166,10 +184,12 @@ fn a_strike_is_removed_after_its_last_beat() {
         &mut w.effects,
         &w.content,
         w.map.structures(),
+        &w.air,
         0.0,
         Tick(last),
         &EventQueue::default(),
         &mut w.rng,
+        &mut EventQueue::default(),
         &mut EventQueue::default(),
         &mut out,
     );
@@ -199,10 +219,12 @@ fn the_cooldown_is_set_at_the_cast_and_momentum_shortens_the_attackers() {
         &mut w.effects,
         &w.content,
         w.map.structures(),
+        &w.air,
         1.0,
         Tick(100),
         &casts,
         &mut w.rng,
+        &mut EventQueue::default(),
         &mut EventQueue::default(),
         &mut out,
     );
@@ -241,6 +263,7 @@ fn shell(delay: f32) -> AbilityDef {
         look: AbilityLook::Shells,
         assets: None,
         approach: crate::content::ApproachDef::None,
+        carrier: None,
         steps: vec![
             StepDef::Delay { seconds: delay },
             StepDef::Impact {
@@ -339,10 +362,12 @@ fn an_asset_reloads_and_counts_its_shots_and_is_forgotten_when_gone() {
             &mut w.effects,
             &w.content,
             w.map.structures(),
+            &w.air,
             momentum,
             Tick(t),
             casts,
             &mut w.rng,
+            &mut EventQueue::default(),
             &mut EventQueue::default(),
             &mut EventQueue::default(),
         );

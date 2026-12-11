@@ -4,7 +4,7 @@
 
 use slotmap::Key;
 
-use crate::abilities::{EffectKind, Effects, Origin};
+use crate::abilities::{EffectKind, EffectSource, Effects, Origin};
 use crate::content::{Action, AmmoDef, ApproachDef, Content, ImpactPlace, ReachDef, TargetDef};
 use crate::core::hash::Fnv1a;
 use crate::forces::Side;
@@ -68,6 +68,10 @@ pub(super) fn hash_defs(h: &mut Fnv1a, content: &Content) {
             ApproachDef::Asset => h.u8(1),
             ApproachDef::AirEntry { speed } => h.u8(2).f32(speed),
         };
+        match a.carrier {
+            Some(c) => h.u8(1).u16(c.aircraft.0).u8(c.count),
+            None => h.u8(0),
+        };
     }
     h.f32(content.territory().ability_speedup);
 }
@@ -127,6 +131,10 @@ fn hash_effects(h: &mut Fnv1a, effects: &Effects) {
         h.u64(id.data().as_ffi()).u8(e.side as u8).u32(e.ends_at.0);
         match e.kind {
             EffectKind::Reveal { at, radius } => h.u8(0).f32(at.x).f32(at.y).f32(radius),
+        };
+        match e.source {
+            EffectSource::Overhead => h.u8(0),
+            EffectSource::Carried(id) => h.u8(1).u64(id.data().as_ffi()),
         };
     }
 }

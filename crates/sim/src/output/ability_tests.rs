@@ -117,7 +117,13 @@ fn the_ability_sections_pack_the_documented_bytes() {
     assert_eq!(&bytes[start..start + expected.len()], &expected[..]);
     // Nothing lands within 1.5 s yet.
     assert_eq!(word(l.header.incoming_count), 0);
-    assert_eq!(start + expected.len() + s.fog().len() * 4, bytes.len());
+    // The defender's drone in the air (plan M18): one aircraft record.
+    assert_eq!(word(l.header.aircraft_count), 1);
+    let air = start + expected.len();
+    assert_eq!(word(air as u32 + l.aircraft.info) & 0xff, Side::Defender as u32);
+    assert_eq!(word(air as u32 + l.aircraft.info) >> 24, 255, "unhurt");
+    assert_eq!(word(air as u32 + l.aircraft.fall), 0, "flying");
+    assert_eq!(air + l.aircraft.stride as usize + s.fog().len() * 4, bytes.len());
 }
 
 #[test]

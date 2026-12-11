@@ -33,6 +33,7 @@ fn content() -> ContentDef {
         territory: serde_json::from_str(include_str!("../../../content/territory.json")).unwrap(),
         doctrines: serde_json::from_str(include_str!("../../../content/doctrines.json")).unwrap(),
         abilities: serde_json::from_str(include_str!("../../../content/abilities.json")).unwrap(),
+        air: serde_json::from_str(include_str!("../../../content/air.json")).unwrap(),
     }
 }
 

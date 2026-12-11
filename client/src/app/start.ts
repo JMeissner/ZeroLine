@@ -4,9 +4,11 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import abilities from '../../../content/abilities.json';
+import air from '../../../content/air.json';
 import behavior from '../../../content/behavior.json';
 import combat from '../../../content/combat.json';
 import mapStyle from '../../../content/map-style.json';
+import riverAir from '../../../content/debug/river-air.json';
 import riverBattle from '../../../content/debug/river-battle.json';
 import riverBreach from '../../../content/debug/river-breach.json';
 import riverCrossing from '../../../content/debug/river-crossing.json';
@@ -57,12 +59,13 @@ import { keyAllowed, type TutorialWire } from './tutorial/wire';
 
 /** Casts, not checks: TS widens JSON strings, so `"impassable"` or `"attacker"` can't be
  * matched against their unions at compile time. The sim validates everything it gets. */
-const CONTENT = { units, weapons, movement, combat, behavior, structures, orders, territory, doctrines, abilities } as ContentDef;
+const CONTENT = { units, weapons, movement, combat, behavior, structures, orders, territory, doctrines, abilities, air } as ContentDef;
 /** The missions by id. The list shows the ones `content/menu.json` names; `?mission=<id>`
  * opens any of them: a mission with an objective at its briefing, a debug battle
  * (`river-crossing`, `river-battle`, `river-breach`: both sides placed) straight away.
  * `river-hold`, `river-hold-quiet` and `river-wire` are short missions for the e2e tests;
- * `river-town-endless` tries the enemy commander's pool over generated waves (plan M17).
+ * `river-town-endless` tries the enemy commander's pool over generated waves (plan M17);
+ * `river-air` puts AA on both sides and gives the player the air strike (plan M18).
  * Casts, like the content. */
 const MISSIONS = {
   'river-town': riverTown,
@@ -70,6 +73,7 @@ const MISSIONS = {
   'river-town-tutorial': riverTownTutorial,
   'river-crossing': riverCrossing,
   'river-battle': riverBattle,
+  'river-air': riverAir,
   'river-breach': riverBreach,
   'river-hold': riverHold,
   'river-hold-quiet': riverHoldQuiet,

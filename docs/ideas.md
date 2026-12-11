@@ -118,9 +118,10 @@ Status: parked · Size: S · Source: [implementation-plan.md, Dropped](implement
 ### More abilities
 Status: new · Size: M each · Source: design-research §F
 **Idea:** helicopter, resupply drop (now a carrier in [Logistics](#logistics)). Paratroopers and the APC reserve have their own entries: [Paratroopers](#paratroopers), [Fast reaction force](#fast-reaction-force).
+**Notes:** the helicopter is picked: a Gunship and a Transport helicopter (Airlift), cast from a Helipad, in [M22](implementation-plan.md#m22-helipad-helicopters-and-drops). A controllable attack helicopter (a squad that flies) comes after [M18–M23](plans/air-and-anti-air.md).
 
 ### Paratroopers
-Status: new · Size: M · Source: own idea, design-research §B.6
+Status: picked ([M22](implementation-plan.md#m22-helipad-helicopters-and-drops)) · Size: M · Source: own idea, design-research §B.6
 **Idea:** an ability that drops a number of paratroopers at a chosen spot. Once they land they are a real squad, the same as one placed in prep, and they take orders.
 **Notes:** needs a new effect primitive that spawns a squad (after a `Delay` for the flight). Scatter on landing; a squad that lands alone can be cut off and wiped out (design-research §B.6). Can they be shot while they come down? The enemy gets it too (*Infiltrator* doctrine: drops behind your lines).
 
@@ -155,47 +156,47 @@ Status: new · Size: S · Source: own idea
 **Notes:** a way out when your engineers died before they could wire it. Wiring in prep stays the cheap option. Reuses the bridge demolition; only the trigger is new.
 
 ### Fighter cover
-Status: new · Size: M · Source: own idea
+Status: picked ([M21](implementation-plan.md#m21-loiter-and-sensing)) · Size: M · Source: own idea
 **Idea:** for 60 seconds, enemy air abilities over one area are intercepted.
 **Notes:** the defensive answer to enemy helicopters and paratroopers. Its timing has to be read off the enemy's tells. An effect with an area and an end time that enemy air abilities check when they arrive. Needs enemy abilities that fly.
 
 ### AWACS
-Status: new · Size: M · Source: own idea
+Status: picked ([M21](implementation-plan.md#m21-loiter-and-sensing)) · Size: M · Source: own idea
 **Idea:** a plane that circles over an area for longer than the recon drone and sees much farther. Long reload. It needs a flight control building (the [air control post](implemented-ideas.md#abilities-come-from-assets-on-the-map) or one of its own).
-**Notes:** the big-picture sight: the drone looks at one spot, the AWACS shows a whole front for a minute or more. It's a `reveal` effect with a larger radius and an end time, as in the drone, only longer and wider. Once [AA team](#aa-team) or [SPAAG](#spaag) exist, it can be shot down more easily than a drone, and then the sight and the cooldown are lost. Is its circle fixed on the spot the player picks, or does it fly a path?
+**Notes:** the big-picture sight: the drone looks at one spot, the AWACS shows a whole front for a minute or more. It's a `reveal` effect with a larger radius and an end time, as in the drone, only longer and wider. Now that [AA](implemented-ideas.md#aa-team-flak-tank-sam-carrier-aa-gun) exists, it can be shot down more easily than a drone, and then the sight and the cooldown are lost. Is its circle fixed on the spot the player picks, or does it fly a path?
 
 ### Rocket strike
-Status: new · Size: S · Source: own idea
+Status: picked ([M20](implementation-plan.md#m20-the-strike-family)) · Size: S · Source: own idea
 **Idea:** a pair of attack planes fires rockets at a chosen area. They arrive faster than the air strike and the rockets are more focused. Maybe they aim at the largest target on their approach.
-**Notes:** the quick, narrow cousin of the air strike: less area, shorter delay. "Largest target" needs a rule for what counts as large (the most soldiers, or the heaviest vehicle?) read from what's inside the zone when the planes arrive, not when it's cast. Content first: a new ability with its own `Delay` and `Impact`s, and the same air entry as the air strike. Both planes can be hit by [AA](#aa-team).
+**Notes:** the quick, narrow cousin of the air strike: less area, shorter delay. "Largest target" needs a rule for what counts as large (the most soldiers, or the heaviest vehicle?) read from what's inside the zone when the planes arrive, not when it's cast. Content first: a new ability with its own `Delay` and `Impact`s, and the same air entry as the air strike. Both planes can be hit by [AA](implemented-ideas.md#aa-team-flak-tank-sam-carrier-aa-gun).
 
 ### Guided bomb
-Status: new · Size: M · Source: own idea
+Status: picked ([M20](implementation-plan.md#m20-the-strike-family)) · Size: M · Source: own idea
 **Idea:** a fighter jet drops one guided bomb that picks the largest target in a zone as it approaches. Meant for tanks.
 **Notes:** the bomb finds its target late, so the player picks a zone, not a spot. It's the air-borne answer to armor when AT teams are too far away or dead. Needs a new effect primitive that chooses its target when it falls (`Impact` with `"place": "largest"` or similar). "Largest" the same as in the [Rocket strike](#rocket-strike). Does smoke or jamming spoil the guidance?
 
 ### Dumb bomb
-Status: new · Size: S · Source: own idea
+Status: picked ([M20](implementation-plan.md#m20-the-strike-family)) · Size: S · Source: own idea
 **Idea:** a fighter jet drops one large unguided bomb. It does a great deal of damage in a small radius.
 **Notes:** the opposite of the [Guided bomb](#guided-bomb): you aim, it lands where you aimed, and the enemy can walk out of it during the flight. One `Impact` with a large damage and a small radius, so it may only need content. Could kill a [Bunker](#bunker) once structure damage per weapon exists.
 
 ### Cruise missile
-Status: new · Size: M · Source: own idea
+Status: picked ([M20](implementation-plan.md#m20-the-strike-family)) · Size: M · Source: own idea
 **Idea:** takes a long while to fly in, slower than the fighters, but cheap. AA can bring it down easily.
 **Notes:** the price of cheap is time: the target may have moved by the time it lands, and the enemy gets warning. The missile is a small flying entity with a position and a lifetime, so AA has something to shoot at. Without AA it's the cheap way to hit a fixed target such as an enemy gun. Where does it start: an air entry, or a launcher structure?
 
 ### Loitering munition
-Status: new · Size: M · Source: own idea
+Status: picked ([M21](implementation-plan.md#m21-loiter-and-sensing)) · Size: M · Source: own idea
 **Idea:** circles over an area for 30 seconds and dives onto the first vehicle it sees. AA can shoot it down, and jamming stops it.
 **Notes:** the AT strike as an ability. It needs a target that shows up during those 30 seconds. Close to the [FPV drone team](#fpv-drone-team): the drone team stays on the map, this one is cast from anywhere.
 
 ### Airlift
-Status: new · Size: M · Source: own idea
+Status: picked ([M22](implementation-plan.md#m22-helipad-helicopters-and-drops)) · Size: M · Source: own idea
 **Idea:** a helicopter moves one of your own squads, an AT team for example, to a spot. It doesn't create a new squad. AA can shoot down the helicopter.
 **Notes:** shifting your reserve fast is strong, but you're betting a whole squad against the enemy's AA. Shares the ride (mount, fly, dismount) with the [Fast reaction force](#fast-reaction-force) and [Paratroopers](#paratroopers). What happens to the squad when the helicopter is shot down?
 
 ### Armor radar sweep
-Status: new · Size: S · Source: own idea
+Status: picked ([M21](implementation-plan.md#m21-loiter-and-sensing)) · Size: S · Source: own idea
 **Idea:** for a few seconds, shows every enemy vehicle on the map, but not infantry.
 **Notes:** cheaper than the recon drone and wider, but blind to the infantry that's coming with the tanks. A `reveal` effect filtered by movement class.
 
@@ -203,11 +204,6 @@ Status: new · Size: S · Source: own idea
 Status: new · Size: S · Source: own idea
 **Idea:** a single artillery shell that hits exactly where you aim, with a small area and a long delay. It's one of the few ways to kill a [Bunker](#bunker) or an [AT gun](implemented-ideas.md#at-gun).
 **Notes:** precision against volume. It's the opposite of the barrage. Only content: one `impact` with `"place": "center"`, which exists already. Killing a bunker also needs structure damage per weapon, as in the Bunker entry.
-
-### SPAAG
-Status: new · Size: M · Source: own idea
-**Idea:** a self-propelled AA gun. Fast-firing guns that shred helicopters and drones, and infantry in the open as well. Thin armor.
-**Notes:** for the enemy, it protects its push from your air strikes, so you must kill it with AT or artillery first. That gives your air abilities a counter. As an enemy unit, the commander needs to keep it close to its push.
 
 ### ATGM carrier
 Status: new · Size: M · Source: own idea
@@ -244,10 +240,14 @@ Status: new · Size: S · Source: own idea
 **Idea:** when a vehicle is destroyed, its crew climbs out as a small infantry squad.
 **Notes:** readability and drama. The same mechanism lets the APC's riders and the [Fast reaction force](#fast-reaction-force) survive a hit. Crew squads have poor morale and should head home.
 
-### AA team
-Status: new · Size: S · Source: own idea, design-research §F (AA gun)
-**Idea:** shoots at enemy helicopters, paratrooper transports and air strikes. Each plane it fires at may abort, or its bombs land off target.
-**Notes:** the enemy's abilities become something you can prepare against. Points spent on AA don't shoot infantry. Needs enemy abilities that fly (air strike, paratroopers, helicopter) and a way for an ability to be hit on its way in.
+### Air search radar
+Status: picked ([M19](implementation-plan.md#m19-air-search-radar-and-sam-battery)) · Size: M · Source: own idea, [Abilities come from assets](implemented-ideas.md#abilities-come-from-assets-on-the-map) ("an air search radar")
+**Idea:** a structure that sees enemy aircraft from far out. Their approach shows early, a radio line warns, and AA within its range fires farther. The SAM battery needs it.
+**Notes:** without one, enemy aircraft show only near your own soldiers. The enemy will want to shell it.
+
+### SAM battery
+Status: picked ([M19](implementation-plan.md#m19-air-search-radar-and-sam-battery)) · Size: M · Source: own idea, air and AA planning
+**Idea:** an emplaced long-range missile launcher, Patriot-like: one launcher trailer with four canisters. It reaches high and far, even the AWACS, but only while a friendly air search radar covers it. Without one, its range is very short.
 
 ### FPV drone team
 Status: new · Size: M · Source: own idea
@@ -305,6 +305,10 @@ Status: considered · Size: M · Source: playtest, round 1 (tester 1, River town
 1. ***Feint* doctrine:** the commander masses openly on one sector and reports it, then strikes another. Its lies are part of its plan, as [m8-enemy-commander.md](plans/m8-enemy-commander.md) already intends ("*Feint* later reports falsely").
 2. **"Unreliable intel" mission modifier:** some reports, from a seeded roll, name a wrong sector. It's applied at load and shown in the briefing, so the player knows not to trust every line.
 **Notes:** *Feint* is built ([implemented](implemented-ideas.md#feint), M17), but honest: it misleads only by leaving its main force out of the radio until a late, minimum warning. A report that lies is still open. The player must be able to tell, or it's only noise. Give a lie a tell: a mass seen on the map that doesn't match the report, or a confidence on the line ("likely", "confirmed"). Start with *Feint* (see [More doctrines](implemented-ideas.md#more-doctrines)); *Steamroller* stays honest, so the first missions teach reading reports before they can lie.
+
+### The commander's air war (SEAD)
+Status: picked ([M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)) · Size: M · Source: own idea, air and AA planning ([plans/air-and-anti-air.md](plans/air-and-anti-air.md))
+**Idea:** the enemy commander remembers where it saw your AA and where it was fired on. It weighs that threat along an air ability's flight path, shells AA and radars before it flies, and keeps its own AA vehicles close behind its push.
 
 ### Enemy combat engineers
 Status: new · Size: M · Source: own idea, design-research §B.6

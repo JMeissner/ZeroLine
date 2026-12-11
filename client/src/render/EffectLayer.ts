@@ -20,7 +20,7 @@ import {
 import { leavesWreck } from './wrecks';
 
 /** Tracer lengths by look, m. */
-const TRACER_M = { bullet: 6, shell: 5, rocket: 3, lob: 0 } as const;
+const TRACER_M = { bullet: 6, shell: 5, rocket: 3, lob: 0, flak: 5, missile: 3 } as const;
 /** Line widths in screen px, constant at every zoom. */
 const TRACER_PX = 1.5;
 const ROCKET_PX = 2.5;

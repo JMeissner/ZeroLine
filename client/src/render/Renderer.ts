@@ -307,6 +307,7 @@ export class Renderer {
     this.shown?.territory.addEvents(events);
     this.shown?.intel.addEvents(events);
     this.shown?.wrecks.addEvents(events);
+    this.shown?.flights.addEvents(events, tick, tickMs);
     for (const { events: list } of events) this.blasts += list.filter((e) => e.kind === 'explosion').length;
     this.app.canvas.dataset.blasts = String(this.blasts);
   }

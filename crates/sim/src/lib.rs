@@ -7,6 +7,7 @@
 
 pub mod abilities;
 pub mod ai;
+pub mod air;
 pub mod behavior;
 pub mod combat;
 pub mod construction;

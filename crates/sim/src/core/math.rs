@@ -26,6 +26,10 @@ pub fn atan2(y: Scalar, x: Scalar) -> Scalar {
     libm::atan2f(y, x)
 }
 
+pub fn acos(x: Scalar) -> Scalar {
+    libm::acosf(x)
+}
+
 pub fn exp(x: Scalar) -> Scalar {
     libm::expf(x)
 }

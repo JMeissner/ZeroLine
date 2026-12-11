@@ -85,10 +85,12 @@ fn fire_and_wait(w: &mut World, t: u32) {
         &mut w.effects,
         &w.content,
         w.map.structures(),
+        &w.air,
         0.0,
         w.clock,
         &w.events.cast,
         &mut w.rng,
+        &mut crate::core::events::EventQueue::default(),
         &mut crate::core::events::EventQueue::default(),
         &mut crate::core::events::EventQueue::default(),
     );
@@ -205,6 +207,7 @@ fn an_ability_without_assets_says_when_before_it_says_points() {
             let drone = drone.unwrap();
             drone.assets = None;
             drone.approach = crate::content::ApproachDef::None;
+            drone.carrier = None;
             drone.cost = 3;
         })
         .build();

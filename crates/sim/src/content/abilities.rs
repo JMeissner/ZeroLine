@@ -25,6 +25,8 @@ pub struct Ability {
     /// The buildings it's cast from; none: anywhere, as its cooldown allows (plan M15).
     pub assets: Option<Assets>,
     pub approach: ApproachDef,
+    /// The aircraft that fly it, if any (plan M18).
+    pub carrier: Option<crate::content::Carrier>,
 }
 
 /// The structures an ability is cast from, validated: one standing structure of these

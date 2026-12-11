@@ -1,22 +1,30 @@
 //! One beat of a strike: one arm per `Action`.
 
-use crate::abilities::{Effect, EffectKind, Effects, Strike};
+use crate::abilities::{Delivery, Effect, EffectKind, EffectSource, Effects, Strike};
 use crate::content::{Ability, Action};
 use crate::core::clock::Tick;
 use crate::core::events::{Blast, BlastArea, EventQueue, Explosion};
 
-/// Does `action`, the `beat`-th of `strike`, now: an impact is a blast for
-/// `combat::explode` (where `Strike::impact_point` says, as the snapshot's `incoming` did),
-/// a reveal an effect that ends `lasts` from now.
+/// Does `action`, the `beat`-th of `strike`, now, delivered `by`: an impact is a blast for
+/// `combat::explode` (where `Strike::impact_point_off` says, as the snapshot's `incoming`
+/// did), a reveal an effect that ends `lasts` from now (or when its carrier is shot down).
+/// A lost carrier's beat does nothing.
+#[allow(clippy::too_many_arguments)] // one beat, and where it goes
 pub(super) fn play(
     strike: &Strike,
     ability: &Ability,
     action: Action,
     beat: u16,
+    by: Delivery,
     clock: Tick,
     explosions: &mut EventQueue<Explosion>,
     effects: &mut Effects,
 ) {
+    let (spread, source) = match by {
+        Delivery::Lost => return,
+        Delivery::Overhead => (0.0, EffectSource::Overhead),
+        Delivery::Carried { by, spread } => (spread, EffectSource::Carried(by)),
+    };
     match action {
         Action::Impact {
             place,
@@ -28,7 +36,7 @@ pub(super) fn play(
             structure_damage,
         } => explosions.push(Explosion {
             area: BlastArea::Circle {
-                at: strike.impact_point(ability, place, index, of, beat),
+                at: strike.impact_point_off(ability, place, index, of, beat, spread),
                 radius,
             },
             damage,
@@ -47,6 +55,7 @@ pub(super) fn play(
                     radius,
                 },
                 ends_at: clock + lasts,
+                source,
             });
         }
     }

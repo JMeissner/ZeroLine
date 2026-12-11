@@ -150,6 +150,7 @@ export function cueContext(catalog: Catalog, map: MapDef): CueContext {
     ticksPerSecond: TICKS_PER_SECOND,
     weapons: catalog.weapons.map((w) => w.id),
     units: catalog.units.map((u) => u.id),
+    aircraft: catalog.aircraft.map((a) => a.id),
     abilities: catalog.abilities.map((a) => ({ id: a.id, warning: a.warning })),
     destructibles: map.destructibles.map((d) => ({
       kind: d.kind,

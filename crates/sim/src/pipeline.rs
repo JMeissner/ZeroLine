@@ -6,7 +6,7 @@ use crate::output::TickOutput;
 use crate::profile;
 use crate::world::World;
 use crate::{
-    abilities, ai, behavior, combat, construction, demolition, economy, forces, map, mission,
+    abilities, ai, air, behavior, combat, construction, demolition, economy, forces, map, mission,
     morale, movement, objectives, orders, output, record, territory, vision,
 };
 
@@ -66,17 +66,34 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     });
     economy::accrue(&mut w.economy, &w.mission, w.phase);
     // A strike cast this tick does its beats due at 0 now. Impacts are blasts for
-    // `combat::explode`; reveals are effects for `vision`.
+    // `combat::explode`; reveals are effects for `vision`. A beat's carrier is as last
+    // tick's flight and fire left it.
     profile::span!("abilities::run", {
         abilities::run(
             &mut w.abilities,
             &mut w.effects,
             &w.content,
             w.map.structures(),
+            &w.air,
             w.territory.momentum(),
             w.clock,
             &w.events.cast,
             &mut w.rng,
+            &mut w.events.launches,
+            &mut w.events.explosions,
+            &mut w.events.out,
+        );
+    });
+    // Right after the strikes: this tick's carriers take off, the rest fly on, and the
+    // downed whose fall is over crash (blasts for `combat::explode`).
+    profile::span!("air::fly", {
+        air::fly(
+            &mut w.air,
+            &w.abilities,
+            &w.content,
+            w.map.bounds(),
+            w.clock,
+            &w.events.launches,
             &mut w.events.explosions,
             &mut w.events.out,
         );
@@ -183,6 +200,17 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             w.clock,
         );
     });
+    // The aircraft where `air::fly` put them this tick, from the squads where last tick left
+    // them.
+    profile::span!("vision::track", {
+        vision::track(
+            &mut w.vision,
+            &w.air,
+            &w.forces.squads,
+            &w.rosters,
+            &w.content,
+        );
+    });
     // Where moving squads stop and holders stand: slots and shares, once for the three
     // behavior systems below. After the map's changes, which move slots off new walls.
     let mut arrivals = profile::span!("behavior::arrivals", {
@@ -264,10 +292,12 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &w.rosters,
             &w.map,
             &w.vision,
+            &w.air,
             &w.content,
             w.clock,
             &mut w.rng,
             &mut w.events.hits,
+            &mut w.events.air_hits,
             &mut w.events.fired,
             &mut w.events.explosions,
             &mut w.events.out,
@@ -285,6 +315,16 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &w.events.explosions,
             &w.events.collapses,
             &mut w.events.hits,
+            &mut w.events.out,
+        );
+    });
+    // After fire: AA's hits this tick shoot aircraft down.
+    profile::span!("air::apply_hits", {
+        air::apply_hits(
+            &mut w.air,
+            &w.content,
+            w.clock,
+            &w.events.air_hits,
             &mut w.events.out,
         );
     });

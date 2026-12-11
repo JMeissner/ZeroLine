@@ -56,7 +56,7 @@ Status: done, first iteration (December 2026, [M15](implementation-plan.md#m15-a
 - On the map they're drawn as the units are, in their side's color (`AssetLayer`): the gun on its carriage in a pit ringed with sandbags, turning onto each target and recoiling as each shell leaves with a muzzle flash and smoke; the drone station's truck by its pad, its drone parked while it's home; the air control post's command vehicle with dish and mast in its ring of sandbags. Zoomed out each shows a map symbol (APP-6's field artillery, UAV and fixed-wing marks). Seen from above a shell flies straight from its gun, its height in its size and shadow; blasts leave a fireball, smoke and a scorch that fades. The plane flies in from its air entry and turns onto its run round a circle (`bridge/planePath.ts`); the drone joins and leaves its orbit along tangents.
 - Details and what differed from the plan: [plans/m15-ability-assets.md](plans/m15-ability-assets.md), *As built*.
 
-**Not built yet** (still open in [ideas.md](ideas.md)): the commander hunting and guarding assets, firing that reveals a gun ([Counter-battery](ideas.md#counter-battery)), [AA team](ideas.md#aa-team) and [SPAAG](ideas.md#spaag) guarding an asset, resupply for empty guns, range for the drone and the post, picking the gun by hand, placing assets in the editor, and an air search radar. [Decoys](ideas.md#decoys), [Camouflage](ideas.md#camouflage), [Forward observer](ideas.md#forward-observer), [Command post](ideas.md#command-post), [Fighter cover](ideas.md#fighter-cover) and [Rocket launcher truck](ideas.md#rocket-launcher-truck) build on it.
+**Not built yet** (still open in [ideas.md](ideas.md)): the commander hunting and guarding assets, firing that reveals a gun ([Counter-battery](ideas.md#counter-battery)), [AA](#aa-team-flak-tank-sam-carrier-aa-gun) guarding an asset, resupply for empty guns, range for the drone and the post, picking the gun by hand, placing assets in the editor, and an air search radar. [Decoys](ideas.md#decoys), [Camouflage](ideas.md#camouflage), [Forward observer](ideas.md#forward-observer), [Command post](ideas.md#command-post), [Fighter cover](ideas.md#fighter-cover) and [Rocket launcher truck](ideas.md#rocket-launcher-truck) build on it.
 
 ---
 
@@ -180,6 +180,17 @@ Status: done (December 2026) · Source: own idea
 - `observation_post`: a 2 × 2 tower (cost 90, 150 hp) on the ground `post`. A structure's new `sight` makes it see on its own for its side once it stands: 350 m from its middle, over its own walls (`vision.rs`, `cast_towers`). Shelled to 0, it sees no more.
 - The client draws it from above with its sight ring, like a squad's. Limited per mission (Linthal 3, Hochdorf 4).
 - The enemy doesn't aim its shelling at it yet: it shells only soldiers it sees.
+
+### AA team, Flak tank, SAM carrier, AA gun
+Status: done (December 2026, [M18](implementation-plan.md#m18-aircraft-and-the-first-aa)) · Source: own idea, design-research §F (AA gun), the SPAAG and AA team ideas, air and AA planning ([plans/air-and-anti-air.md](plans/air-and-anti-air.md))
+**Problem:** nothing could stop a side's air strike or drone: the plane and the drone weren't in the simulation, only drawn.
+**Idea:** aircraft that fly in the sim and can be shot down, and AA to do it.
+**Built:**
+- Aircraft are a store of their own (`air`, `content/air.json`): the air strike's bomber and the recon drone fly their strike's timeline, so their bombs and reveal come when they did. A damaged carrier's bombs land off their points, a downed one drops nothing more and its reveal ends; it falls for 4 s and crashes (the bomber with a blast, the drone without).
+- A weapon may reach the air (`targets`, an `air` block): slant range, a ceiling, and `tracking` against the aircraft's speed. Four units: the **AA team** (missiles, air only), the **Flak tank** (twin guns, both, weak against jets), the **SAM carrier** (missiles, air only, expensive, kills jets) and the **AA gun** (emplaced, turns all the way round, both). MGs, HMGs, autocannons and tank guns reach the air too, but under the bomber and the drone.
+- A side sees and fires at enemy aircraft within 700 m of its squads. Crash sites: a burnt wreck where one came down.
+- On the map: aircraft from the snapshot, AA tracers and flak bursts, missile trails, smoke from the damaged, a downed one spinning down in flames; the AA units' looks and APP-6 air defense symbols. Sold only in the debug missions so far (`river-town-air`, `?mission=river-air`).
+- Details: [plans/m18-aircraft-aa.md](plans/m18-aircraft-aa.md). Tests: `air/tests.rs`, `combat/tests/anti_air.rs`, `tests/river_air.rs`.
 
 ---
 

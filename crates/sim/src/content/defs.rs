@@ -1,11 +1,12 @@
 //! The content file formats (`content/units.json`, `weapons.json`, `movement.json`,
 //! `combat.json`, `behavior.json`, `structures.json`, `orders.json`, `territory.json`,
-//! `doctrines.json`, `abilities.json`), as read.
+//! `doctrines.json`, `abilities.json`, `air.json`), as read.
 //!
 //! JSON refers to other definitions by string `id`. `Content::load` validates all of it and
 //! turns the ids into index newtypes; nothing here has logic.
 
 mod abilities;
+mod air;
 mod behavior;
 mod doctrines;
 mod guns;
@@ -16,6 +17,7 @@ pub use abilities::{
     AbilityDef, AbilityLook, AmmoDef, ApproachDef, AssetsDef, ImpactPlace, ReachDef, StepDef,
     TargetDef,
 };
+pub use air::{AirDef, AirFireDef, AircraftDef, CarrierDef, CrashDef, TargetsDef};
 pub use behavior::{
     BehaviorDef, BreakDef, CascadeDef, ContactDef, CoverSearchDef, FallBackDef, MoraleDef,
     OutOfContactDef, RoutDef, SupportDef,
@@ -41,7 +43,8 @@ use crate::map::GroundKind;
 /// the client each assemble it from the files:
 /// `{ units: units.json, weapons: weapons.json, movement: movement.json, combat: combat.json,
 /// behavior: behavior.json, structures: structures.json, orders: orders.json,
-/// territory: territory.json, doctrines: doctrines.json, abilities: abilities.json }`.
+/// territory: territory.json, doctrines: doctrines.json, abilities: abilities.json,
+/// air: air.json }`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
@@ -56,6 +59,7 @@ pub struct ContentDef {
     pub territory: TerritoryDef,
     pub doctrines: Vec<DoctrineDef>,
     pub abilities: Vec<AbilityDef>,
+    pub air: AirDef,
 }
 
 /// One kind of squad. Side-neutral: the setup says which side a squad is on.
@@ -278,6 +282,12 @@ pub struct WeaponDef {
     /// seconds before the next salvo. Without it, every shot is `interval` after the last.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub salvo: Option<SalvoDef>,
+    /// What it fires at: the ground (the default), aircraft, or both (plan M18).
+    #[serde(default, skip_serializing_if = "TargetsDef::is_ground")]
+    pub targets: TargetsDef,
+    /// How it fires at aircraft: required when it `targets` the air, refused otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air: Option<AirFireDef>,
 }
 
 /// A weapon's salvo: how many rounds, and the seconds it takes to reload after the last.
@@ -413,6 +423,10 @@ pub enum Look {
     Shell,
     /// A mortar's shell, high on an arc for its whole flight.
     Lob,
+    /// Tracers and flak bursts at an aircraft.
+    Flak,
+    /// A missile on a smoke trail up to an aircraft.
+    Missile,
 }
 
 /// How seeing and fighting work: the same for every unit (`content/combat.json`).

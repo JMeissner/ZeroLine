@@ -20,6 +20,7 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 | `territory.json` | How sectors are taken, what supply does, and the attacker's momentum |
 | `doctrines.json` | How the enemy commander plays (*Steamroller*): gathering, launching, the reserve, scoring targets, shelling |
 | `abilities.json` | What a side can call in during the assault: an artillery barrage, a recon drone, an air strike, built from four primitives |
+| `air.json` | What flies (plan M18): how far a side sees aircraft, how a damaged carrier's bombs scatter, how long a downed one falls, and every aircraft kind (the bomber, the recon drone) |
 | `missions/river-town.json` | The River town mission: the player defends; prep with a 2,000 budget west of the river, then four waves, 90 s apart, commanded by *Steamroller*, which has artillery; the player has all three abilities |
 | `missions/river-town.defense.json` | A full defense of River town as a command log (bought in prep, then `startAssault` at tick 600): every crossing held, rifle squads in the Town hall, Inn, Bakery and Mill. For tests and the determinism check (the example defense is what `harness battle --defense` and the balance suite measure) |
 | `missions/river-town.defense-reserve.json` | The same units and structures, with the rifle squads of the North crossing, Mill bridge and ford lines taken out as a mobile reserve waiting in Old town, and a zone for it behind each crossing. With `river-town.respond.json` (`harness battle --respond`): a defense that reads the reports; with `river-town.respond-shells.json`, one that also shells each gathering |
@@ -44,6 +45,8 @@ movement class "vehicle": cost of road must be between 0.25 and 10, got 0
 | `missions/river-town-tutorial.commands.json` | A command log for the tutorial: the assault started after 30 s of prep, the barrage, drone and air strike on the gathering about 70–90 s in, and a rifle squad's assault on North crossing at 3:40, about when a player following the cards sends them |
 | `tutorial.json` | The tutorial's script, read by the client only: see *The tutorial* below |
 | `debug/river-town-axis-{north,main,forest}.json` | *Hold the line* with every wave from one entry (North road, Main road, Forest track): "every sector can be the main axis" as three sweeps. Regenerate them when `river-town.json` changes (a harness test checks they match) |
+| `debug/river-town-air.json`, `debug/river-town-air.defense.json` | *Hold the line* with air on the attacker's side (the air strike and drone from its own post and station, *Broad front*, a Flak tank and a SAM carrier in the first wave) and the four AA units for sale; the defense is the example's plus an AA team at two crossings, a Flak tank, a SAM carrier and an AA gun. For `harness battle --ledger` (the air and anti-air rows) and `river_air.rs` |
+| `debug/river-air.json` | A small battle at Town bridge (starts in the assault) with AA on both sides and the player's air strike and drone: `?mission=river-air` shows AA fire, a shoot-down and a crash |
 | `debug/river-town-endless.json` | A test of the commander over generated waves (`attack.generate`, 24 waves from three entries): *Recon in force* until wave 2, then a pool of every doctrine. Run with `harness battle --ai` to see what it played and why |
 
 The simulation reads the ten files together as one `ContentDef` (`{ units, weapons, movement, combat, behavior, structures, orders, territory, doctrines, abilities }`). Tools assemble it from the files: the client in `client/src/app/start.ts`, the harness from `--content <dir>`, the determinism script in `scripts/determinism.mjs`.
@@ -150,8 +153,12 @@ Units don't have a side; a mission says which side each squad fights on.
 | `trajectory` | `{ "kind": "direct" }` (the default), or `{ "kind": "arc", minRange, flight }`: lobbed (the mortar). It needs no line of fire, only that its side sees the target, never fires nearer than `minRange` m, nor at a squad its own side stands within `blast.radius + blast.scatter` of. A hit lands on the target's spot when fired, a miss within `scatter` of it; the shell is in the air for `flight` s and then does only its `blast`: it needs one, and its `damage` and `suppression` must be 0. Cover doesn't lower its hit chance (the blast's cover still counts) | minRange 0 to below `range`, flight 0.1–60 s |
 | `setUp` | Seconds its soldier stands still setting it up before it fires (the mortar, 8). Moving packs it up again, and setting up starts over; a served crew's next gunner sets it up anew. The client draws it on the ground while it's set up or being set up. Default 0: it fires as it is | 0–120 s |
 | `salvo` | Optional `{ rounds, reload }`: it fires in salvos (the rocket truck's rockets): `rounds` shots `interval` apart, then nothing for `reload` s (±15 %), whatever it aims at and whether it moves or not. `reload` must be longer than `interval` | rounds 1–100, reload 0.1–600 s |
+| `targets` | What it fires at (plan M18): `"ground"` (the default), `"air"` (only aircraft: a missile; its ground fields are kept but unused, and `damage` may be 0) or `"both"` (aircraft first, the ground when none is in reach) | |
+| `air` | Required for `air` and `both`, refused for `ground`: `{ range, ceiling, tracking, accuracy: { near, far }, damage }`. It fires at an enemy aircraft its side tracks (`air.json`'s `sight`) that flies no higher than `ceiling` m, within `range` m of slant range (√(ground distance² + altitude²)) | range 10–50,000, ceiling 10–30,000, tracking 1–2,000 m/s, damage 0–100,000 |
 
 **Hit chance** = `lerp(near, far, distance / range) × (1 − cover) × (1 − suppression.accuracy × shooter's suppression) × movingAccuracy if the shooter moves`, at most 0.95. `cover` is the target's ground's cover against the weapon's calibre, plus `suppression.proneCover` if the target is pinned. A shot's suppression is `weapon suppression × (1 − cover)`, hit or miss: cover stops near misses too (and a ford, exposed, rattles more). The time between shots grows with the shooter's suppression (`× (1 + suppression.fireRate × s)`) and varies by ±15 %, so volleys don't line up. A pinned soldier, or one whose squad is routed, starts no shot.
+
+**Against an aircraft** (plan M18) the hit chance is `lerp(air.near, air.far, slant / air.range) × min(1, tracking ÷ the aircraft's speed) × (1 − suppression.accuracy × shooter's suppression) × movingAccuracy if he moves`, at most 0.95: no cover. That's what sets the Flak tank (tracking 60 m/s: the bomber at 120 m/s gets half its accuracy) apart from the SAM carrier (250 m/s, ceiling 4,000 m). The MG, HMG, autocannon and tank gun reach the air too, but only up to 300–400 m: under the bomber and the drone, for low flyers later. A shot at an aircraft shows its shooter like any other (`muzzleFlash`).
 
 ## Combat rules (`combat.json`)
 
@@ -358,6 +365,7 @@ What a side can call in during the assault. Both sides use the same definitions;
 | `approach` | Optional: where its strike comes from. `{ "kind": "none" }` (the default, from overhead), `{ "kind": "asset" }` (from the building that fired: a gun's shells, a station's drone; needs `assets`), or `{ "kind": "airEntry", "speed" }` (a plane from the side's air entry nearest the run's start, at `speed` m/s, 10–500: its steps count from when it gets there, so its `delay` is only the time to line up) |
 | `target` | `{ "kind": "area", "radius" }` (1–200 m): the player clicks a point. `{ "kind": "line", "length", "width" }` (10–400 m, 1–50 m): the player drags from a start toward a heading; the length is the ability's, not the drag's |
 | `look` | How the client draws it: `shells`, `bombs` or `drone` (the radio says *artillery*, *air strike*, *drone*) |
+| `carrier` | Optional (plan M18): `{ "aircraft", "count" }`: the aircraft (an id from `air.json`, 1–4 of them, side by side) that fly it, from the air entry (`airEntry`, whose `speed` must be the aircraft's) or from the asset (`asset`). They take off at the cast and follow the strike's timeline (so the impacts come when they would without them). Impact *i* (counted among the impacts) is carried by aircraft *i* mod `count`, a reveal by the first. A carrier shot down drops nothing more and its reveal ends; a damaged one's impacts land up to `damagedScatter × (1 − health share)` m off their point. Without one (the barrage's shells) nothing flies that AA could hit |
 | `steps` | What happens after the cast, in order; at least one `impact` or `reveal`; the last lands at most 120 s after the cast |
 
 **Steps** (tagged by `kind`):
@@ -370,6 +378,24 @@ What a side can call in during the assault. Both sides use the same definitions;
 | `reveal` | `radius` (1–200 m), `seconds` (1–120) | The caster's side sees everything within `radius` of the target, forest and buildings too, for `seconds` |
 
 The warning a strike gives is the time to its first step that does something: every strike is in both sides' snapshots from its cast, so the client draws its circle (or corridor) with a ring closing until then. **A new ability is a new entry here:** a mortar is a short `delay` and a few `scatter` impacts; a flare is a `reveal` with no delay. A new kind of step needs code (one variant and one handler in `crates/sim/src/abilities/`).
+
+## Air (`air.json`)
+
+What flies (plan M18). Aircraft are the strikes' carriers: they take off at a cast, fly the strike's timeline, and AA fires at them.
+
+```json
+{ "sight": 700, "damagedScatter": 40, "fall": 4,
+  "aircraft": [
+    { "id": "bomber_jet", "name": "Bomber", "speed": 120, "altitude": 600, "health": 300,
+      "crash": { "radius": 12, "damage": 150, "suppression": 1.0 } } ] }
+```
+
+| Field | Meaning | Bounds |
+|---|---|---|
+| `sight` | A side tracks an enemy aircraft within this many meters (on the ground) of one of its squads' middles: only those does its AA fire at, and only those does its snapshot show | 10–10,000 |
+| `damagedScatter` | How far off its point a bomb of a carrier with no health left lands, m; less for one less damaged | 0–200 |
+| `fall` | How long a downed aircraft glides on, slowing, before it crashes, s | 0.5–30 |
+| `aircraft` | Each kind: `id`, `name`, `speed` (m/s: what AA's `tracking` is measured against), `altitude` (m: above an AA weapon's `ceiling` it's out of reach), `health`, and an optional `crash` blast `{ radius, damage, suppression }` where it comes down (friend or foe; none for a drone, which just breaks up). How it looks is the client's, by its id | speed 5–500, altitude 10–20,000 |
 
 ## Orders (`orders.json`)
 

@@ -5,7 +5,7 @@ import { arcApex, type Fall, shellArc } from './flights';
 
 /** How long a tracer flies, by the weapon's look, ms. A lobbed shell flies its weapon's own
  * flight (`Effects`' `flights`); this is only its fallback. */
-export const FLIGHT_MS: Record<Look, number> = { bullet: 150, shell: 220, rocket: 450, lob: 4000 };
+export const FLIGHT_MS: Record<Look, number> = { bullet: 150, shell: 220, rocket: 450, lob: 4000, flak: 220, missile: 450 };
 /** The highest a lobbed shell's arc rises, m. */
 export const LOB_APEX_M = 60;
 /** How long a hit's flash or a miss's puff shows after the tracer lands, ms. */

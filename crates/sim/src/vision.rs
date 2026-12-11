@@ -29,6 +29,7 @@
 //!   see-out of either soldier. It's symmetric; the fog is not. Both use the content's
 //!   `sight` table, `shortSight` and `seeOut`.
 
+mod air;
 mod flash;
 mod fog;
 mod line;
@@ -38,6 +39,7 @@ mod sightlines;
 
 use std::collections::BTreeMap;
 
+pub use air::track;
 pub use flash::flash;
 pub use fog::{Bits, Fog};
 pub use line::line_clear;
@@ -49,6 +51,7 @@ use crate::behavior::{Stance, Stances};
 use crate::content::{Content, Sight, SightGridInfo};
 use crate::core::clock::Tick;
 use crate::core::events::{EventQueue, MapChanged};
+use crate::core::ids::AircraftId;
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{Agents, Rosters, Side, SquadRef, Squads};
 use crate::map::{GroundKind, Map};
@@ -66,6 +69,9 @@ pub struct Vision {
     flashes: [BTreeMap<u32, Tick>; 2],
     /// Last period's casts, to reuse where an eye hasn't moved.
     sightlines: Sightlines,
+    /// The enemy aircraft each side tracks (indexed by `Side as usize`), in the order they
+    /// took off (`air::track`, every tick).
+    tracked: [Vec<AircraftId>; 2],
 }
 
 impl Vision {
@@ -78,7 +84,18 @@ impl Vision {
             sight,
             flashes: [BTreeMap::new(), BTreeMap::new()],
             sightlines: Sightlines::default(),
+            tracked: [Vec::new(), Vec::new()],
         }
+    }
+
+    /// The enemy aircraft `side` tracks, in the order they took off.
+    pub fn tracked(&self, side: Side) -> &[AircraftId] {
+        &self.tracked[side as usize]
+    }
+
+    /// Whether `side` knows where aircraft `id` of `of` is: its own, or one it tracks.
+    pub fn knows_aircraft(&self, side: Side, of: Side, id: AircraftId) -> bool {
+        of == side || self.tracked(side).contains(&id)
     }
 
     /// Whether `side` sees the spot `pos`. (Its own soldiers it always knows about; that's

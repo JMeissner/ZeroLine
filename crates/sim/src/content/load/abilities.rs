@@ -2,7 +2,8 @@
 
 use crate::content::abilities::{Ability, Assets, compile};
 use crate::content::defs::{
-    AbilityDef, AmmoDef, ApproachDef, ImpactPlace, ReachDef, StepDef, StructureDef, TargetDef,
+    AbilityDef, AirDef, AmmoDef, ApproachDef, ImpactPlace, ReachDef, StepDef, StructureDef,
+    TargetDef,
 };
 use crate::content::load::{ContentProblem, ContentSubject, Report, is_snake_case};
 use crate::core::clock::Duration;
@@ -34,8 +35,10 @@ const SPEED: (Scalar, Scalar) = (10.0, 500.0);
 pub(super) fn abilities(
     defs: &[AbilityDef],
     structures: &[StructureDef],
+    air: &AirDef,
     problems: &mut Vec<ContentProblem>,
 ) -> Vec<Ability> {
+    let mut carriers = Vec::with_capacity(defs.len());
     if defs.len() > usize::from(u16::MAX) {
         problems.push(ContentProblem {
             subject: ContentSubject::Content,
@@ -63,9 +66,11 @@ pub(super) fn abilities(
         };
         check(a, &mut r);
         source(a, structures, &mut r);
+        carriers.push(super::air::carrier(a, air, &mut r));
     }
     defs.iter()
-        .map(|a| Ability {
+        .zip(carriers)
+        .map(|(a, carrier)| Ability {
             id: a.id.clone(),
             name: a.name.clone(),
             cost: a.cost,
@@ -84,6 +89,7 @@ pub(super) fn abilities(
                 ammo: s.ammo,
             }),
             approach: a.approach,
+            carrier,
         })
         .collect()
 }

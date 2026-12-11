@@ -30,6 +30,8 @@ pub struct Catalog {
     pub structures: Vec<CatalogStructure>,
     /// In content order: a strike's `ability` is an index into it.
     pub abilities: Vec<CatalogAbility>,
+    /// In content order (`air.json`): an aircraft record's `def` is an index into it.
+    pub aircraft: Vec<CatalogAircraft>,
     /// The grid the snapshot's fog bits are on.
     pub sight_grid: SightGridInfo,
     pub mission: CatalogMission,
@@ -103,6 +105,9 @@ pub struct CatalogAbility {
     pub assets: Option<CatalogAssets>,
     /// Where its strike comes from.
     pub approach: ApproachDef,
+    /// The aircraft that fly it (plan M18), if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub carrier: Option<CatalogCarrier>,
 }
 
 /// The structures an ability is cast from, how far they reach and how often each fires.
@@ -252,6 +257,40 @@ pub struct CatalogWeapon {
     /// Its salvo (rounds, then seconds to reload), if it fires in salvos.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub salvo: Option<SalvoDef>,
+    /// What it fires at (plan M18): left out for the ground.
+    #[serde(skip_serializing_if = "crate::content::TargetsDef::is_ground")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub targets: crate::content::TargetsDef,
+    /// How it fires at aircraft, if it does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub air: Option<crate::content::AirFireDef>,
+}
+
+/// One kind of aircraft (plan M18).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct CatalogAircraft {
+    pub id: String,
+    pub name: String,
+    /// m/s.
+    pub speed: Scalar,
+    /// m.
+    pub altitude: Scalar,
+    pub health: Scalar,
+    /// How long one shot down falls before it crashes, s (`air.json`'s `fall`).
+    pub fall: Scalar,
+}
+
+/// The aircraft an ability flies.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct CatalogCarrier {
+    /// An index into `aircraft`.
+    pub aircraft: u16,
+    pub count: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -333,23 +372,16 @@ impl Catalog {
                     weak: u.weak.clone(),
                 })
                 .collect(),
-            weapons: content
-                .weapons()
-                .map(|(_, w)| CatalogWeapon {
-                    id: w.id.clone(),
-                    name: w.name.clone(),
-                    range: w.range,
-                    look: w.look,
-                    damage: w.damage,
-                    interval: w.interval.seconds(),
-                    penetration: w.penetration,
-                    calibre: w.calibre,
-                    suppression: w.suppression,
-                    picks: w.picks,
-                    blast: w.blast,
-                    trajectory: w.trajectory.def(),
-                    set_up: w.set_up.seconds(),
-                    salvo: w.salvo.map(Salvo::def),
+            weapons: content.weapons().map(|(_, w)| catalog_weapon(w)).collect(),
+            aircraft: content
+                .aircraft_kinds()
+                .map(|(_, k)| CatalogAircraft {
+                    id: k.id.clone(),
+                    name: k.name.clone(),
+                    speed: k.speed,
+                    altitude: k.altitude,
+                    health: k.health,
+                    fall: content.air().fall.seconds(),
                 })
                 .collect(),
             movement_classes: content
@@ -402,6 +434,37 @@ impl Catalog {
     }
 }
 
+fn catalog_weapon(w: &crate::content::Weapon) -> CatalogWeapon {
+    CatalogWeapon {
+        id: w.id.clone(),
+        name: w.name.clone(),
+        range: w.range,
+        look: w.look,
+        damage: w.damage,
+        interval: w.interval.seconds(),
+        penetration: w.penetration,
+        calibre: w.calibre,
+        suppression: w.suppression,
+        picks: w.picks,
+        blast: w.blast,
+        trajectory: w.trajectory.def(),
+        set_up: w.set_up.seconds(),
+        salvo: w.salvo.map(Salvo::def),
+        targets: match w.targets {
+            crate::content::Targets::Ground => crate::content::TargetsDef::Ground,
+            crate::content::Targets::Air(_) => crate::content::TargetsDef::Air,
+            crate::content::Targets::Both(_) => crate::content::TargetsDef::Both,
+        },
+        air: w.targets.air().map(|a| crate::content::AirFireDef {
+            range: a.range,
+            ceiling: a.ceiling,
+            tracking: a.tracking,
+            accuracy: a.accuracy,
+            damage: a.damage,
+        }),
+    }
+}
+
 fn catalog_ability(a: &crate::content::Ability) -> CatalogAbility {
     CatalogAbility {
         id: a.id.clone(),
@@ -419,6 +482,10 @@ fn catalog_ability(a: &crate::content::Ability) -> CatalogAbility {
             ammo: s.ammo,
         }),
         approach: a.approach,
+        carrier: a.carrier.map(|c| CatalogCarrier {
+            aircraft: c.aircraft.0,
+            count: c.count,
+        }),
     }
 }
 
@@ -540,7 +607,7 @@ mod tests {
         assert_eq!(json["structures"][1]["on"][2], "bridge");
         assert_eq!(json["mission"]["budget"], 1500);
         assert_eq!(json["mission"]["player"], "defender");
-        assert_eq!(json["mission"]["units"].as_array().unwrap().len(), 14);
+        assert_eq!(json["mission"]["units"].as_array().unwrap().len(), 18);
         assert_eq!(json["units"][0]["mobility"]["kind"], "mobile");
         assert_eq!(json["units"][9]["mobility"]["arc"], 60.0);
         assert_eq!(json["units"][8]["crew"]["guns"], 1);

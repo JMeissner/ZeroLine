@@ -30,6 +30,10 @@ pub(super) fn rank(id: SquadId, squad: &Squad, f: &Field<'_>, into: &mut Vec<Squ
     };
     let mine = content.unit(squad.unit);
     let weapon = content.weapon(mine.weapon);
+    // One that fires only at aircraft has nothing to rank on the ground (plan M18).
+    if !weapon.targets.ground() {
+        return;
+    }
     let range = weapon.range * range_bonus(map, content, me.eye);
     let min_range = weapon.trajectory.min_range();
     // An emplaced squad faces where its gun points (its first soldier's heading).

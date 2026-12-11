@@ -1,0 +1,10 @@
+{
+  "sight": 700,
+  "damagedScatter": 40,
+  "fall": 4,
+  "aircraft": [
+    { "id": "bomber_jet", "name": "Bomber", "speed": 120, "altitude": 600, "health": 300,
+      "crash": { "radius": 12, "damage": 150, "suppression": 1.0 } },
+    { "id": "recon_drone", "name": "Recon drone", "speed": 40, "altitude": 500, "health": 60 }
+  ]
+}

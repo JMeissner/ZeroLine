@@ -118,6 +118,7 @@ fn mortar_and_flare() -> [AbilityDef; 2] {
             look: AbilityLook::Shells,
             assets: None,
             approach: crate::content::ApproachDef::None,
+            carrier: None,
             steps: vec![
                 StepDef::Delay { seconds: 3.0 },
                 StepDef::Repeat {
@@ -142,6 +143,7 @@ fn mortar_and_flare() -> [AbilityDef; 2] {
             look: AbilityLook::Drone,
             assets: None,
             approach: crate::content::ApproachDef::None,
+            carrier: None,
             steps: vec![StepDef::Reveal {
                 radius: 40.0,
                 seconds: 10.0,

@@ -1,10 +1,29 @@
 // The wrecks destroyed vehicles leave: where each died, which way it faced and whose it
-// was, from the `killed` events. Pure, so it's tested without Pixi; WreckLayer draws them.
+// was, from the `killed` events; and where each downed aircraft crashed (plan M18), from the
+// `aircraftCrashed` events. Pure, so it's tested without Pixi; WreckLayer draws them.
 import type { CatalogUnit, TickEvents, Vec2 } from '../bridge/protocol';
 import { Side } from '../bridge/snapshot';
 import { lookOf } from './unitLooks';
 
 export type Wreck = { at: Vec2; heading: number; side: Side; unit: number };
+
+/** A crashed aircraft: where, which way it was heading, whose, and its catalog index. */
+export type Crash = { at: Vec2; heading: number; side: Side; aircraft: number };
+
+/** How long a crashed aircraft lies on the ground, m: a bomber's, a drone's. */
+export const CRASH_M = { bomber: 17, drone: 3.5 } as const;
+
+/** The crashes in these steps, in order. */
+export function crashesOf(events: readonly TickEvents[]): Crash[] {
+  const out: Crash[] = [];
+  for (const step of events) {
+    for (const e of step.events) {
+      if (e.kind !== 'aircraftCrashed') continue;
+      out.push({ at: e.at, heading: e.heading, side: e.side === 'defender' ? Side.Defender : Side.Attacker, aircraft: e.aircraft });
+    }
+  }
+  return out;
+}
 
 /** At most this many wrecks stay on the field; the oldest go first. */
 export const MAX_WRECKS = 200;

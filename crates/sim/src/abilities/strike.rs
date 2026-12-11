@@ -141,8 +141,39 @@ impl Strike {
         of: u16,
         beat: u16,
     ) -> Vec2 {
-        use crate::content::ImpactPlace;
+        self.impact_point_off(ability, place, index, of, beat, 0.0)
+    }
+
+    /// `impact_point`, dropped by a damaged carrier (plan M18): up to `spread` m off it,
+    /// uniform over that disc, from draws on the same `Rng::new(seed, beat)` after the
+    /// point's own (so with no spread it lands exactly where `impact_point` says).
+    pub fn impact_point_off(
+        &self,
+        ability: &Ability,
+        place: crate::content::ImpactPlace,
+        index: u16,
+        of: u16,
+        beat: u16,
+        spread: Scalar,
+    ) -> Vec2 {
         let rng = &mut Rng::new(self.seed, u64::from(beat));
+        let at = self.point(ability, place, index, of, rng);
+        if spread <= 0.0 {
+            return at;
+        }
+        let r = spread * rng.next_f32().sqrt();
+        at + Vec2::from_angle(rng.angle()) * r
+    }
+
+    fn point(
+        &self,
+        ability: &Ability,
+        place: crate::content::ImpactPlace,
+        index: u16,
+        of: u16,
+        rng: &mut Rng,
+    ) -> Vec2 {
+        use crate::content::ImpactPlace;
         let (from, to) = self.span(ability);
         match (place, ability.target) {
             (ImpactPlace::Center, _) => from.lerp(to, 0.5),

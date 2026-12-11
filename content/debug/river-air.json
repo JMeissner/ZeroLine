@@ -1,0 +1,164 @@
+{
+  "player": "defender",
+  "home": {
+    "defender": {
+      "x": 150,
+      "y": 201
+    },
+    "attacker": {
+      "x": 600,
+      "y": 201
+    }
+  },
+  "territory": {
+    "defender": [
+      "West road",
+      "North crossing",
+      "Old town",
+      "Church hill",
+      "Mill quarter"
+    ],
+    "attacker": [
+      "East fields",
+      "East suburb",
+      "South woods"
+    ]
+  },
+  "abilities": {
+    "defender": {
+      "use": [
+        "air_strike",
+        "recon_drone"
+      ],
+      "airEntries": [
+        "West air",
+        "Southwest air"
+      ],
+      "assets": [
+        {
+          "structure": "air_control_post",
+          "at": {
+            "x": 20,
+            "y": 96
+          }
+        },
+        {
+          "structure": "drone_station",
+          "at": {
+            "x": 30,
+            "y": 104
+          }
+        }
+      ]
+    }
+  },
+  "start": {
+    "kind": "assault",
+    "squads": [
+      {
+        "unit": "rifle_squad",
+        "side": "defender",
+        "at": {
+          "x": 326,
+          "y": 194
+        },
+        "count": 2,
+        "order": {
+          "kind": "garrison",
+          "building": 5
+        }
+      },
+      {
+        "unit": "mg_team",
+        "side": "defender",
+        "at": {
+          "x": 362,
+          "y": 190
+        },
+        "count": 1
+      },
+      {
+        "unit": "aa_team",
+        "side": "defender",
+        "at": {
+          "x": 330,
+          "y": 215
+        },
+        "count": 1
+      },
+      {
+        "unit": "flak_tank",
+        "side": "defender",
+        "at": {
+          "x": 300,
+          "y": 200
+        },
+        "count": 1
+      },
+      {
+        "unit": "rifle_squad",
+        "side": "attacker",
+        "at": {
+          "x": 520,
+          "y": 200
+        },
+        "count": 6,
+        "order": {
+          "kind": "assault",
+          "to": {
+            "x": 330,
+            "y": 200
+          }
+        }
+      },
+      {
+        "unit": "flak_tank",
+        "side": "attacker",
+        "at": {
+          "x": 560,
+          "y": 190
+        },
+        "count": 1,
+        "order": {
+          "kind": "assault",
+          "to": {
+            "x": 420,
+            "y": 200
+          }
+        }
+      },
+      {
+        "unit": "sam_carrier",
+        "side": "attacker",
+        "at": {
+          "x": 580,
+          "y": 215
+        },
+        "count": 1,
+        "order": {
+          "kind": "assault",
+          "to": {
+            "x": 440,
+            "y": 205
+          }
+        }
+      },
+      {
+        "unit": "aa_team",
+        "side": "attacker",
+        "at": {
+          "x": 540,
+          "y": 225
+        },
+        "count": 1,
+        "order": {
+          "kind": "assault",
+          "to": {
+            "x": 400,
+            "y": 210
+          }
+        }
+      }
+    ]
+  }
+}

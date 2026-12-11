@@ -12,7 +12,7 @@ M15 builds the first iteration of [Abilities come from assets on the map](../imp
 | Recon drone | **Drone station** | reload |
 | Air strike | **Air control post** | reload; the plane flies in from an **air entry** at the map's edge |
 
-Air entries give the air strike a real approach, which is where [AA](../ideas.md#aa-team) can stand once it exists.
+Air entries give the air strike a real approach, which is where [AA](../implemented-ideas.md#aa-team-flak-tank-sam-carrier-aa-gun) can stand once it exists.
 
 What the code gives us:
 - **Structures** have hp, take `structureDamage` from blasts (`map/demolish.rs` `wear`), are removed at 0 hp, can be built by engineers as sites, and can stamp a kind of ground (`StructureEffect::Ground`). `map::build` is their only writer.
@@ -106,7 +106,7 @@ What the code gives us:
 
 ## Later
 
-- [AA team](../ideas.md#aa-team) and [SPAAG](../ideas.md#spaag), which read `flight_path`.
+- [AA team and SPAAG](../implemented-ideas.md#aa-team-flak-tank-sam-carrier-aa-gun), which read `flight_path`.
 - The commander scoring and guarding assets.
 - Firing that reveals a gun ([Counter-battery](../ideas.md#counter-battery)).
 - Resupply for empty guns.

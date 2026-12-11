@@ -12,7 +12,7 @@ const MARKER_HEIGHT = 0.7;
 /** The gap between the dot's top and the marker's bottom, in dot diameters. */
 const MARKER_GAP = 0.15;
 
-export const MARKERS: readonly Marker[] = ['mg', 'launcher', 'smg', 'spade', 'scope', 'mortar', 'binoculars'];
+export const MARKERS: readonly Marker[] = ['mg', 'launcher', 'smg', 'spade', 'scope', 'mortar', 'binoculars', 'manpad'];
 
 /** Where a marker's center sits relative to its dot's center (`dy`, m; up is negative), and
  * its scale from atlas px to m, for a dot `dotMeters` across. */
@@ -51,6 +51,8 @@ function bar(x0: number, y0: number, x1: number, y1: number, width: number): Pol
  *   bipod (0.56 of the width).
  * - **binoculars**: two short barrels side by side, seen from the side as two stacked
  *   tubes joined by a hinge, wider at the eyepieces (0.5 of the width).
+ * - **manpad**: a short, fat tube with a rounded seeker cap at its front, a grip under it
+ *   and a sight on top (an AA missile).
  */
 export function silhouette(marker: Marker): Polygon[] {
   switch (marker) {
@@ -107,6 +109,13 @@ export function silhouette(marker: Marker): Polygon[] {
         box(16, 16, 30, 25), // the far barrel's eyepiece half
         box(30, 16, 48, 23.5), // its objective
         box(26, 12, 32, 16), // the hinge
+      ];
+    case 'manpad':
+      return [
+        box(4, 9, 52, 21), // tube
+        [52, 9, 57, 10.5, 60, 15, 57, 19.5, 52, 21], // seeker cap
+        box(20, 21, 26, 27), // grip
+        box(16, 4, 28, 9), // sight
       ];
   }
 }

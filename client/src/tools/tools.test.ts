@@ -44,6 +44,7 @@ const CATALOG: Catalog = {
     { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0, approach: { kind: 'none' } },
     { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6, impacts: 16, revealSeconds: 0, approach: { kind: 'none' } },
   ],
+  aircraft: [],
   sightGrid: { width: 1, height: 1, cellSize: 4 },
   mission: {
     player: 'defender',

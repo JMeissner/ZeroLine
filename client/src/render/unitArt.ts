@@ -1,6 +1,6 @@
 // The units' placeholder art, drawn once into textures (plan M11.3): a vehicle's hull and
-// turret, white with grey edges so its side's tint colors them as a dot is colored; and a
-// plane's and a drone's silhouettes, grey with its side's marks. The battlefield's ability
+// turret, white with grey edges so its side's tint colors them as a dot is colored; and the
+// aircraft's silhouettes (a bomber, a drone), grey with their side's marks. The battlefield's ability
 // buildings are drawn from the same parts (`AssetLayer`). Real art later replaces these, not
 // the layers.
 import { Graphics, Rectangle } from 'pixi.js';
@@ -28,12 +28,31 @@ export type Art = { g: Graphics; frame: Rectangle };
  * turret; a tank's: a body with a chamfered nose, a darker glacis plate at the front and the
  * engine deck's grille at the back; or a gun's carriage: two wheels on an axle ahead of the
  * middle, and its trail legs spread behind to their spades; a truck: a cab and a flat bed;
- * or a Humvee: its wheels at the sides, the hood, windshield, roof and bed.
+ * a Humvee: its wheels at the sides, the hood, windshield, roof and bed; or a cross
+ * carriage: four legs to their pads, inside a ring of sandbags.
  * `HULL_PX` long, from `MARGIN_PX`. */
 export function hullArt(look: HullLook): Art {
   const w = HULL_PX * look.width;
   const g = new Graphics();
-  if (look.kind === 'trail') {
+  if (look.kind === 'cross') {
+    // The ring of sandbags round the gun: a chain of rounded bags; inside it the carriage's
+    // four legs, out along the diagonals to their round pads, and its round middle.
+    const [cx, cy] = [MARGIN_PX + HULL_PX / 2, MARGIN_PX + w / 2];
+    const ring = Math.min(HULL_PX, w) / 2 - 3;
+    const bags = 14;
+    for (let i = 0; i < bags; i++) {
+      const a = (i / bags) * Math.PI * 2;
+      g.ellipse(cx + Math.cos(a) * ring, cy + Math.sin(a) * ring, 4.2, 3.2).fill(FRONT_BAND).stroke({ width: 1, color: EDGE });
+    }
+    const leg = ring * 0.62;
+    for (const a of [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4]) {
+      const [x, y] = [cx + Math.cos(a) * leg, cy + Math.sin(a) * leg];
+      g.moveTo(cx, cy).lineTo(x, y).stroke({ width: 4, color: EDGE, cap: 'round' });
+      g.moveTo(cx, cy).lineTo(x, y).stroke({ width: 2.2, color: 0xffffff, cap: 'round' });
+      g.circle(x, y, 2.6).fill(0xffffff).stroke({ width: 1.2, color: EDGE });
+    }
+    g.circle(cx, cy, ring * 0.32).fill(0xffffff).stroke({ width: 2, color: EDGE });
+  } else if (look.kind === 'trail') {
     const axle = MARGIN_PX + HULL_PX * 0.62;
     const [top, bottom, mid] = [MARGIN_PX + 1, MARGIN_PX + w - 1, MARGIN_PX + w / 2];
     const back = MARGIN_PX + 2;
@@ -107,7 +126,26 @@ export function turretArt(look: TurretLook): Art {
   const r = TURRET_RING_PX;
   const c = MARGIN_PX + r;
   const barrel = look.barrel * r;
-  if (look.shape === 'rack') {
+  if (look.shape === 'twin') {
+    // A boxy turret, a long thin barrel along each side, and a radar dish at its back.
+    const [x0, x1, half] = [c - 0.9 * r, c + 0.8 * r, 0.75 * r];
+    for (const y of [c - 0.95 * r, c + 0.75 * r]) g.rect(c, y, barrel, 0.2 * r).fill(BARREL);
+    g.roundRect(x0, c - half, x1 - x0, 2 * half, 0.2 * r).fill(0xffffff).stroke({ width: 2, color: EDGE });
+    g.rect(c + 0.15 * r, c - 0.25 * r, 0.45 * r, 0.5 * r).fill(FRONT_BAND);
+    g.ellipse(c - 0.6 * r, c, 0.22 * r, 0.6 * r).fill(FRONT_BAND).stroke({ width: 1.5, color: EDGE });
+  } else if (look.shape === 'missiles') {
+    // Two boxes of four tubes, either side of a turret with a radar on top, their black
+    // mouths to the front.
+    const [x0, x1] = [c - 0.6 * r, c + barrel * 0.6];
+    for (const y of [c - 1.0 * r, c + 0.35 * r]) {
+      g.rect(x0, y, x1 - x0, 0.65 * r).fill(0xffffff).stroke({ width: 1.5, color: EDGE });
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 2; col++) g.circle(x1 - 0.18 * r - col * 0.3 * r, y + 0.16 * r + row * 0.33 * r, 0.11 * r).fill(BARREL);
+      }
+    }
+    g.circle(c, c, 0.42 * r).fill(0xffffff).stroke({ width: 2, color: EDGE });
+    g.rect(c - 0.12 * r, c - 0.32 * r, 0.24 * r, 0.64 * r).fill(FRONT_BAND).stroke({ width: 1, color: EDGE });
+  } else if (look.shape === 'rack') {
     // A box of launch tubes from just behind the pivot to `barrel` radii ahead of it, the
     // tubes' black mouths in rows at its front.
     const [x0, x1, half] = [c - r, c + barrel, 0.9 * r];
@@ -150,6 +188,23 @@ export function planeArt(size: number, mark: number): Art {
   g.poly([21, 16, 12, 2.5, 8.5, 2.5, 12, 16, 12, 20, 8.5, 33.5, 12, 33.5, 21, 20]).fill(AIRCRAFT);
   g.poly([7, 17, 3, 10.5, 1, 10.5, 2.5, 17, 2.5, 19, 1, 25.5, 3, 25.5, 7, 19]).fill(AIRCRAFT);
   g.circle(12.5, 7, 1.6).fill(mark).circle(12.5, 29, 1.6).fill(mark);
+  return { g, frame: new Rectangle(0, 0, size, size) };
+}
+
+/** A bomber after an F-15 (nose to +x, `size` px long), with its side's `mark` on the
+ * wings: a long, wide body, big swept wings with clipped tips, two tail fins at the back
+ * and the tailplanes behind them. A generic shape, without markings. */
+export function bomberArt(size: number, mark: number): Art {
+  const g = new Graphics();
+  // Drawn in a 40 × 40 box, scaled to its size; nose at x 39.
+  g.scaleTransform(size / 40, size / 40);
+  g.poly([39, 20, 33, 18.2, 8, 17.4, 3, 18, 3, 22, 8, 22.6, 33, 21.8]).fill(AIRCRAFT); // body
+  g.poly([25, 17.6, 15, 5, 11, 5, 9.5, 17.6]).fill(AIRCRAFT); // wings
+  g.poly([25, 22.4, 15, 35, 11, 35, 9.5, 22.4]).fill(AIRCRAFT);
+  g.poly([8, 17.6, 3, 11, 1, 11, 2.5, 17.6]).fill(AIRCRAFT); // tailplanes
+  g.poly([8, 22.4, 3, 29, 1, 29, 2.5, 22.4]).fill(AIRCRAFT);
+  g.rect(3, 16.2, 6, 1.4).fill(AIRCRAFT).rect(3, 22.4, 6, 1.4).fill(AIRCRAFT); // the two fins
+  g.circle(14, 10, 1.7).fill(mark).circle(14, 30, 1.7).fill(mark);
   return { g, frame: new Rectangle(0, 0, size, size) };
 }
 

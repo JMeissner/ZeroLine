@@ -21,7 +21,13 @@ pub fn shipped_content_def() -> ContentDef {
         territory: shipped_territory(),
         doctrines: shipped_doctrines(),
         abilities: shipped_abilities(),
+        air: shipped_air(),
     }
+}
+
+/// `content/air.json`, as read.
+pub fn shipped_air() -> crate::content::AirDef {
+    serde_json::from_str(include_str!("../../../../content/air.json")).expect("air.json parses")
 }
 
 /// `content/doctrines.json`, as read.
@@ -140,6 +146,7 @@ impl TestContent {
             territory: shipped_territory(),
             doctrines: shipped_doctrines(),
             abilities: shipped_abilities(),
+            air: shipped_air(),
         }
     }
 }

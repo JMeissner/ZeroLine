@@ -8,7 +8,7 @@
 use slotmap::SecondaryMap;
 
 use crate::behavior::Stance;
-use crate::combat::{Aim, Combat};
+use crate::combat::Aim;
 use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::ids::{AgentId, SquadId};
@@ -75,7 +75,7 @@ pub(super) fn agents(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> Agen
         let seated = matches!(stance, Stance::Seated { .. });
         let mount = mount(src.combat.mount(id), src.clock);
         word(bytes, style(agent, squad, seated, mount, src.content));
-        word(bytes, facing(id, agent, &forces.agents, src.combat));
+        word(bytes, facing(id, agent, &forces.agents, src));
         let Some(s) = out.seen.entry(agent.squad) else {
             continue;
         };
@@ -122,12 +122,17 @@ fn visual(agent: &Agent, squad: &Squad, content: &Content) -> Visual {
     }
 }
 
-/// The heading in bits 0–15, the bearing in bits 16–31.
-fn facing(id: AgentId, agent: &Agent, agents: &AgentStore, combat: &Combat) -> u32 {
-    let bearing = match combat.aim(id) {
+/// The heading in bits 0–15, the bearing in bits 16–31 (toward his target: a soldier, or an
+/// aircraft he fires at).
+fn facing(id: AgentId, agent: &Agent, agents: &AgentStore, src: &Sources<'_>) -> u32 {
+    let bearing = match src.combat.aim(id) {
         Some(Aim::Engaging { target, .. }) => agents
             .get(target)
             .map_or(agent.heading, |t| (t.pos - agent.pos).angle()),
+        Some(Aim::Tracking { aircraft, .. }) => src
+            .air
+            .get(aircraft)
+            .map_or(agent.heading, |a| (a.pos - agent.pos).angle()),
         Some(Aim::Searching { .. }) | None => agent.heading,
     };
     u32::from(angle_word(agent.heading)) | (u32::from(angle_word(bearing)) << 16)
