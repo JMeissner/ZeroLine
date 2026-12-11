@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
+import { screenAt } from './expectPrep';
 
 const MAP = 'River town';
 const AGENTS = 3000;
@@ -86,12 +87,7 @@ async function expectCamera(page: Page): Promise<void> {
 async function expectDemolish(page: Page): Promise<void> {
   const bridge = RIVER_TOWN.destructibles.find((d) => d.name === 'Town bridge');
   if (!bridge) throw new Error('River town has no Town bridge');
-  const box = await page.locator('#battlefield canvas').boundingBox();
-  if (!box) throw new Error('the battlefield canvas has no size');
-
   const { cellSize } = RIVER_TOWN;
-  const size = { width: RIVER_TOWN.width * cellSize, height: RIVER_TOWN.height * cellSize };
-  const zoom = Math.min(box.width / size.width, box.height / size.height);
   const middle = {
     x: (bridge.area.x + bridge.area.width / 2) * cellSize,
     y: (bridge.area.y + bridge.area.height / 2) * cellSize,
@@ -99,10 +95,8 @@ async function expectDemolish(page: Page): Promise<void> {
 
   await page.getByRole('button', { name: 'Blow up' }).click();
   await expect(page.getByRole('button', { name: 'Blow up' })).toHaveAttribute('aria-pressed', 'true');
-  await page.mouse.click(
-    box.x + box.width / 2 + (middle.x - size.width / 2) * zoom,
-    box.y + box.height / 2 + (middle.y - size.height / 2) * zoom,
-  );
+  const p = await screenAt(page, middle);
+  await page.mouse.click(p.x, p.y);
   await expect(page.getByTestId('events')).toContainText('Town bridge destroyed');
 }
 

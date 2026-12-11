@@ -1,6 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import type { MapDef } from '../bridge/protocol';
-import { type DestructibleView, type Snapshot, sameSquad } from '../bridge/snapshot';
+import { type DestructibleView, type Snapshot, type SquadView, sameSquad } from '../bridge/snapshot';
 import { buildBars } from './building';
 import { arrowPolygon, dashes } from './intel';
 import type { Frame, Layer, MarkShape } from './Layer';
@@ -24,13 +24,14 @@ const BAR_ABOVE_PX = 12;
 const ASSAULT_ARROW = 0xff5a46;
 
 /**
- * Buildings someone holds: an outline in the holder's color, thicker when full. And the
+ * Buildings someone holds: an outline in the holder's color, thicker when full. And each
  * selected squad: a ring around its centroid and a line to where it's really going (its
  * order's target, its building, or the rally point when it falls back); its sight and
- * weapon range are the reach layer's. And the order a click would give it: an arrow
- * to the pointer (the side's color for an advance, a chevroned red one for an assault),
- * with the bridge outlined for engineers that would wire it, and where the squad's zone
- * would go with it. Over each squad of engineers at work, a bar for the cell it digs.
+ * weapon range are the reach layer's. And the order a right click would give them: an
+ * arrow to the pointer (the side's color for an advance, a chevroned red one for an
+ * assault), with the bridge outlined for engineers that would wire it, and where a lone
+ * squad's zone would go with it. The selection window while it's dragged. Over each squad
+ * of engineers at work, a bar for the cell it digs.
  */
 export class OverlayLayer implements Layer {
   readonly container = new Container();
@@ -41,14 +42,19 @@ export class OverlayLayer implements Layer {
   }
 
   update({ snapshot, marks, camera }: Frame): void {
-    const selected = marks.squad;
     const g = this.graphics.clear();
     const px = 1 / camera.zoom;
     snapshot?.destructibles.forEach((d, i) => this.held(g, d, i, px));
     if (marks.shape?.kind === 'order') this.order(g, marks.shape, px);
     if (snapshot) this.bars(g, snapshot, px);
-    const squad = selected && snapshot?.squads.find((s) => sameSquad(s.ref, selected));
-    if (!squad) return;
+    for (const ref of marks.squads) {
+      const squad = snapshot?.squads.find((s) => sameSquad(s.ref, ref));
+      if (squad) this.selected(g, squad, px);
+    }
+    if (marks.shape?.kind === 'window') this.window(g, marks.shape, px);
+  }
+
+  private selected(g: Graphics, squad: SquadView, px: number): void {
     const { centroid, target } = squad;
     g.circle(centroid.x, centroid.y, RING_PX * px).stroke({ width: LINE_PX * px, color: SELECTION });
     if (squad.status === 'holding' || squad.status === 'unknown') return;
@@ -56,6 +62,17 @@ export class OverlayLayer implements Layer {
       .lineTo(target.x, target.y)
       .stroke({ width: LINE_PX * px, color: ORDER_LINE, alpha: 0.8 });
     g.circle(target.x, target.y, MARKER_PX * px).fill(ORDER_LINE);
+  }
+
+  /** The selection window: a light box with a thin edge. */
+  private window(g: Graphics, shape: Extract<MarkShape, { kind: 'window' }>, px: number): void {
+    const x = Math.min(shape.from.x, shape.to.x);
+    const y = Math.min(shape.from.y, shape.to.y);
+    const width = Math.abs(shape.to.x - shape.from.x);
+    const height = Math.abs(shape.to.y - shape.from.y);
+    g.rect(x, y, width, height)
+      .fill({ color: SELECTION, alpha: 0.08 })
+      .stroke({ width: px, color: SELECTION, alpha: 0.9 });
   }
 
   /** A small bar over each squad of engineers at work, filling as its cell is dug. */

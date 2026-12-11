@@ -3,10 +3,10 @@ import type { Catalog, CatalogUnit, CatalogWeapon, DestructibleDef } from '../br
 import { Side, type SquadView, type StructureView, type ZoneView } from '../bridge/snapshot';
 import { BuildTool } from './BuildTool';
 import { DeployTool } from './DeployTool';
-import { dragArea, footprintAt, isDrag, relocatedArea } from './geometry';
+import { dragArea, footprintAt, isDrag, relocatedArea, splitArea } from './geometry';
 import { SelectTool } from './SelectTool';
 import { DemolishTool } from './DemolishTool';
-import { destructibleAt, nearestSquad } from './hitTest';
+import { destructibleAt, nearestSquad, squadsIn } from './hitTest';
 import { TargetAbilityTool } from './TargetAbilityTool';
 import type { ToolContext } from './Tool';
 
@@ -191,11 +191,11 @@ describe('DeployTool', () => {
     const tool = new DeployTool(0);
     tool.onPointerDown({ x: 90, y: 10 });
     tool.onPointerMove({ x: 110, y: 14 }, PREP);
-    expect(tool.preview().shape?.hint).toBe('blocked');
+    expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
     tool.onPointerMove({ x: 98, y: 14 }, PREP);
-    expect(tool.preview().shape?.hint).toBe('ok');
+    expect(tool.preview().shape).toMatchObject({ hint: 'ok' });
     tool.onPointerMove({ x: 98, y: 14 }, { ...PREP, budget: 99 });
-    expect(tool.preview().shape?.hint).toBe('blocked');
+    expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
   });
 
   it('places an AT gun where the drag starts, facing the way it goes, its field of fire shown', () => {
@@ -224,7 +224,7 @@ describe('DeployTool', () => {
     // Out of the deployment area, it's blocked.
     tool.onPointerDown({ x: 150, y: 20 });
     tool.onPointerMove({ x: 160, y: 20 }, context);
-    expect(tool.preview().shape?.hint).toBe('blocked');
+    expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
   });
 });
 
@@ -315,12 +315,12 @@ describe('BuildTool', () => {
   it('hints blocked outside the deployment area and when the budget is short', () => {
     const tool = new BuildTool(0);
     tool.onPointerMove({ x: 101, y: 11 }, PREP);
-    expect(tool.preview().shape?.hint).toBe('blocked');
+    expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
     // Short of the shortest line (2 cells at 5).
     tool.onPointerMove({ x: 11, y: 11 }, { ...PREP, budget: 9 });
-    expect(tool.preview().shape?.hint).toBe('blocked');
+    expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
     tool.onPointerMove({ x: 11, y: 11 }, { ...PREP, budget: 10 });
-    expect(tool.preview().shape?.hint).toBe('ok');
+    expect(tool.preview().shape).toMatchObject({ hint: 'ok' });
   });
 });
 
@@ -337,7 +337,7 @@ describe('engineers building in the assault', () => {
     tool.onPointerDown({ x: 151, y: 11 }, ASSAULT);
     tool.onPointerMove({ x: 169, y: 11 }, ASSAULT);
     // Outside the deployment area and with no budget: still fine, the sim judges.
-    expect(tool.preview().shape?.hint).toBe('ok');
+    expect(tool.preview().shape).toMatchObject({ hint: 'ok' });
     expect(tool.onPointerUp({ x: 169, y: 11 }, ASSAULT)).toEqual([
       { player: 0, order: { kind: 'construct', squad: ENGINEERS.ref, structure: 0, layout: { kind: 'line', from: { x: 75, y: 5 }, to: { x: 84, y: 5 } } } },
     ]);
@@ -346,17 +346,16 @@ describe('engineers building in the assault', () => {
   it('places a field for them with a click, for free, and sends construct', () => {
     const tool = new BuildTool(1, { kind: 'engineers', squad: ENGINEERS.ref });
     tool.onPointerDown({ x: 151, y: 31 }, ASSAULT);
-    expect(tool.preview().shape?.hint).toBe('ok');
+    expect(tool.preview().shape).toMatchObject({ hint: 'ok' });
     const [command] = tool.onPointerUp({ x: 151, y: 31 }, ASSAULT);
     expect(command?.order).toMatchObject({ kind: 'construct', squad: ENGINEERS.ref, structure: 1, layout: { kind: 'piece', turned: false } });
   });
 
-  it('sends selected engineers to build on at a site clicked', () => {
+  it('sends selected engineers to build on at a site right-clicked', () => {
     const tool = new SelectTool();
     tool.onPointerDown({ x: 61, y: 121 }, ASSAULT);
     tool.onPointerUp({ x: 61, y: 121 }, ASSAULT);
-    tool.onPointerDown({ x: 45, y: 81 }, ASSAULT);
-    expect(tool.onPointerUp({ x: 45, y: 81 }, ASSAULT)).toEqual([{ player: 0, order: { kind: 'work', squad: ENGINEERS.ref, site: SITE.ref } }]);
+    expect(tool.order({ x: 45, y: 81 }, ASSAULT)).toEqual([{ player: 0, order: { kind: 'work', squad: ENGINEERS.ref, site: SITE.ref } }]);
   });
 });
 
@@ -365,54 +364,136 @@ describe('SelectTool', () => {
     tool.onPointerDown({ x, y }, context);
     return tool.onPointerUp({ x, y }, context);
   };
+  const drag = (tool: SelectTool, from: { x: number; y: number }, to: { x: number; y: number }, context = PREP) => {
+    tool.onPointerDown(from, context);
+    tool.onPointerMove(to, context);
+    return tool.onPointerUp(to, context);
+  };
+  const order = (tool: SelectTool, x: number, y: number, context = PREP, shift = false) => tool.order({ x, y }, context, { shift });
+  const selected = (tool: SelectTool) => tool.preview().selection;
+  const one = (ref: { index: number; version: number }) => ({ kind: 'squads', refs: [ref] });
 
   it('selects own squads, structures and zones, and Delete sends the right order for each', () => {
     const tool = new SelectTool();
     // An enemy squad can't be picked.
     click(tool, 10, 10);
-    expect(tool.preview().selection).toBeUndefined();
+    expect(selected(tool)).toBeUndefined();
     click(tool, 60, 120);
-    expect(tool.preview().selection).toEqual({ kind: 'squad', ref: OWN.ref });
+    expect(selected(tool)).toEqual(one(OWN.ref));
     expect(tool.onKey('Delete')).toEqual([{ player: 0, order: { kind: 'withdraw', squad: OWN.ref } }]);
-    expect(tool.preview().selection).toBeUndefined();
+    expect(selected(tool)).toBeUndefined();
     click(tool, 41, 81);
-    expect(tool.preview().selection).toEqual({ kind: 'structure', ref: SANDBAGS.ref });
+    expect(selected(tool)).toEqual({ kind: 'structure', ref: SANDBAGS.ref });
     expect(tool.onKey('Delete')).toEqual([{ player: 0, order: { kind: 'removeStructure', structure: SANDBAGS.ref } }]);
     click(tool, 20, 61);
-    expect(tool.preview().selection).toEqual({ kind: 'zone', ref: ZONE.ref });
+    expect(selected(tool)).toEqual({ kind: 'zone', ref: ZONE.ref });
     expect(tool.onKey('Backspace')).toEqual([{ player: 0, order: { kind: 'eraseZone', zone: ZONE.ref } }]);
   });
 
-  it('sends a selected squad to a zone, a building, or a zone dragged for it', () => {
+  it('never orders with the left button: a click picks what is there, empty ground deselects', () => {
+    const tool = new SelectTool();
+    expect(click(tool, 60, 120)).toEqual([]);
+    // A click on a zone with a squad selected selects the zone.
+    expect(click(tool, 20, 61)).toEqual([]);
+    expect(selected(tool)).toEqual({ kind: 'zone', ref: ZONE.ref });
+    click(tool, 60, 120);
+    expect(click(tool, 150, 150)).toEqual([]);
+    expect(selected(tool)).toBeUndefined();
+  });
+
+  it('selects every own squad inside a window, and keeps the selection when it holds none', () => {
+    const tool = new SelectTool();
+    const second = { ...OWN, ref: { index: 8, version: 1 }, centroid: { x: 80, y: 130 } };
+    const context: ToolContext = { ...PREP, squads: [...PREP.squads, second] };
+    tool.onPointerDown({ x: 50, y: 110 }, context);
+    tool.onPointerMove({ x: 90, y: 140 }, context);
+    expect(tool.preview().shape).toEqual({ kind: 'window', from: { x: 50, y: 110 }, to: { x: 90, y: 140 } });
+    expect(tool.onPointerUp({ x: 90, y: 140 }, context)).toEqual([]);
+    expect(selected(tool)).toEqual({ kind: 'squads', refs: [OWN.ref, second.ref] });
+    expect(tool.preview().shape).toBeUndefined();
+    // Enemy squads (at 10, 10 and 30, 10) aren't caught; an empty window deselects nothing.
+    drag(tool, { x: 0, y: 0 }, { x: 40, y: 20 }, context);
+    expect(selected(tool)).toEqual({ kind: 'squads', refs: [OWN.ref, second.ref] });
+    // Delete sells back each.
+    expect(tool.onKey('Delete')).toEqual([
+      { player: 0, order: { kind: 'withdraw', squad: OWN.ref } },
+      { player: 0, order: { kind: 'withdraw', squad: second.ref } },
+    ]);
+  });
+
+  it('sends the selected squad to a zone or a building with a right click, or to a zone drawn with Ctrl', () => {
     const tool = new SelectTool();
     click(tool, 60, 120);
-    expect(click(tool, 20, 61)).toEqual([{ player: 0, order: { kind: 'send', squad: OWN.ref, to: { kind: 'zone', zone: ZONE.ref } } }]);
-    expect(click(tool, 41, 41)).toEqual([{ player: 0, order: { kind: 'send', squad: OWN.ref, to: { kind: 'building', building: 1 } } }]);
-    tool.onPointerDown({ x: 10, y: 150 }, PREP);
+    expect(order(tool, 20, 61)).toEqual([{ player: 0, order: { kind: 'send', squad: OWN.ref, to: { kind: 'zone', zone: ZONE.ref } } }]);
+    expect(order(tool, 41, 41)).toEqual([{ player: 0, order: { kind: 'send', squad: OWN.ref, to: { kind: 'building', building: 1 } } }]);
+    tool.orderDown({ x: 10, y: 150 }, PREP, { shift: false, ctrl: true });
     tool.onPointerMove({ x: 30, y: 154 }, PREP);
     expect(tool.preview().shape?.kind).toBe('zone');
-    expect(tool.onPointerUp({ x: 30, y: 154 }, PREP)).toEqual([
+    expect(tool.order({ x: 30, y: 154 }, PREP, { shift: false, ctrl: true })).toEqual([
       { player: 0, order: { kind: 'send', squad: OWN.ref, to: { kind: 'newZone', area: { x: 5, y: 75, width: 11, height: 3 } } } },
     ]);
   });
 
-  it('advances a selected squad to open ground, assaults on Shift, and wires a bridge with engineers', () => {
+  it('advances the selection to open ground, assaults on Shift, and wires a bridge with engineers', () => {
     const tool = new SelectTool();
     const ASSAULT: ToolContext = { ...PREP, phase: 'assault' };
     click(tool, 60, 120, ASSAULT);
-    expect(click(tool, 150, 150, ASSAULT)).toEqual([{ player: 0, order: { kind: 'advance', squad: OWN.ref, to: { x: 150, y: 150 } } }]);
-    tool.onPointerDown({ x: 150, y: 150 }, ASSAULT, { shift: true });
-    expect(tool.onPointerUp({ x: 150, y: 150 }, ASSAULT)).toEqual([{ player: 0, order: { kind: 'assault', squad: OWN.ref, to: { x: 150, y: 150 } } }]);
-    // A rifle squad clicked onto a bridge advances onto it.
-    expect(click(tool, 21, 11, ASSAULT)[0]?.order.kind).toBe('advance');
+    expect(order(tool, 150, 150, ASSAULT)).toEqual([{ player: 0, order: { kind: 'advance', squad: OWN.ref, to: { x: 150, y: 150 } } }]);
+    expect(order(tool, 150, 150, ASSAULT, true)).toEqual([{ player: 0, order: { kind: 'assault', squad: OWN.ref, to: { x: 150, y: 150 } } }]);
+    // A rifle squad ordered onto a bridge advances onto it.
+    expect(order(tool, 21, 11, ASSAULT)[0]?.order.kind).toBe('advance');
     // Engineers wire it; a blown bridge is ground.
     const engineers = { ...OWN, unit: 1 };
     const withEngineers: ToolContext = { ...ASSAULT, squads: [...CONTEXT.squads, engineers] };
-    expect(click(tool, 21, 11, withEngineers)).toEqual([{ player: 0, order: { kind: 'wire', squad: OWN.ref, bridge: 0 } }]);
-    expect(click(tool, 21, 11, { ...withEngineers, destroyed: [true, false] })[0]?.order.kind).toBe('advance');
+    expect(order(tool, 21, 11, withEngineers)).toEqual([{ player: 0, order: { kind: 'wire', squad: OWN.ref, bridge: 0 } }]);
+    expect(order(tool, 21, 11, { ...withEngineers, destroyed: [true, false] })[0]?.order.kind).toBe('advance');
   });
 
-  it('draws an arrow from the selected squad to what a click would order', () => {
+  it('places the armed Assault with the next left click, then advances again', () => {
+    const tool = new SelectTool();
+    const ASSAULT: ToolContext = { ...PREP, phase: 'assault' };
+    click(tool, 60, 120, ASSAULT);
+    tool.setNext('assault');
+    // On the squad itself too: an armed click is the order, not a selection.
+    expect(click(tool, 61, 121, ASSAULT)).toEqual([{ player: 0, order: { kind: 'assault', squad: OWN.ref, to: { x: 61, y: 121 } } }]);
+    expect(tool.nextOrder()).toBe('advance');
+    expect(selected(tool)).toEqual(one(OWN.ref));
+    // Disarmed: a left click on open ground deselects.
+    expect(click(tool, 150, 150, ASSAULT)).toEqual([]);
+    expect(selected(tool)).toBeUndefined();
+  });
+
+  it('orders a group: each squad keeps its place around the middle; a zone or building takes them all', () => {
+    const tool = new SelectTool();
+    const ASSAULT: ToolContext = { ...PREP, phase: 'assault' };
+    const a = { ...OWN, ref: { index: 8, version: 1 }, centroid: { x: 60, y: 120 } };
+    const b = { ...OWN, ref: { index: 9, version: 1 }, centroid: { x: 80, y: 130 } };
+    const context: ToolContext = { ...ASSAULT, squads: [a, b] };
+    drag(tool, { x: 50, y: 110 }, { x: 90, y: 140 }, context);
+    // The middle is (70, 125): a 10 m to its west and 5 m north, b as far east and south.
+    expect(order(tool, 150, 150, context)).toEqual([
+      { player: 0, order: { kind: 'advance', squad: a.ref, to: { x: 140, y: 145 } } },
+      { player: 0, order: { kind: 'advance', squad: b.ref, to: { x: 160, y: 155 } } },
+    ]);
+    // Kept on the map.
+    expect(order(tool, 0, 0, context)[0]?.order).toMatchObject({ to: { x: 0, y: 0 } });
+    expect(order(tool, 41, 41, context).map((c) => c.order)).toEqual([
+      { kind: 'send', squad: a.ref, to: { kind: 'building', building: 1 } },
+      { kind: 'send', squad: b.ref, to: { kind: 'building', building: 1 } },
+    ]);
+    // A zone drawn for them: a strip each, west to east.
+    tool.orderDown({ x: 100, y: 150 }, context, { shift: false, ctrl: true });
+    tool.onPointerMove({ x: 139, y: 153 }, context);
+    expect(tool.order({ x: 139, y: 153 }, context, { shift: false, ctrl: true }).map((c) => c.order)).toEqual([
+      { kind: 'send', squad: a.ref, to: { kind: 'newZone', area: { x: 50, y: 75, width: 10, height: 2 } } },
+      { kind: 'send', squad: b.ref, to: { kind: 'newZone', area: { x: 60, y: 75, width: 10, height: 2 } } },
+    ]);
+    // An arrow from the middle, no zone outline.
+    tool.onPointerMove({ x: 150, y: 150 }, context);
+    expect(tool.preview().shape).toMatchObject({ kind: 'order', from: { x: 70, y: 125 }, to: { x: 150, y: 150 }, zone: undefined });
+  });
+
+  it('draws an arrow from the selected squad to what a right click would order', () => {
     const tool = new SelectTool();
     click(tool, 60, 120);
     tool.onPointerMove({ x: 80, y: 100 }, PREP);
@@ -438,22 +519,21 @@ describe('SelectTool', () => {
     const holder = { ...OWN, post: { kind: 'zone', index: ZONE.ref.index } } as const;
     const ASSAULT: ToolContext = { ...PREP, phase: 'assault', squads: [...CONTEXT.squads, holder] };
     click(tool, 60, 120, ASSAULT);
-    expect(click(tool, 150, 150, ASSAULT)).toEqual([
+    expect(order(tool, 150, 150, ASSAULT)).toEqual([
       { player: 0, order: { kind: 'relocate', squad: OWN.ref, to: { x: 150, y: 150 }, approach: 'advance' } },
     ]);
-    tool.onPointerDown({ x: 150, y: 150 }, ASSAULT, { shift: true });
-    expect(tool.onPointerUp({ x: 150, y: 150 }, ASSAULT)).toEqual([
+    expect(order(tool, 150, 150, ASSAULT, true)).toEqual([
       { player: 0, order: { kind: 'relocate', squad: OWN.ref, to: { x: 150, y: 150 }, approach: 'assault' } },
     ]);
     // The armed Assault, too.
     tool.setNext('assault');
     expect(click(tool, 150, 150, ASSAULT)[0]?.order).toMatchObject({ kind: 'relocate', approach: 'assault' });
     // A building or a zone: send, as before.
-    expect(click(tool, 41, 41, ASSAULT)[0]?.order).toMatchObject({ kind: 'send', to: { kind: 'building', building: 1 } });
-    expect(click(tool, 20, 61, ASSAULT)[0]?.order).toMatchObject({ kind: 'send', to: { kind: 'zone', zone: ZONE.ref } });
+    expect(order(tool, 41, 41, ASSAULT)[0]?.order).toMatchObject({ kind: 'send', to: { kind: 'building', building: 1 } });
+    expect(order(tool, 20, 61, ASSAULT)[0]?.order).toMatchObject({ kind: 'send', to: { kind: 'zone', zone: ZONE.ref } });
     // A squad that holds no zone advances.
     const loose: ToolContext = { ...ASSAULT, squads: [...CONTEXT.squads, OWN] };
-    expect(click(tool, 150, 150, loose)[0]?.order.kind).toBe('advance');
+    expect(order(tool, 150, 150, loose)[0]?.order.kind).toBe('advance');
   });
 
   it('outlines where the only holder’s zone would go, red outside the deployment area in prep', () => {
@@ -483,25 +563,57 @@ describe('SelectTool', () => {
       symbols: [{ box, squads: [OWN.ref, second.ref] }],
     };
     expect(click(tool, 105, 104, context)).toEqual([]);
-    expect(tool.preview().selection).toEqual({ kind: 'squad', ref: OWN.ref });
+    expect(selected(tool)).toEqual(one(OWN.ref));
     expect(click(tool, 105, 104, context)).toEqual([]);
-    expect(tool.preview().selection).toEqual({ kind: 'squad', ref: second.ref });
+    expect(selected(tool)).toEqual(one(second.ref));
     expect(click(tool, 105, 104, context)).toEqual([]);
-    expect(tool.preview().selection).toEqual({ kind: 'squad', ref: OWN.ref });
-    // Off the symbol, the selected squad advances there.
-    expect(click(tool, 150, 150, context)[0]?.order.kind).toBe('advance');
+    expect(selected(tool)).toEqual(one(OWN.ref));
+    // A right click off the symbol advances the selected squad there.
+    expect(order(tool, 150, 150, context)[0]?.order.kind).toBe('advance');
   });
 
   it('clears a selection that disappears from the snapshot, and on Escape', () => {
     const tool = new SelectTool();
     click(tool, 20, 61);
     tool.update(PREP);
-    expect(tool.preview().selection?.kind).toBe('zone');
+    expect(selected(tool)?.kind).toBe('zone');
     tool.update({ ...PREP, zones: [] });
-    expect(tool.preview().selection).toBeUndefined();
+    expect(selected(tool)).toBeUndefined();
     click(tool, 60, 120);
     tool.onKey('Escape');
-    expect(tool.preview().selection).toBeUndefined();
+    expect(selected(tool)).toBeUndefined();
+  });
+
+  it('drops the squads of a group that disappear, and the group once all have', () => {
+    const tool = new SelectTool();
+    const second = { ...OWN, ref: { index: 8, version: 1 }, centroid: { x: 80, y: 130 } };
+    const context: ToolContext = { ...PREP, squads: [...PREP.squads, second] };
+    drag(tool, { x: 50, y: 110 }, { x: 90, y: 140 }, context);
+    tool.update({ ...PREP, squads: [second] });
+    expect(selected(tool)).toEqual(one(second.ref));
+    tool.update({ ...PREP, squads: [] });
+    expect(selected(tool)).toBeUndefined();
+  });
+});
+
+describe('selection helpers', () => {
+  it('finds the squads whose centroids lie in a window, either way round', () => {
+    const squads = [squad(1, 10, 10), squad(2, 30, 10), squad(3, 50, 50)];
+    expect(squadsIn(squads, { x: 35, y: 20 }, { x: 5, y: 0 }).map((s) => s.ref.index)).toEqual([1, 2]);
+  });
+
+  it('cuts an area into strips across its long side', () => {
+    expect(splitArea({ x: 0, y: 0, width: 10, height: 2 }, 3)).toEqual([
+      { x: 0, y: 0, width: 3, height: 2 },
+      { x: 3, y: 0, width: 4, height: 2 },
+      { x: 7, y: 0, width: 3, height: 2 },
+    ]);
+    expect(splitArea({ x: 4, y: 4, width: 2, height: 6 }, 2)).toEqual([
+      { x: 4, y: 4, width: 2, height: 3 },
+      { x: 4, y: 7, width: 2, height: 3 },
+    ]);
+    // No more strips than cells.
+    expect(splitArea({ x: 0, y: 0, width: 2, height: 1 }, 5)).toHaveLength(2);
   });
 });
 
@@ -540,13 +652,13 @@ describe('TargetAbilityTool', () => {
   it('hints blocked when the points are short, while it cools down, and off the map', () => {
     const tool = new TargetAbilityTool(0);
     tool.onPointerMove({ x: 40, y: 50 }, { ...ASSAULT, command: { points: 2, max: 10, progress: 0 } });
-    expect(tool.preview().shape?.hint).toBe('blocked');
+    expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
     tool.onPointerMove({ x: 40, y: 50 }, { ...ASSAULT, abilities: [{ def: 0, readyInTicks: 20, availability: 'reloading', assetsReady: 0, assets: 0, ammo: undefined }] });
-    expect(tool.preview().shape?.hint).toBe('blocked');
+    expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
     tool.onPointerMove({ x: 201, y: 50 }, ASSAULT);
-    expect(tool.preview().shape?.hint).toBe('blocked');
+    expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
     tool.onPointerMove({ x: 199, y: 50 }, ASSAULT);
-    expect(tool.preview().shape?.hint).toBe('ok');
+    expect(tool.preview().shape).toMatchObject({ hint: 'ok' });
   });
   describe('from buildings (plan M15)', () => {
     // The barrage comes from guns (structure 1) that reach 100 m; the air strike flies in
@@ -578,18 +690,18 @@ describe('TargetAbilityTool', () => {
     it('hints blocked outside every usable gun’s reach, and shows each gun and its reach', () => {
       const tool = new TargetAbilityTool(0);
       tool.onPointerMove({ x: 50, y: 50 }, withGun(0, 5));
-      expect(tool.preview().shape?.hint).toBe('ok');
+      expect(tool.preview().shape).toMatchObject({ hint: 'ok' });
       expect(tool.preview().aim?.assets).toEqual([{ at: { x: 3, y: 3 }, half: 3, range: 100, usable: true, readyInTicks: 0, ammo: 5 }]);
       tool.onPointerMove({ x: 150, y: 50 }, withGun(0, 5));
-      expect(tool.preview().shape?.hint).toBe('blocked');
+      expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
       // In reach, but reloading or empty.
       tool.onPointerMove({ x: 50, y: 50 }, withGun(200, 5));
-      expect(tool.preview().shape?.hint).toBe('blocked');
+      expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
       tool.onPointerMove({ x: 50, y: 50 }, withGun(0, 0));
-      expect(tool.preview().shape?.hint).toBe('blocked');
+      expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
       // No gun at all.
       tool.onPointerMove({ x: 50, y: 50 }, { ...ASSAULT, catalog });
-      expect(tool.preview().shape?.hint).toBe('blocked');
+      expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
     });
 
     it("draws a plane's way in from its air entry, turning onto the run", () => {

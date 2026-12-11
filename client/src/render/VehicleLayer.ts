@@ -1,7 +1,7 @@
 import { Container, type Renderer, Sprite, type Texture } from 'pixi.js';
 import { sideOf, squadSlotOf, visualOf } from '../bridge/snapshot';
 import type { AgentPicture } from './agentPicture';
-import { dotLook } from './dots';
+import { dotLook, selectedSlots } from './dots';
 import type { Frame, Layer } from './Layer';
 import type { HullLook, TurretLook } from './unitLooks';
 
@@ -48,7 +48,7 @@ export class VehicleLayer implements Layer {
     const { positions } = picture;
     const { words } = snapshot;
     const { stride, style, facing } = snapshot.fields;
-    const selectedSlot = marks.squad ? marks.squad.index & 0xffff : -1;
+    const selected = selectedSlots(marks.squads);
     let n = 0;
     for (let i = 0; i < snapshot.agentCount; i++) {
       const packed = words[i * stride + style] ?? 0;
@@ -58,7 +58,7 @@ export class VehicleLayer implements Layer {
       const { hull, turret } = body.look;
       const d = this.vehicle(n, hull, turret);
       const pose = vehiclePose(words[i * stride + facing] ?? 0, body.radius, hull, turret);
-      const tint = dotLook(sideOf(packed), visualOf(packed), slot === selectedSlot).tint;
+      const tint = dotLook(sideOf(packed), visualOf(packed), selected.has(slot)).tint;
       d.root.position.set(positions[2 * i] ?? 0, positions[2 * i + 1] ?? 0);
       d.hull.rotation = pose.hull.rotation;
       d.hull.scale.set(pose.hull.scale);

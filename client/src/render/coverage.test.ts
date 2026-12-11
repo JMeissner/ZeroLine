@@ -87,7 +87,7 @@ describe('the reach layer’s rings', () => {
   });
 
   it('draws the selected one firm, and after prep only it', () => {
-    const selected = marks({ squad: { index: 1, version: 1 } });
+    const selected = marks({ squads: [{ index: 1, version: 1 }] });
     expect(coverage(testSnapshot(1, WORLD), selected, CATALOG, 2)[0]?.emphasis).toBe('firm');
     const assault = testSnapshot(1, { ...WORLD, phase: 'assault' });
     expect(coverage(assault, NO_MARKS, CATALOG, 2)).toEqual([]);

@@ -1,8 +1,10 @@
 // The battlefield camera: pure math. View state, never game state; it produces no Command.
 //
-// `center` is in meters, `zoom` in screen px per meter. The smallest zoom shows the whole
-// map; along an axis where the map is larger than the view it always covers the view, and
-// along an axis where it's smaller it's centered.
+// `center` is in meters, `zoom` in screen px per meter. The view may go `EDGE_PX` past the
+// map's edges, at any zoom, so the border never has to sit on the display's border. The
+// smallest zoom shows the whole map with that margin; along an axis where the map and its
+// margins are larger than the view they always cover the view, and along an axis where
+// they're smaller the map is centered.
 
 export type Point = { x: number; y: number };
 export type Size = { width: number; height: number };
@@ -11,9 +13,14 @@ export type Camera = { center: Point; zoom: number };
 /** The closest zoom: a 2 m cell is 24 px, a soldier's dot about 11 px. */
 export const MAX_ZOOM = 12;
 
-/** The zoom at which the whole map just fits the viewport. */
+/** How far the view may go past each edge of the map, in screen px. */
+export const EDGE_PX = 48;
+
+/** The zoom at which the whole map just fits the viewport, with `EDGE_PX` on every side. */
 export function fitZoom(viewport: Size, bounds: Size): number {
-  return Math.max(1e-6, Math.min(viewport.width / bounds.width, viewport.height / bounds.height));
+  const width = Math.max(1, viewport.width - 2 * EDGE_PX);
+  const height = Math.max(1, viewport.height - 2 * EDGE_PX);
+  return Math.max(1e-6, Math.min(width / bounds.width, height / bounds.height));
 }
 
 export function zoomLimits(viewport: Size, bounds: Size): { min: number; max: number } {
@@ -26,13 +33,15 @@ export function fit(viewport: Size, bounds: Size): Camera {
   return { center: { x: bounds.width / 2, y: bounds.height / 2 }, zoom: fitZoom(viewport, bounds) };
 }
 
-/** The camera with its zoom inside the limits and the map covering (or centered in) the view. */
+/** The camera with its zoom inside the limits and the map with its margins covering (or
+ * the map centered in) the view. */
 export function clamp(camera: Camera, viewport: Size, bounds: Size): Camera {
   const { min, max } = zoomLimits(viewport, bounds);
   const zoom = Math.min(max, Math.max(min, camera.zoom));
+  const pad = EDGE_PX / zoom;
   const axis = (center: number, view: number, extent: number) => {
     const half = view / (2 * zoom);
-    return 2 * half >= extent ? extent / 2 : Math.min(extent - half, Math.max(half, center));
+    return 2 * half >= extent + 2 * pad ? extent / 2 : Math.min(extent + pad - half, Math.max(half - pad, center));
   };
   return {
     zoom,
@@ -102,7 +111,7 @@ export function movedMoreThan(a: Rect | undefined, b: Rect, by: number): boolean
   );
 }
 
-/** The camera centered on `point`, kept inside the map. */
+/** The camera centered on `point`, kept inside the map and its margins. */
 export function lookAt(camera: Camera, point: Point, viewport: Size, bounds: Size): Camera {
   return clamp({ center: point, zoom: camera.zoom }, viewport, bounds);
 }

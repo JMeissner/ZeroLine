@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
+import { fit, worldToScreen } from '../client/src/render/camera';
 import { openMission } from './openMission';
 
 type RiverTown = { cellSize: number; width: number; height: number };
@@ -14,11 +15,8 @@ export async function screenAt(page: Page, at: { x: number; y: number }): Promis
   if (!box) throw new Error('the battlefield canvas has no size');
   const { cellSize } = RIVER_TOWN;
   const size = { width: RIVER_TOWN.width * cellSize, height: RIVER_TOWN.height * cellSize };
-  const zoom = Math.min(box.width / size.width, box.height / size.height);
-  return {
-    x: box.x + box.width / 2 + (at.x - size.width / 2) * zoom,
-    y: box.y + box.height / 2 + (at.y - size.height / 2) * zoom,
-  };
+  const p = worldToScreen(fit(box, size), at, box);
+  return { x: box.x + p.x, y: box.y + p.y };
 }
 
 /** A rifle squad's price (`content/units.json`), and *Hold the line*'s budget. */

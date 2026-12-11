@@ -67,7 +67,7 @@ class FakeBattlefield implements Battlefield {
   readonly events: { events: readonly TickEvents[]; tick: number }[] = [];
   marks: Marks | undefined;
   get selected(): SquadRef | undefined {
-    return this.marks?.squad;
+    return this.marks?.squads[0];
   }
   addEvents(events: readonly TickEvents[], tick: number): void {
     this.events.push({ events, tick });
@@ -157,6 +157,12 @@ describe('the client wiring', () => {
   });
 
   const ready = () => act(() => sim.emit({ kind: 'ready', status: STATUS, clock: RUNNING, catalog: CATALOG }));
+  /** A left click: selects what's there. */
+  const pick = (at: { x: number; y: number }) =>
+    act(() => {
+      tools.pointerDown(at);
+      tools.pointerUp(at);
+    });
   const snapshot = (tick: number, events: PresentationEvent[] = [], squads = [ARMOR], world: TestWorld = {}) =>
     act(() =>
       sim.emit({
@@ -336,22 +342,21 @@ describe('the client wiring', () => {
   it('drops the selection when the squad disappears', () => {
     ready();
     snapshot(1, [], [RIFLES]);
-    act(() => tools.pointerDown({ x: 11, y: 4 }));
+    pick({ x: 11, y: 4 });
     expect(battlefield.selected).toEqual(RIFLES.ref);
     snapshot(2, [], []);
     expect(battlefield.selected).toBeUndefined();
     expect(screen.queryByTestId('selection')).toBeNull();
   });
 
-  it('selects an own squad and advances it with a click on open ground', () => {
+  it('selects an own squad and advances it with a right click on open ground', () => {
     ready();
     snapshot(1, [], [RIFLES]);
-    act(() => tools.pointerDown({ x: 11, y: 4 }));
+    pick({ x: 11, y: 4 });
     expect(screen.getByTestId('selection')).toHaveTextContent('Rifle squad · defender · holding · 1/10 · morale 1.00 · suppression 0.00');
     expect(battlefield.selected).toEqual(RIFLES.ref);
 
-    act(() => tools.pointerDown({ x: 30, y: 30 }));
-    act(() => tools.pointerUp({ x: 30, y: 30 }));
+    act(() => tools.rightClick({ x: 30, y: 30 }));
     expect(sim.sent).toEqual([{ player: 0, order: { kind: 'advance', squad: RIFLES.ref, to: { x: 30, y: 30 } } }]);
 
     act(() => tools.key('Escape'));
@@ -363,7 +368,7 @@ describe('the client wiring', () => {
     ready();
     const second: TestSquad = { ...RIFLES, ref: { index: 5, version: 1 }, centroid: [3, 2] };
     snapshot(1, [], [RIFLES, second, ARMOR]);
-    act(() => tools.pointerDown({ x: 3, y: 2 }));
+    pick({ x: 3, y: 2 });
     const panel = screen.getByTestId('squad-panel');
     expect(panel).toHaveTextContent('Rifle squad 2');
     expect(panel).toHaveTextContent('Sector A');
@@ -375,10 +380,10 @@ describe('the client wiring', () => {
     expect(sim.sent).toEqual([{ player: 0, order: { kind: 'advance', squad: second.ref, to: { x: 4, y: 2 } } }]);
   });
 
-  it('arms Assault for the next click from the squad panel, then goes back to Advance', () => {
+  it('arms Assault for the next left click from the squad panel, then goes back to Advance; a right click disarms it', () => {
     ready();
     snapshot(1, [], [RIFLES]);
-    act(() => tools.pointerDown({ x: 11, y: 4 }));
+    pick({ x: 11, y: 4 });
     const panel = screen.getByTestId('squad-panel');
     expect(within(panel).getByRole('button', { name: 'Advance' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(within(panel).getByRole('button', { name: 'Assault' }));
@@ -387,12 +392,37 @@ describe('the client wiring', () => {
     act(() => tools.pointerUp({ x: 30, y: 30 }));
     expect(sim.sent).toEqual([{ player: 0, order: { kind: 'assault', squad: RIFLES.ref, to: { x: 30, y: 30 } } }]);
     expect(within(panel).getByRole('button', { name: 'Advance' })).toHaveAttribute('aria-pressed', 'true');
+    // Armed again, a right click disarms it, orders nothing and keeps the squad selected.
+    fireEvent.click(within(panel).getByRole('button', { name: 'Assault' }));
+    act(() => tools.rightClick({ x: 30, y: 30 }));
+    expect(sim.sent).toHaveLength(1);
+    expect(within(panel).getByRole('button', { name: 'Advance' })).toHaveAttribute('aria-pressed', 'true');
+    expect(battlefield.selected).toEqual(RIFLES.ref);
+  });
+
+  it('selects several squads with a window, shows them as a group, and Hold halts each', () => {
+    ready();
+    const second: TestSquad = { ...RIFLES, ref: { index: 5, version: 1 }, centroid: [3, 2] };
+    snapshot(1, [], [RIFLES, second, ARMOR]);
+    act(() => {
+      tools.pointerDown({ x: 0, y: 0 });
+      tools.pointerMove({ x: 20, y: 10 });
+      tools.pointerUp({ x: 20, y: 10 });
+    });
+    expect(battlefield.marks?.squads).toEqual([RIFLES.ref, second.ref]);
+    const panel = screen.getByTestId('squad-panel');
+    expect(panel).toHaveTextContent('2 squads');
+    fireEvent.click(within(panel).getByRole('button', { name: /Hold/ }));
+    expect(sim.sent).toEqual([
+      { player: 0, order: { kind: 'advance', squad: RIFLES.ref, to: { x: 11, y: 4 } } },
+      { player: 0, order: { kind: 'advance', squad: second.ref, to: { x: 3, y: 2 } } },
+    ]);
   });
 
   it('blows up the bridge under a click, and switching tools drops the selection', () => {
     ready();
     snapshot(1, [], [RIFLES]);
-    act(() => tools.pointerDown({ x: 11, y: 4 }));
+    pick({ x: 11, y: 4 });
     fireEvent.click(screen.getByRole('button', { name: 'Blow up' }));
     expect(battlefield.selected).toBeUndefined();
 
@@ -574,8 +604,9 @@ describe('the client wiring', () => {
     act(() => tools.key('Escape'));
     expect(useViewModel.getState().tool).toEqual({ kind: 'select' });
     act(() => tools.key('1'));
-    act(() => tools.rightClick());
+    act(() => tools.rightClick({ x: 9, y: 2 }));
     expect(useViewModel.getState().tool).toEqual({ kind: 'select' });
+    expect(sim.sent).toHaveLength(1);
     // The bar's button picks it too; there's no ability 3.
     fireEvent.click(screen.getByRole('button', { name: /Air strike/ }));
     expect(useViewModel.getState().tool).toEqual({ kind: 'ability', ability: 1 });
@@ -590,7 +621,7 @@ describe('the client wiring', () => {
     expect(useViewModel.getState().tool).toEqual({ kind: 'select' });
     fireEvent.click(screen.getByRole('button', { name: /Rifle squad/ }));
     expect(useViewModel.getState().tool).toEqual({ kind: 'deploy', unit: 1 });
-    act(() => tools.rightClick());
+    act(() => tools.rightClick({ x: 9, y: 2 }));
     expect(useViewModel.getState().tool).toEqual({ kind: 'select' });
   });
 

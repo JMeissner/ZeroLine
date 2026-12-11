@@ -13,6 +13,13 @@ export async function dragZone(page: Page, from: { x: number; y: number }, to: {
   await page.mouse.up();
 }
 
+/** A right click on the battlefield at a world point (m): the selected squads' order. */
+export async function rightClickAt(page: Page, at: { x: number; y: number }): Promise<void> {
+  const p = await screenAt(page, at);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.click(p.x, p.y, { button: 'right' });
+}
+
 /** A click on the battlefield at a world point (m), with Shift if asked. */
 export async function clickAt(page: Page, at: { x: number; y: number }, shift = false): Promise<void> {
   const p = await screenAt(page, at);
@@ -101,12 +108,12 @@ export async function expectWin(page: Page): Promise<void> {
   await expect(canvas).toHaveAttribute('data-zones', '1');
   // The whole map is in view (about 2.7 px/m): squads show as map symbols.
   await expect.poll(async () => Number(await canvas.getAttribute('data-symbols'))).toBeGreaterThan(0);
-  // Advance: select the squad by its symbol at its zone, click open ground west of it.
+  // Advance: select the squad by its symbol at its zone, right-click open ground west of it.
   await page.getByRole('button', { name: '1×' }).click();
   await clickAt(page, { x: 250, y: 92 });
   const panel = page.getByTestId('squad-panel');
   await expect(panel).toContainText('Rifle squad 1');
-  await clickAt(page, { x: 220, y: 92 });
+  await rightClickAt(page, { x: 220, y: 92 });
   await expect(panel.getByTestId('squad-status')).toHaveText('Moving');
   await expect(canvas).toHaveAttribute('data-zones', '1');
   await page.getByRole('button', { name: '4×' }).click();
@@ -118,14 +125,14 @@ export async function expectWin(page: Page): Promise<void> {
 }
 
 /** Wire and blow (`river-wire`): engineers placed by the setup near North bridge; in the
- * assault, select them and click the bridge: the panel shows the wiring, then `wired`;
+ * assault, select them and right-click the bridge: the panel shows the wiring, then `wired`;
  * Blow brings it down and wins. */
 export async function expectWireAndBlow(page: Page): Promise<void> {
   await toPrep(page, /Blow North bridge by 5:00/);
   await page.getByRole('button', { name: /^Start the assault/ }).click();
   await expect(page.getByTestId('objective-panel')).toContainText('Blow North bridge');
   await clickAt(page, { x: 380, y: 52 });
-  await clickAt(page, { x: 410, y: 52 });
+  await rightClickAt(page, { x: 410, y: 52 });
   await page.getByRole('button', { name: '4×' }).click();
   const charge = page.getByTestId('charge');
   await expect(charge).toContainText(/wiring \d+%/, { timeout: 30_000 });

@@ -64,10 +64,10 @@
       },
       {
         "id": "wire",
-        "text": "Click the engineers to select them, then click the North bridge. They'll wire it once the assault starts.",
+        "text": "Click the engineers to select them, then right-click the North bridge. They'll wire it once the assault starts.",
         "show": [{ "kind": "squad", "unit": "engineers" }, { "kind": "bridge", "bridge": "North bridge" }],
         "act": { "kind": "do", "order": { "kind": "wire", "bridge": "North bridge" },
-                 "hint": "Click the engineers, then click the North bridge." }
+                 "hint": "Click the engineers, then right-click the North bridge." }
       },
       {
         "id": "sandbags",
@@ -178,11 +178,11 @@
       },
       {
         "id": "advance",
-        "text": "Squads take orders: select one and click where it should go. It moves there, and stops to fight on the way.",
+        "text": "Squads take orders: select one and right-click where it should go. It moves there, and stops to fight on the way.",
         "show": [{ "kind": "ui", "anchor": "squad" }],
         "when": { "kind": "all", "facts": [{ "kind": "not", "fact": { "kind": "sectorLost" } }, { "kind": "ownSquads" }] },
         "act": { "kind": "do", "order": { "kind": "advance" }, "others": "pass",
-                 "hint": "Select one of your squads, then click where it should go." },
+                 "hint": "Select one of your squads, then right-click where it should go." },
         "then": { "until": { "kind": "arrived" }, "max": 30, "pace": "player" }
       }
     ],

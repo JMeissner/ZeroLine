@@ -34,7 +34,7 @@ export function coverage(snapshot: Snapshot | undefined, marks: Marks, catalog: 
     const prep = snapshot.phase === 'prep';
     let headings: Map<number, number> | undefined;
     for (const squad of snapshot.squads) {
-      const selected = sameRef(squad.ref, marks.squad);
+      const selected = marks.squads.some((r) => sameRef(squad.ref, r));
       if (squad.side !== viewer || (!prep && !selected)) continue;
       const reach = unitReach(catalog, squad.unit);
       if (!reach) continue;

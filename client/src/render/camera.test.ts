@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type Camera,
   clamp,
+  EDGE_PX,
   fit,
   lookAt,
   movedMoreThan,
@@ -15,18 +16,20 @@ import {
 } from './camera';
 
 const VIEW = { width: 800, height: 600 };
-/** River town: 640 × 400 m. Fitted, width limits: zoom 1.25, and 500 px of map height. */
+/** River town: 640 × 400 m. Fitted inside 48 px margins (704 × 504 px), width limits:
+ * zoom 1.1, and 440 px of map height. */
 const MAP = { width: 640, height: 400 };
 
 const close = (a: number, b: number) => expect(a).toBeCloseTo(b, 6);
 
 describe('the camera', () => {
-  it('fit centers the map at the zoom where it just fits', () => {
+  it('fit centers the map at the zoom where it just fits inside the margins', () => {
     const c = fit(VIEW, MAP);
-    expect(c).toEqual({ center: { x: 320, y: 200 }, zoom: 1.25 });
+    expect(c.center).toEqual({ x: 320, y: 200 });
+    close(c.zoom, 1.1);
     const topLeft = worldToScreen(c, { x: 0, y: 0 }, VIEW);
-    close(topLeft.x, 0);
-    close(topLeft.y, 50); // 100 px of spare height, split evenly
+    close(topLeft.x, EDGE_PX);
+    close(topLeft.y, 80); // 160 px of spare height, split evenly
     expect(relativeZoom(c, VIEW, MAP)).toBe(1);
   });
 
@@ -56,23 +59,33 @@ describe('the camera', () => {
 
   it('zoom stays within its limits', () => {
     const c = fit(VIEW, MAP);
-    expect(zoomAt(c, { x: 400, y: 300 }, 0.01, VIEW, MAP).zoom).toBe(1.25);
+    expect(zoomAt(c, { x: 400, y: 300 }, 0.01, VIEW, MAP).zoom).toBe(c.zoom);
     expect(zoomAt(c, { x: 400, y: 300 }, 1000, VIEW, MAP).zoom).toBe(MAX_ZOOM);
   });
 
-  it("panning can't push the map out of view", () => {
-    const c = { center: { x: 320, y: 200 }, zoom: 4 }; // the view shows 200 × 150 m
+  it("panning goes a margin past the map's edge, and no further", () => {
+    const c = { center: { x: 320, y: 200 }, zoom: 4 }; // the view shows 200 × 150 m; the margin is 12 m
     const far = panBy(c, { x: 100_000, y: -100_000 }, VIEW, MAP);
-    // Dragged right and up as far as possible: the left and bottom map edges reach the view's edges.
-    expect(far.center).toEqual({ x: 100, y: 325 });
+    // Dragged right and up as far as possible: the left and bottom map edges stop 48 px inside the view.
+    expect(far.center).toEqual({ x: 88, y: 337 });
     const topLeft = worldToScreen(far, { x: 0, y: 0 }, VIEW);
-    close(topLeft.x, 0);
+    close(topLeft.x, EDGE_PX);
+    const bottom = worldToScreen(far, { x: 0, y: 400 }, VIEW);
+    close(bottom.y, VIEW.height - EDGE_PX);
+  });
+
+  it('keeps the margin in screen px at every zoom', () => {
+    for (const zoom of [2, 6, 12]) {
+      const far = panBy({ center: { x: 320, y: 200 }, zoom }, { x: 100_000, y: 0 }, VIEW, MAP);
+      close(worldToScreen(far, { x: 0, y: 0 }, VIEW).x, EDGE_PX);
+    }
   });
 
   it('centers the map along an axis where it is smaller than the view', () => {
-    // At the fitted zoom the map is 500 px tall in a 600 px view: y stays centered.
-    const c = clamp({ center: { x: 0, y: 0 }, zoom: 1.25 }, VIEW, MAP);
-    expect(c.center).toEqual({ x: 320, y: 200 });
+    // At the fitted zoom the map is 440 px tall in a 600 px view: y stays centered.
+    const c = clamp({ center: { x: 0, y: 0 }, zoom: 1.1 }, VIEW, MAP);
+    close(c.center.x, 320);
+    close(c.center.y, 200);
   });
 });
 
@@ -89,10 +102,11 @@ describe('the camera’s view for the minimap', () => {
     expect(movedMoreThan(a, { x: 1.5, y: 0, width: 200, height: 100 }, 1)).toBe(true);
   });
 
-  it('looks at a point, kept inside the map', () => {
+  it('looks at a point, kept inside the map and its margins', () => {
     const viewport = { width: 400, height: 200 };
     const bounds = { width: 1000, height: 1000 };
     expect(lookAt({ center: { x: 500, y: 500 }, zoom: 2 }, { x: 300, y: 300 }, viewport, bounds).center).toEqual({ x: 300, y: 300 });
-    expect(lookAt({ center: { x: 500, y: 500 }, zoom: 2 }, { x: 0, y: 0 }, viewport, bounds).center).toEqual({ x: 100, y: 50 });
+    // 24 m of margin at 2 px/m.
+    expect(lookAt({ center: { x: 500, y: 500 }, zoom: 2 }, { x: 0, y: 0 }, viewport, bounds).center).toEqual({ x: 76, y: 26 });
   });
 });

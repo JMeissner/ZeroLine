@@ -344,32 +344,44 @@ export async function start(): Promise<void> {
   ui.dataset.debug = useViewModel.getState().debugPanel;
   renderer.setInput('off');
 
-  // The left button belongs to the active tool; right/middle-drag, wheel and keys to the
-  // camera. A right *click* (pressed and let go without panning) puts a palette or ability
-  // tool away; a right drag only pans. Moves go to the tool too, for drags, a structure's
-  // footprint and an ability's circle.
+  // The left button belongs to the active tool (select, a selection window, or place);
+  // middle-drag, right-drag, wheel and keys to the camera. A right *click* (pressed and let
+  // go without panning) orders the selected squads, or puts a palette or ability tool away;
+  // with Ctrl a right drag draws a zone for them instead of panning. Moves go to the tool
+  // too, for drags, a structure's footprint and an ability's circle. A locked tutorial card
+  // takes no right-click order outside its holes (panning still works).
   const worldAt = (event: PointerEvent) => {
     const rect = battlefield.getBoundingClientRect();
     return renderer.screenToWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top });
   };
-  let rightDown: ScreenPoint | undefined;
+  const modifiers = (event: PointerEvent) => ({ shift: event.shiftKey, ctrl: event.ctrlKey });
+  let rightDown: { at: ScreenPoint; ctrl: boolean } | undefined;
   battlefield.addEventListener('pointerdown', (event) => {
     if (!battleInFront()) return;
-    if (event.button === RIGHT) rightDown = { x: event.clientX, y: event.clientY };
+    if (event.button === RIGHT) {
+      rightDown = { at: { x: event.clientX, y: event.clientY }, ctrl: event.ctrlKey };
+      const at = worldAt(event);
+      if (at && event.ctrlKey) host.orderDown(at, modifiers(event));
+      return;
+    }
     if (event.button !== LEFT) return;
     const at = worldAt(event);
-    if (at) host.pointerDown(at, { shift: event.shiftKey });
+    if (at) host.pointerDown(at, modifiers(event));
   });
   battlefield.addEventListener('pointermove', (event) => {
     if (!battleInFront()) return;
     const at = worldAt(event);
-    if (at) host.pointerMove(at, { shift: event.shiftKey });
+    if (at) host.pointerMove(at, modifiers(event));
   });
   window.addEventListener('pointerup', (event) => {
     if (event.button === RIGHT) {
       const down = rightDown;
       rightDown = undefined;
-      if (battleInFront() && rightClicked(down, { x: event.clientX, y: event.clientY })) host.rightClick();
+      const up = { x: event.clientX, y: event.clientY };
+      if (!down || !battleInFront() || !(down.ctrl || rightClicked(down.at, up))) return;
+      if (tutorial?.blocks(up)) return;
+      const at = worldAt(event);
+      if (at) host.rightClick(at, modifiers(event));
       return;
     }
     if (event.button !== LEFT || !battleInFront()) return;

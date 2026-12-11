@@ -176,6 +176,7 @@ export class StrikeLayer implements Layer {
   }
 
   private preview(g: Graphics, shape: MarkShape, px: number): void {
+    if (shape.kind === 'window') return;
     const color = shape.blocked ? PREVIEW_BLOCKED : PREVIEW_OK;
     if (shape.kind === 'circle') {
       g.circle(shape.center.x, shape.center.y, shape.radius)

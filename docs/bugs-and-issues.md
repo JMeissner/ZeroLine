@@ -16,38 +16,37 @@ Status: open · Area: map / input / ui · Source: playtest / own
 
 ## Open
 
-### Map has no padding at the border
-Status: open · Area: map camera · Source: own
-**Problem:** The camera stops exactly at the map's edge, so the map's border lies on the display border. Zoomed in or out, the player can't move the map any further, and things at the edge are hard to see and to click.
-**Wanted:** A small padding around the map, so the camera can go a bit past the edge on every side, at any zoom. The border no longer has to sit on the display border.
-
-### Unit selection and movement rework
-Status: open · Area: input (`client/src/tools`) · Source: own
-**Problem:** Selecting and moving units don't have a clear split between the mouse buttons.
-**Wanted:** LMB selects, RMB moves, and an armed order takes LMB for its target.
-
-| Input | Result |
-|---|---|
-| LMB on a unit | Selects that unit |
-| LMB drag | Draws a visible selection window; selects the units inside it |
-| LMB on another unit, no order armed | Selects the new unit instead of the current one |
-| LMB on empty ground, no order armed | Deselects all units |
-| RMB on the ground | Moves the selected units there |
-| LMB with an order armed (Attack, Hold, Build for engineers) | Places the order at that point; it is not a selection |
-
-Sub-points:
-1. **Selection window.** Visible while dragging (a rectangle on the battlefield layer); on release it selects every unit inside it.
-2. **Movement on RMB.** Moving is no longer done with LMB. The tool still sends the same `Command`s as today; only the trigger changes.
-3. **Armed orders.** While an order is armed, LMB places it. Open question: what RMB does then (cancel the order, or move as usual).
-4. **Deselect.** A click on empty space deselects all, but a drag that ends on empty space is a selection window, not a deselect.
-
 ### Start attack button is too small
 Status: open · Area: ui · Source: own
 **Problem:** The *Start attack* button is small and easy to miss, though it is the main action at the end of the prep phase.
 **Wanted:** A bigger button: larger hit area and text, so it reads as the primary action.
 
+### Sight and fire radius can't be filtered by what the unit can hurt
+Status: open · Area: ui / render · Source: own
+**Problem:** The sight and fire radius overlays can't be switched by target type, so with many units on screen the circles pile up and you can't tell what a unit can actually hit.
+**Wanted:** Checkboxes for the sight and fire radius, one per kind of target the unit can hurt: anti-infantry, AT (armor), AA (air), and so on. Only the radii of units that can hurt a ticked kind are drawn. Also a mode that shows the radii of the selected unit only.
+
 ---
 
 ## Fixed
 
-Nothing yet.
+### Map has no padding at the border
+Fixed on `ft-bugfixes-1` · Area: map camera
+The camera may go 48 px (`EDGE_PX`, screen px at every zoom) past each edge of the map; the fitted view and Home keep that margin (`client/src/render/camera.ts`).
+
+### Unit selection and movement rework
+Fixed on `ft-bugfixes-1` · Area: input (`client/src/tools`)
+LMB selects, RMB orders.
+
+| Input | Result |
+|---|---|
+| LMB on a unit | Selects that unit only |
+| LMB drag | A visible selection window; selects the own units inside it (an empty window keeps the selection) |
+| LMB on empty ground, no order armed | Deselects all |
+| RMB click | Moves the selected units there (a zone, building or bridge as before); a group keeps its spacing; Shift assaults |
+| Ctrl + RMB drag | Draws a new zone for the selected units, a strip each |
+| RMB drag | Pans the camera, as before |
+| LMB with Assault armed | Assaults to that point; not a selection |
+| RMB with an order armed (Assault, a build line, a palette or ability tool) | Cancels it; the units stay selected |
+
+Hold stays an instant order (the squads halt where they stand), for every selected squad.

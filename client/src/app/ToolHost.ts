@@ -20,7 +20,7 @@ export type ToolSink = Pick<ViewModel, 'setTool' | 'setSelection'>;
  * and its zoom (px per m; the map symbols depend on it). */
 export type MarksTarget = { setMarks(marks: Marks): void; zoom(): number | undefined };
 
-/** The tools Escape and a right click put away. */
+/** The tools Escape and a right click put away (a right click orders with the select tool). */
 const PUT_AWAY = new Set(['deploy', 'build', 'construct', 'ability']);
 /** The tools only prep has. */
 const PREP_TOOLS = new Set(['deploy', 'build']);
@@ -32,9 +32,11 @@ const PREP_TOOLS = new Set(['deploy', 'build']);
  * tool starts it fresh; picking the active one again, or Escape from a palette or ability
  * tool, goes back to selecting. In the assault, `1`–`9` pick the player's abilities in the
  * mission's order; after a cast the ability tool goes back to selecting, so a second
- * barrage is a deliberate choice. The squad panel's orders come here too: Hold, and arming
- * the next click to advance or assault. The player's squads are numbered per unit
- * (`squadNames.ts`) for the panel.
+ * barrage is a deliberate choice. The right button orders the selected squads; with a
+ * palette or ability tool, or with Assault armed, a right click cancels that instead and
+ * the squads stay selected. The squad panel's orders come here too: Hold, and arming the
+ * next left click to assault. The player's squads are numbered per unit (`squadNames.ts`)
+ * for the panel.
  */
 export class ToolHost {
   private active: Tool = new SelectTool();
@@ -73,9 +75,10 @@ export class ToolHost {
       this.backTo(tool.by.squad);
       return;
     }
-    const squad = tool instanceof SelectTool ? tool.selectedSquad() : undefined;
-    if (squad?.kind !== 'squad') return;
-    this.active = new BuildTool(structure, { kind: 'engineers', squad: squad.ref });
+    const squads = tool instanceof SelectTool ? tool.selectedSquads() : [];
+    const squad = squads.length === 1 ? squads[0] : undefined;
+    if (!squad) return;
+    this.active = new BuildTool(structure, { kind: 'engineers', squad });
     this.refresh();
   }
 
@@ -109,17 +112,17 @@ export class ToolHost {
     this.refresh();
   }
 
-  /** Hold (the squad panel, H): the selected own squad halts where it stands; the sim has
-   * no hold order, so it advances to its own centroid. */
+  /** Hold (the squad panel, H): the selected own squads halt where they stand; the sim has
+   * no hold order, so each advances to its own centroid. */
   hold(): void {
-    const selected = this.active instanceof SelectTool ? this.active.selectedSquad() : undefined;
+    const selected = this.active instanceof SelectTool ? this.active.selectedSquads() : [];
     const context = this.context();
-    if (!selected || !context) return;
-    const squad = context.squads.find((s) => sameRef(s.ref, selected.ref) && s.side === context.player);
-    if (squad) this.send([{ player: PLAYER, order: { kind: 'advance', squad: squad.ref, to: { ...squad.centroid } } }]);
+    if (selected.length === 0 || !context) return;
+    const squads = context.squads.filter((s) => s.side === context.player && selected.some((r) => sameRef(r, s.ref)));
+    this.send(squads.map((squad) => ({ player: PLAYER, order: { kind: 'advance', squad: squad.ref, to: { ...squad.centroid } } })));
   }
 
-  /** Advance or Assault (the squad panel): what the next click on open ground orders. */
+  /** Advance or Assault (the squad panel): Assault arms the next left click to assault. */
   arm(order: 'advance' | 'assault'): void {
     if (!(this.active instanceof SelectTool)) return;
     this.active.setNext(order);
@@ -144,9 +147,35 @@ export class ToolHost {
     if (key === 'Escape' && PUT_AWAY.has(this.active.kind)) this.putAway();
   }
 
-  /** A right click: puts a palette or ability tool away (the camera keeps the drag). */
-  rightClick(): void {
-    if (PUT_AWAY.has(this.active.kind)) this.putAway();
+  /** A right press with Ctrl: the select tool starts a zone for the selected squads (a
+   * right drag without Ctrl is the camera's). */
+  orderDown(at: Vec2, modifiers: Modifiers): void {
+    const context = this.context();
+    if (!context || !(this.active instanceof SelectTool)) return;
+    this.active.orderDown(at, context, modifiers);
+    this.refresh();
+  }
+
+  /** A right click (or the end of a Ctrl drag) at `at`: puts a palette or ability tool away,
+   * or disarms Assault, keeping the squads selected; otherwise orders the selected squads. */
+  rightClick(at: Vec2, modifiers: Modifiers = { shift: false }): void {
+    const tool = this.active;
+    if (tool instanceof BuildTool && tool.by.kind === 'engineers') {
+      this.backTo(tool.by.squad);
+      return;
+    }
+    if (PUT_AWAY.has(tool.kind)) {
+      this.putAway();
+      return;
+    }
+    if (!(tool instanceof SelectTool)) return;
+    if (tool.nextOrder() === 'assault') {
+      tool.setNext('advance');
+      this.refresh();
+      return;
+    }
+    const context = this.context();
+    if (context) this.send(tool.order(at, context, modifiers));
   }
 
   /** Back to selecting, with nothing selected (a new tutorial card). */
@@ -246,6 +275,7 @@ export class ToolHost {
   private describe({ selection }: ToolPreview): SelectionView | undefined {
     if (!selection || !this.latest) return undefined;
     const { snapshot, catalog } = this.latest;
+    const next = this.active instanceof SelectTool ? this.active.nextOrder() : 'advance';
     switch (selection.kind) {
       case 'zone': {
         const zone = snapshot.zones.find((z) => sameRef(z.ref, selection.ref));
@@ -255,8 +285,13 @@ export class ToolHost {
         const s = snapshot.structures.find((x) => sameRef(x.ref, selection.ref));
         return s && { kind: 'structure', name: catalog.structures[s.def]?.name ?? 'Structure' };
       }
-      case 'squad': {
-        const squad = snapshot.squads.find((s) => sameRef(s.ref, selection.ref));
+      case 'squads': {
+        const squads = snapshot.squads.filter((s) => selection.refs.some((r) => sameRef(r, s.ref)));
+        if (squads.length > 1) {
+          const moves = squads.some((s) => catalog.units[s.unit]?.mobility.kind !== 'emplaced');
+          return { kind: 'group', count: squads.length, moves, next };
+        }
+        const squad = squads[0];
         if (!squad) return undefined;
         const unit = catalog.units[squad.unit];
         const unitName = unit?.name ?? `unit ${squad.unit}`;
@@ -268,7 +303,7 @@ export class ToolHost {
           unitId: unit?.id ?? '',
           name: this.names.name(squad.ref, unitName),
           sector: sector === undefined ? undefined : this.map.sectors[sector]?.name,
-          next: this.active instanceof SelectTool ? this.active.nextOrder() : 'advance',
+          next,
           moves: unit?.mobility.kind !== 'emplaced',
           side: squad.side === Side.Attacker ? 'attacker' : 'defender',
           status: squad.status,
@@ -334,7 +369,7 @@ function toolState(tool: Tool, cellSize: number): ToolState {
 
 function marks({ selection, shape, aim, placing }: ToolPreview): Marks {
   return {
-    squad: selection?.kind === 'squad' ? selection.ref : undefined,
+    squads: selection?.kind === 'squads' ? selection.refs : [],
     zone: selection?.kind === 'zone' ? selection.ref : undefined,
     structure: selection?.kind === 'structure' ? selection.ref : undefined,
     shape: shape && markShape(shape),
@@ -344,6 +379,7 @@ function marks({ selection, shape, aim, placing }: ToolPreview): Marks {
 }
 
 function markShape(shape: Shape): MarkShape {
+  if (shape.kind === 'window') return { kind: 'window', from: shape.from, to: shape.to };
   const blocked = shape.hint === 'blocked';
   switch (shape.kind) {
     case 'zone':

@@ -1,6 +1,6 @@
 import type { SquadStatus } from '../../bridge/snapshot';
 import { KEYS } from '../../state/keys';
-import { type SquadSelection, type ToolChoice, useViewModel } from '../../state/store';
+import { type GroupSelection, type SquadSelection, type ToolChoice, useViewModel } from '../../state/store';
 import { Button } from '../kit/Button';
 import { Meter } from '../kit/Meter';
 import { Panel } from '../kit/Panel';
@@ -32,7 +32,7 @@ export function statusTag(status: SquadStatus): StatusTag {
 
 export type SquadPanelProps = {
   onHold: () => void;
-  /** What the next click on open ground orders. */
+  /** Assault arms the next left click to assault; Advance disarms it. */
   onArm: (order: 'advance' | 'assault') => void;
   /** Engineers: lay out a line to build. */
   onTool: (tool: ToolChoice) => void;
@@ -73,19 +73,7 @@ function Squad({ s, onHold, onArm, onTool }: { s: SquadSelection } & SquadPanelP
           </>
         )}
       </div>
-      {s.own && s.moves && (
-        <div className="orders" role="group" aria-label="Orders">
-          <Button keyHint={KEYS.hold} onClick={onHold}>
-            Hold
-          </Button>
-          <Button aria-pressed={s.next === 'advance'} onClick={() => onArm('advance')}>
-            Advance
-          </Button>
-          <Button aria-pressed={s.next === 'assault'} onClick={() => onArm('assault')}>
-            Assault
-          </Button>
-        </div>
-      )}
+      {s.own && s.moves && <Orders next={s.next} onHold={onHold} onArm={onArm} />}
       {s.builds.length > 0 && (
         <div className="orders builds" role="group" aria-label="Build">
           {s.builds.map((b) => (
@@ -94,8 +82,8 @@ function Squad({ s, onHold, onArm, onTool }: { s: SquadSelection } & SquadPanelP
               aria-pressed={tool.kind === 'construct' && tool.structure === b.structure}
               title={
                 b.per === 'cell'
-                  ? `Drag on the map to lay it out; they dig ${Math.round(b.seconds)} s a cell. Click a site to build on.`
-                  : `Click on the map to place it; they lay it in ${Math.round(b.seconds)} s. Click a site to build on.`
+                  ? `Drag on the map to lay it out; they dig ${Math.round(b.seconds)} s a cell. Right-click a site to build on.`
+                  : `Click on the map to place it; they lay it in ${Math.round(b.seconds)} s. Right-click a site to build on.`
               }
               onClick={() => onTool({ kind: 'construct', structure: b.structure })}
             >
@@ -109,10 +97,41 @@ function Squad({ s, onHold, onArm, onTool }: { s: SquadSelection } & SquadPanelP
   );
 }
 
+/** Hold, and Advance or Assault: a right click advances (Shift: assaults); Assault arms the
+ * next left click to assault instead. */
+function Orders({ next, onHold, onArm }: { next: 'advance' | 'assault' } & Pick<SquadPanelProps, 'onHold' | 'onArm'>) {
+  return (
+    <div className="orders" role="group" aria-label="Orders">
+      <Button keyHint={KEYS.hold} onClick={onHold}>
+        Hold
+      </Button>
+      <Button aria-pressed={next === 'advance'} title="Right-click to advance." onClick={() => onArm('advance')}>
+        Advance
+      </Button>
+      <Button aria-pressed={next === 'assault'} title="Then click where to assault." onClick={() => onArm('assault')}>
+        Assault
+      </Button>
+    </div>
+  );
+}
+
+function Group({ g, onHold, onArm }: { g: GroupSelection } & Pick<SquadPanelProps, 'onHold' | 'onArm'>) {
+  return (
+    <>
+      <div className="squad-head">
+        <b>{g.count} squads</b>
+      </div>
+      <span className="squad-why muted">Right-click to move them. They keep their spacing.</span>
+      {g.moves && <Orders next={g.next} onHold={onHold} onArm={onArm} />}
+    </>
+  );
+}
+
 /** In the assault, bottom left: the selected squad (its unit, number, sector and status, its
- * soldiers, suppression and morale) and its orders: Hold, and whether the next click
- * advances or assaults (Shift-click assaults either way); engineers also get what they can
- * build, with how long a cell takes them. A zone or structure in one line. */
+ * soldiers, suppression and morale) and its orders: Hold, and Advance or Assault (a right
+ * click advances, Shift assaults; Assault arms the next left click); engineers also get
+ * what they can build, with how long a cell takes them. Several squads: how many, and the
+ * same orders for all. A zone or structure in one line. */
 export function SquadPanel({ onHold, onArm, onTool }: SquadPanelProps) {
   const selection = useViewModel((vm) => vm.selection);
   const phase = useViewModel((vm) => vm.mission?.phase);
@@ -121,12 +140,14 @@ export function SquadPanel({ onHold, onArm, onTool }: SquadPanelProps) {
     <Panel label="Selected" className="squad-panel" data-testid="squad-panel" data-tutorial="squad">
       {selection?.kind === 'squad' ? (
         <Squad s={selection} onHold={onHold} onArm={onArm} onTool={onTool} />
+      ) : selection?.kind === 'group' ? (
+        <Group g={selection} onHold={onHold} onArm={onArm} />
       ) : selection?.kind === 'zone' ? (
         <span>Zone · {selection.squads === 1 ? '1 squad' : `${selection.squads} squads`}</span>
       ) : selection?.kind === 'structure' ? (
         <span>{selection.name}</span>
       ) : (
-        <span className="muted">Click one of your squads to give it orders.</span>
+        <span className="muted">Click one of your squads, or drag a box around several. Right-click to move them.</span>
       )}
     </Panel>
   );

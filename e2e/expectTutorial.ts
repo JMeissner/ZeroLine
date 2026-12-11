@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { clickAt, dragZone } from './expectFlow';
+import { clickAt, dragZone, rightClickAt } from './expectFlow';
 
 type Rect = { x: number; y: number; width: number; height: number };
 
@@ -23,6 +23,11 @@ const middle = (r: Rect | undefined) => {
 async function click(page: Page, r: Rect | undefined): Promise<void> {
   const m = middle(r);
   await page.mouse.click(m.x, m.y);
+}
+
+async function rightClick(page: Page, r: Rect | undefined): Promise<void> {
+  const m = middle(r);
+  await page.mouse.click(m.x, m.y, { button: 'right' });
 }
 
 /** A drag down the middle of `r` (a zone; an air strike's line runs across). */
@@ -64,7 +69,7 @@ const ORDERS: Record<string, (page: Page, holes: Rect[]) => Promise<void>> = {
   },
   wire: async (page, holes) => {
     await click(page, holes[0]);
-    await click(page, holes[1]);
+    await rightClick(page, holes[1]);
   },
   sandbags: async (page, holes) => {
     await click(page, holes[0]);
@@ -92,7 +97,7 @@ const ORDERS: Record<string, (page: Page, holes: Rect[]) => Promise<void>> = {
   },
   advance: async (page) => {
     await clickAt(page, TOWN_BRIDGE);
-    await clickAt(page, { x: TOWN_BRIDGE.x - 20, y: TOWN_BRIDGE.y });
+    await rightClickAt(page, { x: TOWN_BRIDGE.x - 20, y: TOWN_BRIDGE.y });
   },
 };
 

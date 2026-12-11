@@ -54,7 +54,7 @@ export class SymbolLayer implements Layer {
       squads = n;
       for (const stack of symbolStacks(snapshot.squads, camera.zoom, snapshot.viewer)) {
         for (const entry of stack.entries) {
-          const selected = entry.squads.some((r) => sameRef(r, marks.squad));
+          const selected = entry.squads.some((r) => marks.squads.some((m) => sameRef(r, m)));
           const sprite = this.sprite(n++);
           sprite.texture = this.texture(entry.unit, entry.side, stack.own, echelonOf(entry.squads.length), selected);
           sprite.anchor.set(0);

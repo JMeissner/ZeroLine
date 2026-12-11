@@ -33,11 +33,11 @@ export type ToolContext = {
 export type SymbolTarget = { box: { x: number; y: number; width: number; height: number }; squads: readonly SquadRef[] };
 
 /** The keys held during a click. */
-export type Modifiers = { shift: boolean };
+export type Modifiers = { shift: boolean; ctrl?: boolean };
 
-/** What the player has picked. */
+/** What the player has picked: one or more own squads (never none), a zone or a structure. */
 export type Selection =
-  | { kind: 'squad'; ref: SquadRef }
+  | { kind: 'squads'; refs: readonly SquadRef[] }
   | { kind: 'zone'; ref: ZoneRef }
   | { kind: 'structure'; ref: StructureRef };
 
@@ -47,13 +47,15 @@ export type Hint = 'ok' | 'blocked';
 /** What a click with a squad selected orders it to do. */
 export type OrderKind = 'advance' | 'assault' | 'wire' | 'send' | 'build';
 
-/** A shape a tool draws while it's used: a zone being dragged, a structure's footprint, an
+/** A shape a tool draws while it's used: the selection window (`window`, its corners, m), a
+ * zone being dragged, a structure's footprint, an
  * ability's circle under the pointer, its corridor (m), an emplaced gun's field of fire
  * (`arc`: from `center` toward `toward`, `arc` degrees wide, `range` m deep), or the order a
  * click would give the
  * selected squad (an arrow from it to the pointer; `bridge`: the bridge it would wire;
  * `zone`: where its zone would go with it). */
 export type Shape =
+  | { kind: 'window'; from: Vec2; to: Vec2 }
   | { kind: 'zone' | 'footprint'; area: CellArea; hint: Hint }
   | { kind: 'line'; from: Cell; to: Cell; hint: Hint }
   | { kind: 'circle'; center: Vec2; radius: number; hint: Hint }
@@ -91,7 +93,9 @@ export const NO_PREVIEW: ToolPreview = { selection: undefined, shape: undefined 
 
 export interface Tool {
   readonly kind: ToolKind;
-  /** A left button press at `at` (meters). Returns the commands to send (often none). */
+  /** A left button press at `at` (meters). Returns the commands to send (often none). The
+   * right button is the select tool's alone (`SelectTool.order`); for the others it puts them
+   * away. */
   onPointerDown(at: Vec2, context: ToolContext, modifiers?: Modifiers): Command[];
   /** The pointer moved (with the button held or not). */
   onPointerMove(at: Vec2, context: ToolContext, modifiers?: Modifiers): void;

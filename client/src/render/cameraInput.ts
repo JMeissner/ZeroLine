@@ -1,5 +1,7 @@
 // Pointer, wheel and keyboard → camera moves. Left-click stays free for the tools (M6):
-// pan is right- or middle-drag and WASD/arrows, zoom is the wheel, Home fits the map.
+// pan is right- or middle-drag and WASD/arrows, zoom is the wheel, Home fits the map. A
+// right drag with Ctrl is the select tool's (a zone for the selected squads), and a right
+// *click* its order: the app tells a click from a pan.
 import type { Point } from './camera';
 
 /** What the input moves. The renderer implements it with the pure camera functions. */
@@ -58,6 +60,7 @@ export function attachCameraInput(element: HTMLElement, keys: Window, target: Ca
   };
   const onPointerDown = (event: PointerEvent) => {
     if (state === 'off' || (event.button !== MIDDLE && event.button !== RIGHT)) return;
+    if (event.button === RIGHT && event.ctrlKey) return;
     event.preventDefault();
     drag = { pointerId: event.pointerId, last: local(event) };
     element.setPointerCapture?.(event.pointerId);

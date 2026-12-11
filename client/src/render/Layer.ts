@@ -25,6 +25,8 @@ export type FrameTime = { nowMs: number; snapshotMs: number; tickMs: number };
 /** The shape a tool is drawing: a zone being dragged, a structure's footprint, an ability's
  * circle or corridor (m). `blocked`: where it can't go. */
 export type MarkShape =
+  /** The selection window being dragged, corner to corner. */
+  | { kind: 'window'; from: Vec2; to: Vec2 }
   | { kind: 'zone' | 'footprint'; area: CellArea; blocked: boolean }
   /** A line structure being laid, from cell to cell. */
   | { kind: 'line'; from: Cell; to: Cell; blocked: boolean }
@@ -62,10 +64,10 @@ export type MarkPlacing =
   | { kind: 'unit'; unit: number; at: Vec2; toward: Vec2 | undefined }
   | { kind: 'structure'; structure: number; at: Vec2 };
 
-/** What the active tool shows on the battlefield: what's selected (one at most), the shape
- * it's drawing, an ability tool's aim, and what it's about to place. */
+/** What the active tool shows on the battlefield: what's selected (squads, or one zone or
+ * structure), the shape it's drawing, an ability tool's aim, and what it's about to place. */
 export type Marks = {
-  squad: SquadRef | undefined;
+  squads: readonly SquadRef[];
   zone: ZoneRef | undefined;
   structure: StructureRef | undefined;
   shape: MarkShape | undefined;
@@ -73,7 +75,7 @@ export type Marks = {
   placing?: MarkPlacing | undefined;
 };
 
-export const NO_MARKS: Marks = { squad: undefined, zone: undefined, structure: undefined, shape: undefined };
+export const NO_MARKS: Marks = { squads: [], zone: undefined, structure: undefined, shape: undefined };
 
 /** One part of the battlefield picture, drawn in world units (meters) under the camera. */
 export interface Layer {

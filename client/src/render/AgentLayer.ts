@@ -1,7 +1,7 @@
 import { Graphics, Particle, ParticleContainer, type Renderer, type Texture } from 'pixi.js';
 import { sideOf, squadSlotOf, visualOf } from '../bridge/snapshot';
 import { type AgentPicture, drawnDotMeters } from './agentPicture';
-import { dotLook } from './dots';
+import { dotLook, selectedSlots } from './dots';
 import type { Frame, Layer } from './Layer';
 
 /** The dot texture is drawn this large (px) and scaled down, so it stays round. */
@@ -36,12 +36,11 @@ export class AgentLayer implements Layer {
   }
 
   update({ snapshot, alpha, marks }: Frame): void {
-    const selected = marks.squad;
     if (!snapshot) return;
     this.resize(snapshot.agentCount);
     const { picture } = this;
     picture.update(snapshot, alpha);
-    const selectedSlot = selected ? selected.index & 0xffff : UNSET;
+    const selected = selectedSlots(marks.squads);
 
     const { particles } = this;
     const { positions } = picture;
@@ -55,7 +54,7 @@ export class AgentLayer implements Layer {
       const packed = words[i * stride + style] ?? 0;
       const slot = squadSlotOf(packed);
       const body = picture.body(slot);
-      const look = dotLook(sideOf(packed), visualOf(packed), slot === selectedSlot);
+      const look = dotLook(sideOf(packed), visualOf(packed), selected.has(slot));
       if (this.tints[i] !== look.tint) {
         this.tints[i] = look.tint;
         p.tint = look.tint;

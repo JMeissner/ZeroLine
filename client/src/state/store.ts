@@ -172,6 +172,7 @@ export type SquadCounts = { total: number } & Record<SquadStatus, number>;
 /** What's selected, as the panels describe it. */
 export type SelectionView =
   | SquadSelection
+  | GroupSelection
   | { kind: 'zone'; squads: number }
   | { kind: 'structure'; name: string };
 
@@ -195,7 +196,7 @@ export type SquadSelection = {
   morale: number;
   /** Mean, 0–1. */
   suppression: number;
-  /** What a click on open ground orders it to do. */
+  /** What a left click orders it to do: assault, once armed; advance is the right click's. */
   next: 'advance' | 'assault';
   /** Whether it can be ordered anywhere at all (an AT gun, once placed, can't). */
   moves: boolean;
@@ -203,6 +204,10 @@ export type SquadSelection = {
    * the mission has and how long this squad takes per cell, s. */
   builds: BuildOption[];
 };
+
+/** Several selected squads: how many, whether any of them moves, and whether Assault is
+ * armed for them. */
+export type GroupSelection = { kind: 'group'; count: number; moves: boolean; next: 'advance' | 'assault' };
 
 /** What engineers can build in the assault, and how long it takes them: per cell of a line,
  * or for a whole fixed shape (an AT field). */

@@ -23,6 +23,13 @@ export function nearestSquad(squads: readonly SquadView[], at: Vec2, radius = PI
   return best;
 }
 
+/** The squads whose centroids lie in the rectangle with corners `a` and `b`, either way round. */
+export function squadsIn(squads: readonly SquadView[], a: Vec2, b: Vec2): SquadView[] {
+  const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+  const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+  return squads.filter(({ centroid: c }) => c.x >= x0 && c.x <= x1 && c.y >= y0 && c.y <= y1);
+}
+
 /** The index of the bridge or building whose area contains `at`, if any. */
 export function destructibleAt(destructibles: readonly DestructibleDef[], cellSize: number, at: Vec2): number | undefined {
   const cx = Math.floor(at.x / cellSize);

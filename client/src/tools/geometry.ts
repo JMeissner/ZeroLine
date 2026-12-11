@@ -47,6 +47,25 @@ export function relocatedArea(area: CellArea, to: Vec2, cellSize: number, width:
   return { x: place(c.x, area.width, width), y: place(c.y, area.height, height), width: area.width, height: area.height };
 }
 
+/** `area` cut into `n` strips across its long side, as equal as whole cells allow (fewer
+ * when it has fewer cells along that side). */
+export function splitArea(area: CellArea, n: number): CellArea[] {
+  const along = area.width >= area.height ? 'x' : 'y';
+  const length = along === 'x' ? area.width : area.height;
+  const parts = Math.max(1, Math.min(n, length));
+  const strips: CellArea[] = [];
+  for (let i = 0; i < parts; i++) {
+    const start = Math.round((i * length) / parts);
+    const end = Math.round(((i + 1) * length) / parts);
+    strips.push(
+      along === 'x'
+        ? { x: area.x + start, y: area.y, width: end - start, height: area.height }
+        : { x: area.x, y: area.y + start, width: area.width, height: end - start },
+    );
+  }
+  return strips;
+}
+
 export function areaContains(area: CellArea, cell: Cell): boolean {
   return cell.x >= area.x && cell.x < area.x + area.width && cell.y >= area.y && cell.y < area.y + area.height;
 }

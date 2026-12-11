@@ -45,11 +45,11 @@ describe('camera input', () => {
   it('zooms in on wheel up, and out on wheel down', () => {
     const wheel = new WheelEvent('wheel', { deltaY: -200, clientX: 400, clientY: 300, cancelable: true });
     canvas.dispatchEvent(wheel);
-    expect(target.camera.zoom).toBeGreaterThan(1.25);
+    expect(target.camera.zoom).toBeGreaterThan(fit(VIEW, MAP).zoom);
     expect(wheel.defaultPrevented).toBe(true);
 
     canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 400, clientX: 400, clientY: 300 }));
-    expect(target.camera.zoom).toBe(1.25); // back to the fitted limit
+    expect(target.camera.zoom).toBe(fit(VIEW, MAP).zoom); // back to the fitted limit
   });
 
   it('pans on right-drag, and ignores left-drag', () => {
@@ -64,6 +64,13 @@ describe('camera input', () => {
     pointer('pointerup', 2, 140, 120);
     pointer('pointermove', 2, 400, 400);
     expect(target.camera.center).toEqual({ x: 310, y: 195 });
+  });
+
+  it('leaves a right drag with Ctrl to the tools', () => {
+    target.camera = { center: { x: 320, y: 200 }, zoom: 4 };
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { button: 2, ctrlKey: true, clientX: 100, clientY: 100, pointerId: 1, bubbles: true }));
+    pointer('pointermove', 2, 140, 120);
+    expect(target.camera.center).toEqual({ x: 320, y: 200 });
   });
 
   it('suppresses the context menu on the canvas', () => {

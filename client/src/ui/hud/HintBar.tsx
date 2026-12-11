@@ -5,7 +5,9 @@ import { type MissionView, type SelectionView, type ToolState, useViewModel } fr
 export function selectedText(s: SelectionView): string {
   switch (s.kind) {
     case 'squad':
-      return s.moves ? `${s.name} · click a zone or building, or drag a zone · Delete sells it` : `${s.name} · Delete sells it`;
+      return s.moves ? `${s.name} · right-click a zone or building, or Ctrl + right-drag a zone · Delete sells it` : `${s.name} · Delete sells it`;
+    case 'group':
+      return s.moves ? `${s.count} squads · right-click a zone or building, or Ctrl + right-drag a zone · Delete sells them` : `${s.count} squads · Delete sells them`;
     case 'zone':
       return `Zone · ${s.squads === 1 ? '1 squad' : `${s.squads} squads`} · Delete erases it`;
     case 'structure':
