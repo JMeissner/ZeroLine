@@ -68,7 +68,7 @@ Status: new · Size: L · Source: own idea, design-research §B.2 (supply), §B.
 - Overlaps: the resupply drop in [More abilities](#more-abilities) becomes the airdrop carrier; [Airlift](#airlift) shares the helicopter; a supply drop off target is one of the [Dynamic secondary objectives](#dynamic-secondary-objectives).
 
 ### Reinforcements in the assault
-Status: parked · Size: M · Source: [implementation-plan.md, Dropped](implementation-plan.md#reinforcements-in-the-assault)
+Status: picked ([M24–M28](plans/reinforcements-and-bases.md)) · Size: M · Source: [implementation-plan.md, Dropped](implementation-plan.md#reinforcements-in-the-assault)
 **Idea:** spend command points on a fresh squad at an own rally point.
 **Notes:** revisit if defenses run dry before the last wave.
 
@@ -276,7 +276,7 @@ Status: new · Size: S · Source: own idea
 **Notes:** the enemy commander only knows what its side has seen (`CommanderView`), so a camouflaged MG isn't part of its target scoring until it opens fire. Goes well with [Decoys](#decoys). Seen from how close: does infantry walking past spot it?
 
 ### Command post
-Status: new · Size: M · Source: own idea
+Status: picked ([M24](plans/reinforcements-and-bases.md), as the base reinforcements come from; losing it loses the mission) · Size: M · Source: own idea
 **Idea:** while it stands, your abilities recharge faster. The enemy commander scores it as a target.
 **Notes:** hide it deep and it's safe but far from the fight. Either way, it gives the enemy something to aim for besides ground. Only one per mission? Losing it could also cost command points.
 

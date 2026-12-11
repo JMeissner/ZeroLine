@@ -327,6 +327,29 @@ The **Helipad** structure; the **Gunship**, **Airlift** (an own squad flown to a
 The enemy commander remembers the defender's AA, scores the threat along a flight path, shells AA and radars before an air cast, escorts its pushes with its own AA, and casts the new abilities. The shipped missions that get air and AA are decided with the user and balanced.
 **Done when:** the commander loses fewer aircraft to AA it has seen than to AA it hasn't, the chosen missions hold their balance targets, and `npm run check` passes.
 
+### M24–M28: Reinforcements, the command post and FOBs
+Five milestones that let both sides spend a new currency, **Supplies**, on fresh squads during the assault. Supplies are earned by kills, and unspent prep budget carries over. The decisions and the shared model are in [plans/reinforcements-and-bases.md](plans/reinforcements-and-bases.md); each milestone gets its own plan when work on it starts.
+
+### M24: Supplies and the command post
+Command points are removed. Supplies replace them: unspent prep budget carries over, and each enemy killed pays a share of its cost. Every mission places a **command post** in a kept sector, and losing it loses the mission. The player recruits the prep units from it during the assault (a panel, then click a point or drag a zone), with limits and cooldowns.
+**Done when:** a squad bought in the assault spawns at the command post and walks to its target; kills raise Supplies; a destroyed command post loses the mission; every mission has one; `npm run check` passes.
+
+### M25: FOBs
+Up to two **FOBs**, placed in prep or built by engineers in the assault for Supplies. A bought squad spawns at the active FOB nearest its destination. A FOB is inactive while the enemy holds its sector. Routed squads rally at FOBs and the command post.
+**Done when:** squads spawn at the nearest active FOB by path, not at one in a lost sector; engineers can't build a third; `npm run check` passes.
+
+### M26: Replacements
+Refill an understrength squad for Supplies. The new soldiers spawn at the nearest base and join their squad.
+**Done when:** a refilled squad keeps its identity, zone and order; vehicles can't be refilled; `npm run check` passes.
+
+### M27: The commander, bases and Supplies
+The enemy commander targets seen FOBs and the command post, and it earns Supplies and buys squads at its entries through a `recruit` doctrine slot. This is endless mode's economy.
+**Done when:** *Steamroller* and *Recon in force* play as before; the endless debug mission stays varied over 20+ waves within 12 ms; `npm run check` passes.
+
+### M28: Missions and balance
+Every mission's bounty, limits and the attacker's buying are tuned, and the tiers are set again. The tutorial teaches recruiting.
+**Done when:** the missions hold their balance targets and `npm run check` passes.
+
 ---
 
 ## Order and dependencies
@@ -340,6 +363,8 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8 → M9 → M10 → M1
 M12 and M13 don't depend on each other and can be built in either order. The playtest (M14) needs both. M15 (ability assets) is the first milestone after the slice; it needs no playtest result.
 
 Air and anti-air: M18 → M19 → M20 / M21 / M22 (in any order) → M23. M18 needs M15's assets and M16's emplaced units; M23 needs M17's commander.
+
+Reinforcements: M24 → M25 → M26 → M27 → M28. M26 needs only M24 and can come before M25. M27 needs M17's commander and M25's bases.
 
 The riskiest questions are answered early:
 - simulation performance and determinism (M1)
