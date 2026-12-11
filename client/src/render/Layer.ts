@@ -49,12 +49,16 @@ export type MarkShape =
 
 /** What an ability tool shows besides its shape (plan M15, Decision 11): the player's
  * buildings it's cast from (middle and half size, m; reach, none: anywhere; whether it could
- * fire; its reload and ammo, none: unlimited), a plane's way in (air entry, turn, the run's
- * start and end), and the air entries its planes fly from. */
+ * fire; its reload and ammo, none: unlimited), an aircraft's way in (a plane's from its air
+ * entry, its turn, the run's start and end; a drone's from its station), and the air entries
+ * its planes fly from. And the known enemy AA that reaches its aircraft (where, and how far
+ * out on the ground), with the stretches of the way in they cover (plan M19). */
 export type MarkAim = {
   assets: readonly { at: Vec2; half: number; range: number | undefined; usable: boolean; readyInTicks: number; ammo: number | undefined }[];
   path: readonly Vec2[] | undefined;
   entries: readonly Vec2[];
+  threats: readonly { at: Vec2; radius: number }[];
+  exposed: readonly (readonly Vec2[])[];
 };
 
 /** What a click would put down, and where, so its reach is ringed: a squad of `unit` at

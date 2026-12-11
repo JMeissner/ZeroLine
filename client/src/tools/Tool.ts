@@ -2,6 +2,7 @@
 // and drag, never game state, and never import render/ or ui/ (app/ wires them up).
 import type { Catalog, Cell, CellArea, Command, DestructibleDef, SquadRef, StructureRef, Vec2, ZoneRef } from '../bridge/protocol';
 import type { AbilityView, CommandView, Phase, Side, SquadView, StructureView, ZoneView } from '../bridge/snapshot';
+import type { AirThreat } from './airThreats';
 
 /** What a tool may look at: the latest picture, from bridge/, and the map's facts. */
 export type ToolContext = {
@@ -70,6 +71,10 @@ export type Aim = {
   assets: readonly AimAsset[];
   path: readonly Vec2[] | undefined;
   entries: readonly Vec2[];
+  /** The known enemy AA that reaches the ability's aircraft (plan M19), and the stretches of
+   * `path` they cover; none for an ability nothing flies. */
+  threats: readonly AirThreat[];
+  exposed: readonly (readonly Vec2[])[];
 };
 
 /** One of the player's buildings an ability is cast from: its middle and half its size

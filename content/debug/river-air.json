@@ -48,6 +48,25 @@
             "x": 30,
             "y": 104
           }
+        },
+        {
+          "structure": "air_search_radar",
+          "at": {
+            "x": 40,
+            "y": 120
+          }
+        }
+      ]
+    },
+    "attacker": {
+      "use": [],
+      "assets": [
+        {
+          "structure": "air_search_radar",
+          "at": {
+            "x": 300,
+            "y": 40
+          }
         }
       ]
     }

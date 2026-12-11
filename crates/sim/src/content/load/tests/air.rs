@@ -1,8 +1,10 @@
-//! Checks of M18's content: `air.json`, a weapon's reach into the air, an ability's carrier.
+//! Checks of M18's content: `air.json`, a weapon's reach into the air, an ability's carrier;
+//! and M19's: a weapon's cued range and a structure's radar.
 
 use super::messages;
 use crate::content::defs::{
-    Accuracy, AirFireDef, ApproachDef, CarrierDef, ContentDef, CrashDef, TargetsDef, WeaponDef,
+    Accuracy, AirFireDef, ApproachDef, CarrierDef, ContentDef, CrashDef, CuedDef, RadarDef,
+    TargetsDef, WeaponDef,
 };
 use crate::content::{Content, Targets};
 use crate::testing::{TestContent, shipped_content_def};
@@ -24,6 +26,7 @@ fn fire() -> AirFireDef {
             far: 0.2,
         },
         damage: 40.0,
+        cued: None,
     }
 }
 
@@ -152,4 +155,48 @@ fn a_carrier_needs_a_known_aircraft_and_a_way_in() {
         messages(&def),
         ["ability \"artillery_barrage\": a carrier needs an airEntry or asset approach"]
     );
+}
+
+#[test]
+fn a_cued_range_reaches_past_the_range() {
+    let mut def = TestContent::new().build();
+    let mg = weapon(&mut def, "mg");
+    mg.targets = TargetsDef::Air;
+    mg.air = Some(AirFireDef {
+        cued: Some(CuedDef { range: 500.0 }),
+        ..fire()
+    });
+    assert_eq!(
+        messages(&def),
+        ["weapon \"mg\": air cued range (500) must be above its range (800)"]
+    );
+    let mg = weapon(&mut def, "mg");
+    mg.air = Some(AirFireDef {
+        cued: Some(CuedDef { range: 4000.0 }),
+        ..fire()
+    });
+    let content = Content::load(&def).expect("valid");
+    let (_, mg) = content.weapons().find(|(_, w)| w.id == "mg").unwrap();
+    assert_eq!(mg.targets.air().and_then(|a| a.cued), Some(4000.0));
+}
+
+#[test]
+fn a_radar_is_checked() {
+    let mut def = TestContent::new().build();
+    let post = def
+        .structures
+        .iter_mut()
+        .find(|s| s.id == "observation_post")
+        .expect("shipped");
+    post.radar = Some(RadarDef { range: 0.0 });
+    assert_eq!(
+        messages(&def),
+        ["structure \"observation_post\": radar range must be between 10 and 50000, got 0"]
+    );
+    let content = Content::load(&shipped_content_def()).expect("valid");
+    let (_, radar) = content
+        .structures()
+        .find(|(_, s)| s.id == "air_search_radar")
+        .expect("shipped");
+    assert!(radar.radar.is_some_and(|r| r > 1000.0));
 }

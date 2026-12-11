@@ -17,7 +17,9 @@ pub use abilities::{
     AbilityDef, AbilityLook, AmmoDef, ApproachDef, AssetsDef, ImpactPlace, ReachDef, StepDef,
     TargetDef,
 };
-pub use air::{AirDef, AirFireDef, AircraftDef, CarrierDef, CrashDef, TargetsDef};
+pub use air::{
+    AirDef, AirFireDef, AircraftDef, CarrierDef, CrashDef, CuedDef, RadarDef, TargetsDef,
+};
 pub use behavior::{
     BehaviorDef, BreakDef, CascadeDef, ContactDef, CoverSearchDef, FallBackDef, MoraleDef,
     OutOfContactDef, RoutDef, SupportDef,

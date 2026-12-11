@@ -1,6 +1,7 @@
 import { nearestEntry, planePath } from '../bridge/planePath';
 import { type Command, PLAYER, type Target, type Vec2 } from '../bridge/protocol';
 import { Side } from '../bridge/snapshot';
+import { carrierAltitude, exposedSpans, knownThreats } from './airThreats';
 import { lineEnd } from './geometry';
 import { type Aim, type AimAsset, type Hint, NO_PREVIEW, type Shape, type Tool, type ToolContext, type ToolPreview } from './Tool';
 
@@ -11,8 +12,10 @@ const HEADING_M = 0.5;
  * The assault: aims one ability. An area ability's circle follows the pointer and a click
  * casts it there. A line ability: the press sets the start, dragging sets the heading (the
  * corridor's length is the ability's, not the drag's), and the release casts. While it's
- * picked it shows the player's buildings the ability comes from, each gun's reach, and a
- * plane's way in from its air entry (plan M15, Decision 11). The hint is what the client
+ * picked it shows the player's buildings the ability comes from, each gun's reach, and an
+ * aircraft's way in: a plane's from its air entry, a drone's from its station (plan M15,
+ * Decision 11). For an ability that flies, the known enemy AA that reaches its aircraft is
+ * ringed, and the stretches of the way in they cover are marked (plan M19). The hint is what the client
  * can tell (points, readiness, a building that reaches, the map's edge); the sim decides,
  * and says why when it refuses.
  */
@@ -41,7 +44,7 @@ export class TargetAbilityTool implements Tool {
     this.pointer = at;
     const target = context.catalog.abilities[this.ability]?.target;
     if (!target) return;
-    this.aim = this.aimAt(context, undefined);
+    this.aim = this.aimAt(context, undefined, target.kind === 'area' ? at : undefined);
     if (target.kind === 'area') {
       this.shape = { kind: 'circle', center: at, radius: target.radius, hint: this.hint(at, context) };
     } else if (this.from) {
@@ -71,7 +74,7 @@ export class TargetAbilityTool implements Tool {
 
   update(context: ToolContext): void {
     if (this.pointer && !this.from) this.onPointerMove(this.pointer, context);
-    else if (!this.pointer) this.aim = this.aimAt(context, undefined);
+    else if (!this.pointer) this.aim = this.aimAt(context, undefined, undefined);
   }
 
   preview(): ToolPreview {
@@ -87,7 +90,7 @@ export class TargetAbilityTool implements Tool {
     const target = context.catalog.abilities[this.ability]?.target;
     if (target?.kind !== 'line' || Math.hypot(toward.x - from.x, toward.y - from.y) < HEADING_M) return undefined;
     const to = lineEnd(from, toward, target.length);
-    this.aim = this.aimAt(context, { from, to });
+    this.aim = this.aimAt(context, { from, to }, undefined);
     return { kind: 'corridor', from, to, width: target.width, hint: this.hint(from, context) };
   }
 
@@ -103,17 +106,41 @@ export class TargetAbilityTool implements Tool {
     return ready && inside && reached && context.command.points >= cost ? 'ok' : 'blocked';
   }
 
-  /** The buildings, and for a plane its way in onto `run` (once there's one) and the air
-   * entries. */
-  private aimAt(context: ToolContext, run: { from: Vec2; to: Vec2 } | undefined): Aim {
+  /** The buildings; for a plane its way in onto `run` (once there's one) and the air
+   * entries, for a drone its way from the nearest station that could send it to `point`;
+   * and the known enemy AA along it. */
+  private aimAt(context: ToolContext, run: { from: Vec2; to: Vec2 } | undefined, point: Vec2 | undefined): Aim {
     const def = context.catalog.abilities[this.ability];
     const entries = context.catalog.mission.abilities[context.player === Side.Attacker ? 'attacker' : 'defender'].airEntries.map((e) => e.at);
     const approach = def?.approach;
     const plane = approach?.kind === 'airEntry';
-    const entry = plane && run ? nearestEntry(entries, run.from) : undefined;
-    const path = entry && run && approach?.kind === 'airEntry' ? planePath(entry, run.from, run.to, approach.speed * (def?.warning ?? 0)) : undefined;
-    return { assets: ownAssets(this.ability, context), path, entries: plane ? entries : [] };
+    const assets = ownAssets(this.ability, context);
+    let path: Vec2[] | undefined;
+    if (approach?.kind === 'airEntry' && run) {
+      const entry = nearestEntry(entries, run.from);
+      path = entry ? planePath(entry, run.from, run.to, approach.speed * (def?.warning ?? 0)) : undefined;
+    } else if (def?.carrier && approach?.kind === 'asset' && point) {
+      const home = nearestAsset(assets, point);
+      path = home ? [home, point] : undefined;
+    }
+    const altitude = carrierAltitude(context.catalog, this.ability);
+    const threats =
+      altitude === undefined ? [] : knownThreats(context.squads, context.structures, context.catalog, context.player, context.cellSize, altitude);
+    const exposed = path ? exposedSpans(path, threats) : [];
+    return { assets, path, entries: plane ? entries : [], threats, exposed };
   }
+}
+
+/** The nearest of the buildings that could fire now (else of all of them) to `at`. */
+function nearestAsset(assets: readonly AimAsset[], at: Vec2): Vec2 | undefined {
+  const usable = assets.filter((a) => a.usable);
+  let best: Vec2 | undefined;
+  let bestD = Infinity;
+  for (const a of usable.length > 0 ? usable : assets) {
+    const d = Math.hypot(a.at.x - at.x, a.at.y - at.y);
+    if (d < bestD) [best, bestD] = [a.at, d];
+  }
+  return best;
 }
 
 /** The player's standing buildings `ability` is cast from. */

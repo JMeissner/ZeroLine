@@ -1,4 +1,4 @@
-import { Container, Graphics, type Renderer, Sprite, type Texture } from 'pixi.js';
+import { Container, Graphics, Rectangle, type Renderer, Sprite, type Texture } from 'pixi.js';
 import type { Catalog, MapDef, Vec2 } from '../bridge/protocol';
 import { sameRef, type Snapshot, type StructureView } from '../bridge/snapshot';
 import {
@@ -37,6 +37,10 @@ const GUN_HULL: HullLook = { kind: 'trail', width: BUILDING_M.gun.width };
 const GUN_TURRET: TurretLook = { shape: 'shield', pivot: BUILDING_M.gun.pivot, size: BUILDING_M.gun.shield, barrel: BUILDING_M.gun.barrel };
 const TRUCK: HullLook = { kind: 'box', width: BUILDING_M.station.truck.width };
 const COMMAND: HullLook = { kind: 'box', width: BUILDING_M.post.vehicle.width };
+const TRAILER: HullLook = { kind: 'box', width: BUILDING_M.radar.trailer.width };
+/** The radar's antenna texture: `ANTENNA_PX` across, its face this share of that deep. */
+const ANTENNA_PX = 96;
+const ANTENNA_DEPTH = 0.13;
 
 /** One building's sprites: its body (a gun's carriage, the station's truck, the post's
  * vehicle), a gun's turret, and the station's parked drone. */
@@ -51,7 +55,8 @@ type GunState = { bearing: number; shotMs: number };
  * artillery gun on its carriage in a pit ringed with sandbags, turning onto each target and
  * recoiling as each shell leaves it; a drone station's truck by its concrete pad, its drone
  * parked on the landing ring while it's home; an air control post's command vehicle, with
- * its dish and mast, in its ring of sandbags. A site engineers are building shows faint,
+ * its dish and mast, in its ring of sandbags; an air search radar's trailer with its wide bar
+ * antenna sweeping slowly round (plan M19). A site engineers are building shows faint,
  * firmer as it's built, inside its outline. The viewer's own show their reload as a ring
  * that empties and a pip per round left; one with no rounds left is drawn faded. Before it
  * fires, each faces the middle of the map.
@@ -196,6 +201,18 @@ export class AssetLayer implements Layer {
         this.sandbags(ground, at, BUILDING_M.pit.post, facing, groundAlpha, false);
         this.body(d.body, this.hull('command', COMMAND), BUILDING_M.post.vehicle.length, facing, tint, { x: 0, y: 0 });
         break;
+      case 'radar': {
+        const { trailer, antenna, sweep } = BUILDING_M.radar;
+        this.body(d.body, this.hull('trailer', TRAILER), trailer.length, facing, tint, { x: 0, y: 0 });
+        d.turret.texture = this.antenna();
+        d.turret.anchor.set(0.5);
+        d.turret.position.set(0, 0);
+        d.turret.rotation = site ? facing + Math.PI / 2 : facing + ((nowMs / 1000) * sweep) % (2 * Math.PI);
+        d.turret.scale.set(antenna / ANTENNA_PX);
+        d.turret.tint = tint;
+        d.turret.visible = true;
+        break;
+      }
       case 'tower': {
         // From above: its four legs splayed to the footprint's corners, the cabin on top, and
         // the cross of its roof.
@@ -274,12 +291,20 @@ export class AssetLayer implements Layer {
     return d;
   }
 
-  /** A body's texture: the gun's carriage, or the station's truck or the post's command
-   * vehicle, each a box with its antennas. */
-  private hull(key: 'gun' | 'truck' | 'command', look: HullLook): Texture {
+  /** A body's texture: the gun's carriage, the station's truck or the post's command
+   * vehicle, each a box with its antennas, or the radar's trailer: a box on its axle with
+   * its drawbar to the front. */
+  private hull(key: 'gun' | 'truck' | 'command' | 'trailer', look: HullLook): Texture {
     return this.cached(key, () => {
       const art = hullArt(look);
-      if (key !== 'gun') {
+      if (key === 'trailer') {
+        const { g } = art;
+        const w = HULL_PX * look.width;
+        const mid = MARGIN_PX + w / 2;
+        g.moveTo(MARGIN_PX + HULL_PX * 0.92, mid).lineTo(MARGIN_PX + HULL_PX, mid).stroke({ width: 3, color: EDGE });
+        for (const y of [MARGIN_PX - 1, MARGIN_PX + w - 2]) g.roundRect(MARGIN_PX + HULL_PX * 0.42, y, HULL_PX * 0.16, 3, 1).fill(BARREL);
+        g.circle(MARGIN_PX + HULL_PX / 2, mid, w * 0.28).fill(FRONT_BAND).stroke({ width: 1.5, color: EDGE });
+      } else if (key !== 'gun') {
         const { g } = art;
         const w = HULL_PX * look.width;
         const mid = MARGIN_PX + w / 2;
@@ -302,6 +327,21 @@ export class AssetLayer implements Layer {
         g.circle(mast.x, mid, mast.r).fill(BARREL);
       }
       return art;
+    });
+  }
+
+  /** The radar's antenna, seen from above: a long, shallow bar of radiating elements across
+   * its mount, its face to +x. */
+  private antenna(): Texture {
+    return this.cached('radar-antenna', () => {
+      const [width, depth] = [ANTENNA_PX, ANTENNA_PX * ANTENNA_DEPTH];
+      const g = new Graphics();
+      const [x0, y0] = [MARGIN_PX, MARGIN_PX];
+      g.rect(x0 + depth * 0.25, y0, depth * 0.5, width).fill(0xffffff).stroke({ width: 1.5, color: EDGE });
+      for (let i = 1; i < 12; i++) g.rect(x0 + depth * 0.25, y0 + (i * width) / 12 - 0.6, depth * 0.5, 1.2).fill(EDGE);
+      g.rect(x0 + depth * 0.75, y0 + width * 0.05, depth * 0.2, width * 0.9).fill(FRONT_BAND);
+      g.circle(x0 + depth * 0.5, y0 + width / 2, depth * 0.5).fill(0xffffff).stroke({ width: 1.5, color: EDGE });
+      return { g, frame: new Rectangle(0, 0, depth + 2 * MARGIN_PX, width + 2 * MARGIN_PX) };
     });
   }
 

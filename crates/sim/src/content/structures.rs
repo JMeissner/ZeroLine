@@ -28,6 +28,9 @@ pub struct StructureKind {
     /// How far it sees for its side once it stands, m (an observation post); none if it
     /// doesn't.
     pub sight: Option<Scalar>,
+    /// How far its air search radar tracks enemy aircraft and cues its side's AA, m (plan
+    /// M19); none if it has none.
+    pub radar: Option<Scalar>,
 }
 
 /// A structure's footprint in cells, unturned, validated.

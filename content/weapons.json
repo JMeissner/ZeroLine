@@ -71,5 +71,11 @@
     "accuracy": { "near": 0.35, "far": 0.08 }, "damage": 50, "penetration": 1, "suppression": 0.2,
     "calibre": "heavy", "prefers": "infantry", "look": "flak",
     "targets": "both", "air": { "range": 1800, "ceiling": 2000, "tracking": 70,
-                                "accuracy": { "near": 0.5, "far": 0.15 }, "damage": 30 } }
+                                "accuracy": { "near": 0.5, "far": 0.15 }, "damage": 30 } },
+  { "id": "sam_long", "name": "Long-range SAM", "range": 100, "interval": 10, "aim": 3,
+    "accuracy": { "near": 0, "far": 0 }, "damage": 0, "penetration": 0, "suppression": 0,
+    "calibre": "explosive", "prefers": "infantry", "look": "missile",
+    "targets": "air", "air": { "range": 1000, "ceiling": 12000, "tracking": 300,
+                               "accuracy": { "near": 0.85, "far": 0.5 }, "damage": 300,
+                               "cued": { "range": 5000 } } }
 ]

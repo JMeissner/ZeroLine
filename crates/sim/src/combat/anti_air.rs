@@ -5,13 +5,14 @@
 //! on a miss), a `Fired` (AA shows where it is) and an `AirShot`. Its hit chance is the
 //! weapon's air accuracy at that slant range, × how well it tracks the aircraft's speed, less
 //! for the shooter's suppression and for firing on the move. Without an aircraft in reach it
-//! draws nothing from the rng.
+//! draws nothing from the rng. A weapon with a cued range reaches that far while one of his
+//! side's air search radars covers him (plan M19).
 
 use crate::air::Aircraft;
 use crate::combat::Aim;
 use crate::combat::fire::{Field, Out, next_shot};
 use crate::combat::hit_chance::MAX_CHANCE;
-use crate::content::{AirFire, Unit, Weapon};
+use crate::content::{AirFire, Cue, Unit, Weapon};
 use crate::core::events::{AirHit, Fired};
 use crate::core::ids::{AgentId, AircraftId, WeaponDefId};
 use crate::core::math::Scalar;
@@ -35,15 +36,26 @@ pub(super) fn soldier(
     if f.vision.tracked(side).is_empty() {
         return None;
     }
+    let cue = match fire.cued {
+        Some(_) => crate::vision::cue(f.radars, side, me.pos),
+        None => Cue::Alone,
+    };
+    let at = Shooter {
+        me,
+        side,
+        unit,
+        fire,
+        cue,
+    };
     let held = match aim {
         Aim::Tracking {
             aircraft,
             next_shot,
-        } => reach(f, me, side, unit, fire, aircraft).map(|slant| (aircraft, slant, next_shot)),
+        } => reach(f, &at, aircraft).map(|slant| (aircraft, slant, next_shot)),
         Aim::Searching { .. } | Aim::Engaging { .. } => None,
     };
     let Some((aircraft, slant, due)) = held else {
-        let (aircraft, _) = nearest(f, me, side, unit, fire)?;
+        let (aircraft, _) = nearest(f, &at)?;
         return Some(Aim::Tracking {
             aircraft,
             next_shot: f.clock + weapon.1.aim,
@@ -64,7 +76,7 @@ pub(super) fn soldier(
     } else {
         1.0
     };
-    let p = (fire.chance(slant, kind) * rattled * moving).clamp(0.0, MAX_CHANCE);
+    let p = (fire.chance(slant, kind, cue) * rattled * moving).clamp(0.0, MAX_CHANCE);
     let hit = out.rng.chance(p);
     out.air_hits.push(AirHit {
         aircraft,
@@ -86,48 +98,41 @@ pub(super) fn soldier(
     })
 }
 
-/// The slant range to `aircraft` if `me` may fire at it: an enemy his side tracks, not
-/// falling, that his weapon reaches, inside his traverse.
-fn reach(
-    f: &Field<'_>,
-    me: &Agent,
+/// One soldier who may fire at aircraft: his side, unit and air weapon, and whether a radar
+/// cues him.
+struct Shooter<'a> {
+    me: &'a Agent,
     side: Side,
-    unit: &Unit,
-    fire: &AirFire,
-    aircraft: AircraftId,
-) -> Option<Scalar> {
+    unit: &'a Unit,
+    fire: &'a AirFire,
+    cue: Cue,
+}
+
+/// The slant range to `aircraft` if the shooter may fire at it: an enemy his side tracks,
+/// not falling, that his weapon reaches, inside his traverse.
+fn reach(f: &Field<'_>, at: &Shooter<'_>, aircraft: AircraftId) -> Option<Scalar> {
     let a = f.air.get(aircraft)?;
-    if a.side == side || a.falling() || !f.vision.tracked(side).contains(&aircraft) {
+    if a.side == at.side || a.falling() || !f.vision.tracked(at.side).contains(&aircraft) {
         return None;
     }
-    in_reach(f, me, unit, fire, a)
+    in_reach(f, at, a)
 }
 
-fn in_reach(
-    f: &Field<'_>,
-    me: &Agent,
-    unit: &Unit,
-    fire: &AirFire,
-    a: &Aircraft,
-) -> Option<Scalar> {
-    let toward = a.pos - me.pos;
-    if !unit.mobility.bears(me.heading, toward) {
+fn in_reach(f: &Field<'_>, at: &Shooter<'_>, a: &Aircraft) -> Option<Scalar> {
+    let toward = a.pos - at.me.pos;
+    if !at.unit.mobility.bears(at.me.heading, toward) {
         return None;
     }
-    fire.reach(toward.length(), f.content.aircraft(a.def))
+    at.fire
+        .reach(toward.length(), f.content.aircraft(a.def), at.cue)
 }
 
-/// The nearest aircraft (by slant range) `me` may fire at; ties go to the first tracked.
-fn nearest(
-    f: &Field<'_>,
-    me: &Agent,
-    side: Side,
-    unit: &Unit,
-    fire: &AirFire,
-) -> Option<(AircraftId, Scalar)> {
+/// The nearest aircraft (by slant range) the shooter may fire at; ties go to the first
+/// tracked.
+fn nearest(f: &Field<'_>, at: &Shooter<'_>) -> Option<(AircraftId, Scalar)> {
     let mut best: Option<(AircraftId, Scalar)> = None;
-    for &id in f.vision.tracked(side) {
-        let Some(slant) = reach(f, me, side, unit, fire, id) else {
+    for &id in f.vision.tracked(at.side) {
+        let Some(slant) = reach(f, at, id) else {
             continue;
         };
         if best.is_none_or(|(_, b)| slant < b) {

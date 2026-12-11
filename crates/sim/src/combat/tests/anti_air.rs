@@ -72,9 +72,11 @@ fn track(w: &mut World) {
     crate::vision::track(
         &mut w.vision,
         &w.air,
+        &w.map,
         &w.forces.squads,
         &w.rosters,
         &w.content,
+        &mut w.events.out,
     );
 }
 

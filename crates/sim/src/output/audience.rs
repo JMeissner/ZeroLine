@@ -6,6 +6,7 @@
 //! | `shot`, `explosion`, `demolished`, `sectorTaken`, `waveArrived`, `intel`, `assaultStarted`, `strikeCalled`, `commanderRejected` | everyone |
 //! | `killed`, `squadBroke`, `garrisoned` | the soldier's (squad's) side, and the other side if it sees `at` (the building) |
 //! | `squadRallied`, `squadDestroyed`, `wired` | the squad's (wiring) side |
+//! | `aircraftSpotted` | the side that spotted it |
 //! | `commandRejected`, `squadWithdrawn`, `defense` | the player's side |
 //! | `missionResolved` | everyone |
 
@@ -79,6 +80,7 @@ pub fn of(event: &PresentationEvent, vision: &Vision, map: &Map, player: Side) -
         PresentationEvent::SquadRallied { side, .. }
         | PresentationEvent::SquadDestroyed { side, .. }
         | PresentationEvent::Wired { side, .. } => Audience::only(*side),
+        PresentationEvent::AircraftSpotted { by, .. } => Audience::only(*by),
         PresentationEvent::CommandRejected { .. }
         | PresentationEvent::SquadWithdrawn { .. }
         | PresentationEvent::Defense { .. } => Audience::only(player),

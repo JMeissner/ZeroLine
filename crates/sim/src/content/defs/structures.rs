@@ -31,6 +31,9 @@ pub struct StructureDef {
     /// Without it, it sees nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sight: Option<Scalar>,
+    /// Its air search radar, once it stands (plan M19); without it, it tracks nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radar: Option<crate::content::defs::RadarDef>,
 }
 
 /// A structure's footprint in cells, unturned (a turned one swaps width and height).

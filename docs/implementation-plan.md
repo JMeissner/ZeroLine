@@ -308,6 +308,9 @@ Aircraft become sim entities with a position, health and a flight (`content/air.
 The **Air search radar** structure: a side tracks enemy aircraft within its range, gets an early-warning radio line, and its AA in coverage fires farther. The **SAM battery**, an emplaced launcher with full range only while a radar covers it. Coverage rings in prep, and known enemy AA along an air ability's flight path while it's aimed. Crash wrecks look broken: a downed aircraft's wreck is missing pieces, with 2–3 of them scattered around it.
 **Done when:** without a radar, enemy aircraft show and are fired on only near own soldiers; with one, from far out. The SAM battery's range follows its radar. A crashed bomber or drone reads as broken apart, not as a whole silhouette. `npm run check` passes.
 
+**Plan:** [plans/m19-radar-sam.md](plans/m19-radar-sam.md)
+**Status:** implemented, 2026-12-11 (see the plan's *As built*). The user's checks: `npm run check`, `test:slow`, `test:river`, `test:determinism`, `test:e2e`.
+
 ### M20: The strike family
 **Rocket strike**, **Dumb bomb**, **Guided bomb** and **Cruise missile**, with a new impact place `largest` (the heaviest vehicle seen, else the densest group).
 **Done when:** each can be cast and shot down, the guided bomb finds a vehicle that moved in its zone, and `npm run check` passes.

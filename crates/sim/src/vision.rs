@@ -15,6 +15,8 @@
 //!   Squads cast over `VISION_PERIOD` ticks into the side's `next` grid (a quarter per
 //!   tick, by squad slot), which then replaces `current`. Visibility lags by at most
 //!   `VISION_PERIOD` ticks; the fog is state and is hashed.
+//! - **Aircraft** (`air::track`): each side tracks the enemy aircraft near its squads or in
+//!   range of its air search radars (plan M19), and is warned once per strike.
 //! - **Towers** (a structure with `sight`, an observation post) look far from their
 //!   footprint's middle for the side that built them, once they stand, over their own walls.
 //!   They cast once per period, with the squads of its first tick.
@@ -39,7 +41,7 @@ mod sightlines;
 
 use std::collections::BTreeMap;
 
-pub use air::track;
+pub use air::{Radar, cue, radars, track};
 pub use flash::flash;
 pub use fog::{Bits, Fog};
 pub use line::line_clear;
@@ -51,7 +53,7 @@ use crate::behavior::{Stance, Stances};
 use crate::content::{Content, Sight, SightGridInfo};
 use crate::core::clock::Tick;
 use crate::core::events::{EventQueue, MapChanged};
-use crate::core::ids::AircraftId;
+use crate::core::ids::{AircraftId, StrikeId};
 use crate::core::math::{Scalar, Vec2};
 use crate::forces::{Agents, Rosters, Side, SquadRef, Squads};
 use crate::map::{GroundKind, Map};
@@ -72,6 +74,9 @@ pub struct Vision {
     /// The enemy aircraft each side tracks (indexed by `Side as usize`), in the order they
     /// took off (`air::track`, every tick).
     tracked: [Vec<AircraftId>; 2],
+    /// The strikes each side has been warned of on the radio (plan M19), while any of their
+    /// aircraft is in the air, in the order it first tracked them.
+    warned: [Vec<StrikeId>; 2],
 }
 
 impl Vision {
@@ -85,12 +90,18 @@ impl Vision {
             flashes: [BTreeMap::new(), BTreeMap::new()],
             sightlines: Sightlines::default(),
             tracked: [Vec::new(), Vec::new()],
+            warned: [Vec::new(), Vec::new()],
         }
     }
 
     /// The enemy aircraft `side` tracks, in the order they took off.
     pub fn tracked(&self, side: Side) -> &[AircraftId] {
         &self.tracked[side as usize]
+    }
+
+    /// The strikes `side` has been warned of, while any of their aircraft flies.
+    pub fn warned(&self, side: Side) -> &[StrikeId] {
+        &self.warned[side as usize]
     }
 
     /// Whether `side` knows where aircraft `id` of `of` is: its own, or one it tracks.

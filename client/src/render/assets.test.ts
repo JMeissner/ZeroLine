@@ -31,6 +31,7 @@ describe('an ability’s building as drawn', () => {
     expect(buildingOf('artillery_gun')).toBe('gun');
     expect(buildingOf('drone_station')).toBe('station');
     expect(buildingOf('air_control_post')).toBe('post');
+    expect(buildingOf('air_search_radar')).toBe('radar');
     expect(buildingOf('sandbags')).toBeUndefined();
   });
 

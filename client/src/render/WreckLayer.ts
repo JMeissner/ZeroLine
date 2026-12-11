@@ -1,9 +1,9 @@
 import { Container, Graphics, Rectangle, type Renderer, Sprite, type Texture } from 'pixi.js';
 import type { Catalog, TickEvents } from '../bridge/protocol';
 import { aircraftLook } from './aircraft';
+import { crashArt, type CrashLook, crashVariant } from './crashArt';
 import type { Layer } from './Layer';
 import { WRECK_TINT } from './palette';
-import { bomberArt, droneArt } from './unitArt';
 import { type HullLook, lookOf } from './unitLooks';
 import { HULL_PX } from './vehicles';
 import { CRASH_M, crashesOf, MAX_WRECKS, wrecksOf } from './wrecks';
@@ -12,6 +12,8 @@ import { CRASH_M, crashesOf, MAX_WRECKS, wrecksOf } from './wrecks';
 const CRASH_PX = 64;
 /** A crash wreck's greys: burnt metal, and the scorch it lies in. */
 const BURNT = 0x5e5854;
+/** Its darkest parts: a wheel, a burnt shard. */
+const CHARRED = 0x26221f;
 const CRASH_SCORCH = 0x24201e;
 
 const MARGIN_PX = 2;
@@ -41,11 +43,11 @@ export class WreckLayer implements Layer {
   ) {}
 
   /** The steps behind a snapshot: a vehicle that died leaves a wreck, and so does an
-   * aircraft that crashed (burnt, in a scorch, the way it was flying). */
+   * aircraft that crashed (burnt, broken apart, in a scorch, the way it was flying). */
   addEvents(events: readonly TickEvents[]): void {
     for (const c of crashesOf(events)) {
       const look = aircraftLook(this.catalog.aircraft[c.aircraft]?.id);
-      const sprite = new Sprite(this.crashTexture(look));
+      const sprite = new Sprite(this.crashTexture(look, crashVariant(c.at)));
       sprite.anchor.set(0.5);
       sprite.position.set(c.at.x, c.at.y);
       sprite.rotation = c.heading;
@@ -68,16 +70,16 @@ export class WreckLayer implements Layer {
     while (this.container.children.length > MAX_WRECKS) this.container.children[0]?.destroy();
   }
 
-  /** A crashed aircraft: a scorch on the ground, and its silhouette burnt in it. */
-  private crashTexture(look: 'bomber' | 'drone'): Texture {
-    const key = `crash:${look}`;
+  /** A crashed aircraft: a scorch on the ground, and its broken airframe burnt in it, laid
+   * out as `variant` has it (one texture per look and variant). */
+  private crashTexture(look: CrashLook, variant: number): Texture {
+    const key = `crash:${look}:${variant}`;
     const cached = this.textures.get(key);
     if (cached) return cached;
-    const art = look === 'drone' ? droneArt(CRASH_PX, BURNT) : bomberArt(CRASH_PX, BURNT);
-    const scorch = new Graphics().ellipse(CRASH_PX / 2, CRASH_PX / 2, CRASH_PX * 0.55, CRASH_PX * 0.4).fill({ color: CRASH_SCORCH, alpha: 0.55 });
+    const art = crashArt(look, variant, CRASH_PX, BURNT, CHARRED);
+    const scorch = new Graphics().ellipse(CRASH_PX / 2, CRASH_PX / 2, CRASH_PX * 0.55, CRASH_PX * 0.45).fill({ color: CRASH_SCORCH, alpha: 0.55 });
     const g = new Graphics();
     g.addChild(scorch, art.g);
-    art.g.tint = BURNT;
     const texture = this.renderer.generateTexture({ target: g, frame: new Rectangle(-CRASH_PX * 0.1, -CRASH_PX * 0.1, CRASH_PX * 1.2, CRASH_PX * 1.2) });
     g.destroy({ children: true });
     this.textures.set(key, texture);

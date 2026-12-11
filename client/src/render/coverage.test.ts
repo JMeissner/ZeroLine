@@ -97,7 +97,7 @@ describe('the reach layer’s rings', () => {
   });
 
   it('leaves the buildings to an ability tool’s aim while one is picked', () => {
-    const aiming = marks({ aim: { assets: [], path: undefined, entries: [] } });
+    const aiming = marks({ aim: { assets: [], path: undefined, entries: [], threats: [], exposed: [] } });
     expect(coverage(testSnapshot(1, WORLD), aiming, CATALOG, 2).every((c) => c.kind === 'squad')).toBe(true);
   });
 

@@ -69,5 +69,12 @@
     "effect": { "kind": "ground", "ground": "post", "hp": 150 },
     "sight": 350,
     "work": 30,
-    "role": "A tower that sees far over the field. The enemy will want to shell it." }
+    "role": "A tower that sees far over the field. The enemy will want to shell it." },
+  { "id": "air_search_radar", "name": "Air search radar", "cost": 120,
+    "shape": { "kind": "fixed", "width": 3, "height": 3 },
+    "on": ["open", "road", "hill"],
+    "effect": { "kind": "ground", "ground": "post", "hp": 250 },
+    "radar": { "range": 2500 },
+    "work": 40,
+    "role": "Tracks enemy aircraft far out. Your AA sees them coming, and SAM batteries in its range fire to full range." }
 ]

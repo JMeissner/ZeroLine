@@ -9,6 +9,7 @@ import {
   AIM_READY,
   AIM_WAITING,
   AIR_ENTRY,
+  AIR_THREAT,
   INK,
   LABEL_HALO,
   PREVIEW_BLOCKED,
@@ -33,6 +34,8 @@ const GAP_M = 4;
 const ARROW_HEAD = 12;
 /** An air entry's marker, and the countdown by a building that's reloading, screen px. */
 const ENTRY_PX = 9;
+/** The ring round a known enemy AA squad while an air ability is aimed, screen px. */
+const THREAT_PX = 11;
 const TIMER_PX = 12;
 
 /**
@@ -44,7 +47,10 @@ const TIMER_PX = 12;
  * corridor under the pointer, with its aim (plan M15, Decision 11): each of the player's
  * buildings it comes from ringed (green when it could fire, amber with its countdown while
  * it reloads), each gun's reach dashed, a plane's way in from its air entry with the turn
- * onto the run, and the air entries; in prep the player's air entries too. Over the dots,
+ * onto the run (a drone's from its station), and the air entries; in prep the player's air
+ * entries too. For an ability that flies, each known enemy AA that reaches its aircraft
+ * ringed in red with its reach dashed, and the stretches of the way in they cover in red
+ * (plan M19). Over the dots,
  * under the effects.
  */
 export class StrikeLayer implements Layer {
@@ -98,11 +104,27 @@ export class StrikeLayer implements Layer {
         t.scale.set(px);
       }
     }
+    // Each known enemy AA: a ring round the squad itself, and its reach dashed (often past
+    // the map's edge: the marked stretches of the way in say where it bites).
+    for (const t of aim.threats) {
+      g.circle(t.at.x, t.at.y, THREAT_PX * px).stroke({ width: LINE_PX * px, color: AIR_THREAT, alpha: 0.9 });
+      for (const [s, e] of dashedArcs(Math.max(24, Math.min(96, Math.round(t.radius / 12))))) {
+        g.moveTo(t.at.x + Math.cos(s) * t.radius, t.at.y + Math.sin(s) * t.radius).arc(t.at.x, t.at.y, t.radius, s, e);
+      }
+      g.stroke({ width: RING_PX * px, color: AIR_THREAT, alpha: 0.75 });
+    }
     if (aim.path && aim.path.length > 1) {
       const [first, ...rest] = aim.path;
       g.moveTo(first!.x, first!.y);
       for (const p of rest) g.lineTo(p.x, p.y);
       g.stroke({ width: LINE_PX * px, color: AIM_PATH, alpha: 0.7 });
+    }
+    for (const span of aim.exposed) {
+      const [first, ...rest] = span;
+      if (!first) continue;
+      g.moveTo(first.x, first.y);
+      for (const p of rest) g.lineTo(p.x, p.y);
+      g.stroke({ width: 2 * LINE_PX * px, color: AIR_THREAT, alpha: 0.9 });
     }
     this.entries(g, aim.entries, px);
     return timers;

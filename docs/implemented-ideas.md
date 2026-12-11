@@ -56,7 +56,7 @@ Status: done, first iteration (December 2026, [M15](implementation-plan.md#m15-a
 - On the map they're drawn as the units are, in their side's color (`AssetLayer`): the gun on its carriage in a pit ringed with sandbags, turning onto each target and recoiling as each shell leaves with a muzzle flash and smoke; the drone station's truck by its pad, its drone parked while it's home; the air control post's command vehicle with dish and mast in its ring of sandbags. Zoomed out each shows a map symbol (APP-6's field artillery, UAV and fixed-wing marks). Seen from above a shell flies straight from its gun, its height in its size and shadow; blasts leave a fireball, smoke and a scorch that fades. The plane flies in from its air entry and turns onto its run round a circle (`bridge/planePath.ts`); the drone joins and leaves its orbit along tangents.
 - Details and what differed from the plan: [plans/m15-ability-assets.md](plans/m15-ability-assets.md), *As built*.
 
-**Not built yet** (still open in [ideas.md](ideas.md)): the commander hunting and guarding assets, firing that reveals a gun ([Counter-battery](ideas.md#counter-battery)), [AA](#aa-team-flak-tank-sam-carrier-aa-gun) guarding an asset, resupply for empty guns, range for the drone and the post, picking the gun by hand, placing assets in the editor, and an air search radar. [Decoys](ideas.md#decoys), [Camouflage](ideas.md#camouflage), [Forward observer](ideas.md#forward-observer), [Command post](ideas.md#command-post), [Fighter cover](ideas.md#fighter-cover) and [Rocket launcher truck](ideas.md#rocket-launcher-truck) build on it.
+**Not built yet** (still open in [ideas.md](ideas.md)): the commander hunting and guarding assets, firing that reveals a gun ([Counter-battery](ideas.md#counter-battery)), [AA](#aa-team-flak-tank-sam-carrier-aa-gun) guarding an asset, resupply for empty guns, range for the drone and the post, picking the gun by hand, and placing assets in the editor (the air search radar came in [M19](#air-search-radar-and-sam-battery)). [Decoys](ideas.md#decoys), [Camouflage](ideas.md#camouflage), [Forward observer](ideas.md#forward-observer), [Command post](ideas.md#command-post), [Fighter cover](ideas.md#fighter-cover) and [Rocket launcher truck](ideas.md#rocket-launcher-truck) build on it.
 
 ---
 
@@ -191,6 +191,18 @@ Status: done (December 2026, [M18](implementation-plan.md#m18-aircraft-and-the-f
 - A side sees and fires at enemy aircraft within 700 m of its squads. Crash sites: a burnt wreck where one came down.
 - On the map: aircraft from the snapshot, AA tracers and flak bursts, missile trails, smoke from the damaged, a downed one spinning down in flames; the AA units' looks and APP-6 air defense symbols. Sold only in the debug missions so far (`river-town-air`, `?mission=river-air`).
 - Details: [plans/m18-aircraft-aa.md](plans/m18-aircraft-aa.md). Tests: `air/tests.rs`, `combat/tests/anti_air.rs`, `tests/river_air.rs`.
+
+### Air search radar and SAM battery
+Status: done (December 2026, [M19](implementation-plan.md#m19-air-search-radar-and-sam-battery)) · Source: own idea, [Abilities come from assets](#abilities-come-from-assets-on-the-map) ("an air search radar"), air and AA planning ([plans/air-and-anti-air.md](plans/air-and-anti-air.md))
+**Problem:** a side saw enemy aircraft only near its own soldiers, so on a large map the warning came late, and nothing reached jets far out.
+**Idea:** a structure that sees enemy aircraft from far out, and a long-range SAM that needs it.
+**Built:**
+- The **Air search radar** (a structure, 120): a side tracks every enemy aircraft within 2,500 m of its radar, its AA fires at them, and the radio warns once per strike (*Bomber inbound from the east*). Shelled down, it tracks no more.
+- The **SAM battery** (an emplaced launcher, 380): 1,000 m alone, 5,000 m while an own radar covers it (`air.cued`), up to 12,000 m high.
+- Prep rings: an AA squad's reach into the air (its far range under a radar), a radar's range. Aiming an air ability shows the known enemy AA that reaches its aircraft and the stretches of the way in they cover.
+- A crashed bomber or drone lies broken apart, its pieces round it, laid out three ways.
+- Details: [plans/m19-radar-sam.md](plans/m19-radar-sam.md). Tests: `combat/tests/radar.rs`, the content's cued range and radar, and on the client `airThreats`, `airText`, `coverageAir` and `crashArt`.
+**Not built yet:** the enemy commander's use of radars and its fear of SAMs ([M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)); a SAM battery in an assault start or an attack wave (emplaced units come only from the player's prep).
 
 ---
 

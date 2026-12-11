@@ -465,7 +465,8 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
         h.bytes(s.id.as_bytes())
             .u32(s.cost)
             .u32(s.work.map_or(0, |w| w.0))
-            .f32(s.sight.unwrap_or(0.0));
+            .f32(s.sight.unwrap_or(0.0))
+            .f32(s.radar.unwrap_or(0.0));
         match s.shape {
             StructureShape::Fixed { width, height } => h.u8(0).u32(width).u32(height),
             StructureShape::Line { length } => {

@@ -21,6 +21,7 @@ fn hash_fire(h: &mut Fnv1a, a: AirFire) -> &mut Fnv1a {
         .f32(a.accuracy.near)
         .f32(a.accuracy.far)
         .f32(a.damage)
+        .f32(a.cued.unwrap_or(0.0))
 }
 
 pub(super) fn hash_content(h: &mut Fnv1a, content: &Content) {
@@ -40,7 +41,8 @@ pub(super) fn hash_content(h: &mut Fnv1a, content: &Content) {
     }
 }
 
-/// Every aircraft in flight (its flight's shape included) and what each side tracks.
+/// Every aircraft in flight (its flight's shape included), what each side tracks and the
+/// strikes it was warned of.
 pub(super) fn hash_state(h: &mut Fnv1a, w: &crate::world::World) {
     use slotmap::Key;
     for (id, a) in w.air.iter() {
@@ -110,6 +112,11 @@ pub(super) fn hash_state(h: &mut Fnv1a, w: &crate::world::World) {
         h.u32(u32::try_from(tracked.len()).unwrap_or(u32::MAX));
         for id in tracked {
             h.u64(id.data().as_ffi());
+        }
+        let warned = w.vision.warned(side);
+        h.u32(u32::try_from(warned.len()).unwrap_or(u32::MAX));
+        for strike in warned {
+            h.u64(strike.data().as_ffi());
         }
     }
 }

@@ -61,6 +61,16 @@ pub enum PresentationEvent {
         by: Side,
         weapon: u16,
     },
+    /// `by` first tracked an aircraft of `side`'s strike (plan M19): where it was, heading
+    /// `heading` (rad: where it flies), and its kind (`aircraft`: an index into the catalog's
+    /// aircraft). Once per strike. Sent to `by`.
+    AircraftSpotted {
+        at: Vec2,
+        heading: Scalar,
+        aircraft: u16,
+        side: Side,
+        by: Side,
+    },
     /// A downed aircraft hit the ground at `at`, heading `heading` (rad: where its wreck
     /// points).
     AircraftCrashed {

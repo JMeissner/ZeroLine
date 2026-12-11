@@ -213,12 +213,18 @@ pub fn fire(
         .candidates
         .retain(|id, _| forces.squads.get(id).is_some());
 
+    let radars = if air.is_empty() {
+        Vec::new()
+    } else {
+        crate::vision::radars(map, content)
+    };
     let field = fire::Field {
         forces,
         rosters,
         map,
         vision,
         air,
+        radars: &radars,
         content,
         clock,
     };

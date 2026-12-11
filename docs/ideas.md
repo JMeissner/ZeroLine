@@ -240,15 +240,6 @@ Status: new · Size: S · Source: own idea
 **Idea:** when a vehicle is destroyed, its crew climbs out as a small infantry squad.
 **Notes:** readability and drama. The same mechanism lets the APC's riders and the [Fast reaction force](#fast-reaction-force) survive a hit. Crew squads have poor morale and should head home.
 
-### Air search radar
-Status: picked ([M19](implementation-plan.md#m19-air-search-radar-and-sam-battery)) · Size: M · Source: own idea, [Abilities come from assets](implemented-ideas.md#abilities-come-from-assets-on-the-map) ("an air search radar")
-**Idea:** a structure that sees enemy aircraft from far out. Their approach shows early, a radio line warns, and AA within its range fires farther. The SAM battery needs it.
-**Notes:** without one, enemy aircraft show only near your own soldiers. The enemy will want to shell it.
-
-### SAM battery
-Status: picked ([M19](implementation-plan.md#m19-air-search-radar-and-sam-battery)) · Size: M · Source: own idea, air and AA planning
-**Idea:** an emplaced long-range missile launcher, Patriot-like: one launcher trailer with four canisters. It reaches high and far, even the AWACS, but only while a friendly air search radar covers it. Without one, its range is very short.
-
 ### FPV drone team
 Status: new · Size: M · Source: own idea
 **Idea:** sends drones that hunt vehicles at long range. Each team has a few drones per wave and needs a quiet moment to launch the next one.

@@ -59,6 +59,10 @@ pub struct CatalogStructure {
     /// How far it sees for its side once it stands, m; none if it doesn't.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sight: Option<Scalar>,
+    /// Its air search radar (plan M19), if it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub radar: Option<crate::content::RadarDef>,
 }
 
 /// What a structure does, for the prep card.
@@ -461,6 +465,7 @@ fn catalog_weapon(w: &crate::content::Weapon) -> CatalogWeapon {
             tracking: a.tracking,
             accuracy: a.accuracy,
             damage: a.damage,
+            cued: a.cued.map(|range| crate::content::CuedDef { range }),
         }),
     }
 }
@@ -516,6 +521,7 @@ fn catalog_structure(s: &StructureKind) -> CatalogStructure {
         role: s.role.clone(),
         work: s.work.map(Duration::seconds),
         sight: s.sight,
+        radar: s.radar.map(|range| crate::content::RadarDef { range }),
     }
 }
 
@@ -607,7 +613,7 @@ mod tests {
         assert_eq!(json["structures"][1]["on"][2], "bridge");
         assert_eq!(json["mission"]["budget"], 1500);
         assert_eq!(json["mission"]["player"], "defender");
-        assert_eq!(json["mission"]["units"].as_array().unwrap().len(), 18);
+        assert_eq!(json["mission"]["units"].as_array().unwrap().len(), 19);
         assert_eq!(json["units"][0]["mobility"]["kind"], "mobile");
         assert_eq!(json["units"][9]["mobility"]["arc"], 60.0);
         assert_eq!(json["units"][8]["crew"]["guns"], 1);

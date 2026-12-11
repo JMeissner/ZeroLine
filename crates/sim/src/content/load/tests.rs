@@ -20,7 +20,7 @@ fn messages(def: &ContentDef) -> Vec<String> {
 fn the_shipped_content_parses_and_is_valid() {
     let def = shipped_content_def();
     let content = Content::load(&def).expect("content/*.json is valid");
-    assert_eq!(content.units().count(), 18);
+    assert_eq!(content.units().count(), 19);
     let armor = content.unit_id("apc").unwrap();
     assert_eq!(content.class_of(armor).id, "vehicle");
     assert!(!content.class_of(armor).passable(GroundKind::Ford));

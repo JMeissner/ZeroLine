@@ -18,19 +18,22 @@ export type Marker = 'mg' | 'launcher' | 'smg' | 'spade' | 'scope' | 'mortar' | 
  * (the AT gun), a truck: a cab at the front and a flat bed behind it (the rocket truck), a
  * Humvee: wide and low, its four wheels showing at the sides, a long hood, the windshield,
  * the cabin roof and a short bed, or a cross carriage: four legs out from the middle to
- * their pads, in a ring of sandbags (the AA gun). The placeholder art is generated; real art
- * later is an image and a changed entry here. */
-export type HullLook = { kind: 'box' | 'chamfered' | 'trail' | 'truck' | 'humvee' | 'cross'; width: number };
+ * their pads, in a ring of sandbags (the AA gun), or a launcher: a truck's cab and the
+ * trailer behind it, in a ring of sandbags (the SAM battery). The placeholder art is
+ * generated; real art later is an image and a changed entry here. */
+export type HullLook = { kind: 'box' | 'chamfered' | 'trail' | 'truck' | 'humvee' | 'cross' | 'launcher'; width: number };
 
 /** A turret on the hull: round (`ring`, the APC's), an angular wedge with a hatch and a
  * gun with a fume extractor (`wedge`, a tank's), a gun behind its bent shield plate
  * (`shield`, the AT gun's), a box of launch tubes (`rack`, the rocket truck's), a boxy
  * turret with a long thin barrel at each side and a radar dish at its back (`twin`, the Flak
  * tank's and the AA gun's), or two boxes of four missile tubes either side of a radar
- * (`missiles`, the SAM carrier's); its pivot `pivot` × the hull's length ahead of the hull's
+ * (`missiles`, the SAM carrier's), or four big canisters side by side on a turntable,
+ * raised at an angle so their tops show foreshortened (`canisters`, the SAM battery's); its
+ * pivot `pivot` × the hull's length ahead of the hull's
  * middle (negative: behind), `size` × the hull's width across, and its barrel `barrel`
  * turret radii long. */
-export type TurretLook = { shape: 'ring' | 'wedge' | 'shield' | 'rack' | 'twin' | 'missiles'; pivot: number; size: number; barrel: number };
+export type TurretLook = { shape: 'ring' | 'wedge' | 'shield' | 'rack' | 'twin' | 'missiles' | 'canisters'; pivot: number; size: number; barrel: number };
 
 export type UnitLook =
   | { kind: 'dot' }
@@ -58,6 +61,7 @@ const UNIT_LOOKS: Readonly<Record<string, UnitLook>> = {
   flak_tank: { kind: 'vehicle', hull: { kind: 'chamfered', width: 0.62 }, turret: { shape: 'twin', pivot: -0.04, size: 0.66, barrel: 3.6 } },
   sam_carrier: { kind: 'vehicle', hull: { kind: 'chamfered', width: 0.62 }, turret: { shape: 'missiles', pivot: -0.06, size: 0.8, barrel: 1.6 } },
   aa_gun: { kind: 'vehicle', hull: { kind: 'cross', width: 1 }, turret: { shape: 'twin', pivot: 0, size: 0.5, barrel: 3.4 } },
+  sam_battery: { kind: 'vehicle', hull: { kind: 'launcher', width: 1 }, turret: { shape: 'canisters', pivot: -0.16, size: 0.4, barrel: 1.9 } },
 };
 
 /** The look of a unit by its id: a plain dot for one not in the table. */

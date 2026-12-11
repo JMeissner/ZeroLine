@@ -201,14 +201,16 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
         );
     });
     // The aircraft where `air::fly` put them this tick, from the squads where last tick left
-    // them.
+    // them and the radars that stand.
     profile::span!("vision::track", {
         vision::track(
             &mut w.vision,
             &w.air,
+            &w.map,
             &w.forces.squads,
             &w.rosters,
             &w.content,
+            &mut w.events.out,
         );
     });
     // Where moving squads stop and holders stand: slots and shares, once for the three

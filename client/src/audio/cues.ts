@@ -70,6 +70,8 @@ export function eventCue(event: PresentationEvent, tick: number, ctx: CueContext
       return cue([`airShot:${ctx.weapons[event.weapon] ?? ''}`, 'airShot'], event.from);
     case 'aircraftDowned':
       return cue(['aircraftDowned'], event.at);
+    case 'aircraftSpotted': // the radio's warning
+      return cue(['aircraftSpotted']);
     case 'aircraftCrashed':
       return cue([`aircraftCrashed:${ctx.aircraft?.[event.aircraft] ?? ''}`, 'aircraftCrashed'], event.at);
     case 'channel': // silent: the explosion it comes from is heard

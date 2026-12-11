@@ -324,6 +324,8 @@ forces::apply_hits …          as before
 
 An aircraft *follows* its strike's timeline (a plane reaches its run when the first bomb is due, as `Strike::start` always said), so a strike lands exactly as before unless its carrier is hit: River town's battles don't change.
 
+**As built (M19): the air search radar.** No new system (docs/plans/m19-radar-sam.md). A structure's `radar { range }` makes it an air search radar. `vision::track` also tracks every enemy aircraft within a standing own radar's range, and keeps `Vision.warned`: per side, the strikes it has been told of while any of their aircraft flies. The first carrier of a strike it tracks pushes `AircraftSpotted` (to that side only: the radio's *Bomber inbound from the east*). `combat::fire` lists the standing radars once a tick while anything flies (`vision::radars`); a weapon with an `air.cued` range reaches that far when one of its side's radars covers the shooter (`vision::cue` → `Cue::Radar | Cue::Alone`, derived per shot, never stored). The tick's order is unchanged; `Vision.warned` and the content's radar and cued ranges are hashed.
+
 **As built (M10).** An early return at the top, and four lines at the end:
 
 ```
@@ -423,7 +425,7 @@ Each module exposes **data types** and **system functions** through its module f
 | Strikes in flight, cooldowns | `abilities::run` | `Cast` requests from `orders` (checked and paid for there) |
 | Effects (reveals) | `abilities::run` (created from beats, removed at `ends_at`, or when the drone that carries one falls) | — (`vision` reads them) |
 | Aircraft (place, health, flight) | `air::fly` (launch, move, crash), `air::apply_hits` (health, shot down) | `Launch` from `abilities::run`; `AirHit` from `combat::fire` |
-| Tracked aircraft per side | `vision::track` (rebuilt every tick) | — (reads `Air`, squads, rosters) |
+| Tracked aircraft per side, and the strikes it was warned of | `vision::track` (tracked: rebuilt every tick; warned: while the strike flies) | — (reads `Air`, squads, rosters, the radars that stand) |
 | Map destructibles, ground grid | `map::demolish` | `Demolish` events (the debug command, and a `blow` of a wired bridge); emits `MapChanged` |
 | Phase | `mission::start_assault` (prep → assault), `mission::resolve` (→ resolved) | `StartAssault` request (from `orders`, accepted only in prep); `Verdict` from `objectives::judge` |
 | Charges (each side's work on each bridge) | `demolition::wire` | — (reads squads, rosters, agents, the map); wired is derived |

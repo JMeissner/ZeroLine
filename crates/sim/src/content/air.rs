@@ -73,6 +73,17 @@ pub struct AirFire {
     pub tracking: Scalar,
     pub accuracy: Accuracy,
     pub damage: Scalar,
+    /// Its slant range while an own air search radar covers it (plan M19), if it has one:
+    /// more than `range`.
+    pub cued: Option<Scalar>,
+}
+
+/// Whether an own air search radar covers a shooter (plan M19): derived where he fires,
+/// never stored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cue {
+    Radar,
+    Alone,
 }
 
 impl AirFire {
@@ -83,23 +94,32 @@ impl AirFire {
             tracking: d.tracking,
             accuracy: d.accuracy,
             damage: d.damage,
+            cued: d.cued.map(|c| c.range),
+        }
+    }
+
+    /// Its slant range, m: the cued one under an own radar, if it has one.
+    pub fn range(&self, cue: Cue) -> Scalar {
+        match (cue, self.cued) {
+            (Cue::Radar, Some(cued)) => cued.max(self.range),
+            _ => self.range,
         }
     }
 
     /// The slant range to `aircraft` `ground` m away (on the ground), if it reaches it:
     /// no higher than its ceiling and no farther than its range.
-    pub fn reach(&self, ground: Scalar, aircraft: &Aircraft) -> Option<Scalar> {
+    pub fn reach(&self, ground: Scalar, aircraft: &Aircraft, cue: Cue) -> Option<Scalar> {
         if aircraft.altitude > self.ceiling {
             return None;
         }
         let slant = (ground * ground + aircraft.altitude * aircraft.altitude).sqrt();
-        (slant <= self.range).then_some(slant)
+        (slant <= self.range(cue)).then_some(slant)
     }
 
     /// The chance a shot hits `aircraft` at `slant` m, before the shooter's suppression:
-    /// its accuracy at that range × how well it follows the aircraft's speed.
-    pub fn chance(&self, slant: Scalar, aircraft: &Aircraft) -> Scalar {
-        let t = (slant / self.range.max(1.0)).clamp(0.0, 1.0);
+    /// its accuracy at that share of its range × how well it follows the aircraft's speed.
+    pub fn chance(&self, slant: Scalar, aircraft: &Aircraft, cue: Cue) -> Scalar {
+        let t = (slant / self.range(cue).max(1.0)).clamp(0.0, 1.0);
         let accuracy = self.accuracy.near + (self.accuracy.far - self.accuracy.near) * t;
         let follows = (self.tracking / aircraft.speed.max(1.0)).min(1.0);
         accuracy * follows
@@ -160,12 +180,15 @@ mod tests {
         let flak = fire(&content, "flak_twin");
         let drone = kind(&content, "recon_drone");
         // 500 m up: straight overhead it's 500 m away; 1,500 m is its slant range.
-        assert_eq!(flak.reach(0.0, drone), Some(500.0));
+        assert_eq!(flak.reach(0.0, drone, Cue::Alone), Some(500.0));
         let edge = (1500.0f32 * 1500.0 - 500.0 * 500.0).sqrt();
-        assert!(flak.reach(edge - 1.0, drone).is_some());
-        assert!(flak.reach(edge + 1.0, drone).is_none());
+        assert!(flak.reach(edge - 1.0, drone, Cue::Alone).is_some());
+        assert!(flak.reach(edge + 1.0, drone, Cue::Alone).is_none());
         let mg = fire(&content, "mg");
-        assert!(mg.reach(0.0, drone).is_none(), "above the MG's ceiling");
+        assert!(
+            mg.reach(0.0, drone, Cue::Alone).is_none(),
+            "above the MG's ceiling"
+        );
     }
 
     #[test]
@@ -175,9 +198,30 @@ mod tests {
         let (jet, drone) = (kind(&content, "bomber_jet"), kind(&content, "recon_drone"));
         let slant = 1000.0;
         // Against the drone it tracks fully; against the jet half as well.
-        let ratio = flak.chance(slant, jet) / flak.chance(slant, drone);
+        let ratio = flak.chance(slant, jet, Cue::Alone) / flak.chance(slant, drone, Cue::Alone);
         assert!((ratio - 0.5).abs() < 1e-3, "{ratio}");
-        assert!(sam.chance(slant, jet) > 2.0 * flak.chance(slant, jet));
-        assert!((sam.chance(slant, jet) - sam.chance(slant, drone)).abs() < 1e-6);
+        assert!(sam.chance(slant, jet, Cue::Alone) > 2.0 * flak.chance(slant, jet, Cue::Alone));
+        assert!(
+            (sam.chance(slant, jet, Cue::Alone) - sam.chance(slant, drone, Cue::Alone)).abs()
+                < 1e-6
+        );
+    }
+
+    #[test]
+    fn the_sam_battery_reaches_far_only_under_a_radar() {
+        let content = shipped_content();
+        let sam = fire(&content, "sam_long");
+        let jet = kind(&content, "bomber_jet");
+        let cued = sam.cued.expect("a cued range");
+        assert!(cued > 3.0 * sam.range, "{cued} vs {}", sam.range);
+        let far = 0.8 * cued;
+        assert!(sam.reach(far, jet, Cue::Alone).is_none());
+        assert!(sam.reach(far, jet, Cue::Radar).is_some());
+        // A weapon without a cued range reaches as far either way.
+        let flak = fire(&content, "flak_twin");
+        assert_eq!(flak.range(Cue::Radar), flak.range(Cue::Alone));
+        // Under the radar it's as sure at its old range's edge as it was halfway there.
+        let edge = sam.range;
+        assert!(sam.chance(edge, jet, Cue::Radar) > sam.chance(edge, jet, Cue::Alone));
     }
 }

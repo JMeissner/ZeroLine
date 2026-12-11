@@ -45,6 +45,9 @@ pub(super) struct Field<'a> {
     pub vision: &'a Vision,
     /// What flies, for AA (plan M18).
     pub air: &'a Air,
+    /// The air search radars that stand, for AA's cued range (plan M19): none while nothing
+    /// flies.
+    pub radars: &'a [crate::vision::Radar],
     pub content: &'a Content,
     pub clock: Tick,
 }

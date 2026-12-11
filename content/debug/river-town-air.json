@@ -215,13 +215,20 @@
             "x": 306,
             "y": 60
           }
+        },
+        {
+          "structure": "air_search_radar",
+          "at": {
+            "x": 312,
+            "y": 140
+          }
         }
       ]
     }
   },
   "start": {
     "kind": "prep",
-    "budget": 3430,
+    "budget": 3930,
     "deploy": [
       "West road",
       "Church hill",
@@ -240,7 +247,8 @@
       "aa_team",
       "aa_gun",
       "flak_tank",
-      "sam_carrier"
+      "sam_carrier",
+      "sam_battery"
     ],
     "structures": [
       "sandbags",
@@ -250,12 +258,14 @@
       "at_mines",
       "artillery_gun",
       "drone_station",
-      "air_control_post"
+      "air_control_post",
+      "air_search_radar"
     ],
     "limits": {
       "artillery_gun": 2,
       "drone_station": 2,
-      "air_control_post": 2
+      "air_control_post": 2,
+      "air_search_radar": 1
     }
   }
 }

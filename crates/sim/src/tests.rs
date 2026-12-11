@@ -186,6 +186,6 @@ fn a_move_command_changes_the_order_and_the_squad_moves() {
 #[test]
 fn the_catalog_lists_the_units() {
     let catalog = sim(1).catalog();
-    assert_eq!(catalog.units.len(), 18);
+    assert_eq!(catalog.units.len(), 19);
     assert_eq!(catalog.units[0].id, "rifle_squad");
 }

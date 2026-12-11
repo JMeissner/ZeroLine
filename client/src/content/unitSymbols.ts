@@ -24,12 +24,14 @@
 // - air defense (plan M18): the dome over the frame's bottom (`GR.IC.AIR DEFENSE`), with a
 //   missile's upward arrow (the AA team, the SAM carrier) or a gun's barrel (the Flak tank,
 //   the AA gun) above it; a tracked vehicle's oval in the dome (the Flak tank, the SAM
-//   carrier), a towed gun's two wheels (the AA gun).
+//   carrier), a towed gun's two wheels (the AA gun, and the SAM battery's missile on its
+//   trailer, plan M19).
 // The ability buildings (`ASSET_MARKS`), filled marks from the same icon set:
 // - artillery gun: field artillery's solid dot (`GR.IC.FIELD ARTILLERY`);
 // - drone station: the unmanned aerial vehicle's chevron (`GR.IC.UNMANNED AERIAL VEHICLE`);
 // - air control post: fixed-wing aviation's bow tie (`GR.IC.AVIATION FIXED WING`).
 // - observation post: the observation post's triangle (`GR.IC.OBSERVATION POST`), filled.
+// - air search radar (plan M19): radar's dish with its zig-zag beam (`GR.IC.RADAR`), filled.
 // Above the frame, the echelon (`ECHELON_MARKS`): dots for a squad, section and platoon, bars
 // for a company and battalion, as APP-6 draws them.
 import type { CatalogClass, CatalogUnit } from '../bridge/protocol';
@@ -75,6 +77,7 @@ export const UNIT_MARKS: Readonly<Record<string, string>> = {
   flak_tank: `${DOME}${BARREL}${TRACKED}`,
   sam_carrier: `${DOME}${MISSILE}${TRACKED}`,
   aa_gun: `${DOME}${BARREL}${WHEELS}`,
+  sam_battery: `${DOME}${MISSILE}${WHEELS}`,
 };
 
 /** Each ability building's mark, by structure id: filled, not stroked. */
@@ -83,6 +86,7 @@ export const ASSET_MARKS: Readonly<Record<string, string>> = {
   drone_station: 'M6.13 5.76L12 8.56L17.87 5.76V6.88L12 10.38L6.13 6.88Z',
   air_control_post: 'M6.13 5.9L12 8L17.87 5.9V10.1L12 8L6.13 10.1Z',
   observation_post: 'M12 3.6L16.2 11.4H7.8Z',
+  air_search_radar: 'M7 5.2A6.2 6.2 0 0 0 14.6 12.8L10.8 9Z M10.4 8.6L14.2 6.4L13.6 7.9L17.4 5.6L15.1 8.6L15.6 7.3Z',
 };
 
 /** APP-6's echelons (field B) that a map symbol can stand for: how many squads it groups. */

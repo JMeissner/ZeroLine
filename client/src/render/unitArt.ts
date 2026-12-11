@@ -34,16 +34,28 @@ export type Art = { g: Graphics; frame: Rectangle };
 export function hullArt(look: HullLook): Art {
   const w = HULL_PX * look.width;
   const g = new Graphics();
-  if (look.kind === 'cross') {
+  if (look.kind === 'launcher') {
+    // The ring of sandbags; inside it the truck's cab at the front (+x), its hitch, and the
+    // long trailer the canisters turn on, its four stabilizer legs out at the corners.
+    const [cx, cy] = [MARGIN_PX + HULL_PX / 2, MARGIN_PX + w / 2];
+    const ring = Math.min(HULL_PX, w) / 2 - 3;
+    sandbagRing(g, cx, cy, ring, 16);
+    const [half, length] = [ring * 0.28, ring * 1.25];
+    const [back, front] = [cx - length * 0.62, cx + length * 0.38];
+    for (const [x, y] of [[back + 3, -1], [back + 3, 1], [front - 6, -1], [front - 6, 1]] as const) {
+      g.moveTo(x, cy + y * half).lineTo(x + y * 0 - 3, cy + y * (half + 7)).stroke({ width: 2.2, color: EDGE, cap: 'round' });
+    }
+    g.roundRect(back, cy - half, front - back, 2 * half, 2).fill(0xffffff).stroke({ width: 2, color: EDGE });
+    g.moveTo(front, cy).lineTo(front + 4, cy).stroke({ width: 2.5, color: EDGE });
+    const cab = ring * 0.34;
+    g.roundRect(front + 4, cy - half * 1.05, cab, 2 * half * 1.05, 3).fill(0xffffff).stroke({ width: 2, color: EDGE });
+    g.rect(front + 4 + cab * 0.62, cy - half * 0.8, cab * 0.18, half * 1.6).fill(FRONT_BAND);
+  } else if (look.kind === 'cross') {
     // The ring of sandbags round the gun: a chain of rounded bags; inside it the carriage's
     // four legs, out along the diagonals to their round pads, and its round middle.
     const [cx, cy] = [MARGIN_PX + HULL_PX / 2, MARGIN_PX + w / 2];
     const ring = Math.min(HULL_PX, w) / 2 - 3;
-    const bags = 14;
-    for (let i = 0; i < bags; i++) {
-      const a = (i / bags) * Math.PI * 2;
-      g.ellipse(cx + Math.cos(a) * ring, cy + Math.sin(a) * ring, 4.2, 3.2).fill(FRONT_BAND).stroke({ width: 1, color: EDGE });
-    }
+    sandbagRing(g, cx, cy, ring, 14);
     const leg = ring * 0.62;
     for (const a of [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4]) {
       const [x, y] = [cx + Math.cos(a) * leg, cy + Math.sin(a) * leg];
@@ -117,6 +129,14 @@ export function hullArt(look: HullLook): Art {
   return { g, frame: new Rectangle(0, 0, HULL_PX + 2 * MARGIN_PX, w + 2 * MARGIN_PX) };
 }
 
+/** A ring of `bags` rounded sandbags round (`cx`, `cy`), `ring` px out. */
+function sandbagRing(g: Graphics, cx: number, cy: number, ring: number, bags: number): void {
+  for (let i = 0; i < bags; i++) {
+    const a = (i / bags) * Math.PI * 2;
+    g.ellipse(cx + Math.cos(a) * ring, cy + Math.sin(a) * ring, 4.2, 3.2).fill(FRONT_BAND).stroke({ width: 1, color: EDGE });
+  }
+}
+
 /** A turret with a black barrel `look.barrel` radii long along +x from its pivot, the pivot
  * `TURRET_PIVOT_PX` from the left and in the middle: a ring, a wedge with a commander's hatch
  * and a fume extractor partway along its gun, a shield plate bent forward around the gun
@@ -126,7 +146,20 @@ export function turretArt(look: TurretLook): Art {
   const r = TURRET_RING_PX;
   const c = MARGIN_PX + r;
   const barrel = look.barrel * r;
-  if (look.shape === 'twin') {
+  if (look.shape === 'canisters') {
+    // A turntable, and on it four big canisters side by side from just behind it to
+    // `barrel` radii ahead, raised: their lids at the front show as dark ovals, a band
+    // round each near the back.
+    g.circle(c, c, 0.8 * r).fill(FRONT_BAND).stroke({ width: 1.5, color: EDGE });
+    const [x0, x1] = [c - 0.7 * r, c + barrel];
+    const tube = 0.5 * r;
+    for (let i = 0; i < 4; i++) {
+      const y = c - 2 * tube + i * tube;
+      g.roundRect(x0, y + 0.04 * r, x1 - x0, tube - 0.08 * r, 0.12 * r).fill(0xffffff).stroke({ width: 1.5, color: EDGE });
+      g.rect(x0 + 0.3 * r, y + 0.04 * r, 0.12 * r, tube - 0.08 * r).fill(FRONT_BAND);
+      g.ellipse(x1 - 0.14 * r, y + tube / 2, 0.12 * r, tube * 0.36).fill(BARREL);
+    }
+  } else if (look.shape === 'twin') {
     // A boxy turret, a long thin barrel along each side, and a radar dish at its back.
     const [x0, x1, half] = [c - 0.9 * r, c + 0.8 * r, 0.75 * r];
     for (const y of [c - 0.95 * r, c + 0.75 * r]) g.rect(c, y, barrel, 0.2 * r).fill(BARREL);

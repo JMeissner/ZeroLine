@@ -24,6 +24,8 @@ const UNIT: (Scalar, Scalar) = (0.0, 1.0);
 const HP: (Scalar, Scalar) = (1.0, 10_000.0);
 /// How far a structure may see, m: as far as a unit.
 const SIGHT: (Scalar, Scalar) = (1.0, 500.0);
+/// How far an air search radar may reach, m.
+const RADAR: (Scalar, Scalar) = (10.0, 50_000.0);
 /// Soldier-seconds per cell.
 const WORK: (Scalar, Scalar) = (1.0, 10_000.0);
 const CHANNEL_REACH: (Scalar, Scalar) = (1.0, 200.0);
@@ -146,6 +148,10 @@ pub(super) fn structures(
                 Duration(Duration::from_seconds(w).0.max(1))
             }),
             sight: s.sight.inspect(|&v| r.between("sight", v, SIGHT)),
+            radar: s.radar.map(|d| {
+                r.between("radar range", d.range, RADAR);
+                d.range
+            }),
         });
     }
     out

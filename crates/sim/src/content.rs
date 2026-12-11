@@ -17,7 +17,7 @@ mod structures;
 mod territory;
 
 pub use abilities::{Ability, Action, Assets, Beat, TargetShape, compile};
-pub use air::{AirFire, AirRules, Aircraft, Carrier, Targets};
+pub use air::{AirFire, AirRules, Aircraft, Carrier, Cue, Targets};
 pub use catalog::{
     Catalog, CatalogAbility, CatalogAirEntry, CatalogAircraft, CatalogAssets, CatalogCarrier,
     CatalogClass, CatalogCommandPoints, CatalogMission, CatalogObjective, CatalogScore,
@@ -41,7 +41,9 @@ pub use defs::{
     FitDef, LearnsDef, MethodDef, PushDef, ResistanceDef, StagingDef, TargetingDef, TimingDef,
     TraitsDef, WeightsDef,
 };
-pub use defs::{AirDef, AirFireDef, AircraftDef, CarrierDef, CrashDef, TargetsDef};
+pub use defs::{
+    AirDef, AirFireDef, AircraftDef, CarrierDef, CrashDef, CuedDef, RadarDef, TargetsDef,
+};
 pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 pub use doctrines::{
     Adapts, Bait, Bombard, CallIns, DoctrineTuning, Drone, Learns, Method, Probing, PushTuning,

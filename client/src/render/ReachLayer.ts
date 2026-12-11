@@ -2,7 +2,7 @@ import { AlphaFilter, Container, Graphics } from 'pixi.js';
 import type { Catalog, Vec2 } from '../bridge/protocol';
 import { type Coverage, coverage, type Emphasis } from './coverage';
 import type { Frame, Layer } from './Layer';
-import { AIM_RANGE, RANGE_RING, REACH_FILL_ALPHA, SIGHT_RING } from './palette';
+import { AIM_RANGE, AIR_RING, RANGE_RING, REACH_FILL_ALPHA, SIGHT_RING } from './palette';
 import { dashedArcs, wedgePolygon } from './strikes';
 
 /** Line widths in screen px, constant at every zoom. */
@@ -22,7 +22,9 @@ const MOST_DASHES = 96;
  * can be planned by what it covers. In prep each squad's weapon range is ringed and the
  * ground it covers tinted (all of it together, so overlaps don't darken), an emplaced gun's
  * as its wedge, a mortar's with the ring it can't fire within; its sight dashed; each
- * artillery gun's reach dashed. The selected squad or building is drawn firmer, and after
+ * artillery gun's reach dashed. An AA squad's reach into the air is a sky-blue ring (wider
+ * where an own radar cues it to its far range), an air search radar's range a dashed one
+ * (plan M19). The selected squad or building is drawn firmer, and after
  * prep only it is. What a tool is about to place is ringed where it would stand. Over the
  * fog, under the units. Redrawn only when what it shows, or the zoom, changes.
  */
@@ -60,6 +62,15 @@ export class ReachLayer implements Layer {
         this.dashed(lines, c.center, c.sight, c.emphasis, SIGHT_RING, ALPHA[c.emphasis].sight, px);
         continue;
       }
+      if (c.kind === 'radar') {
+        this.dashed(lines, c.center, c.range, c.emphasis, AIR_RING, ALPHA[c.emphasis].reach, px);
+        continue;
+      }
+      if (c.kind === 'air') {
+        const width = (c.emphasis === 'firm' ? FIRM_PX : FAINT_PX) * px * (c.cued ? 1.5 : 1);
+        lines.circle(c.center.x, c.center.y, c.range).stroke({ width, color: AIR_RING, alpha: ALPHA[c.emphasis].fire });
+        continue;
+      }
       const width = (c.emphasis === 'firm' ? FIRM_PX : FAINT_PX) * px;
       const alpha = ALPHA[c.emphasis];
       const { center, fire } = c;
@@ -94,6 +105,8 @@ function keyOf(c: Coverage): string {
   const at = `${Math.round(c.center.x * 2)},${Math.round(c.center.y * 2)},${c.emphasis}`;
   if (c.kind === 'building') return `b${at},${c.reach}`;
   if (c.kind === 'tower') return `t${at},${c.sight}`;
+  if (c.kind === 'radar') return `r${at},${c.range}`;
+  if (c.kind === 'air') return `a${at},${c.range},${c.cued}`;
   const { fire } = c;
   const aim = fire.kind === 'wedge' ? `w${Math.round(Math.atan2(fire.toward.y - c.center.y, fire.toward.x - c.center.x) * 100)},${fire.arc}` : 'r';
   return `s${at},${c.sight},${fire.range},${c.minRange},${aim}`;

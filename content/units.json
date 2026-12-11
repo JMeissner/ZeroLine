@@ -70,5 +70,9 @@
   { "id": "aa_gun", "name": "AA gun", "squadSize": 1, "speed": 0.5, "movement": "foot", "radius": 1.3,
     "health": 300, "armor": 0, "sight": 160, "weapon": "aa_twin",
     "nerve": 3.0, "cover": 0, "garrison": false, "mobility": { "kind": "emplaced", "arc": 360, "shield": 0.3 }, "cost": 180,
-    "role": "A twin gun that never moves. It turns all the way round, at aircraft or the ground.", "strong": ["Drones", "Helicopters", "Infantry"], "weak": ["Shelling", "Fast jets"] }
+    "role": "A twin gun that never moves. It turns all the way round, at aircraft or the ground.", "strong": ["Drones", "Helicopters", "Infantry"], "weak": ["Shelling", "Fast jets"] },
+  { "id": "sam_battery", "name": "SAM battery", "squadSize": 1, "speed": 0.5, "movement": "foot", "radius": 1.5,
+    "health": 400, "armor": 0, "sight": 160, "weapon": "sam_long",
+    "nerve": 3.0, "cover": 0, "garrison": false, "mobility": { "kind": "emplaced", "arc": 360, "shield": 0.3 }, "cost": 380,
+    "role": "Big missiles that bring down jets far out, but only with an air search radar in range. Without one, it reaches little.", "strong": ["Jets", "Aircraft far out"], "weak": ["No radar", "Shelling", "Infantry"] }
 ]

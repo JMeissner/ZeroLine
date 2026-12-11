@@ -42,12 +42,12 @@ const WIRE_LOOP = 0.6;
 const WIRE_WIDTH = 0.7;
 
 /** How a structure is drawn, by its catalog id. */
-export type StructureLook = 'sandbags' | 'roadblock' | 'trench' | 'teeth' | 'wire' | 'mines' | 'atMines' | 'gun' | 'station' | 'post' | 'tower';
+export type StructureLook = 'sandbags' | 'roadblock' | 'trench' | 'teeth' | 'wire' | 'mines' | 'atMines' | 'gun' | 'station' | 'post' | 'tower' | 'radar';
 type FieldLook = Extract<StructureLook, 'mines' | 'atMines'>;
-type BuildingLook = Extract<StructureLook, 'gun' | 'station' | 'post' | 'tower'>;
+type BuildingLook = Extract<StructureLook, 'gun' | 'station' | 'post' | 'tower' | 'radar'>;
 
 function isBuilding(look: StructureLook): look is BuildingLook {
-  return look === 'gun' || look === 'station' || look === 'post' || look === 'tower';
+  return look === 'gun' || look === 'station' || look === 'post' || look === 'tower' || look === 'radar';
 }
 
 export function lookOf(id: string | undefined): StructureLook {

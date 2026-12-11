@@ -21,6 +21,7 @@ const EVENT_KINDS: Record<PresentationEvent['kind'], true> = {
   shot: true,
   airShot: true,
   aircraftDowned: true,
+  aircraftSpotted: true,
   aircraftCrashed: true,
   killed: true,
   explosion: true,

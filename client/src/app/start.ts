@@ -12,6 +12,8 @@ import riverAir from '../../../content/debug/river-air.json';
 import riverBattle from '../../../content/debug/river-battle.json';
 import riverBreach from '../../../content/debug/river-breach.json';
 import riverCrossing from '../../../content/debug/river-crossing.json';
+import riverTownAir from '../../../content/debug/river-town-air.json';
+import riverTownAirDefense from '../../../content/debug/river-town-air.defense.json';
 import riverTownEndless from '../../../content/debug/river-town-endless.json';
 import riverHold from '../../../content/debug/river-hold.json';
 import riverHoldQuiet from '../../../content/debug/river-hold-quiet.json';
@@ -65,7 +67,9 @@ const CONTENT = { units, weapons, movement, combat, behavior, structures, orders
  * (`river-crossing`, `river-battle`, `river-breach`: both sides placed) straight away.
  * `river-hold`, `river-hold-quiet` and `river-wire` are short missions for the e2e tests;
  * `river-town-endless` tries the enemy commander's pool over generated waves (plan M17);
- * `river-air` puts AA on both sides and gives the player the air strike (plan M18).
+ * `river-air` puts AA on both sides and gives the player the air strike (plan M18);
+ * `river-town-air` is *Hold the line* with air and AA for both sides, the radar and the SAM
+ * battery for sale, and its defense as the example (plans M18, M19).
  * Casts, like the content. */
 const MISSIONS = {
   'river-town': riverTown,
@@ -79,6 +83,7 @@ const MISSIONS = {
   'river-hold-quiet': riverHoldQuiet,
   'river-wire': riverWire,
   'river-town-endless': riverTownEndless,
+  'river-town-air': riverTownAir,
 } as unknown as Record<string, MissionSetup>;
 /** The missions made for maps from the editor: `content/missions/<map>/<id>.json` (not the
  * examples), keyed `<map>/<id>`. Each plays on its own map (`?map=<map>`). */
@@ -102,6 +107,7 @@ const EXAMPLES: Record<string, Defense> = Object.fromEntries(
     ],
   ),
 );
+EXAMPLES['river-town-air'] = riverTownAirDefense as unknown as Defense;
 /** The maps by name: `content/maps/<name>.json` (the sim's), `<name>.drawing.json` (the
  * battlefield's look) and `<name>.svg` (the minimap's and the cards'), each in its own chunk
  * or file, loaded when the map is played. */

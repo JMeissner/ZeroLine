@@ -97,6 +97,15 @@ pub(super) fn weapon(w: &WeaponDef, r: &mut Report<'_>) {
             ));
         }
         r.between("air damage", a.damage, AIR_DAMAGE);
+        if let Some(c) = a.cued {
+            r.between("air cued range", c.range, AIR_RANGE);
+            if c.range <= a.range {
+                r.push(format!(
+                    "air cued range ({}) must be above its range ({})",
+                    c.range, a.range
+                ));
+            }
+        }
     }
 }
 

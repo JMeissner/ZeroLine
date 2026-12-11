@@ -82,6 +82,11 @@ export const DEATH_MARK = 0x1a1612;
 export const SIGHT_RING = 0x1f5fd1;
 export const RANGE_RING = 0xc46a00;
 export const REACH_FILL_ALPHA = 0.1;
+/** Into the air (plan M19): an AA squad's reach and an air search radar's range, both sky
+ * blue (the radar's dashed); and while an air ability is aimed, the known enemy AA along its
+ * way in and the stretches of it they cover. */
+export const AIR_RING = 0x2f9bd6;
+export const AIR_THREAT = 0xd0241a;
 /** Zones by side (defender, attacker): outline and fill (the selected one brighter). */
 export const ZONE_TINT = SIDE_TINT;
 export const ZONE_FILL_ALPHA = 0.12;

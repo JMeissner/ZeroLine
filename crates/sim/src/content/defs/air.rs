@@ -85,6 +85,29 @@ pub struct AirFireDef {
     pub accuracy: Accuracy,
     /// Damage of one hit.
     pub damage: Scalar,
+    /// Its reach while an own air search radar covers it (plan M19); without one, `range`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub cued: Option<CuedDef>,
+}
+
+/// How far a weapon reaches the air while an own radar covers it (plan M19).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct CuedDef {
+    /// Slant range, m: more than the weapon's own `range`.
+    pub range: Scalar,
+}
+
+/// A structure's air search radar (plan M19): its side tracks the enemy aircraft within
+/// `range`, and its AA within `range` fires to its cued reach.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct RadarDef {
+    /// m, on the ground, from the structure's middle.
+    pub range: Scalar,
 }
 
 /// The aircraft an ability flies.
