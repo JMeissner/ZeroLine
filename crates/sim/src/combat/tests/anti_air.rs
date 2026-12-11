@@ -15,6 +15,7 @@ fn low() -> AircraftDef {
         speed: 40.0,
         altitude: 100.0,
         health: 400.0,
+        airframe: crate::content::AirframeDef::Plane,
         crash: None,
     }
 }

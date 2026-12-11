@@ -67,6 +67,7 @@ pub(super) fn air(def: &AirDef, problems: &mut Vec<ContentProblem>) -> (AirRules
             speed: a.speed,
             altitude: a.altitude,
             health: a.health,
+            airframe: a.airframe,
             crash: a.crash,
         })
         .collect();

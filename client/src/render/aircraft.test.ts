@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { Side, type AircraftView } from '../bridge/snapshot';
-import { aircraftLook, AircraftTracks, DAMAGED, fallShare, fallSpin, FALL_TURNS, lerpAngle, PUFF_EVERY_MS, PUFF_MS, puffLook, Trails } from './aircraft';
+import { aircraftLook, AircraftTracks, DAMAGED, fallShare, fallSpin, FALL_TURNS, lerpAngle, PUFF_EVERY_MS, PUFF_MS, puffKind, puffLook, Trails } from './aircraft';
 
 function view(over: Partial<AircraftView> = {}): AircraftView {
   return { ref: { index: 1, version: 1 }, side: Side.Attacker, def: 0, health: 1, at: { x: 0, y: 0 }, heading: 0, fallingTicks: undefined, ...over };
 }
 
 describe('aircraft', () => {
-  it('look like a drone or a bomber by their id', () => {
+  it('look like a drone, a missile, an attack jet or a bomber by their id', () => {
     expect(aircraftLook('recon_drone')).toBe('drone');
     expect(aircraftLook('bomber_jet')).toBe('bomber');
+    expect(aircraftLook('attack_jet')).toBe('attack');
+    expect(aircraftLook('cruise_missile')).toBe('missile');
     expect(aircraftLook(undefined)).toBe('bomber');
   });
 
@@ -48,22 +50,34 @@ describe('aircraft', () => {
 describe('smoke trails', () => {
   it('only the damaged and the falling leave', () => {
     const trails = new Trails();
-    trails.drop('a', view({ health: DAMAGED + 0.01 }), { x: 0, y: 0 }, 0);
+    trails.drop('a', 'bomber', view({ health: DAMAGED + 0.01 }), { x: 0, y: 0 }, 0);
     expect(trails.puffs).toHaveLength(0);
-    trails.drop('a', view({ health: 0.3 }), { x: 0, y: 0 }, 0);
-    trails.drop('a', view({ health: 0.3 }), { x: 1, y: 0 }, PUFF_EVERY_MS / 2);
+    trails.drop('a', 'bomber', view({ health: 0.3 }), { x: 0, y: 0 }, 0);
+    trails.drop('a', 'bomber', view({ health: 0.3 }), { x: 1, y: 0 }, PUFF_EVERY_MS / 2);
     expect(trails.puffs).toHaveLength(1);
-    trails.drop('a', view({ health: 0.3 }), { x: 2, y: 0 }, PUFF_EVERY_MS);
+    trails.drop('a', 'bomber', view({ health: 0.3 }), { x: 2, y: 0 }, PUFF_EVERY_MS);
     expect(trails.puffs).toHaveLength(2);
     // A falling one, twice as often, burning.
-    trails.drop('b', view({ health: 0, fallingTicks: 3 }), { x: 0, y: 0 }, 0);
-    trails.drop('b', view({ health: 0, fallingTicks: 3 }), { x: 0, y: 0 }, PUFF_EVERY_MS / 2);
-    expect(trails.puffs.filter((p) => p.burning)).toHaveLength(2);
+    trails.drop('b', 'bomber', view({ health: 0, fallingTicks: 3 }), { x: 0, y: 0 }, 0);
+    trails.drop('b', 'bomber', view({ health: 0, fallingTicks: 3 }), { x: 0, y: 0 }, PUFF_EVERY_MS / 2);
+    expect(trails.puffs.filter((p) => p.kind === 'burning')).toHaveLength(2);
+  });
+
+  it('a missile trails its exhaust, short-lived, and smoke once it is damaged', () => {
+    expect(puffKind('missile', view())).toBe('exhaust');
+    expect(puffKind('bomber', view())).toBeUndefined();
+    expect(puffKind('missile', view({ health: 0.3 }))).toBe('smoke');
+    expect(puffKind('missile', view({ health: 0, fallingTicks: 1 }))).toBe('burning');
+    const trails = new Trails();
+    trails.drop('m', 'missile', view(), { x: 0, y: 0 }, 0);
+    const p = trails.puffs[0];
+    if (!p) throw new Error('a puff');
+    expect(puffLook(p, PUFF_MS / 2).alpha).toBe(0);
   });
 
   it('grow and fade, then are gone', () => {
     const trails = new Trails();
-    trails.drop('a', view({ health: 0.2 }), { x: 0, y: 0 }, 0);
+    trails.drop('a', 'bomber', view({ health: 0.2 }), { x: 0, y: 0 }, 0);
     const p = trails.puffs[0];
     if (!p) throw new Error('a puff');
     expect(puffLook(p, PUFF_MS / 2).radius).toBeGreaterThan(puffLook(p, 0).radius);

@@ -17,6 +17,8 @@ const CATALOG = {
     { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8 },
     { id: 'recon_drone', name: 'Recon drone', cost: 2, cooldown: 30, target: { kind: 'area', radius: 60 }, look: 'drone', warning: 4 },
     { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6 },
+    { id: 'rocket_strike', name: 'Rocket strike', cost: 0, cooldown: 60, target: { kind: 'area', radius: 40 }, look: 'rockets', warning: 1 },
+    { id: 'cruise_missile', name: 'Cruise missile', cost: 0, cooldown: 45, target: { kind: 'area', radius: 10 }, look: 'missile', warning: 0 },
   ],
 } as Catalog;
 
@@ -25,6 +27,8 @@ describe('strikeText', () => {
     expect(strikeText(0, { x: 5, y: 1 }, CATALOG, MAP, SECTORS)).toBe('Enemy artillery on Old town');
     expect(strikeText(2, { x: 1, y: 3 }, CATALOG, MAP, SECTORS)).toBe('Enemy air strike on East suburb');
     expect(strikeText(1, { x: 1, y: 3 }, CATALOG, MAP, SECTORS)).toBe('Enemy drone over East suburb');
+    expect(strikeText(3, { x: 5, y: 1 }, CATALOG, MAP, SECTORS)).toBe('Enemy rocket strike on Old town');
+    expect(strikeText(4, { x: 5, y: 1 }, CATALOG, MAP, SECTORS)).toBe('Enemy cruise missile on Old town');
     expect(strikeText(0, { x: 50, y: 1 }, CATALOG, MAP, SECTORS)).toBe('Enemy artillery on the field');
   });
 

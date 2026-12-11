@@ -137,11 +137,19 @@ export type StructureView = {
   /** How far the work on a site's next cell has come, 0–1 (0 for the rest). */
   progress: number;
   /** The viewer's own standing asset (plan M15): ticks until it can fire again, and casts
-   * left (none: unlimited). None for anything else. */
+   * left (none: unlimited). None for anything else. With several of the viewer's abilities
+   * cast from it, the soonest ready and the most casts left. */
   asset: AssetView | undefined;
+  /** Each of the viewer's abilities cast from it, as it stands for that one: each reloads
+   * apart (plan M20). Empty for anything but the viewer's own standing asset. */
+  uses: readonly AssetUseView[];
 };
 
 export type AssetView = { readyInTicks: number; ammo: number | undefined };
+
+/** One of the viewer's abilities from one of its assets (plan M20): the catalog's ability,
+ * ticks until it can be cast from there again, and casts left (none: unlimited). */
+export type AssetUseView = { def: number; readyInTicks: number; ammo: number | undefined };
 
 export type StructureShapeView = { kind: 'piece' } | { kind: 'line'; from: Cell; to: Cell; first: number; last: number };
 
@@ -387,6 +395,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   const incomingCount = word(header.incomingCount);
   const markCount = word(header.markCount);
   const aircraftCount = word(header.aircraftCount);
+  const assetCount = word(header.assetCount);
 
   const squadsAt = header.bytes + agentCount * agent.stride;
   const destructiblesAt = squadsAt + squadCount * squad.stride;
@@ -399,7 +408,8 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   const incomingAt = effectsAt + effectCount * effect.stride;
   const marksAt = incomingAt + incomingCount * layout.incoming.stride;
   const aircraftAt = marksAt + markCount * layout.mark.stride;
-  const fogAt = aircraftAt + aircraftCount * layout.aircraft.stride;
+  const assetsAt = aircraftAt + aircraftCount * layout.aircraft.stride;
+  const fogAt = assetsAt + assetCount * layout.asset.stride;
   const expected = fogAt + fogWords * fog.stride;
   if (buffer.byteLength !== expected) {
     throw new Error(
@@ -407,7 +417,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
         `${squadCount} squads, ${destructibleCount} destructibles, ${zoneCount} zones, ` +
         `${structureCount} structures, ${sectorCount} sectors, ${abilityCount} abilities, ` +
         `${strikeCount} strikes, ${effectCount} effects, ${incomingCount} incoming, ${markCount} marks, ` +
-        `${aircraftCount} aircraft and ${fogWords} fog words`,
+        `${aircraftCount} aircraft, ${assetCount} assets and ${fogWords} fog words`,
     );
   }
   const area = (at: number, origin: number, size: number): CellArea => {
@@ -455,6 +465,16 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       squads: word(at + zone.squads),
     });
   }
+  const uses: AssetUseView[][] = Array.from({ length: structureCount }, () => []);
+  for (let i = 0; i < assetCount; i++) {
+    const at = assetsAt + i * layout.asset.stride;
+    const ammo = word(at + layout.asset.ammo);
+    uses[word(at + layout.asset.structure)]?.push({
+      def: word(at + layout.asset.def),
+      readyInTicks: word(at + layout.asset.ready),
+      ammo: ammo === 0xffffffff ? undefined : ammo,
+    });
+  }
   const structures: StructureView[] = [];
   for (let i = 0; i < structureCount; i++) {
     const at = structuresAt + i * structure.stride;
@@ -469,6 +489,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
       built: word(at + structure.built),
       progress: word(at + structure.progress) / 65_535,
       asset: assetOf(word(at + structure.asset)),
+      uses: uses[i] ?? [],
     });
   }
 

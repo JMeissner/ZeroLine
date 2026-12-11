@@ -6,7 +6,7 @@
 
 use crate::content::Content;
 use crate::content::defs::{
-    AbilityLook, AmmoDef, ApproachDef, ImpactPlace, ReachDef, StepDef, TargetDef,
+    AbilityLook, AmmoDef, ApproachDef, ImpactPlace, Quarry, ReachDef, StepDef, TargetDef,
 };
 use crate::core::clock::Duration;
 use crate::core::ids::{AbilityDefId, StructureDefId};
@@ -113,9 +113,12 @@ pub struct Beat {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
-    /// A blast: the `index`-th of `of` (for `along`).
+    /// A blast: the `index`-th of `of` (for `along`), within `spread` m of its place.
     Impact {
         place: ImpactPlace,
+        /// What `largest` picks from.
+        only: Quarry,
+        spread: Scalar,
         index: u16,
         of: u16,
         radius: Scalar,
@@ -159,12 +162,16 @@ fn action(step: &StepDef, index: u16, of: u16) -> Option<Action> {
     match *step {
         StepDef::Impact {
             place,
+            only,
+            spread,
             radius,
             damage,
             suppression,
             structure_damage,
         } => Some(Action::Impact {
             place,
+            only,
+            spread,
             index,
             of,
             radius,

@@ -28,7 +28,11 @@
     "defender": {
       "use": [
         "air_strike",
-        "recon_drone"
+        "recon_drone",
+        "rocket_strike",
+        "dumb_bomb",
+        "guided_bomb",
+        "cruise_missile"
       ],
       "airEntries": [
         "West air",

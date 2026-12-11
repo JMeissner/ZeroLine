@@ -2,7 +2,7 @@
 //! how a weapon reaches the air.
 
 use crate::content::Content;
-use crate::content::defs::{Accuracy, AirFireDef, CrashDef, TargetsDef};
+use crate::content::defs::{Accuracy, AirFireDef, AirframeDef, CrashDef, TargetsDef};
 use crate::core::clock::Duration;
 use crate::core::ids::AircraftDefId;
 use crate::core::math::Scalar;
@@ -28,6 +28,7 @@ pub struct Aircraft {
     /// m.
     pub altitude: Scalar,
     pub health: Scalar,
+    pub airframe: AirframeDef,
     pub crash: Option<CrashDef>,
 }
 
@@ -204,6 +205,29 @@ mod tests {
         assert!(
             (sam.chance(slant, jet, Cue::Alone) - sam.chance(slant, drone, Cue::Alone)).abs()
                 < 1e-6
+        );
+    }
+
+    #[test]
+    fn jets_and_cruise_missiles_fall_only_to_real_aa() {
+        let content = shipped_content();
+        let (jet, missile) = (
+            kind(&content, "attack_jet"),
+            kind(&content, "cruise_missile"),
+        );
+        for gun in ["mg", "hmg", "autocannon", "tank_gun"] {
+            let f = fire(&content, gun);
+            assert!(f.reach(0.0, jet, Cue::Alone).is_none(), "{gun}");
+            assert!(f.reach(0.0, missile, Cue::Alone).is_none(), "{gun}");
+        }
+        // The slow missile is easy for the Flak tank, the jet much less so.
+        let flak = fire(&content, "flak_twin");
+        let at = |k| flak.chance(800.0, k, Cue::Alone);
+        assert!(
+            at(missile) > 1.5 * at(jet),
+            "{} vs {}",
+            at(missile),
+            at(jet)
         );
     }
 

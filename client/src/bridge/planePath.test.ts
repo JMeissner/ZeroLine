@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nearestEntry, pathLength, planePath, poseAlong, TURN_RADIUS_M } from './planePath';
+import { nearestEntry, pathLength, planePath, poseAlong, TURN_RADIUS_M, wayIn } from './planePath';
 
 /** The smallest turn between two headings, rad. */
 const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -44,5 +44,25 @@ describe("an air strike's way in", () => {
   it('flies from the nearest air entry', () => {
     expect(nearestEntry([{ x: 0, y: 0 }, { x: 400, y: 300 }], from)).toEqual({ x: 400, y: 300 });
     expect(nearestEntry([], from)).toBeUndefined();
+  });
+});
+
+describe('the way in onto a point (plan M20)', () => {
+  const entry = { x: 0, y: 100 };
+  const at = { x: 400, y: 100 };
+
+  it('a plane flies straight on over the point, the way it came', () => {
+    const path = wayIn(entry, { point: at }, 120, false);
+    expect(path[0]).toEqual(entry);
+    expect(path.slice(-2)).toEqual([at, { x: 500, y: 100 }]);
+  });
+
+  it('a missile flies straight onto it', () => {
+    expect(wayIn(entry, { point: at }, 0, true)).toEqual([entry, at]);
+  });
+
+  it('a line strike is the plane path onto its run', () => {
+    const run = { from: at, to: { x: 400, y: 200 } };
+    expect(wayIn(entry, { run }, 120, false)).toEqual(planePath(entry, run.from, run.to, 120));
   });
 });

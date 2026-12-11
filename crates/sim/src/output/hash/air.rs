@@ -2,7 +2,7 @@
 //! reach into the air, and every aircraft in flight.
 
 use crate::air::Flight;
-use crate::content::{AirFire, Content, Targets};
+use crate::content::{AirFire, AirframeDef, Content, Targets};
 use crate::core::hash::Fnv1a;
 use crate::forces::Side;
 
@@ -33,7 +33,11 @@ pub(super) fn hash_content(h: &mut Fnv1a, content: &Content) {
         h.bytes(k.id.as_bytes())
             .f32(k.speed)
             .f32(k.altitude)
-            .f32(k.health);
+            .f32(k.health)
+            .u8(match k.airframe {
+                AirframeDef::Plane => 0,
+                AirframeDef::Missile => 1,
+            });
         match k.crash {
             Some(c) => h.u8(1).f32(c.radius).f32(c.damage).f32(c.suppression),
             None => h.u8(0),
@@ -91,6 +95,20 @@ pub(super) fn hash_state(h: &mut Fnv1a, w: &crate::world::World) {
                     .u32(arrive.0)
                     .u32(leave.0)
                     .f32(*speed);
+            }
+            Flight::Missile {
+                from,
+                to,
+                launched,
+                arrive,
+            } => {
+                h.u8(3)
+                    .f32(from.x)
+                    .f32(from.y)
+                    .f32(to.x)
+                    .f32(to.y)
+                    .u32(launched.0)
+                    .u32(arrive.0);
             }
             Flight::Falling {
                 since,

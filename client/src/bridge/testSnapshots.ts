@@ -35,13 +35,13 @@ import {
 export type TestAbility = Pick<AbilityView, 'def' | 'readyInTicks'> & Partial<AbilityView>;
 /** A strike for a test snapshot: from overhead unless it has an origin. */
 export type TestStrike = Omit<StrikeView, 'origin'> & { origin?: StrikeView['origin'] };
-/** A structure for a test snapshot: no asset unless it has one. */
-export type TestStructure = Omit<StructureView, 'asset'> & { asset?: StructureView['asset'] };
+/** A structure for a test snapshot: no asset (and no ability's use of it) unless it has one. */
+export type TestStructure = Omit<StructureView, 'asset' | 'uses'> & { asset?: StructureView['asset']; uses?: StructureView['uses'] };
 
 export const TEST_LAYOUT: SnapshotLayout = {
-  version: 15,
+  version: 16,
   header: {
-    bytes: 112,
+    bytes: 116,
     version: 0,
     tick: 4,
     agentCount: 8,
@@ -70,6 +70,7 @@ export const TEST_LAYOUT: SnapshotLayout = {
     incomingCount: 100,
     markCount: 104,
     aircraftCount: 108,
+    assetCount: 112,
   },
   agent: { stride: 24, prevX: 0, prevY: 4, x: 8, y: 12, style: 16, facing: 20 },
   squad: {
@@ -94,6 +95,7 @@ export const TEST_LAYOUT: SnapshotLayout = {
   incoming: { stride: 16, strike: 0, x: 4, y: 8, ticks: 12 },
   mark: { stride: 12, info: 0, x: 4, y: 8 },
   aircraft: { stride: 28, index: 0, version: 4, info: 8, x: 12, y: 16, heading: 20, fall: 24 },
+  asset: { stride: 16, structure: 0, def: 4, ready: 8, ammo: 12 },
   fog: { stride: 4 },
 };
 
@@ -186,7 +188,9 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   const incomingAt = effectsAt + effects.length * effect.stride;
   const marksAt = incomingAt + incoming.length * incomingLayout.stride;
   const aircraftAt = marksAt + marks.length * layout.mark.stride;
-  const fogAt = aircraftAt + aircraft.length * layout.aircraft.stride;
+  const assetUses = structures.flatMap((s, i) => (s.uses ?? []).map((u) => ({ structure: i, ...u })));
+  const assetsAt = aircraftAt + aircraft.length * layout.aircraft.stride;
+  const fogAt = assetsAt + assetUses.length * layout.asset.stride;
   const buffer = new ArrayBuffer(fogAt + fog.length * layout.fog.stride);
   const view = new DataView(buffer);
   view.setUint32(header.version, layout.version, true);
@@ -224,6 +228,14 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   view.setUint32(header.incomingCount, incoming.length, true);
   view.setUint32(header.markCount, marks.length, true);
   view.setUint32(header.aircraftCount, aircraft.length, true);
+  view.setUint32(header.assetCount, assetUses.length, true);
+  assetUses.forEach((u, i) => {
+    const at = assetsAt + i * layout.asset.stride;
+    view.setUint32(at + layout.asset.structure, u.structure, true);
+    view.setUint32(at + layout.asset.def, u.def, true);
+    view.setUint32(at + layout.asset.ready, u.readyInTicks, true);
+    view.setUint32(at + layout.asset.ammo, u.ammo ?? 0xffffffff, true);
+  });
   aircraft.forEach((a, i) => {
     const at = aircraftAt + i * layout.aircraft.stride;
     view.setUint32(at + layout.aircraft.index, a.ref.index, true);

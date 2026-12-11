@@ -86,6 +86,11 @@ fn fire_and_wait(w: &mut World, t: u32) {
         &w.content,
         w.map.structures(),
         &w.air,
+        &crate::abilities::Sighting {
+            forces: &w.forces,
+            vision: &w.vision,
+            content: &w.content,
+        },
         0.0,
         w.clock,
         &w.events.cast,

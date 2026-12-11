@@ -111,6 +111,10 @@ pub enum AbilityLook {
     Shells,
     Bombs,
     Drone,
+    /// Rockets from attack planes (plan M20).
+    Rockets,
+    /// A cruise missile: the missile itself is the aircraft (plan M20).
+    Missile,
 }
 
 /// One step of an ability: a primitive.
@@ -132,6 +136,14 @@ pub enum StepDef {
     /// roadblock it touches takes `structureDamage` off its hit points.
     Impact {
         place: ImpactPlace,
+        /// What `largest` picks from (plan M20): anything, or vehicles only.
+        #[serde(default, skip_serializing_if = "Quarry::is_any")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        only: Quarry,
+        /// Each impact lands uniformly within this many m of its place (plan M20); 0: on it.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        spread: Scalar,
         radius: Scalar,
         damage: Scalar,
         suppression: Scalar,
@@ -153,4 +165,30 @@ pub enum ImpactPlace {
     Along,
     /// The target point, or the line's middle.
     Center,
+    /// What the side sees in the zone when it lands (plan M20): its heaviest vehicle, else
+    /// its densest group of soldiers, else the zone's center. Area targets only.
+    Largest,
+}
+
+/// What a `largest` impact picks from (plan M20).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum Quarry {
+    /// The heaviest vehicle, else the densest group of soldiers.
+    #[default]
+    Any,
+    /// The heaviest vehicle, else the zone's center (the guided bomb).
+    Vehicles,
+}
+
+impl Quarry {
+    pub fn is_any(&self) -> bool {
+        *self == Quarry::Any
+    }
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if takes a reference
+fn is_zero(v: &Scalar) -> bool {
+    *v == 0.0
 }

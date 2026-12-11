@@ -204,6 +204,18 @@ Status: done (December 2026, [M19](implementation-plan.md#m19-air-search-radar-a
 - Details: [plans/m19-radar-sam.md](plans/m19-radar-sam.md). Tests: `combat/tests/radar.rs`, the content's cued range and radar, and on the client `airThreats`, `airText`, `coverageAir` and `crashArt`.
 **Not built yet:** the enemy commander's use of radars and its fear of SAMs ([M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)); a SAM battery in an assault start or an attack wave (emplaced units come only from the player's prep).
 
+### Rocket strike, Dumb bomb, Guided bomb, Cruise missile
+Status: done (December 2026, [M20](implementation-plan.md#m20-the-strike-family)) · Source: own ideas (four entries), air and AA planning ([plans/air-and-anti-air.md](plans/air-and-anti-air.md))
+**Problem:** the air control post had one strike, the air strike's carpet of bombs. Nothing answered a tank that drove on during the flight in, and nothing cheap hit a fixed target from afar.
+**Idea:** four strikes from the post, each with its own trade: quick and narrow, one big blast where you aim, a bomb that finds the heaviest vehicle in a zone as it falls, and a slow, cheap missile.
+**Built:**
+- **Rocket strike:** two attack jets (after an Su-25), 12 rockets in a ripple at the zone's largest target, each within 8 m of it. **Dumb bomb:** one bomber, one 1,000-damage blast of 14 m where it was aimed. **Guided bomb:** one bomber, one bomb that kills a tank, on the heaviest vehicle seen in a 60 m zone, else its center. **Cruise missile:** a missile at 70 m/s from the air entry, straight onto the point; spent there, or falls without a blast if shot down.
+- **"Largest"** (`abilities/largest.rs`): picked as the impact lands, from what the caster's side saw last tick: the heaviest seen enemy vehicle (armor, then its kind's health; a body over 1 m in radius is a vehicle or a gun), else the middle of the densest seen group of soldiers, else the zone's center. The snapshot's incoming impacts use the same pick, so a guided bomb is drawn falling onto the vehicle.
+- Jets and the missile fly above every ground weapon's ceiling: only AA brings them down. The missile is slow, so the Flak tank tracks it well.
+- Each strike from a post reloads on its own: a post can send a rocket strike and a cruise missile at once (an asset's reload and ammo are kept per ability). Sold only in the air debug missions so far.
+- Details: [plans/m20-strike-family.md](plans/m20-strike-family.md). Tests: `abilities/largest.rs`, `tests/abilities/strikes.rs`, the missile's flight in `air/tests.rs`, the content checks, and on the client the looks, the way in and the icons.
+**Not built yet:** smoke or jamming that spoils the guidance; the commander casting them ([M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)); a launcher structure for the missile; a bomb that breaks a [Bunker](ideas.md#bunker) (structure damage per weapon).
+
 ---
 
 ## Enemy and AI

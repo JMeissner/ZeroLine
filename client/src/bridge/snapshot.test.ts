@@ -177,7 +177,7 @@ describe('decodeSnapshot', () => {
     expect(s.words.buffer).toBe(buffer);
   });
 
-  it('reads the phase, the budget, zones and structures (v5)', () => {
+  it('reads the phase, the budget, zones and structures (v5), and each ability’s use of an asset (v16)', () => {
     const zone = { ref: { index: 1, version: 1 }, area: { x: 185, y: 20, width: 2, height: 14 }, squads: 2 };
     const sandbags: StructureView = {
       ref: { index: 3, version: 1 },
@@ -186,12 +186,16 @@ describe('decodeSnapshot', () => {
       area: { x: 186, y: 20, width: 1, height: 4 },
       charges: 0,
       shape: { kind: 'line', from: { x: 186, y: 20 }, to: { x: 186, y: 27 }, first: 0, last: 3 },
-      built: 4, progress: 0, asset: undefined,
+      built: 4, progress: 0, asset: undefined, uses: [],
     };
-    const minefield: StructureView = { ref: { index: 4, version: 5 }, def: 2, side: Side.Defender, area: { x: 183, y: 166, width: 8, height: 8 }, charges: 7, shape: { kind: 'piece' }, built: 64, progress: 0, asset: undefined };
-    // An artillery gun reloading with 3 rounds left (v12), and a drone station (unlimited).
-    const gun: StructureView = { ref: { index: 5, version: 1 }, def: 5, side: Side.Defender, area: { x: 30, y: 60, width: 3, height: 3 }, charges: 0, shape: { kind: 'piece' }, built: 9, progress: 0, asset: { readyInTicks: 400, ammo: 3 } };
-    const station: StructureView = { ...gun, ref: { index: 6, version: 1 }, def: 6, asset: { readyInTicks: 0, ammo: undefined } };
+    const minefield: StructureView = { ref: { index: 4, version: 5 }, def: 2, side: Side.Defender, area: { x: 183, y: 166, width: 8, height: 8 }, charges: 7, shape: { kind: 'piece' }, built: 64, progress: 0, asset: undefined, uses: [] };
+    // An artillery gun reloading with 3 rounds left (v12), and a drone station (unlimited);
+    // each with its ability's own record (v16).
+    const gun: StructureView = {
+      ref: { index: 5, version: 1 }, def: 5, side: Side.Defender, area: { x: 30, y: 60, width: 3, height: 3 }, charges: 0, shape: { kind: 'piece' }, built: 9, progress: 0,
+      asset: { readyInTicks: 400, ammo: 3 }, uses: [{ def: 0, readyInTicks: 400, ammo: 3 }],
+    };
+    const station: StructureView = { ...gun, ref: { index: 6, version: 1 }, def: 6, asset: { readyInTicks: 0, ammo: undefined }, uses: [{ def: 1, readyInTicks: 0, ammo: undefined }] };
     const buffer = packSnapshot(9, {
       viewer: Side.Defender,
       phase: 'prep',
@@ -254,13 +258,13 @@ describe('decodeSnapshot', () => {
   });
 
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 16 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 15.*version 16/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 17 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 16.*version 17/);
   });
 
   it('rejects a truncated snapshot', () => {
     const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 120);
-    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 140/);
+    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 144/);
   });
 
   it('reads the aircraft the viewer knows of (v15)', () => {

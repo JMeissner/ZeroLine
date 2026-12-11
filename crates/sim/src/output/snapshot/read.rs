@@ -37,6 +37,16 @@ pub struct ZoneRecord {
     pub squads: u32,
 }
 
+/// One asset record (plan M20).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AssetRecord {
+    /// Its index in the structure section.
+    pub structure: u32,
+    pub def: u16,
+    pub ready: u32,
+    pub ammo: u32,
+}
+
 /// One sector record, read back. The same for every view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SectorRecord {
@@ -135,9 +145,31 @@ impl Snapshot {
         self.marks_start() + self.count(LAYOUT.header.mark_count) * LAYOUT.mark.stride as usize
     }
 
-    fn fog_start(&self) -> usize {
+    fn assets_start(&self) -> usize {
         self.aircraft_start()
             + self.count(LAYOUT.header.aircraft_count) * LAYOUT.aircraft.stride as usize
+    }
+
+    fn fog_start(&self) -> usize {
+        self.assets_start() + self.count(LAYOUT.header.asset_count) * LAYOUT.asset.stride as usize
+    }
+
+    /// The viewer's own standing assets, per ability of its cast from them (plan M20): the
+    /// structure's index in the structure section, the ability, ticks until ready and casts
+    /// left (`u32::MAX`: unlimited).
+    #[allow(clippy::cast_possible_truncation)] // packed fields
+    pub fn assets(&self) -> impl Iterator<Item = AssetRecord> + '_ {
+        let r = LAYOUT.asset;
+        let start = self.assets_start();
+        (0..self.count(LAYOUT.header.asset_count)).map(move |i| {
+            let at = start + i * r.stride as usize;
+            AssetRecord {
+                structure: self.word(at + r.structure as usize),
+                def: self.word(at + r.def as usize) as u16,
+                ready: self.word(at + r.ready as usize),
+                ammo: self.word(at + r.ammo as usize),
+            }
+        })
     }
 
     /// Every mark of the enemy commander's plan: its kind code (1 massing, 2 attacking, 3

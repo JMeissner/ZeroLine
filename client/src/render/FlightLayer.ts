@@ -1,7 +1,7 @@
 import { Container, Graphics, type Renderer, Sprite, type Texture } from 'pixi.js';
 import type { Catalog, TickEvents, Vec2 } from '../bridge/protocol';
 import type { Snapshot, StrikeView } from '../bridge/snapshot';
-import { aircraftLook, AircraftTracks, fallShare, fallSpin, type Pose, puffLook, Trails } from './aircraft';
+import { type AircraftLook, aircraftLook, AircraftTracks, fallShare, fallSpin, type Pose, puffLook, Trails } from './aircraft';
 import { AirFire, airShotPhase, missileAt } from './airFire';
 import {
   arcApex,
@@ -20,7 +20,7 @@ import {
 } from './flights';
 import { direction, gunShells, type MuzzleBlast, muzzleFlash, muzzleOf, muzzleSmoke, MUZZLE_SMOKE_MS } from './guns';
 import type { Frame, FrameTime, Layer } from './Layer';
-import { bomberArt, droneArt } from './unitArt';
+import { attackJetArt, bomberArt, droneArt, missileArt } from './unitArt';
 import {
   AIRCRAFT_SHADOW,
   AIRCRAFT_SHADOW_ALPHA,
@@ -62,6 +62,8 @@ const MISSILE_BURST_M = 6;
 const DOWNED_M = 12;
 /** A missile's white smoke. */
 const MISSILE_SMOKE = 0xf2f2ee;
+/** A rocket comes down from its plane in this share of a bomb's time. */
+const ROCKET_SHARE = 0.5;
 
 /**
  * What comes down and flies over (plan M11.3d, Decision 9; plan M15, Decision 10; plan M18):
@@ -123,7 +125,7 @@ export class FlightLayer implements Layer {
     this.trails.expire(now);
     const g = this.airLines.clear();
     const poses = [...this.tracks.poses(alpha)];
-    for (const { key, view, pose } of poses) this.trails.drop(key, view, pose.at, now);
+    for (const { key, view, pose } of poses) this.trails.drop(key, aircraftLook(this.catalog.aircraft[view.def]?.id), view, pose.at, now);
     this.drawSmoke(g, now);
     this.drawFire(g, now, px);
     let n = 0;
@@ -162,7 +164,7 @@ export class FlightLayer implements Layer {
     for (const p of this.trails.puffs) {
       const { radius, alpha } = puffLook(p, now);
       if (alpha <= 0) continue;
-      g.circle(p.at.x, p.at.y, radius).fill({ color: BLAST_SMOKE, alpha });
+      g.circle(p.at.x, p.at.y, radius).fill({ color: p.kind === 'exhaust' ? MISSILE_SMOKE : BLAST_SMOKE, alpha });
     }
   }
 
@@ -237,16 +239,21 @@ export class FlightLayer implements Layer {
     for (const impact of snapshot.incoming) {
       const strike = snapshot.strikes[impact.strike];
       const look = strike && this.catalog.abilities[strike.def]?.look;
-      if (!strike || (look !== 'shells' && look !== 'bombs')) continue;
+      // A cruise missile is the aircraft itself, drawn with them.
+      if (!strike || (look !== 'shells' && look !== 'bombs' && look !== 'rockets')) continue;
       const landMs = time.snapshotMs + impact.inTicks * time.tickMs;
-      // A bomb leaves the plane (its shadow under the plane's); a shell flies straight from
-      // its gun, or one from overhead in over its side's edge (the map's mask hides it until
-      // then).
-      const fromGun = look === 'shells' && strike.origin !== undefined;
-      const height = (look === 'bombs' ? PLANE_HEIGHT_PX : SHELL_FALL_PX) * px;
-      const groundFrom = look === 'bombs' ? this.bombRelease(strike, impact.at, px) : (strike.origin ?? shellStart(impact.at, strike.side, this.bounds, height));
-      // In sim time: at fast-forward it crosses faster, as the impacts are listed sooner.
-      const flightMs = look === 'bombs' ? SHELL_MS : (shellFlightMs(groundFrom, impact.at) * time.tickMs * TICKS_PER_SECOND) / 1000;
+      // A bomb or a rocket leaves the plane (its shadow under the plane's); a shell flies
+      // straight from its gun, or one from overhead in over its side's edge (the map's mask
+      // hides it until then).
+      const fromPlane = look !== 'shells';
+      const fromGun = !fromPlane && strike.origin !== undefined;
+      const height = (fromPlane ? PLANE_HEIGHT_PX : SHELL_FALL_PX) * px;
+      const groundFrom = fromPlane ? this.bombRelease(strike, impact.at, px) : (strike.origin ?? shellStart(impact.at, strike.side, this.bounds, height));
+      // In sim time: at fast-forward it crosses faster, as the impacts are listed sooner. A
+      // rocket comes down in half a bomb's time.
+      const flightMs = fromPlane
+        ? SHELL_MS * (look === 'rockets' ? ROCKET_SHARE : 1)
+        : (shellFlightMs(groundFrom, impact.at) * time.tickMs * TICKS_PER_SECOND) / 1000;
       const fraction = shellFraction(landMs - time.nowMs, flightMs);
       if (fraction === undefined) continue;
       const fall: Fall = fromGun ? shellArc(groundFrom, impact.at, arcApex(groundFrom, impact.at, height * 2), fraction) : shellFall(groundFrom, impact.at, height, fraction);
@@ -285,13 +292,16 @@ export class FlightLayer implements Layer {
   }
 
   /** Where a bomb landing at `landMs` left its plane, on the ground (where its shadow is
-   * drawn): `SHELL_MS` back along its line, behind the impact at the plane's speed. */
+   * drawn): `SHELL_MS` back along its line, behind the impact at the plane's speed. Over a
+   * point (no line), back the way the plane came from its air entry. */
   private bombRelease(strike: StrikeView, impact: Vec2, px: number): Vec2 {
     const ability = this.catalog.abilities[strike.def];
     const carrier = ability?.carrier ? this.catalog.aircraft[ability.carrier.aircraft] : undefined;
     const back = ((carrier?.speed ?? 0) * SHELL_MS) / 2000;
-    const dx = strike.to.x - strike.from.x;
-    const dy = strike.to.y - strike.from.y;
+    const line = Math.hypot(strike.to.x - strike.from.x, strike.to.y - strike.from.y) > 1e-6;
+    const start = line ? strike.from : (strike.origin ?? strike.from);
+    const dx = (line ? strike.to.x : strike.from.x) - start.x;
+    const dy = (line ? strike.to.y : strike.from.y) - start.y;
     const len = Math.hypot(dx, dy);
     const at = len > 1e-6 ? { x: impact.x - (dx / len) * back, y: impact.y - (dy / len) * back } : impact;
     return { x: at.x + AIRCRAFT_SHADOW_PX.x * px, y: at.y + AIRCRAFT_SHADOW_PX.y * px };
@@ -336,11 +346,25 @@ export class FlightLayer implements Layer {
     if (cached) return cached;
     const [kind, sideText] = key.split(':');
     const mark = SIDE_TINT[sideText === '1' ? 1 : 0];
-    const { g, frame } = kind === 'drone' ? droneArt(DRONE_PX, mark) : bomberArt(PLANE_PX * 1.15, mark);
+    const { g, frame } = art(kind as AircraftLook, mark);
     const texture = this.renderer.generateTexture({ target: g, frame, resolution: RESOLUTION, antialias: true });
     g.destroy();
     this.textures.set(key, texture);
     return texture;
+  }
+}
+
+/** An aircraft look's silhouette, with its side's `mark`. */
+function art(look: AircraftLook, mark: number) {
+  switch (look) {
+    case 'drone':
+      return droneArt(DRONE_PX, mark);
+    case 'missile':
+      return missileArt(DRONE_PX * 0.8, mark);
+    case 'attack':
+      return attackJetArt(PLANE_PX, mark);
+    case 'bomber':
+      return bomberArt(PLANE_PX * 1.15, mark);
   }
 }
 

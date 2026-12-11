@@ -1,17 +1,17 @@
 //! Assets (plan M15, Decisions 4 and 5): the standing structures an ability is cast from.
-//! What each one has done is stored as facts (`AssetUse`: when it may fire again, how often
-//! it has); "reloading" and "ammo left" are derived here, and so is which asset a cast
-//! takes.
+//! What each one has done with each ability is stored as facts (`AssetUse`: when it may
+//! fire it again, how often it has); "reloading" and "ammo left" are derived here, and so is
+//! which asset a cast takes. One building's abilities reload apart (plan M20).
 
 use crate::abilities::Abilities;
 use crate::content::Assets;
 use crate::core::clock::{Duration, Tick};
-use crate::core::ids::StructureId;
+use crate::core::ids::{AbilityDefId, StructureId};
 use crate::core::math::Vec2;
 use crate::forces::Side;
 use crate::map::Map;
 
-/// What an asset has done: when it may fire again, and how often it has.
+/// What an asset has done with one ability: when it may fire it again, and how often it has.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AssetUse {
     pub ready_at: Tick,
@@ -40,10 +40,12 @@ impl Asset {
     }
 }
 
-/// `side`'s standing assets of `assets`' kinds, in slot order. A site isn't one yet.
+/// `side`'s standing assets of `assets`' kinds (`ability`'s), in slot order, as they stand
+/// for `ability`. A site isn't one yet.
 pub fn of_side<'a>(
     abilities: &'a Abilities,
     map: &'a Map,
+    ability: AbilityDefId,
     assets: &'a Assets,
     side: Side,
 ) -> impl Iterator<Item = Asset> + 'a {
@@ -51,7 +53,7 @@ pub fn of_side<'a>(
         if s.side != side || !assets.of_kind(s.def) || !s.standing() {
             return None;
         }
-        let used = abilities.asset(id);
+        let used = abilities.asset(id, ability);
         Some(Asset {
             id,
             at: map.footprint_center(&s.footprint),

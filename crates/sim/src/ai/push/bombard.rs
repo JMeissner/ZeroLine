@@ -195,6 +195,11 @@ mod tests {
             &w.content,
             w.map.structures(),
             &w.air,
+            &crate::abilities::Sighting {
+                forces: &w.forces,
+                vision: &w.vision,
+                content: &w.content,
+            },
             0.0,
             Tick(0),
             &casts,

@@ -19,7 +19,7 @@ use crate::behavior::{SquadStatus, SquadSummary, Stances, objective};
 use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::grid::Cell;
-use crate::core::ids::SquadId;
+use crate::core::ids::{SquadId, StructureId};
 use crate::core::math::{Scalar, Vec2};
 use crate::economy::Economy;
 use crate::forces::{Forces, PerSide, Side, SquadOrder, SquadRef};
@@ -127,6 +127,7 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
         counts.incoming,
         src.marks.len() as u32,
         0,
+        0,
     ] {
         word(&mut bytes, v);
     }
@@ -134,21 +135,12 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     let squads = squads(src, view, &agents.seen, &mut bytes);
     objective::buildings(src, view, &agents.held, &mut bytes);
     let zone_count = zone_records(src, view, &mut bytes);
-    let structure_count = structure_records(src, view, &mut bytes);
+    let structures = structure_records(src, view, &mut bytes);
     sectors(src, &mut bytes);
     abilities::sections(src, view, &mut bytes);
-    for m in &src.marks {
-        word(
-            &mut bytes,
-            m.kind.code()
-                | (u32::from(m.sector.0) << 8)
-                | (u32::from(m.armor) << 24)
-                | (u32::from(m.reserve == Reserve::Committed) << 25),
-        );
-        float(&mut bytes, m.at.x);
-        float(&mut bytes, m.at.y);
-    }
+    marks(src, &mut bytes);
     let aircraft_count = aircraft(src, view, &mut bytes);
+    let asset_count = abilities::asset_records(src, view, &structures, &mut bytes);
     for &w in fog {
         word(&mut bytes, w);
     }
@@ -159,9 +151,29 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     patch(&mut bytes, LAYOUT.header.agent_count, agents.count);
     patch(&mut bytes, LAYOUT.header.squad_count, squads);
     patch(&mut bytes, LAYOUT.header.zone_count, zone_count);
-    patch(&mut bytes, LAYOUT.header.structure_count, structure_count);
+    patch(
+        &mut bytes,
+        LAYOUT.header.structure_count,
+        structures.len() as u32,
+    );
     patch(&mut bytes, LAYOUT.header.aircraft_count, aircraft_count);
+    patch(&mut bytes, LAYOUT.header.asset_count, asset_count);
     Snapshot { bytes }
+}
+
+/// Every mark of the enemy commander's plan (plan M17), in every view.
+fn marks(src: &Sources<'_>, bytes: &mut Vec<u8>) {
+    for m in &src.marks {
+        word(
+            bytes,
+            m.kind.code()
+                | (u32::from(m.sector.0) << 8)
+                | (u32::from(m.armor) << 24)
+                | (u32::from(m.reserve == Reserve::Committed) << 25),
+        );
+        float(bytes, m.at.x);
+        float(bytes, m.at.y);
+    }
 }
 
 /// The aircraft the viewer knows of (plan M18): its side's own and the enemy's it tracks
@@ -269,8 +281,8 @@ fn zone_records(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> u32 {
 /// The structures the viewer may see: its own; an enemy's with a cell in sight, unless
 /// it's a minefield.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // progress is 0–1, scaled
-fn structure_records(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> u32 {
-    let mut count = 0;
+fn structure_records(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> Vec<StructureId> {
+    let mut written = Vec::new();
     for (id, s) in src.map.structures().iter() {
         let visible = match view {
             View::All => true,
@@ -324,9 +336,9 @@ fn structure_records(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) -> u32 
         // At most 65,535: a cell done is the next one's 0.
         word(bytes, (s.cell_progress(kind) * 65_535.0) as u32);
         word(bytes, abilities::asset_word(src, view, id));
-        count += 1;
+        written.push(id);
     }
-    count
+    written
 }
 
 pub(super) fn word(bytes: &mut Vec<u8>, v: u32) {

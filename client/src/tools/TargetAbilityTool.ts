@@ -1,4 +1,4 @@
-import { nearestEntry, planePath } from '../bridge/planePath';
+import { nearestEntry, wayIn } from '../bridge/planePath';
 import { type Command, PLAYER, type Target, type Vec2 } from '../bridge/protocol';
 import { Side } from '../bridge/snapshot';
 import { carrierAltitude, exposedSpans, knownThreats } from './airThreats';
@@ -106,9 +106,9 @@ export class TargetAbilityTool implements Tool {
     return ready && inside && reached && context.command.points >= cost ? 'ok' : 'blocked';
   }
 
-  /** The buildings; for a plane its way in onto `run` (once there's one) and the air
-   * entries, for a drone its way from the nearest station that could send it to `point`;
-   * and the known enemy AA along it. */
+  /** The buildings; for a plane its way in onto `run` (once there's one) or over `point`,
+   * a missile's straight onto `point`, and the air entries; for a drone its way from the
+   * nearest station that could send it to `point`; and the known enemy AA along it. */
   private aimAt(context: ToolContext, run: { from: Vec2; to: Vec2 } | undefined, point: Vec2 | undefined): Aim {
     const def = context.catalog.abilities[this.ability];
     const entries = context.catalog.mission.abilities[context.player === Side.Attacker ? 'attacker' : 'defender'].airEntries.map((e) => e.at);
@@ -116,9 +116,11 @@ export class TargetAbilityTool implements Tool {
     const plane = approach?.kind === 'airEntry';
     const assets = ownAssets(this.ability, context);
     let path: Vec2[] | undefined;
-    if (approach?.kind === 'airEntry' && run) {
-      const entry = nearestEntry(entries, run.from);
-      path = entry ? planePath(entry, run.from, run.to, approach.speed * (def?.warning ?? 0)) : undefined;
+    if (approach?.kind === 'airEntry' && (run || point)) {
+      const onto = run ? { run } : { point: point! };
+      const entry = nearestEntry(entries, run?.from ?? point!);
+      const missile = def?.carrier ? context.catalog.aircraft[def.carrier.aircraft]?.airframe === 'missile' : false;
+      path = entry ? wayIn(entry, onto, approach.speed * (def?.warning ?? 0), missile) : undefined;
     } else if (def?.carrier && approach?.kind === 'asset' && point) {
       const home = nearestAsset(assets, point);
       path = home ? [home, point] : undefined;
@@ -143,16 +145,18 @@ function nearestAsset(assets: readonly AimAsset[], at: Vec2): Vec2 | undefined {
   return best;
 }
 
-/** The player's standing buildings `ability` is cast from. */
+/** The player's standing buildings `ability` is cast from, each as it stands for `ability`
+ * (one building's abilities reload apart: plan M20). */
 export function ownAssets(ability: number, context: ToolContext): AimAsset[] {
   const assets = context.catalog.abilities[ability]?.assets;
   if (!assets) return [];
   const range = assets.reach.kind === 'within' ? assets.reach.range : undefined;
   const cs = context.cellSize;
-  return context.structures
-    .filter((s) => s.side === context.player && s.asset && assets.structures.includes(s.def))
-    .map((s) => {
-      const asset = s.asset!;
+  return context.structures.flatMap((s) => {
+    const asset = s.side === context.player && assets.structures.includes(s.def) ? s.uses.find((u) => u.def === ability) : undefined;
+    return asset ? [{ s, asset }] : [];
+  })
+    .map(({ s, asset }) => {
       const { x, y, width, height } = s.area;
       return {
         at: { x: (x + width / 2) * cs, y: (y + height / 2) * cs },

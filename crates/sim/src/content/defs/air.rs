@@ -34,9 +34,32 @@ pub struct AircraftDef {
     /// How high it flies, m: above an AA weapon's `ceiling` it's out of reach.
     pub altitude: Scalar,
     pub health: Scalar,
+    /// How it flies (plan M20): a plane, or a missile spent on its impact.
+    #[serde(default, skip_serializing_if = "AirframeDef::is_plane")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub airframe: AirframeDef,
     /// What it does to the ground where it crashes; a drone or a missile just breaks up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crash: Option<CrashDef>,
+}
+
+/// How an aircraft flies (plan M20).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum AirframeDef {
+    /// Flies its strike's run (or its drone's circle) and leaves.
+    #[default]
+    Plane,
+    /// Flies straight from its entry onto the strike's middle and is spent there: gone at its
+    /// impact, with no crash.
+    Missile,
+}
+
+impl AirframeDef {
+    pub fn is_plane(&self) -> bool {
+        *self == AirframeDef::Plane
+    }
 }
 
 /// A crash's blast.

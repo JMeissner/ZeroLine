@@ -126,6 +126,8 @@ fn mortar_and_flare() -> [AbilityDef; 2] {
                     interval: 0.25,
                     step: Box::new(StepDef::Impact {
                         place: ImpactPlace::Scatter,
+                        only: crate::content::Quarry::Any,
+                        spread: 0.0,
                         radius: 4.0,
                         damage: 60.0,
                         suppression: 0.6,

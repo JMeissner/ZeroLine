@@ -14,11 +14,12 @@ mod structures;
 mod territory;
 
 pub use abilities::{
-    AbilityDef, AbilityLook, AmmoDef, ApproachDef, AssetsDef, ImpactPlace, ReachDef, StepDef,
-    TargetDef,
+    AbilityDef, AbilityLook, AmmoDef, ApproachDef, AssetsDef, ImpactPlace, Quarry, ReachDef,
+    StepDef, TargetDef,
 };
 pub use air::{
-    AirDef, AirFireDef, AircraftDef, CarrierDef, CrashDef, CuedDef, RadarDef, TargetsDef,
+    AirDef, AirFireDef, AircraftDef, AirframeDef, CarrierDef, CrashDef, CuedDef, RadarDef,
+    TargetsDef,
 };
 pub use behavior::{
     BehaviorDef, BreakDef, CascadeDef, ContactDef, CoverSearchDef, FallBackDef, MoraleDef,

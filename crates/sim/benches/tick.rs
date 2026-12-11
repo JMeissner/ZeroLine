@@ -531,6 +531,14 @@ fn abilities(c: &mut Criterion) {
     );
     let (mut abilities, mut effects) = (Abilities::new(&content), Effects::default());
     let mut rng = Rng::new(42, 1);
+    // Nothing on the ground: none of these strikes aims at what it sees.
+    let forces = sim::forces::Forces::default();
+    let vision = Vision::new(&Map::load(&river_town()).unwrap(), &content);
+    let seen = sim::abilities::Sighting {
+        forces: &forces,
+        vision: &vision,
+        content: &content,
+    };
     let run = |abilities: &mut Abilities,
                effects: &mut Effects,
                rng: &mut Rng,
@@ -543,6 +551,7 @@ fn abilities(c: &mut Criterion) {
             &content,
             &sim::map::Structures::default(),
             &sim::air::Air::default(),
+            &seen,
             0.0,
             Tick(t),
             casts,

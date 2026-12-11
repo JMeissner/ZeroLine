@@ -35,7 +35,7 @@ pub fn fly(
         };
         let kind = content.aircraft(carrier.aircraft);
         for k in 0..carrier.count {
-            let flight = Flight::launch(strike, ability, k, carrier.count, kind.speed, bounds);
+            let flight = Flight::launch(strike, ability, k, carrier.count, kind, bounds);
             let (pos, heading) = match flight.pose(clock, bounds, content.air().fall) {
                 Pose::At { pos, heading } => (pos, heading),
                 Pose::Done => continue,

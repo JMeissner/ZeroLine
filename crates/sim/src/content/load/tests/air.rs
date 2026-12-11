@@ -111,6 +111,8 @@ fn aircraft_are_checked() {
             "aircraft \"bomber_jet\": id is used twice",
             "ability \"recon_drone\": carrier: unknown aircraft \"recon_drone\"",
             "ability \"air_strike\": approach speed (120) must be the carrier's (0)",
+            "ability \"dumb_bomb\": approach speed (120) must be the carrier's (0)",
+            "ability \"guided_bomb\": approach speed (120) must be the carrier's (0)",
         ]
     );
 }

@@ -101,3 +101,20 @@ export function pathLength(path: readonly Vec2[], upTo = path.length - 1): numbe
   for (let i = 1; i <= Math.min(upTo, path.length - 1); i++) sum += Math.hypot(path[i]!.x - path[i - 1]!.x, path[i]!.y - path[i - 1]!.y);
   return sum;
 }
+
+/** How far past a point target a plane's run is drawn, m (as the sim lays it). */
+const POINT_RUN_M = 100;
+
+/**
+ * The way in from `entry` as the sim flies it: a plane onto its `run` (a line strike's), or
+ * over a point target straight on from its entry; a missile (plan M20) straight onto the
+ * point. `lineUp` is how far out a plane lines up on its run, m.
+ */
+export function wayIn(entry: Vec2, onto: { run: { from: Vec2; to: Vec2 } } | { point: Vec2 }, lineUp: number, missile: boolean): Vec2[] {
+  if ('run' in onto) return planePath(entry, onto.run.from, onto.run.to, lineUp);
+  const at = onto.point;
+  if (missile) return [entry, at];
+  const d = Math.hypot(at.x - entry.x, at.y - entry.y);
+  const dir = d > 1e-6 ? { x: (at.x - entry.x) / d, y: (at.y - entry.y) / d } : { x: 1, y: 0 };
+  return planePath(entry, at, { x: at.x + dir.x * POINT_RUN_M, y: at.y + dir.y * POINT_RUN_M }, lineUp);
+}

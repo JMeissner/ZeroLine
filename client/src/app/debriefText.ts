@@ -32,7 +32,13 @@ const TERMS: Record<ScoreCard['terms'][number]['kind'], (n: number) => string> =
 };
 
 /** What each strike's look is called. */
-const NOUN: Record<AbilityLook, string> = { shells: 'artillery', bombs: 'air strikes', drone: 'drones' };
+const NOUN: Record<AbilityLook, string> = {
+  shells: 'artillery',
+  bombs: 'air strikes',
+  drone: 'drones',
+  rockets: 'rocket strikes',
+  missile: 'cruise missiles',
+};
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 

@@ -33,5 +33,49 @@
       { "kind": "repeat", "count": 16, "interval": 0.1,
         "step": { "kind": "impact", "place": "along", "radius": 8, "damage": 250, "suppression": 1.0,
                   "structureDamage": 300 } }
+    ] },
+  { "id": "rocket_strike", "name": "Rocket strike", "cost": 0, "cooldown": 60,
+    "target": { "kind": "area", "radius": 40 },
+    "look": "rockets",
+    "assets": { "structures": ["air_control_post"] },
+    "approach": { "kind": "airEntry", "speed": 140 },
+    "carrier": { "aircraft": "attack_jet", "count": 2 },
+    "steps": [
+      { "kind": "delay", "seconds": 1 },
+      { "kind": "repeat", "count": 12, "interval": 0.05,
+        "step": { "kind": "impact", "place": "largest", "spread": 8, "radius": 6, "damage": 160,
+                  "suppression": 0.9, "structureDamage": 120 } }
+    ] },
+  { "id": "dumb_bomb", "name": "Dumb bomb", "cost": 0, "cooldown": 75,
+    "target": { "kind": "area", "radius": 14 },
+    "look": "bombs",
+    "assets": { "structures": ["air_control_post"] },
+    "approach": { "kind": "airEntry", "speed": 120 },
+    "carrier": { "aircraft": "bomber_jet" },
+    "steps": [
+      { "kind": "delay", "seconds": 1.5 },
+      { "kind": "impact", "place": "center", "radius": 14, "damage": 1000, "suppression": 1.0,
+        "structureDamage": 800 }
+    ] },
+  { "id": "guided_bomb", "name": "Guided bomb", "cost": 0, "cooldown": 90,
+    "target": { "kind": "area", "radius": 60 },
+    "look": "bombs",
+    "assets": { "structures": ["air_control_post"] },
+    "approach": { "kind": "airEntry", "speed": 120 },
+    "carrier": { "aircraft": "bomber_jet" },
+    "steps": [
+      { "kind": "delay", "seconds": 1.5 },
+      { "kind": "impact", "place": "largest", "only": "vehicles", "radius": 5, "damage": 1400,
+        "suppression": 1.0, "structureDamage": 400 }
+    ] },
+  { "id": "cruise_missile", "name": "Cruise missile", "cost": 0, "cooldown": 45,
+    "target": { "kind": "area", "radius": 10 },
+    "look": "missile",
+    "assets": { "structures": ["air_control_post"] },
+    "approach": { "kind": "airEntry", "speed": 70 },
+    "carrier": { "aircraft": "cruise_missile" },
+    "steps": [
+      { "kind": "impact", "place": "center", "radius": 10, "damage": 500, "suppression": 1.0,
+        "structureDamage": 400 }
     ] }
 ]

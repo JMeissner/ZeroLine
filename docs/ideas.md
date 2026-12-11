@@ -120,6 +120,18 @@ Status: new · Size: M each · Source: design-research §F
 **Idea:** helicopter, resupply drop (now a carrier in [Logistics](#logistics)). Paratroopers and the APC reserve have their own entries: [Paratroopers](#paratroopers), [Fast reaction force](#fast-reaction-force).
 **Notes:** the helicopter is picked: a Gunship and a Transport helicopter (Airlift), cast from a Helipad, in [M22](implementation-plan.md#m22-helipad-helicopters-and-drops). A controllable attack helicopter (a squad that flies) comes after [M18–M23](plans/air-and-anti-air.md).
 
+### Cooldowns per unit type, then pick the weapon
+Status: new · Size: M · Source: own idea
+**Problem:** every ability has its own cooldown, so a fighter jet's dumb bomb and its guided bomb are two separate timers, and the player has a long list of abilities to scan. Nothing says "the jet is away", and there's no way to group related abilities.
+**Idea:** the cooldown belongs to the unit type that delivers the ability: Attack jet, Fighter jet, Bomber, and so on. The player first clicks the unit type, then, with a second click, picks the weapon it carries (rocket strike, guided bomb, dumb bomb). Casting any of its weapons starts one cooldown for the whole type, so the player chooses which weapon to spend the sortie on.
+**Notes:**
+- The same shape fits other abilities: smoke, scatterable mines and illumination artillery could be weapons of one artillery or support type, with one shared cooldown.
+- Shared cooldown means choice instead of more buttons. The values (cooldown per type, which weapons a type carries, any per-weapon extra delay) go in `content/` as data. Whether a cooldown is a fact on the type (`ready_at`) and "ready" is derived follows the code rules.
+- Fits the [strike family](implementation-plan.md#m20-the-strike-family) (rocket strike, guided bomb, dumb bomb, cruise missile), which share the air entry already. Does a shot-down aircraft lengthen the cooldown of its type, now that AA exists?
+- UI: a first row of unit types with a cooldown ring, a second row of weapons that opens on click. Needs to stay fast to use during the assault: could a hotkey per type open its weapons?
+- Open: does the enemy commander use the same types and cooldowns? Probably yes, since the AI issues the same `Command`s.
+- Ability upgrades per type are the hook for the [Tech tree](#tech-tree).
+
 ### Paratroopers
 Status: picked ([M22](implementation-plan.md#m22-helipad-helicopters-and-drops)) · Size: M · Source: own idea, design-research §B.6
 **Idea:** an ability that drops a number of paratroopers at a chosen spot. Once they land they are a real squad, the same as one placed in prep, and they take orders.
@@ -165,25 +177,16 @@ Status: picked ([M21](implementation-plan.md#m21-loiter-and-sensing)) · Size: M
 **Idea:** a plane that circles over an area for longer than the recon drone and sees much farther. Long reload. It needs a flight control building (the [air control post](implemented-ideas.md#abilities-come-from-assets-on-the-map) or one of its own).
 **Notes:** the big-picture sight: the drone looks at one spot, the AWACS shows a whole front for a minute or more. It's a `reveal` effect with a larger radius and an end time, as in the drone, only longer and wider. Now that [AA](implemented-ideas.md#aa-team-flak-tank-sam-carrier-aa-gun) exists, it can be shot down more easily than a drone, and then the sight and the cooldown are lost. Is its circle fixed on the spot the player picks, or does it fly a path?
 
-### Rocket strike
-Status: picked ([M20](implementation-plan.md#m20-the-strike-family)) · Size: S · Source: own idea
-**Idea:** a pair of attack planes fires rockets at a chosen area. They arrive faster than the air strike and the rockets are more focused. Maybe they aim at the largest target on their approach.
-**Notes:** the quick, narrow cousin of the air strike: less area, shorter delay. "Largest target" needs a rule for what counts as large (the most soldiers, or the heaviest vehicle?) read from what's inside the zone when the planes arrive, not when it's cast. Content first: a new ability with its own `Delay` and `Impact`s, and the same air entry as the air strike. Both planes can be hit by [AA](implemented-ideas.md#aa-team-flak-tank-sam-carrier-aa-gun).
-
-### Guided bomb
-Status: picked ([M20](implementation-plan.md#m20-the-strike-family)) · Size: M · Source: own idea
-**Idea:** a fighter jet drops one guided bomb that picks the largest target in a zone as it approaches. Meant for tanks.
-**Notes:** the bomb finds its target late, so the player picks a zone, not a spot. It's the air-borne answer to armor when AT teams are too far away or dead. Needs a new effect primitive that chooses its target when it falls (`Impact` with `"place": "largest"` or similar). "Largest" the same as in the [Rocket strike](#rocket-strike). Does smoke or jamming spoil the guidance?
-
-### Dumb bomb
-Status: picked ([M20](implementation-plan.md#m20-the-strike-family)) · Size: S · Source: own idea
-**Idea:** a fighter jet drops one large unguided bomb. It does a great deal of damage in a small radius.
-**Notes:** the opposite of the [Guided bomb](#guided-bomb): you aim, it lands where you aimed, and the enemy can walk out of it during the flight. One `Impact` with a large damage and a small radius, so it may only need content. Could kill a [Bunker](#bunker) once structure damage per weapon exists.
-
-### Cruise missile
-Status: picked ([M20](implementation-plan.md#m20-the-strike-family)) · Size: M · Source: own idea
-**Idea:** takes a long while to fly in, slower than the fighters, but cheap. AA can bring it down easily.
-**Notes:** the price of cheap is time: the target may have moved by the time it lands, and the enemy gets warning. The missile is a small flying entity with a position and a lifetime, so AA has something to shoot at. Without AA it's the cheap way to hit a fixed target such as an enemy gun. Where does it start: an air entry, or a launcher structure?
+### Stealth bomber
+Status: new · Size: M · Source: own idea
+**Idea:** an F-117-style bomber that drops one or two guided munitions on a hard target such as a SAM launcher or a radar. Very costly, with a very long cooldown. Radar can't see it and SAMs can't track it.
+**Notes:**
+- It's the answer to what the other strikes can't reach: the enemy's AA and radar, which would shoot down a [Guided bomb](#guided-bomb) or [Rocket strike](#rocket-strike) on the way in. Use it to open a corridor before the real air strike.
+- It reuses the guided bomb's primitive, an `Impact` that picks its target when it falls, restricted to structures and AA (`"place": "largest"` doesn't fit; this one picks by kind). One or two munitions are two `Impact`s.
+- Being unseen is data on the aircraft, not a flag set by the mission: a `stealth` value that radar sensing and AA targeting check against. Do SAMs get no lock at all, or only a lock from close range, so AA that stands right under the flight path can still react?
+- The price is the cooldown and the cost, set in `content/`. As a bomber it shares its cooldown with the type, as in [Cooldowns per unit type](#cooldowns-per-unit-type-then-pick-the-weapon). Does it have a weapon choice, such as one big or two small munitions?
+- Enemy side: the commander's air war ([SEAD](#the-commanders-air-war-sead)) could use one to take out the player's AA and radars before the main strike. Then the counter has to be something other than AA: spotting it by a unit that sees it (the air control post or an AWACS?), or fighter cover.
+- Shows on the map only when it releases, with a short line to the target, so the player can see what was hit.
 
 ### Loitering munition
 Status: picked ([M21](implementation-plan.md#m21-loiter-and-sensing)) · Size: M · Source: own idea
@@ -366,6 +369,14 @@ Status: new · Size: L · Source: design-research §B.8
 - **Planning on the map during prep:** both players can draw on the map (lines, arrows, areas) and delete their own drawings, and place planning symbols for units, friendly and enemy. These symbols look clearly different from the in-game APP-6 symbols (for example hand-drawn, in a marker color), so a plan never reads as an order: a planning symbol is where a unit *should* go, an APP-6 symbol is where a unit *is* or has been ordered.
 - The planning marks are not game state: they never become `Command`s and the sim never sees them. They only travel between the two players.
 
+### Tech tree
+Status: new · Size: L · Source: own idea
+**Idea:** meta progression across missions: ability upgrades are unlocked in a tech tree, per unit type. For example a bomber gets a shorter cooldown, an extra weapon or a larger blast radius.
+**Notes:**
+- Built on [Cooldowns per unit type](#cooldowns-per-unit-type-then-pick-the-weapon): upgrades change a type's cooldown or weapon list, so they're data, applied at load like a mission modifier, not `if upgrade == …` in systems.
+- Needs a place to keep what's unlocked and what's been earned (points from medals or kills?). That is the same save as [Saved best tiers](#saved-best-tiers) and goes with a [campaign](#campaign-fail-forward).
+- Open: are upgrades permanent or picked per mission? Can the player respec? Do missions that were balanced for the base abilities need a cap on upgrades, so the score tiers still mean something?
+
 ### Saved best tiers
 Status: new · Size: S · Source: [plans/m10-objectives-flow.md](plans/m10-objectives-flow.md)
 **Idea:** mission select remembers the best medal per mission.
@@ -382,6 +393,28 @@ Status: new · Size: M · Source: design-research §D.4
 Status: new · Size: M · Source: [plans/m11-1-menus-ui.md](plans/m11-1-menus-ui.md)
 **Idea:** advice after a loss, from which unit types broke and where the enemy crossed.
 **Notes:** needs facts the record doesn't keep yet.
+
+### Unit counts and a casualty report
+Status: new · Size: M · Source: own idea
+**Problem:** during prep and the assault you can't see at a glance how much of your force is left, and the end screen doesn't say what the fight cost either side.
+**Idea:**
+- **Counter in prep and assault:** a number for how many friendly units are on the map, always visible.
+- **Casualty statistic on the end screen:** how many enemies were killed and how many friendlies were lost, by unit type, as a table and as a line graph over time, friendly in blue and enemy in red.
+**Notes:**
+- The line graph needs a sample of both sides' losses per time step (say every few seconds), so the record has to keep a series, not only totals. Same gap as in ["Try next" in the debrief](#try-next-in-the-debrief): the record doesn't keep these facts yet.
+- Decide what a "unit" is: soldiers, squads or vehicles? Probably soldiers in the table and the counter, with squads and vehicles as their own rows. Do broken squads that ran off count as lost?
+- The sim already counts kills per unit type for `harness battle --ledger`; the end screen could use the same facts.
+- Readability: colours must not be the only difference between the two lines (the table labels them too).
+
+### Station a squad by clicking its cover
+Status: new · Size: S · Source: playtest (players try this every time)
+**Problem:** players select a squad and then click a trench or sandbags, expecting the squad to take that position. Today that does nothing, so they have to place the squad by hand next to the cover.
+**Idea:** in prep, with a squad selected, clicking a trench or sandbag structure stations the squad there. It moves into the cover and holds it, as if the player had placed it on the spot.
+**Notes:**
+- It's the same `Command` as placing or moving a squad, with the position taken from the structure. The UI only sends the command; the tool picks the spot.
+- Open: where in a long trench or a row of sandbags does the squad stand, and facing which way? Probably the point nearest to the squad, facing the way the cover faces.
+- Open: what if the cover is full, or the squad is a type that can't use it (a vehicle)? Show a refusal and the reason, don't fail silently.
+- Readability: highlight the structure under the cursor while a squad is selected, so it's clear the click will do something. Related: [Planned fallback lines](#planned-fallback-lines), which also ties squads to positions in prep.
 
 ### Debug panel in release builds
 Status: new · Size: S · Source: [plans/m6-prep-orders.md](plans/m6-prep-orders.md)

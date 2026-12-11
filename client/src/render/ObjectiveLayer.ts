@@ -71,7 +71,11 @@ export class ObjectiveLayer implements Layer {
       const alpha = d.wiring >= 1 ? pulse(performance.now(), PULSE_MS, 0.4) : 0.9;
       g.circle(cx, cy, r).stroke({ width: RING_WIDTH_PX * px, color: 0x000000, alpha: 0.35 });
       if (d.wiring > 0) {
-        g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * d.wiring).stroke({
+        // A new path starts at the origin, and arc() joins its start to the pen: move there first,
+        // or every ring is tied to the map's top-left corner by a line.
+        const from = -Math.PI / 2;
+        g.moveTo(cx + r * Math.cos(from), cy + r * Math.sin(from));
+        g.arc(cx, cy, r, from, from + 2 * Math.PI * d.wiring).stroke({
           width: RING_WIDTH_PX * px,
           color: WIRE_RING,
           alpha,

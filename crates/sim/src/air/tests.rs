@@ -79,6 +79,11 @@ fn tick(w: &mut World, t: u32, casts: &[Cast], hits: &[AirHit]) -> Tick1 {
         &w.content,
         w.map.structures(),
         &w.air,
+        &crate::abilities::Sighting {
+            forces: &w.forces,
+            vision: &w.vision,
+            content: &w.content,
+        },
         0.0,
         Tick(t),
         &queue,
@@ -307,4 +312,67 @@ fn a_miss_or_a_hit_on_a_falling_aircraft_does_nothing() {
             .any(|e| matches!(e, PresentationEvent::AircraftDowned { .. })),
         "shot down once"
     );
+}
+
+/// The cruise missile onto (200, 100), from (0, 100): 200 m at 70 m/s, rounded up to a tick.
+fn missile(w: &World) -> Cast {
+    Cast {
+        ability: w.content.ability_id("cruise_missile").unwrap(),
+        target: Target::Point {
+            at: vec2(200.0, 100.0),
+        },
+        ..air_strike(w)
+    }
+}
+const MISSILE_LANDS: u32 = 58;
+
+#[test]
+fn a_cruise_missile_flies_straight_in_and_is_spent_on_its_impact() {
+    let mut w = world();
+    let c = missile(&w);
+    let mut landed = Vec::new();
+    let mut events = Vec::new();
+    for t in 0..10 * SECOND {
+        let casts = if t == 0 { vec![c] } else { vec![] };
+        let done = tick(&mut w, t, &casts, &[]);
+        if t + 1 == MISSILE_LANDS {
+            let (_, at) = only(&w.air);
+            assert!((at - vec2(200.0, 100.0)).length() < 5.0, "{at:?}");
+            assert!((at.y - 100.0).abs() < 1e-3, "straight in: {at:?}");
+        }
+        landed.extend(
+            done.blasts
+                .iter()
+                .filter(|b| matches!(b.from, Blast::Ability { .. }))
+                .map(|b| (t, b.area.circle().0)),
+        );
+        events.extend(done.events);
+        if t >= MISSILE_LANDS {
+            assert!(w.air.is_empty(), "spent at tick {t}");
+        }
+    }
+    assert_eq!(landed, [(MISSILE_LANDS, vec2(200.0, 100.0))]);
+    assert!(
+        !events.iter().any(|e| matches!(
+            e,
+            PresentationEvent::AircraftCrashed { .. } | PresentationEvent::AircraftDowned { .. }
+        )),
+        "it didn't crash"
+    );
+}
+
+#[test]
+fn a_cruise_missile_shot_down_does_nothing_where_it_falls() {
+    let mut w = world();
+    let c = missile(&w);
+    tick(&mut w, 0, &[c], &[]);
+    let (id, _) = only(&w.air);
+    let mut blasts = tick(&mut w, 1, &[], &[hit(id, 1_000.0)]).blasts;
+    assert!(w.air.get(id).unwrap().falling());
+    for t in 2..10 * SECOND {
+        blasts.extend(tick(&mut w, t, &[], &[]).blasts);
+    }
+    assert!(blasts.is_empty(), "{blasts:?}");
+    assert!(w.air.is_empty());
+    assert_eq!(w.abilities.strikes().count(), 0);
 }

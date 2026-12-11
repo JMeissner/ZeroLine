@@ -8,6 +8,8 @@ use crate::core::clock::Duration;
 fn impact(place: ImpactPlace) -> StepDef {
     StepDef::Impact {
         place,
+        only: crate::content::Quarry::Any,
+        spread: 0.0,
         radius: 5.0,
         damage: 80.0,
         suppression: 0.8,
@@ -54,6 +56,8 @@ fn the_shipped_abilities_parse_and_compile() {
         .map(|b| match b.action {
             Action::Impact {
                 place: ImpactPlace::Along,
+                only: crate::content::Quarry::Any,
+                spread: 0.0,
                 index,
                 of,
                 ..
@@ -85,7 +89,7 @@ fn ability_ids_are_unique_and_names_not_empty() {
         messages(&def),
         [
             "ability \"recon_drone\": name is empty",
-            "abilities[3]: id \"air_strike\" is used twice",
+            "abilities[7]: id \"air_strike\" is used twice",
         ]
     );
 }
@@ -226,8 +230,10 @@ fn impacts_and_reveals_are_checked() {
     let def = with(vec![
         StepDef::Impact {
             place: ImpactPlace::Along,
+            only: crate::content::Quarry::Vehicles,
+            spread: 51.0,
             radius: 0.1,
-            damage: 1001.0,
+            damage: 2001.0,
             suppression: 1.5,
             structure_damage: -1.0,
         },
@@ -244,10 +250,12 @@ fn impacts_and_reveals_are_checked() {
         messages(&def),
         [
             "ability \"test\": steps[0]: radius must be between 0.5 and 50, got 0.1",
-            "ability \"test\": steps[0]: damage must be between 0 and 1000, got 1001",
-            "ability \"test\": steps[0]: structureDamage must be between 0 and 1000, got -1",
+            "ability \"test\": steps[0]: damage must be between 0 and 2000, got 2001",
+            "ability \"test\": steps[0]: structureDamage must be between 0 and 2000, got -1",
             "ability \"test\": steps[0]: suppression must be between 0 and 1, got 1.5",
+            "ability \"test\": steps[0]: spread must be between 0 and 50, got 51",
             "ability \"test\": steps[0]: \"along\" needs a line target",
+            "ability \"test\": steps[0]: \"only\" needs place \"largest\"",
             "ability \"test\": steps[1].step: radius must be between 1 and 200, got 300",
             "ability \"test\": steps[1].step: seconds must be between 1 and 120, got 0",
         ]
@@ -309,5 +317,19 @@ fn bombard_needs_an_area_ability() {
             "doctrines[0]: support bombard: no ability \"mortar\"",
             "doctrines[0]: support bombard clear must be between 0 and 5, got 6",
         ]
+    );
+}
+
+#[test]
+fn largest_needs_an_area_target() {
+    let mut def = with(vec![impact(ImpactPlace::Largest)]);
+    assert!(messages(&def).is_empty(), "{:?}", messages(&def));
+    def.abilities[0].target = TargetDef::Line {
+        length: 100.0,
+        width: 10.0,
+    };
+    assert_eq!(
+        messages(&def),
+        ["ability \"test\": steps[0]: \"largest\" needs an area target"]
     );
 }

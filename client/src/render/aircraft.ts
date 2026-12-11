@@ -6,11 +6,16 @@ import type { Vec2 } from '../bridge/protocol';
 import type { AircraftView } from '../bridge/snapshot';
 
 /** How an aircraft kind is drawn, decided by the client from its id (content doesn't say):
- * a bomber's silhouette, or a drone's. A kind not known yet is drawn as a bomber. */
-export type AircraftLook = 'bomber' | 'drone';
+ * a bomber's silhouette, an attack jet's, a drone's or a cruise missile's (plan M20). A kind
+ * not known yet is drawn as a bomber. */
+export type AircraftLook = 'bomber' | 'attack' | 'drone' | 'missile';
 
 export function aircraftLook(id: string | undefined): AircraftLook {
-  return id !== undefined && id.includes('drone') ? 'drone' : 'bomber';
+  if (id === undefined) return 'bomber';
+  if (id.includes('drone')) return 'drone';
+  if (id.includes('missile')) return 'missile';
+  if (id.includes('attack')) return 'attack';
+  return 'bomber';
 }
 
 /** Below this share of its health an aircraft trails black smoke. */
@@ -91,23 +96,35 @@ export class AircraftTracks {
   }
 }
 
-/** One smoke puff: where, since when, and whether it's a burning one's (darker, bigger). */
-export type Puff = { at: Vec2; startMs: number; burning: boolean };
+/** What a puff is: a damaged one's black smoke, a burning one's (darker, bigger), or a
+ * missile's white exhaust (smaller, quicker to fade). */
+export type PuffKind = 'smoke' | 'burning' | 'exhaust';
 
-/** The smoke trails: a puff behind each damaged or falling aircraft every so often. */
+/** One puff: where, since when, and what it is. */
+export type Puff = { at: Vec2; startMs: number; kind: PuffKind };
+
+/** What `look` trails behind it as `view` has it: a falling one burns, a damaged one smokes,
+ * a missile leaves its exhaust; anything else nothing. */
+export function puffKind(look: AircraftLook, view: AircraftView): PuffKind | undefined {
+  if (view.fallingTicks !== undefined) return 'burning';
+  if (view.health < DAMAGED) return 'smoke';
+  return look === 'missile' ? 'exhaust' : undefined;
+}
+
+/** The trails: a puff behind each damaged, falling or missile aircraft every so often. */
 export class Trails {
   readonly puffs: Puff[] = [];
   private readonly last = new Map<string, number>();
 
-  /** Drops a puff at `at` for aircraft `key` if one is due. */
-  drop(key: string, view: AircraftView, at: Vec2, nowMs: number): void {
-    const burning = view.fallingTicks !== undefined;
-    if (!burning && view.health >= DAMAGED) return;
-    const every = burning ? PUFF_EVERY_MS / 2 : PUFF_EVERY_MS;
+  /** Drops a puff at `at` for aircraft `key` (drawn as `look`) if one is due. */
+  drop(key: string, look: AircraftLook, view: AircraftView, at: Vec2, nowMs: number): void {
+    const kind = puffKind(look, view);
+    if (kind === undefined) return;
+    const every = kind === 'smoke' ? PUFF_EVERY_MS : PUFF_EVERY_MS / 2;
     const last = this.last.get(key) ?? -Infinity;
     if (nowMs - last < every) return;
     this.last.set(key, nowMs);
-    this.puffs.push({ at, startMs: nowMs, burning });
+    this.puffs.push({ at, startMs: nowMs, kind });
     if (this.puffs.length > MAX_PUFFS) this.puffs.splice(0, this.puffs.length - MAX_PUFFS);
   }
 
@@ -120,8 +137,16 @@ export class Trails {
   }
 }
 
+/** How each kind of puff starts (m across, opacity) and how much of `PUFF_MS` it lasts. */
+const PUFF: Record<PuffKind, { radius: number; alpha: number; lasts: number }> = {
+  smoke: { radius: 1.6, alpha: 0.5, lasts: 1 },
+  burning: { radius: 2.5, alpha: 0.7, lasts: 1 },
+  exhaust: { radius: 1.4, alpha: 0.8, lasts: 0.5 },
+};
+
 /** A puff's size (m) and how opaque it is at `nowMs`: it grows and fades. */
 export function puffLook(p: Puff, nowMs: number): { radius: number; alpha: number } {
-  const t = Math.min(1, Math.max(0, (nowMs - p.startMs) / PUFF_MS));
-  return { radius: (p.burning ? 2.5 : 1.6) + PUFF_GROWS_M * t, alpha: (p.burning ? 0.7 : 0.5) * (1 - t) };
+  const look = PUFF[p.kind];
+  const t = Math.min(1, Math.max(0, (nowMs - p.startMs) / (PUFF_MS * look.lasts)));
+  return { radius: look.radius + PUFF_GROWS_M * look.lasts * t, alpha: look.alpha * (1 - t) };
 }

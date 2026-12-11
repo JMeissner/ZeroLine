@@ -6,7 +6,8 @@
 //! flying in from an air entry, the tick it reaches the run's start. Derived, not stored.
 
 use crate::abilities::Origin;
-use crate::content::{Ability, Action, ApproachDef, TargetDef};
+use crate::abilities::largest::{self, Sighting};
+use crate::content::{Ability, Action, ApproachDef, Beat, ImpactPlace, TargetDef};
 use crate::core::clock::{Duration, Tick};
 use crate::core::ids::AbilityDefId;
 use crate::core::math::{Scalar, Vec2, vec2};
@@ -100,12 +101,14 @@ impl Strike {
         )
     }
 
-    /// The impacts landing after `from` and up to `to` (both ticks), in timeline order.
+    /// The impacts landing after `from` and up to `to` (both ticks), in timeline order,
+    /// where they'd land if they landed now (`seen`: for `largest`).
     pub fn impacts_between<'a>(
         &self,
         ability: &'a Ability,
         from: Tick,
         to: Tick,
+        seen: &'a Sighting<'a>,
     ) -> impl Iterator<Item = Impact> + 'a {
         let strike = *self;
         let start = self.start(ability);
@@ -115,68 +118,84 @@ impl Strike {
             let tick = start + b.at;
             let beat = u16::try_from(i).expect("a timeline of at most 65,535 beats");
             match b.action {
-                Action::Impact {
-                    place, index, of, ..
-                } if tick > from && tick <= to => Some(Impact {
+                Action::Impact { .. } if tick > from && tick <= to => Some(Impact {
                     beat,
                     tick,
-                    at: strike.impact_point(ability, place, index, of, beat),
+                    at: strike.impact_point(ability, beat, seen),
                 }),
                 _ => None,
             }
         })
     }
 
-    /// Where the `index`-th of `of` impacts lands, the strike's `beat`-th beat.
+    /// Where its `beat`-th beat lands if it lands now (the middle, for a beat that isn't an
+    /// impact):
     ///
     /// - `scatter`: uniform over the target (the disc; a line's corridor), drawn from
     ///   `Rng::new(seed, beat)`.
     /// - `along`: evenly along a line, `from + dir × length × (index + 0.5) / of`.
     /// - `center`: the point, or the line's middle.
-    pub fn impact_point(
-        &self,
-        ability: &Ability,
-        place: crate::content::ImpactPlace,
-        index: u16,
-        of: u16,
-        beat: u16,
-    ) -> Vec2 {
-        self.impact_point_off(ability, place, index, of, beat, 0.0)
+    /// - `largest`: what `seen` shows its side in the zone (`largest::pick`).
+    ///
+    /// Then up to its `spread` m off that, uniform over the disc, from the same rng.
+    pub fn impact_point(&self, ability: &Ability, beat: u16, seen: &Sighting<'_>) -> Vec2 {
+        self.impact_point_off(ability, beat, 0.0, seen)
     }
 
-    /// `impact_point`, dropped by a damaged carrier (plan M18): up to `spread` m off it,
-    /// uniform over that disc, from draws on the same `Rng::new(seed, beat)` after the
-    /// point's own (so with no spread it lands exactly where `impact_point` says).
+    /// `impact_point`, dropped by a damaged carrier (plan M18): up to `off` m off it, uniform
+    /// over that disc, from draws on the same `Rng::new(seed, beat)` after the point's own (so
+    /// with no spread and no `off` it lands exactly where the place says, drawing nothing
+    /// more).
     pub fn impact_point_off(
         &self,
         ability: &Ability,
-        place: crate::content::ImpactPlace,
-        index: u16,
-        of: u16,
         beat: u16,
-        spread: Scalar,
+        off: Scalar,
+        seen: &Sighting<'_>,
     ) -> Vec2 {
+        let Some(&Beat {
+            action:
+                Action::Impact {
+                    place,
+                    only,
+                    spread,
+                    index,
+                    of,
+                    radius,
+                    ..
+                },
+            ..
+        }) = ability.timeline.get(usize::from(beat))
+        else {
+            return self.center(ability);
+        };
         let rng = &mut Rng::new(self.seed, u64::from(beat));
-        let at = self.point(ability, place, index, of, rng);
-        if spread <= 0.0 {
-            return at;
-        }
-        let r = spread * rng.next_f32().sqrt();
-        at + Vec2::from_angle(rng.angle()) * r
+        let at = match place {
+            ImpactPlace::Largest => largest::pick(
+                seen,
+                self.side,
+                self.span(ability).0,
+                ability.reach(),
+                only,
+                radius,
+            ),
+            _ => self.point(ability, place, index, of, rng),
+        };
+        let at = within(at, spread, rng);
+        within(at, off, rng)
     }
 
     fn point(
         &self,
         ability: &Ability,
-        place: crate::content::ImpactPlace,
+        place: ImpactPlace,
         index: u16,
         of: u16,
         rng: &mut Rng,
     ) -> Vec2 {
-        use crate::content::ImpactPlace;
         let (from, to) = self.span(ability);
         match (place, ability.target) {
-            (ImpactPlace::Center, _) => from.lerp(to, 0.5),
+            (ImpactPlace::Center | ImpactPlace::Largest, _) => from.lerp(to, 0.5),
             (ImpactPlace::Along, _) => {
                 let t = (Scalar::from(index) + 0.5) / Scalar::from(of.max(1));
                 from.lerp(to, t)
@@ -194,6 +213,15 @@ impl Strike {
             }
         }
     }
+}
+
+/// `at`, or up to `r` m off it, uniform over that disc (drawing nothing for none).
+fn within(at: Vec2, r: Scalar, rng: &mut Rng) -> Vec2 {
+    if r <= 0.0 {
+        return at;
+    }
+    let d = r * rng.next_f32().sqrt();
+    at + Vec2::from_angle(rng.angle()) * d
 }
 
 /// The end of a line from `from` toward `toward`, `length` m long.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CRASH_VARIANTS, crashShape, crashVariant } from './crashArt';
+import { CRASH_VARIANTS, crashLookOf, crashShape, crashVariant } from './crashArt';
 
 /** Every point of a wreck's pieces. */
 function points(look: 'bomber' | 'drone', variant: number): [number, number][] {
@@ -43,5 +43,14 @@ describe('a broken crash wreck', () => {
     const seen = new Set<number>();
     for (let x = 0; x < 50; x++) seen.add(crashVariant({ x: x * 7, y: 13 }));
     expect([...seen].sort()).toEqual([0, 1, 2]);
+  });
+});
+
+describe('which wreck a crash leaves', () => {
+  it('a jet’s for the bomber and the attack jet, a drone’s for the drone, none for a missile', () => {
+    expect(crashLookOf('bomber')).toBe('bomber');
+    expect(crashLookOf('attack')).toBe('bomber');
+    expect(crashLookOf('drone')).toBe('drone');
+    expect(crashLookOf('missile')).toBeUndefined();
   });
 });

@@ -3,7 +3,7 @@
 
 use crate::abilities::Strike;
 use crate::air::path::{approach_distance, plane_path, pose_along};
-use crate::content::{Ability, Action};
+use crate::content::{Ability, Action, AirframeDef};
 use crate::core::clock::{Duration, TICKS_PER_SECOND, Tick};
 use crate::core::math::{Bounds, Scalar, TAU, Vec2, acos, atan2, cos, sin, vec2};
 use crate::forces::Side;
@@ -52,6 +52,14 @@ pub enum Flight {
         /// m per tick.
         speed: Scalar,
     },
+    /// A missile (plan M20): straight from `from` onto `to`, launched at `launched`, there
+    /// at `arrive` (its impact's tick), and spent then.
+    Missile {
+        from: Vec2,
+        to: Vec2,
+        launched: Tick,
+        arrive: Tick,
+    },
     /// Shot down at `since` where it was (`from`, heading `heading`): it glides on, slowing,
     /// until it crashes.
     Falling {
@@ -77,16 +85,17 @@ fn ticks(t: Tick) -> Scalar {
 }
 
 impl Flight {
-    /// The flight of the `carrier`-th of `count` carriers of `strike` (`ability`), at
-    /// `speed` m/s, launched now (its cast).
+    /// The flight of the `carrier`-th of `count` carriers of `strike` (`ability`), a `kind`,
+    /// launched now (its cast).
     pub fn launch(
         strike: &Strike,
         ability: &Ability,
         carrier: u8,
         count: u8,
-        speed: Scalar,
+        kind: &crate::content::Aircraft,
         bounds: Bounds,
     ) -> Flight {
+        let speed = kind.speed;
         let reveal = ability.timeline.iter().find_map(|b| match b.action {
             Action::Reveal { radius, lasts } => Some((b.at, radius, lasts)),
             Action::Impact { .. } => None,
@@ -94,6 +103,19 @@ impl Flight {
         let start = strike.start(ability);
         let (from, to) = strike.span(ability);
         let home = strike.origin.point_or(off_map(strike.side, from, bounds));
+        if kind.airframe == AirframeDef::Missile {
+            let first = ability
+                .timeline
+                .iter()
+                .find(|b| matches!(b.action, Action::Impact { .. }))
+                .map_or(start, |b| start + b.at);
+            return Flight::Missile {
+                from: home,
+                to: strike.center(ability),
+                launched: strike.cast,
+                arrive: first,
+            };
+        }
         if let Some((at, radius, lasts)) = reveal {
             let arrive = start + at;
             return Flight::Orbit {
@@ -225,6 +247,22 @@ impl Flight {
                 *speed,
                 t,
             ),
+            Flight::Missile {
+                from,
+                to,
+                launched,
+                arrive,
+            } => {
+                if t >= *arrive {
+                    return Pose::Done;
+                }
+                let span = (ticks(*arrive) - ticks(*launched)).max(1.0);
+                let k = ((ticks(t) - ticks(*launched)) / span).clamp(0.0, 1.0);
+                Pose::At {
+                    pos: from.lerp(*to, k),
+                    heading: atan2(to.y - from.y, to.x - from.x),
+                }
+            }
             Flight::Falling {
                 since,
                 from,

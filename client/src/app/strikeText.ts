@@ -8,6 +8,8 @@ const NOUN: Record<AbilityLook, string> = {
   shells: 'artillery',
   bombs: 'air strike',
   drone: 'drone',
+  rockets: 'rocket strike',
+  missile: 'cruise missile',
 };
 
 /** The sector (an index into `map.sectors`) under `at`, if it's on the map. */
@@ -18,7 +20,8 @@ export function sectorAt(sectors: Grid<number>, cellSize: number, at: Vec2): num
   return sectors.cells[y * sectors.width + x];
 }
 
-/** `Enemy artillery on Old town` (`Enemy air strike on …`, `Enemy drone over …`). */
+/** `Enemy artillery on Old town` (`Enemy air strike on …`, `Enemy rocket strike on …`, `Enemy
+ * cruise missile on …`, `Enemy drone over …`). */
 export function strikeText(ability: number, at: Vec2, catalog: Catalog, map: MapDef, sectors: Grid<number>): string {
   const look = catalog.abilities[ability]?.look ?? 'shells';
   const sector = sectorAt(sectors, map.cellSize, at);

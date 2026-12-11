@@ -17,6 +17,7 @@ mod buildings;
 mod commander;
 mod content;
 mod credit;
+mod strikes;
 
 const TICKS_PER_SECOND: u32 = 20;
 const SEEDS: u64 = 20;
@@ -375,7 +376,9 @@ fn momentum_halves_the_attackers_reload() {
             .iter()
             .find(|(_, s)| s.side == Side::Attacker)
             .unwrap();
-        let used = w.abilities.asset(gun);
+        let used = w
+            .abilities
+            .asset(gun, w.content.ability_id("artillery_barrage").unwrap());
         assert_eq!(used.fired, 1);
         used.ready_at.0
     };

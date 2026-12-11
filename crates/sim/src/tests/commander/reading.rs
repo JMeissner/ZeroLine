@@ -132,7 +132,8 @@ fn gun_ready(w: &World, barrage: crate::core::ids::AbilityDefId) -> bool {
         .assets
         .as_ref()
         .expect("cast from guns");
-    let standing: Vec<_> = assets::of_side(&w.abilities, &w.map, def, Side::Defender).collect();
+    let standing: Vec<_> =
+        assets::of_side(&w.abilities, &w.map, barrage, def, Side::Defender).collect();
     assets::availability(&standing, w.clock) == Availability::Ready
 }
 

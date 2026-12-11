@@ -67,7 +67,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     economy::accrue(&mut w.economy, &w.mission, w.phase);
     // A strike cast this tick does its beats due at 0 now. Impacts are blasts for
     // `combat::explode`; reveals are effects for `vision`. A beat's carrier is as last
-    // tick's flight and fire left it.
+    // tick's flight and fire left it; a `largest` impact aims at what its side saw last tick.
     profile::span!("abilities::run", {
         abilities::run(
             &mut w.abilities,
@@ -75,6 +75,11 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &w.content,
             w.map.structures(),
             &w.air,
+            &abilities::Sighting {
+                forces: &w.forces,
+                vision: &w.vision,
+                content: &w.content,
+            },
             w.territory.momentum(),
             w.clock,
             &w.events.cast,

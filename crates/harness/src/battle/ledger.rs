@@ -154,14 +154,21 @@ impl Ledger {
                 line.lost += 1;
                 continue;
             };
-            let used = sim.asset_use(id);
-            line.fired += used.fired;
-            let rounds = content.abilities().find_map(|(_, a)| {
-                a.assets
-                    .as_ref()
-                    .filter(|s| s.of_kind(sim::core::ids::StructureDefId(def)))
+            // Each ability cast from it reloads and counts its shots apart (plan M20): it
+            // fired them all, and it's empty when every one is.
+            let kind = sim::core::ids::StructureDefId(def);
+            let casts_from = content.abilities().filter_map(|(a, d)| {
+                let assets = d.assets.as_ref().filter(|s| s.of_kind(kind))?;
+                Some((sim.asset_use(id, a), assets))
             });
-            if rounds.is_some_and(|s| s.ammo_left(used.fired) == 0) {
+            let mut any = false;
+            let mut empty = true;
+            for (used, assets) in casts_from {
+                any = true;
+                line.fired += used.fired;
+                empty &= assets.ammo_left(used.fired) == 0;
+            }
+            if any && empty {
                 line.empty += 1;
             }
         }

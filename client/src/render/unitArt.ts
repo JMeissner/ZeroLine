@@ -1,6 +1,7 @@
 // The units' placeholder art, drawn once into textures (plan M11.3): a vehicle's hull and
 // turret, white with grey edges so its side's tint colors them as a dot is colored; and the
-// aircraft's silhouettes (a bomber, a drone), grey with their side's marks. The battlefield's ability
+// aircraft's silhouettes (a bomber, an attack jet, a drone, a cruise missile), grey with
+// their side's marks. The battlefield's ability
 // buildings are drawn from the same parts (`AssetLayer`). Real art later replaces these, not
 // the layers.
 import { Graphics, Rectangle } from 'pixi.js';
@@ -250,5 +251,40 @@ export function droneArt(size: number, mark: number): Art {
   g.roundRect(10.5, 1, 2.6, 20, 1).fill(AIRCRAFT);
   g.moveTo(4.5, 11).lineTo(1, 6.5).moveTo(4.5, 11).lineTo(1, 15.5).stroke({ width: 1.4, color: AIRCRAFT });
   g.circle(11.8, 4, 1).fill(mark).circle(11.8, 18, 1).fill(mark);
+  return { g, frame: new Rectangle(0, 0, size, size) };
+}
+
+/** An attack jet after an Su-25 (nose to +x, `size` px long), with its side's `mark` on the
+ * wings: a long, narrow body, long wings swept only a little, an engine pod along each side
+ * of the body at the wing roots, pylons under the wings, one tail fin and the tailplanes. A
+ * generic shape, without markings. */
+export function attackJetArt(size: number, mark: number): Art {
+  const g = new Graphics();
+  // Drawn in a 40 × 40 box, scaled to its size; nose at x 39.
+  g.scaleTransform(size / 40, size / 40);
+  g.poly([39, 20, 34, 18.6, 6, 18.6, 3, 19.3, 3, 20.7, 6, 21.4, 34, 21.4]).fill(AIRCRAFT); // body
+  g.poly([24, 18.8, 19, 2.5, 15.5, 2.5, 16.5, 18.8]).fill(AIRCRAFT); // wings
+  g.poly([24, 21.2, 19, 37.5, 15.5, 37.5, 16.5, 21.2]).fill(AIRCRAFT);
+  g.roundRect(9, 15.6, 15, 3.2, 1.4).fill(AIRCRAFT).roundRect(9, 21.2, 15, 3.2, 1.4).fill(AIRCRAFT); // engines
+  g.poly([8, 18.8, 4, 12, 2, 12, 3, 18.8]).fill(AIRCRAFT); // tailplanes
+  g.poly([8, 21.2, 4, 28, 2, 28, 3, 21.2]).fill(AIRCRAFT);
+  for (const y of [7, 11, 29, 33]) g.rect(17, y - 0.5, 4, 1).fill(EDGE); // pylons
+  g.circle(17.5, 5, 1.6).fill(mark).circle(17.5, 35, 1.6).fill(mark);
+  return { g, frame: new Rectangle(0, 0, size, size) };
+}
+
+/** A cruise missile (nose to +x, `size` px long), with its side's `mark` on its body: a thin
+ * body with a rounded nose, small straight wings at its middle and a cross of fins at the
+ * back. */
+export function missileArt(size: number, mark: number): Art {
+  const g = new Graphics();
+  // Drawn in a 24 × 24 box, scaled to its size; nose at x 23.
+  g.scaleTransform(size / 24, size / 24);
+  g.roundRect(2, 11, 21, 2, 1).fill(AIRCRAFT); // body
+  g.poly([14, 11, 11.5, 5.5, 10, 5.5, 11, 11]).fill(AIRCRAFT); // wings
+  g.poly([14, 13, 11.5, 18.5, 10, 18.5, 11, 13]).fill(AIRCRAFT);
+  g.poly([4.5, 11, 2.5, 8.5, 1.5, 8.5, 2, 11]).fill(AIRCRAFT); // fins
+  g.poly([4.5, 13, 2.5, 15.5, 1.5, 15.5, 2, 13]).fill(AIRCRAFT);
+  g.rect(17, 11, 1.4, 2).fill(mark);
   return { g, frame: new Rectangle(0, 0, size, size) };
 }

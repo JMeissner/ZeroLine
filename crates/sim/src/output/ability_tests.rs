@@ -123,7 +123,19 @@ fn the_ability_sections_pack_the_documented_bytes() {
     assert_eq!(word(air as u32 + l.aircraft.info) & 0xff, Side::Defender as u32);
     assert_eq!(word(air as u32 + l.aircraft.info) >> 24, 255, "unhurt");
     assert_eq!(word(air as u32 + l.aircraft.fall), 0, "flying");
-    assert_eq!(air + l.aircraft.stride as usize + s.fog().len() * 4, bytes.len());
+    // The defender's own station, for the drone (plan M20): one asset record, its index in
+    // the structure section, the drone's def, its reload, unlimited flights.
+    assert_eq!(word(l.header.asset_count), 1);
+    let asset = (air + l.aircraft.stride as usize) as u32;
+    let station = s
+        .structures()
+        .position(|r| r.side == Some(Side::Defender))
+        .unwrap();
+    assert_eq!(word(asset + l.asset.structure), station as u32);
+    assert_eq!(word(asset + l.asset.def), 1);
+    assert_eq!(word(asset + l.asset.ready), 600 - 2);
+    assert_eq!(word(asset + l.asset.ammo), u32::MAX);
+    assert_eq!(asset as usize + l.asset.stride as usize + s.fog().len() * 4, bytes.len());
 }
 
 #[test]

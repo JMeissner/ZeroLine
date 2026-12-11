@@ -190,10 +190,14 @@ impl Sim {
         self.world.economy.points(side)
     }
 
-    /// What the asset `id` has done: when it may fire again, how often it has (for the
-    /// harness and tests).
-    pub fn asset_use(&self, id: core::ids::StructureId) -> abilities::AssetUse {
-        self.world.abilities.asset(id)
+    /// What the asset `id` has done with `ability`: when it may fire it again, how often it
+    /// has (for the harness and tests).
+    pub fn asset_use(
+        &self,
+        id: core::ids::StructureId,
+        ability: core::ids::AbilityDefId,
+    ) -> abilities::AssetUse {
+        self.world.abilities.asset(id, ability)
     }
 
     /// The strikes in flight, in store order (for the harness and tests).

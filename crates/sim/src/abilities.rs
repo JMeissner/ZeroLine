@@ -8,8 +8,9 @@
 //! **effect** with a lifetime that `vision` reads. A strike past its last beat is removed;
 //! so is an effect past `ends_at`.
 //!
-//! An ability cast from assets (plan M15) reloads the asset that fired and counts its shot
-//! (`AssetUse`); one without them sets its side's cooldown.
+//! An ability cast from assets (plan M15) reloads the asset that fired for that ability and
+//! counts its shot (`AssetUse`, per asset and ability: an air control post's strikes each
+//! reload on their own); one without them sets its side's cooldown.
 //!
 //! An ability with a carrier (plan M18) launches its aircraft (`Launch`, for `air::fly`),
 //! and each of its beats is delivered by one of them: a beat whose carrier is shot down or
@@ -21,14 +22,18 @@
 
 pub mod assets;
 mod beat;
+pub mod largest;
 mod strike;
 #[cfg(test)]
 mod tests;
 
 pub use assets::{Asset, AssetUse, Availability};
+pub use largest::Sighting;
 pub use strike::{Impact, Strike, line_end};
 
-use slotmap::{SecondaryMap, SlotMap};
+use std::collections::BTreeMap;
+
+use slotmap::SlotMap;
 
 use crate::air::{Air, Carried};
 use crate::content::{Ability, Action, Content};
@@ -49,12 +54,13 @@ pub struct Abilities {
     /// Per ability (content order): the tick each side may use it again (abilities without
     /// assets).
     ready_at: Vec<PerSide<Tick>>,
-    /// Per asset that has fired, in slot order: when it may fire again and how often it
-    /// has. One that hasn't fired has no entry.
-    assets: SecondaryMap<StructureId, AssetUse>,
+    /// Per asset and ability it has fired, in key order: when it may fire that ability again
+    /// and how often it has. One that hasn't fired it has no entry.
+    assets: BTreeMap<(StructureId, AbilityDefId), AssetUse>,
 }
 
-/// Where a cast's reload goes (plan M15, Decision 6).
+/// Where a cast's reload goes (plan M15, Decision 6): the side's, or the asset's for the
+/// cast's ability.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reload {
     /// The side's cooldown for the ability (one without assets).
@@ -98,18 +104,18 @@ impl Abilities {
         Abilities {
             strikes: SlotMap::with_key(),
             ready_at: vec![ready; content.abilities().count()],
-            assets: SecondaryMap::new(),
+            assets: BTreeMap::new(),
         }
     }
 
-    /// What the asset `id` has done (nothing yet: ready, no shot fired).
-    pub fn asset(&self, id: StructureId) -> AssetUse {
-        self.assets.get(id).copied().unwrap_or_default()
+    /// What the asset `id` has done with `ability` (nothing yet: ready, no shot fired).
+    pub fn asset(&self, id: StructureId, ability: AbilityDefId) -> AssetUse {
+        self.assets.get(&(id, ability)).copied().unwrap_or_default()
     }
 
-    /// Every asset that has fired, in slot order (for the state hash).
-    pub fn asset_uses(&self) -> impl Iterator<Item = (StructureId, AssetUse)> + '_ {
-        self.assets.iter().map(|(id, u)| (id, *u))
+    /// Every asset and ability it has fired, in key order (for the state hash).
+    pub fn asset_uses(&self) -> impl Iterator<Item = (StructureId, AbilityDefId, AssetUse)> + '_ {
+        self.assets.iter().map(|(&(id, a), u)| (id, a, *u))
     }
 
     /// The strikes in flight, in slot order.
@@ -264,7 +270,8 @@ pub fn cooldown(
 /// shot down), forgets the assets that are gone, starts this tick's casts (the reload of
 /// their side or asset, the asset's shot, `StrikeCalled`, a seed from `rng` each, a `Launch`
 /// for one with a carrier), does every strike's due beats in slot order (those of a lost
-/// carrier skipped), and removes the strikes that have played their last.
+/// carrier skipped; a `largest` impact aimed at what `seen` shows its side), and removes the
+/// strikes that have played their last.
 #[allow(clippy::too_many_arguments)] // the stores a strike touches, spelled out
 pub fn run(
     abilities: &mut Abilities,
@@ -272,6 +279,7 @@ pub fn run(
     content: &Content,
     structures: &Structures,
     air: &Air,
+    seen: &Sighting<'_>,
     momentum: Scalar,
     clock: Tick,
     casts: &EventQueue<Cast>,
@@ -289,20 +297,15 @@ pub fn run(
     });
     abilities
         .assets
-        .retain(|id, _| structures.get(id).is_some());
+        .retain(|&(id, _), _| structures.get(id).is_some());
     for cast in casts {
         let ready = clock + cooldown(content, cast.ability, cast.side, momentum);
         match cast.reload {
             Reload::Side => *abilities.ready_at[cast.ability.index()].of_mut(cast.side) = ready,
             Reload::Asset(id) => {
-                let used = abilities
-                    .assets
-                    .entry(id)
-                    .map(slotmap::secondary::Entry::or_default);
-                if let Some(used) = used {
-                    used.ready_at = ready;
-                    used.fired += 1;
-                }
+                let used = abilities.assets.entry((id, cast.ability)).or_default();
+                used.ready_at = ready;
+                used.fired += 1;
             }
         }
         let strike = Strike {
@@ -337,6 +340,7 @@ pub fn run(
                 b.action,
                 strike.next,
                 by,
+                seen,
                 clock,
                 explosions,
                 effects,

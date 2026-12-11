@@ -26,6 +26,7 @@ const SITE: StructureView = {
   built: 1,
   progress: 0.4,
   asset: undefined,
+  uses: [],
 };
 
 describe('the engineers’ bars', () => {

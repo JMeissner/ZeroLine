@@ -116,7 +116,7 @@ const SANDBAGS: StructureView = {
   area: { x: 20, y: 40, width: 4, height: 1 },
   charges: 0,
   shape: { kind: 'line', from: { x: 20, y: 40 }, to: { x: 23, y: 40 }, first: 0, last: 3 },
-  built: 4, progress: 0, asset: undefined,
+  built: 4, progress: 0, asset: undefined, uses: [],
 };
 const OWN = { ...squad(7, 60, 120), side: Side.Defender };
 const PREP: ToolContext = { ...CONTEXT, squads: [...CONTEXT.squads, OWN], zones: [ZONE], structures: [SANDBAGS] };
@@ -685,6 +685,7 @@ describe('TargetAbilityTool', () => {
       built: 9,
       progress: 0,
       asset: { readyInTicks: ready, ammo },
+      uses: [{ def: 0, readyInTicks: ready, ammo }],
     });
     const withGun = (ready: number, ammo: number): ToolContext => ({ ...ASSAULT, catalog, structures: [gun(ready, ammo)] });
 
@@ -703,6 +704,15 @@ describe('TargetAbilityTool', () => {
       // No gun at all.
       tool.onPointerMove({ x: 50, y: 50 }, { ...ASSAULT, catalog });
       expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
+    });
+
+    it('reads each ability from a building as it stands for that one (plan M20)', () => {
+      // The gun's other ability is ready; the barrage's own record says it's reloading.
+      const shared: StructureView = { ...gun(0, 5), uses: [{ def: 0, readyInTicks: 200, ammo: 5 }, { def: 1, readyInTicks: 0, ammo: undefined }] };
+      const tool = new TargetAbilityTool(0);
+      tool.onPointerMove({ x: 50, y: 50 }, { ...ASSAULT, catalog, structures: [shared] });
+      expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
+      expect(tool.preview().aim?.assets).toEqual([{ at: { x: 3, y: 3 }, half: 3, range: 100, usable: false, readyInTicks: 200, ammo: 5 }]);
     });
 
     it("draws a plane's way in from its air entry, turning onto the run", () => {

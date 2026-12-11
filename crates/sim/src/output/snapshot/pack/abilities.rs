@@ -3,8 +3,7 @@
 //! telegraph), the viewer's effects (every one for `View::All`), and every impact landing
 //! within `INCOMING_TICKS` (in every view, as the telegraph is).
 
-use crate::abilities::{Availability, Delivery, Impact, Origin, assets, delivery};
-use crate::content::Action;
+use crate::abilities::{Availability, Delivery, Impact, Origin, Sighting, assets, delivery};
 use crate::core::clock::Tick;
 use crate::core::ids::{AbilityDefId, StructureId};
 use crate::forces::Side;
@@ -31,7 +30,7 @@ impl Counts {
                 .iter()
                 .filter(|(_, e)| own(view, e.side))
                 .count() as u32,
-            incoming: incoming(src).count() as u32,
+            incoming: incoming(src).len() as u32,
         }
     }
 }
@@ -66,34 +65,33 @@ pub(super) fn command_word(src: &Sources<'_>, view: View) -> u32 {
 /// Every impact landing in the next `INCOMING_TICKS`, with its strike's index in the strike
 /// section (store order), in strike then timeline order: none of a carrier shot down, and a
 /// damaged carrier's where it will land (plan M18).
-fn incoming<'a>(src: &'a Sources<'a>) -> impl Iterator<Item = (u32, Impact)> + 'a {
+///
+/// A `largest` impact is where it would land now (plan M20): its strike's side picks it from
+/// what it sees, as it will when it lands.
+fn incoming<'a>(src: &'a Sources<'a>) -> Vec<(u32, Impact)> {
     let (now, until) = (src.clock, Tick(src.clock.0 + INCOMING_TICKS));
-    src.abilities
-        .strikes()
-        .zip(0u32..)
-        .flat_map(move |((id, s), i)| {
-            let ability = src.content.ability(s.ability);
-            s.impacts_between(ability, now, until)
-                .filter_map(move |impact| {
-                    let beat = usize::from(impact.beat);
-                    match delivery(src.air, src.content, id, s, beat, now) {
-                        Delivery::Lost => None,
-                        Delivery::Overhead => Some(impact),
-                        Delivery::Carried { spread, .. } => {
-                            let Action::Impact {
-                                place, index, of, ..
-                            } = ability.timeline[beat].action
-                            else {
-                                return Some(impact);
-                            };
-                            let at =
-                                s.impact_point_off(ability, place, index, of, impact.beat, spread);
-                            Some(Impact { at, ..impact })
-                        }
-                    }
-                })
-                .map(move |impact| (i, impact))
-        })
+    let seen = Sighting {
+        forces: src.forces,
+        vision: src.vision,
+        content: src.content,
+    };
+    let mut out = Vec::new();
+    for ((id, s), i) in src.abilities.strikes().zip(0u32..) {
+        let ability = src.content.ability(s.ability);
+        for impact in s.impacts_between(ability, now, until, &seen) {
+            let beat = usize::from(impact.beat);
+            let impact = match delivery(src.air, src.content, id, s, beat, now) {
+                Delivery::Lost => continue,
+                Delivery::Overhead => impact,
+                Delivery::Carried { spread, .. } => Impact {
+                    at: s.impact_point_off(ability, impact.beat, spread, &seen),
+                    ..impact
+                },
+            };
+            out.push((i, impact));
+        }
+    }
+    out
 }
 
 /// One of the viewer's abilities: when it's ready, its availability word and its ammo left
@@ -108,7 +106,7 @@ fn ability_words(src: &Sources<'_>, side: Side, a: AbilityDefId) -> [u32; 3] {
         };
         return [ready.0, availability.code(), u32::MAX];
     };
-    let standing: Vec<_> = assets::of_side(src.abilities, src.map, def, side).collect();
+    let standing: Vec<_> = assets::of_side(src.abilities, src.map, a, def, side).collect();
     let availability = assets::availability(&standing, src.clock);
     let count = |n: usize| u32::try_from(n.min(255)).unwrap_or(255);
     let ready = standing
@@ -125,33 +123,69 @@ fn ability_words(src: &Sources<'_>, side: Side, a: AbilityDefId) -> [u32; 3] {
     ]
 }
 
-/// The structure record's asset word for `id`: if it's one of the viewer's own standing
-/// assets, its reload (capped), ammo left (255: unlimited) and the asset bit; else 0.
-pub(super) fn asset_word(src: &Sources<'_>, view: View, id: StructureId) -> u32 {
+/// The viewer's abilities cast from `id`, if it's one of the viewer's own standing assets,
+/// in mission order: each with its ticks until ready and its casts left (`u32::MAX`:
+/// unlimited). Each reloads apart (plan M20).
+fn asset_uses(src: &Sources<'_>, view: View, id: StructureId) -> Vec<(AbilityDefId, u32, u32)> {
     let View::Side { side } = view else {
-        return 0;
+        return Vec::new();
     };
     let Some(s) = src
         .map
         .structure(id)
         .filter(|s| s.side == side && s.standing())
     else {
+        return Vec::new();
+    };
+    uses(src, view)
+        .iter()
+        .filter_map(|&a| {
+            let def = src.content.ability(a).assets.as_ref()?;
+            def.of_kind(s.def).then(|| {
+                let used = src.abilities.asset(id, a);
+                (
+                    a,
+                    used.ready_at.0.saturating_sub(src.clock.0),
+                    def.ammo_left(used.fired),
+                )
+            })
+        })
+        .collect()
+}
+
+/// The structure record's asset word for `id`: if it's one of the viewer's own standing
+/// assets, its reload (capped), ammo left (255: unlimited) and the asset bit; else 0. With
+/// several of the viewer's abilities cast from it, the soonest ready and the most ammo left.
+pub(super) fn asset_word(src: &Sources<'_>, view: View, id: StructureId) -> u32 {
+    let uses = asset_uses(src, view, id);
+    let Some(ready) = uses.iter().map(|&(_, r, _)| r).min() else {
         return 0;
     };
-    let def = src.mission.abilities.of(side).uses.iter().find_map(|&a| {
-        src.content
-            .ability(a)
-            .assets
-            .as_ref()
-            .filter(|d| d.of_kind(s.def))
-    });
-    let Some(def) = def else {
-        return 0;
-    };
-    let used = src.abilities.asset(id);
-    let ready = used.ready_at.0.saturating_sub(src.clock.0).min(0xffff);
-    let left = def.ammo_left(used.fired).min(255);
-    ready | (left << 16) | (1 << 24)
+    let left = uses.iter().map(|&(_, _, l)| l).max().unwrap_or(0);
+    ready.min(0xffff) | (left.min(255) << 16) | (1 << 24)
+}
+
+/// The asset section (plan M20): for each of `structures` (the structure section, in its
+/// order) that's one of the viewer's own standing assets, a record per ability of the
+/// viewer's cast from it. Returns how many.
+#[allow(clippy::cast_possible_truncation)] // a handful of structures
+pub(super) fn asset_records(
+    src: &Sources<'_>,
+    view: View,
+    structures: &[StructureId],
+    bytes: &mut Vec<u8>,
+) -> u32 {
+    let mut count = 0;
+    for (i, &id) in structures.iter().enumerate() {
+        for (a, ready, left) in asset_uses(src, view, id) {
+            word(bytes, i as u32);
+            word(bytes, u32::from(a.0));
+            word(bytes, ready);
+            word(bytes, left);
+            count += 1;
+        }
+    }
+    count
 }
 
 /// The ability, strike, effect and incoming records, in that order.

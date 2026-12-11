@@ -178,7 +178,11 @@
       "use": [
         "artillery_barrage",
         "recon_drone",
-        "air_strike"
+        "air_strike",
+        "rocket_strike",
+        "dumb_bomb",
+        "guided_bomb",
+        "cruise_missile"
       ],
       "airEntries": [
         "West air",
@@ -189,7 +193,11 @@
       "use": [
         "artillery_barrage",
         "air_strike",
-        "recon_drone"
+        "recon_drone",
+        "rocket_strike",
+        "dumb_bomb",
+        "guided_bomb",
+        "cruise_missile"
       ],
       "airEntries": [
         "East air"

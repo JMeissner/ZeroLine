@@ -25,8 +25,8 @@ pub use catalog::{
     SightGridInfo,
 };
 pub use defs::{
-    AbilityDef, AbilityLook, AmmoDef, ApproachDef, AssetsDef, ImpactPlace, ReachDef, StepDef,
-    TargetDef,
+    AbilityDef, AbilityLook, AmmoDef, ApproachDef, AssetsDef, ImpactPlace, Quarry, ReachDef,
+    StepDef, TargetDef,
 };
 pub use defs::{
     Accuracy, BehaviorDef, BlastDef, BreakDef, BuildDef, Calibre, CascadeDef, ChannelDef,
@@ -42,7 +42,8 @@ pub use defs::{
     TraitsDef, WeightsDef,
 };
 pub use defs::{
-    AirDef, AirFireDef, AircraftDef, CarrierDef, CrashDef, CuedDef, RadarDef, TargetsDef,
+    AirDef, AirFireDef, AircraftDef, AirframeDef, CarrierDef, CrashDef, CuedDef, RadarDef,
+    TargetsDef,
 };
 pub use defs::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 pub use doctrines::{

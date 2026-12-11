@@ -2,11 +2,19 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Button } from './Button';
+import { abilityIcon } from './Icon';
 import { Kbd } from './Kbd';
 import { Medal, MedalRow } from './Medal';
 import { Meter } from './Meter';
 
 describe('the kit', () => {
+  it('gives every shipped ability an icon of its own', () => {
+    const ids = ['artillery_barrage', 'recon_drone', 'air_strike', 'rocket_strike', 'dumb_bomb', 'guided_bomb', 'cruise_missile'];
+    const icons = ids.map(abilityIcon);
+    expect(icons).not.toContain('generic');
+    expect(new Set(icons).size).toBe(ids.length);
+  });
+
   it('renders a button key through Kbd', () => {
     render(<Button keyHint="Enter">Start the assault</Button>);
     const button = screen.getByRole('button', { name: /Start the assault/ });

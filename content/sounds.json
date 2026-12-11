@@ -94,11 +94,16 @@
     "airShot": null,
     "aircraftDowned": "vehicle",
     "aircraftCrashed:bomber_jet": "bomb",
+    "aircraftCrashed:attack_jet": "bomb",
     "aircraftCrashed": null,
     "aircraftSpotted": "intel-massing",
 
     "explosion:artillery_barrage": "shell",
     "explosion:air_strike": "bomb",
+    "explosion:rocket_strike": "shell",
+    "explosion:dumb_bomb": "bomb",
+    "explosion:guided_bomb": "bomb",
+    "explosion:cruise_missile": "bomb",
     "explosion:ability": "shell",
     "explosion:mine": "mine",
     "explosion:demolition": "demolition",
@@ -132,6 +137,10 @@
 
     "strikeCalled:artillery_barrage:enemy": "whistle",
     "strikeCalled:air_strike:enemy": "jet",
+    "strikeCalled:rocket_strike:enemy": "jet",
+    "strikeCalled:dumb_bomb:enemy": "jet",
+    "strikeCalled:guided_bomb:enemy": "jet",
+    "strikeCalled:cruise_missile:enemy": "jet",
     "strikeCalled:recon_drone:enemy": null,
     "strikeCalled:own": "confirm",
 

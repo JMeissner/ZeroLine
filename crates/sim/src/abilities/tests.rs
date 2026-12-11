@@ -29,6 +29,11 @@ fn play(w: &mut World, casts: &[Cast], ticks: u32) -> Vec<(u32, Explosion)> {
             &w.content,
             w.map.structures(),
             &w.air,
+            &crate::abilities::Sighting {
+                forces: &w.forces,
+                vision: &w.vision,
+                content: &w.content,
+            },
             w.territory.momentum(),
             Tick(t),
             &queue,
@@ -63,6 +68,14 @@ fn cast(w: &World, ability: &str, side: Side, target: Target) -> Cast {
         target,
         reload: Reload::Side,
         origin: Origin::Overhead,
+    }
+}
+
+fn sighting(w: &World) -> Sighting<'_> {
+    Sighting {
+        forces: &w.forces,
+        vision: &w.vision,
+        content: &w.content,
     }
 }
 
@@ -155,6 +168,11 @@ fn a_reveal_creates_one_effect_that_ends_on_time() {
             &w.content,
             w.map.structures(),
             &w.air,
+            &crate::abilities::Sighting {
+                forces: &w.forces,
+                vision: &w.vision,
+                content: &w.content,
+            },
             0.0,
             Tick(t),
             &EventQueue::default(),
@@ -185,6 +203,11 @@ fn a_strike_is_removed_after_its_last_beat() {
         &w.content,
         w.map.structures(),
         &w.air,
+        &crate::abilities::Sighting {
+            forces: &w.forces,
+            vision: &w.vision,
+            content: &w.content,
+        },
         0.0,
         Tick(last),
         &EventQueue::default(),
@@ -220,6 +243,11 @@ fn the_cooldown_is_set_at_the_cast_and_momentum_shortens_the_attackers() {
         &w.content,
         w.map.structures(),
         &w.air,
+        &crate::abilities::Sighting {
+            forces: &w.forces,
+            vision: &w.vision,
+            content: &w.content,
+        },
         1.0,
         Tick(100),
         &casts,
@@ -268,6 +296,8 @@ fn shell(delay: f32) -> AbilityDef {
             StepDef::Delay { seconds: delay },
             StepDef::Impact {
                 place: ImpactPlace::Center,
+                only: crate::content::Quarry::Any,
+                spread: 0.0,
                 radius: 3.0,
                 damage: 10.0,
                 suppression: 0.5,
@@ -304,6 +334,7 @@ fn the_same_seed_gives_the_same_impacts() {
 #[test]
 fn an_impact_point_is_a_function_of_the_strike_and_its_beat() {
     let w = TestWorld::new().build();
+    let seen = sighting(&w);
     let ability = w.content.ability(id(&w, "artillery_barrage"));
     let strike = |seed| Strike {
         ability: id(&w, "artillery_barrage"),
@@ -314,35 +345,27 @@ fn an_impact_point_is_a_function_of_the_strike_and_its_beat() {
         next: 0,
         seed,
     };
-    let at = |s: Strike, beat| s.impact_point(ability, ImpactPlace::Scatter, 0, 1, beat);
+    let at = |s: Strike, beat| s.impact_point(ability, beat, &seen);
     assert_eq!(at(strike(7), 3), at(strike(7), 3));
     assert_ne!(at(strike(7), 3), at(strike(7), 4));
     assert_ne!(at(strike(7), 3), at(strike(8), 3));
     // `impacts_between` lists the same points, at the beats' ticks.
     let s = strike(7);
     let all: Vec<Impact> = s
-        .impacts_between(ability, Tick(0), Tick(100 * SECOND))
+        .impacts_between(ability, Tick(0), Tick(100 * SECOND), &seen)
         .collect();
     assert_ne!(all.len(), 0);
     for impact in &all {
         let b = ability.timeline[usize::from(impact.beat)];
         assert_eq!(impact.tick, s.cast + b.at);
-        let crate::content::Action::Impact {
-            place, index, of, ..
-        } = b.action
-        else {
-            panic!("an impact's beat")
-        };
-        assert_eq!(
-            impact.at,
-            s.impact_point(ability, place, index, of, impact.beat)
-        );
+        assert_eq!(impact.at, s.impact_point(ability, impact.beat, &seen));
     }
     // A window takes the impacts after its start, up to its end.
     let first = all[0].tick;
-    assert_eq!(s.impacts_between(ability, first, first).count(), 0);
+    assert_eq!(s.impacts_between(ability, first, first, &seen).count(), 0);
     assert_eq!(
-        s.impacts_between(ability, Tick(first.0 - 1), first).count(),
+        s.impacts_between(ability, Tick(first.0 - 1), first, &seen)
+            .count(),
         1
     );
 }
@@ -363,6 +386,11 @@ fn an_asset_reloads_and_counts_its_shots_and_is_forgotten_when_gone() {
             &w.content,
             w.map.structures(),
             &w.air,
+            &crate::abilities::Sighting {
+                forces: &w.forces,
+                vision: &w.vision,
+                content: &w.content,
+            },
             momentum,
             Tick(t),
             casts,
@@ -374,7 +402,8 @@ fn an_asset_reloads_and_counts_its_shots_and_is_forgotten_when_gone() {
     };
     tick(&mut w, 10, 0.0, &casts);
     assert_eq!(
-        w.abilities.asset(gun),
+        w.abilities
+            .asset(gun, w.content.ability_id("artillery_barrage").unwrap()),
         AssetUse {
             ready_at: Tick(10 + 65 * SECOND),
             fired: 1
@@ -385,7 +414,8 @@ fn an_asset_reloads_and_counts_its_shots_and_is_forgotten_when_gone() {
     assert_eq!(w.abilities.ready_at(Side::Attacker, ability), Tick(0));
     tick(&mut w, 2000, 1.0, &casts);
     assert_eq!(
-        w.abilities.asset(gun),
+        w.abilities
+            .asset(gun, w.content.ability_id("artillery_barrage").unwrap()),
         AssetUse {
             ready_at: Tick(2000 + 65 * SECOND / 2),
             fired: 2
@@ -431,7 +461,7 @@ fn a_planes_beats_count_from_its_arrival() {
     let flight = (240.0 / speed * SECOND as f32).ceil() as u32;
     assert_eq!(strike.start(ability), Tick(100 + flight));
     let first = strike
-        .impacts_between(ability, Tick(0), Tick(10_000))
+        .impacts_between(ability, Tick(0), Tick(10_000), &sighting(&w))
         .next()
         .unwrap();
     assert_eq!(first.tick, Tick(100 + flight + ability.warning().0));

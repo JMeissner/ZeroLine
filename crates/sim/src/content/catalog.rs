@@ -285,6 +285,8 @@ pub struct CatalogAircraft {
     pub health: Scalar,
     /// How long one shot down falls before it crashes, s (`air.json`'s `fall`).
     pub fall: Scalar,
+    /// A plane, or a missile spent on its impact (plan M20).
+    pub airframe: crate::content::AirframeDef,
 }
 
 /// The aircraft an ability flies.
@@ -386,6 +388,7 @@ impl Catalog {
                     altitude: k.altitude,
                     health: k.health,
                     fall: content.air().fall.seconds(),
+                    airframe: k.airframe,
                 })
                 .collect(),
             movement_classes: content

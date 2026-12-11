@@ -22,6 +22,7 @@ pub struct SnapshotLayout {
     pub incoming: IncomingLayout,
     pub mark: MarkLayout,
     pub aircraft: AircraftLayout,
+    pub asset: AssetLayout,
     pub fog: FogLayout,
 }
 
@@ -58,6 +59,7 @@ pub struct HeaderLayout {
     pub incoming_count: u32,
     pub mark_count: u32,
     pub aircraft_count: u32,
+    pub asset_count: u32,
 }
 
 /// Offsets within one agent record.
@@ -137,6 +139,8 @@ pub struct StructureLayout {
     pub progress: u32,
     /// The viewer's own standing asset (plan M15): ticks until it's ready bits 0–15
     /// (capped), ammo left bits 16–23 (255: unlimited), asset bit 24. 0 for anything else.
+    /// With several of the viewer's abilities cast from it, the soonest ready of them and the
+    /// most ammo left; each one's own is in the asset section (plan M20).
     pub asset: u32,
 }
 
@@ -237,6 +241,23 @@ pub struct AircraftLayout {
     pub fall: u32,
 }
 
+/// Offsets within one asset record (plan M20): one of the viewer's own standing assets, for
+/// one of its abilities cast from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct AssetLayout {
+    pub stride: u32,
+    /// Its index in the structure section.
+    pub structure: u32,
+    /// The ability's index in the catalog.
+    pub def: u32,
+    /// Ticks until it may cast the ability again (0: now).
+    pub ready: u32,
+    /// Casts of it left (`u32::MAX`: unlimited).
+    pub ammo: u32,
+}
+
 /// The fog section: `fogWords` words of `stride` bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -247,9 +268,9 @@ pub struct FogLayout {
 
 impl SnapshotLayout {
     pub const CURRENT: SnapshotLayout = SnapshotLayout {
-        version: 15,
+        version: 16,
         header: HeaderLayout {
-            bytes: 112,
+            bytes: 116,
             version: 0,
             tick: 4,
             agent_count: 8,
@@ -278,6 +299,7 @@ impl SnapshotLayout {
             incoming_count: 100,
             mark_count: 104,
             aircraft_count: 108,
+            asset_count: 112,
         },
         agent: AgentLayout {
             stride: 24,
@@ -380,6 +402,13 @@ impl SnapshotLayout {
             y: 16,
             heading: 20,
             fall: 24,
+        },
+        asset: AssetLayout {
+            stride: 16,
+            structure: 0,
+            def: 4,
+            ready: 8,
+            ammo: 12,
         },
         fog: FogLayout { stride: 4 },
     };

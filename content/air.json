@@ -5,6 +5,10 @@
   "aircraft": [
     { "id": "bomber_jet", "name": "Bomber", "speed": 120, "altitude": 600, "health": 300,
       "crash": { "radius": 12, "damage": 150, "suppression": 1.0 } },
-    { "id": "recon_drone", "name": "Recon drone", "speed": 40, "altitude": 500, "health": 60 }
+    { "id": "recon_drone", "name": "Recon drone", "speed": 40, "altitude": 500, "health": 60 },
+    { "id": "attack_jet", "name": "Attack jet", "speed": 140, "altitude": 500, "health": 200,
+      "crash": { "radius": 10, "damage": 120, "suppression": 1.0 } },
+    { "id": "cruise_missile", "name": "Cruise missile", "speed": 70, "altitude": 450, "health": 40,
+      "airframe": "missile" }
   ]
 }

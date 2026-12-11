@@ -1,7 +1,7 @@
 import { Container, Graphics, Rectangle, type Renderer, Sprite, type Texture } from 'pixi.js';
 import type { Catalog, TickEvents } from '../bridge/protocol';
 import { aircraftLook } from './aircraft';
-import { crashArt, type CrashLook, crashVariant } from './crashArt';
+import { crashArt, type CrashLook, crashLookOf, crashVariant } from './crashArt';
 import type { Layer } from './Layer';
 import { WRECK_TINT } from './palette';
 import { type HullLook, lookOf } from './unitLooks';
@@ -43,11 +43,14 @@ export class WreckLayer implements Layer {
   ) {}
 
   /** The steps behind a snapshot: a vehicle that died leaves a wreck, and so does an
-   * aircraft that crashed (burnt, broken apart, in a scorch, the way it was flying). */
+   * aircraft that crashed (burnt, broken apart, in a scorch, the way it was flying; a missile
+   * leaves none). */
   addEvents(events: readonly TickEvents[]): void {
     for (const c of crashesOf(events)) {
       const look = aircraftLook(this.catalog.aircraft[c.aircraft]?.id);
-      const sprite = new Sprite(this.crashTexture(look, crashVariant(c.at)));
+      const wreck = crashLookOf(look);
+      if (wreck === undefined) continue;
+      const sprite = new Sprite(this.crashTexture(wreck, crashVariant(c.at)));
       sprite.anchor.set(0.5);
       sprite.position.set(c.at.x, c.at.y);
       sprite.rotation = c.heading;

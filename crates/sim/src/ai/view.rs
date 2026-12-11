@@ -264,7 +264,14 @@ impl<'a> CommanderView<'a> {
         let Some(def) = &self.src.content.ability(ability).assets else {
             return Vec::new();
         };
-        assets::of_side(self.src.abilities, self.src.map, def, self.src.side).collect()
+        assets::of_side(
+            self.src.abilities,
+            self.src.map,
+            ability,
+            def,
+            self.src.side,
+        )
+        .collect()
     }
 
     /// Whether `ability` can be cast at `at` now: an ability without assets anywhere (its

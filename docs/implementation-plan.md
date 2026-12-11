@@ -315,6 +315,9 @@ The **Air search radar** structure: a side tracks enemy aircraft within its rang
 **Rocket strike**, **Dumb bomb**, **Guided bomb** and **Cruise missile**, with a new impact place `largest` (the heaviest vehicle seen, else the densest group).
 **Done when:** each can be cast and shot down, the guided bomb finds a vehicle that moved in its zone, and `npm run check` passes.
 
+**Plan:** [plans/m20-strike-family.md](plans/m20-strike-family.md)
+**Status:** implemented, 2026-12-12 (see the plan's *As built*). The user's checks: `npm run check`, `test:slow`, `test:river`, `test:determinism`, `test:e2e`.
+
 ### M21: Loiter and sensing
 **AWACS**, **Armor radar sweep**, **Loitering munition** and **Fighter cover** (fighters that shoot enemy aircraft over an area).
 **Done when:** each works as its idea says, the AWACS's reveal ends when it's shot down, fighter cover downs enemy aircraft in its area, and `npm run check` passes.

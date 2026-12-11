@@ -5,7 +5,9 @@
 use slotmap::Key;
 
 use crate::abilities::{EffectKind, EffectSource, Effects, Origin};
-use crate::content::{Action, AmmoDef, ApproachDef, Content, ImpactPlace, ReachDef, TargetDef};
+use crate::content::{
+    Action, AmmoDef, ApproachDef, Content, ImpactPlace, Quarry, ReachDef, TargetDef,
+};
 use crate::core::hash::Fnv1a;
 use crate::forces::Side;
 use crate::mission::Mission;
@@ -24,6 +26,8 @@ pub(super) fn hash_defs(h: &mut Fnv1a, content: &Content) {
             match b.action {
                 Action::Impact {
                     place,
+                    only,
+                    spread,
                     index,
                     of,
                     radius,
@@ -36,7 +40,13 @@ pub(super) fn hash_defs(h: &mut Fnv1a, content: &Content) {
                         ImpactPlace::Scatter => 0,
                         ImpactPlace::Along => 1,
                         ImpactPlace::Center => 2,
+                        ImpactPlace::Largest => 3,
                     })
+                    .u8(match only {
+                        Quarry::Any => 0,
+                        Quarry::Vehicles => 1,
+                    })
+                    .f32(spread)
                     .u16(index)
                     .u16(of)
                     .f32(radius)
@@ -118,8 +128,9 @@ pub(super) fn hash_state(h: &mut Fnv1a, w: &World) {
     for ready in w.abilities.cooldowns() {
         h.u32(ready.defender.0).u32(ready.attacker.0);
     }
-    for (id, used) in w.abilities.asset_uses() {
+    for (id, ability, used) in w.abilities.asset_uses() {
         h.u64(id.data().as_ffi())
+            .u16(ability.0)
             .u32(used.ready_at.0)
             .u32(used.fired);
     }

@@ -2,7 +2,7 @@
 
 use crate::content::abilities::{Ability, Assets, compile};
 use crate::content::defs::{
-    AbilityDef, AirDef, AmmoDef, ApproachDef, ImpactPlace, ReachDef, StepDef, StructureDef,
+    AbilityDef, AirDef, AmmoDef, ApproachDef, ImpactPlace, Quarry, ReachDef, StepDef, StructureDef,
     TargetDef,
 };
 use crate::content::load::{ContentProblem, ContentSubject, Report, is_snake_case};
@@ -19,7 +19,8 @@ const DELAY: (Scalar, Scalar) = (0.0, 60.0);
 const COUNT: (u32, u32) = (1, 50);
 const INTERVAL: (Scalar, Scalar) = (0.05, 10.0);
 const IMPACT_RADIUS: (Scalar, Scalar) = (0.5, 50.0);
-const DAMAGE: (Scalar, Scalar) = (0.0, 1000.0);
+const DAMAGE: (Scalar, Scalar) = (0.0, 2000.0);
+const SPREAD: (Scalar, Scalar) = (0.0, 50.0);
 const UNIT: (Scalar, Scalar) = (0.0, 1.0);
 const REVEAL_RADIUS: (Scalar, Scalar) = (1.0, 200.0);
 const REVEAL_SECONDS: (Scalar, Scalar) = (1.0, 120.0);
@@ -184,6 +185,8 @@ fn primitive(step: &StepDef, path: &str, line: bool, r: &mut Report<'_>) -> bool
         }
         StepDef::Impact {
             place,
+            only,
+            spread,
             radius,
             damage,
             suppression,
@@ -193,8 +196,15 @@ fn primitive(step: &StepDef, path: &str, line: bool, r: &mut Report<'_>) -> bool
             r.between(&field("damage"), damage, DAMAGE);
             r.between(&field("structureDamage"), structure_damage, DAMAGE);
             r.between(&field("suppression"), suppression, UNIT);
+            r.between(&field("spread"), spread, SPREAD);
             if place == ImpactPlace::Along && !line {
                 r.push(format!("{path}: \"along\" needs a line target"));
+            }
+            if place == ImpactPlace::Largest && line {
+                r.push(format!("{path}: \"largest\" needs an area target"));
+            }
+            if only != Quarry::Any && place != ImpactPlace::Largest {
+                r.push(format!("{path}: \"only\" needs place \"largest\""));
             }
             true
         }

@@ -34,14 +34,29 @@ fn two_guns_take_turns() {
         reasons(&step(&mut w, std::slice::from_ref(&near_second))),
         Vec::<String>::new()
     );
-    assert_eq!(w.abilities.asset(guns[1]).fired, 1);
-    assert_eq!(w.abilities.asset(guns[0]).fired, 0);
+    assert_eq!(
+        w.abilities
+            .asset(guns[1], w.content.ability_id("artillery_barrage").unwrap())
+            .fired,
+        1
+    );
+    assert_eq!(
+        w.abilities
+            .asset(guns[0], w.content.ability_id("artillery_barrage").unwrap())
+            .fired,
+        0
+    );
     // Now the first has more ammo left: it fires, wherever the target is.
     assert_eq!(
         reasons(&step(&mut w, std::slice::from_ref(&near_second))),
         Vec::<String>::new()
     );
-    assert_eq!(w.abilities.asset(guns[0]).fired, 1);
+    assert_eq!(
+        w.abilities
+            .asset(guns[0], w.content.ability_id("artillery_barrage").unwrap())
+            .fired,
+        1
+    );
     // Both reloading.
     assert_eq!(
         reasons(&step(&mut w, std::slice::from_ref(&near_second))),
@@ -61,7 +76,12 @@ fn two_casts_in_one_tick_take_two_guns() {
     assert_eq!(reasons(&out), ["Artillery gun ready in 1:05"]);
     assert_eq!(w.abilities.strikes().count(), 2);
     for gun in assets(&w, "artillery_gun") {
-        assert_eq!(w.abilities.asset(gun).fired, 1);
+        assert_eq!(
+            w.abilities
+                .asset(gun, w.content.ability_id("artillery_barrage").unwrap())
+                .fired,
+            1
+        );
     }
     // Each barrage comes from its own gun.
     let origins: Vec<Origin> = w.abilities.strikes().map(|(_, s)| s.origin).collect();

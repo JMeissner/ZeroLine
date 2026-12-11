@@ -55,7 +55,7 @@ pub(super) fn use_ability(
     }
     let reload = cooldown(r.content, ability, side, r.momentum);
     let (reload_to, asset_at) = if let Some(assets) = &def.assets {
-        let a = take_asset(assets, at, side, reload, r, w)?;
+        let a = take_asset(ability, assets, at, side, reload, r, w)?;
         (Reload::Asset(a.id), Some(a.at))
     } else {
         let queued = w
@@ -93,6 +93,7 @@ pub(super) fn use_ability(
 
 /// The asset a cast at `at` takes (`assets::pick`), or why none can, in words.
 fn take_asset(
+    ability: AbilityDefId,
     assets: &Assets,
     at: Vec2,
     side: Side,
@@ -100,11 +101,14 @@ fn take_asset(
     r: &Reads<'_>,
     w: &Writes<'_>,
 ) -> Result<crate::abilities::Asset, String> {
-    let standing: Vec<_> = assets::of_side(r.abilities, r.map, assets, side).collect();
+    let standing: Vec<_> = assets::of_side(r.abilities, r.map, ability, assets, side).collect();
+    // Taken by another cast of the same ability this tick (another ability from the same
+    // building reloads apart).
     let taken: Vec<_> = w
         .events
         .cast
         .iter()
+        .filter(|c| c.ability == ability)
         .filter_map(|c| match c.reload {
             Reload::Asset(id) => Some(id),
             Reload::Side => None,

@@ -8,8 +8,22 @@ import { Graphics, Rectangle } from 'pixi.js';
 import type { AircraftLook } from './aircraft';
 import type { Art } from './unitArt';
 
-/** The looks that crash: every aircraft's. */
-export type CrashLook = AircraftLook;
+/** The wrecks a crash leaves: a jet's (the bomber's and the attack jet's), or a drone's. */
+export type CrashLook = 'bomber' | 'drone';
+
+/** The wreck an aircraft drawn as `look` leaves: a jet's, a drone's, or none for a missile
+ * (it just breaks up). */
+export function crashLookOf(look: AircraftLook): CrashLook | undefined {
+  switch (look) {
+    case 'bomber':
+    case 'attack':
+      return 'bomber';
+    case 'drone':
+      return 'drone';
+    case 'missile':
+      return undefined;
+  }
+}
 
 /** How many ways each wreck can lie. */
 export const CRASH_VARIANTS = 3;
