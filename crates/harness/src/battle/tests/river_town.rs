@@ -65,7 +65,8 @@ fn the_river_town_mission_plays_its_defense_first() {
     // The defense, and the first wave (it arrives with the assault).
     assert!(r.start[0] > 100 && r.start[1] > 250, "{:?}", r.start);
     assert_eq!(r.waves, [0]);
-    // The player's barrage goes to the first `Massing`'s staging point once it can pay.
+    // The player's barrage goes to the first `Massing`'s staging point. Its gun casts it, so
+    // it costs no command points.
     let respond = Respond {
         barrage: Some("artillery_barrage".into()),
         ..Respond::default()
@@ -75,7 +76,7 @@ fn the_river_town_mission_plays_its_defense_first() {
         explain: false,
     };
     let r = fight(&content, &map, &setup, &log, 1, 20, options).unwrap();
-    assert_eq!((r.strikes[0], r.spent[0]), (1, 3), "{}", line(&map, &r));
+    assert_eq!((r.strikes[0], r.spent[0]), (1, 0), "{}", line(&map, &r));
     // Without a start, the battle can't begin.
     let err = fight(&content, &map, &setup, &[], 1, 2, Options::default()).unwrap_err();
     assert!(err.to_string().contains("startAssault"));

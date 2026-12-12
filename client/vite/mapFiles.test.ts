@@ -1,6 +1,6 @@
 // The map editor's file routes on a scratch folder: shipped maps hidden and refused, and
 // Save as, rename and delete taking everything that belongs to a map along.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -68,6 +68,13 @@ describe('shipped maps', () => {
 });
 
 describe('map files', () => {
+  it('saves a file that is being read just then', async () => {
+    const reader = openSync(join(dirs.maps, 'mine.map.json'), 'r');
+    setTimeout(() => closeSync(reader), 80);
+    expect((await call('file/mine', 'PUT', SOURCE('Saved'))).status).toBe(200);
+    expect(readFileSync(join(dirs.maps, 'mine.map.json'), 'utf8')).toBe(SOURCE('Saved'));
+  });
+
   it('writes a new map but never over one', async () => {
     expect((await call('file/fresh?new', 'PUT', SOURCE('Fresh'))).status).toBe(200);
     expect((await call('file/fresh?new', 'PUT', SOURCE('Fresh'))).status).toBe(409);

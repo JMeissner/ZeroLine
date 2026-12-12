@@ -8,6 +8,10 @@ import { expectLayout } from './expectLayout';
 import { expectNoDeadEnds, expectPause } from './expectMenus';
 import { expectPrep } from './expectPrep';
 
+/** The title in the desktop app, with the battles' seed the web tests play: at others the
+ * first push goes elsewhere, and the few squads of a test can be gone before it. */
+const TITLE = 'app://zeroline/index.html?seed=42';
+
 /** The desktop app, muted: Chromium's switch goes before the app's folder. */
 function launch() {
   return electron.launch({ args: ['--mute-audio', 'desktop'] });
@@ -17,6 +21,7 @@ test('River town through the menus in Electron; a squad is bought, sandbags refu
   const app = await launch();
   try {
     const window = await app.firstWindow();
+    await window.goto(TITLE);
     await expectPrep(window);
   } finally {
     await app.close();
@@ -28,6 +33,7 @@ test('The enemy commander in Electron: the radio says where it masses, then the 
   const app = await launch();
   try {
     const window = await app.firstWindow();
+    await window.goto(TITLE);
     await expectPrep(window);
     await expectCommander(window);
   } finally {
@@ -35,12 +41,13 @@ test('The enemy commander in Electron: the radio says where it masses, then the 
   }
 });
 
-test('Abilities in Electron: the barrage costs its points and lands; the enemy shells too', async () => {
+test('Abilities from buildings in Electron: the gun fires and reloads, shells land; the enemy shells too', async () => {
   test.setTimeout(240_000);
   const app = await launch();
   try {
     const window = await app.firstWindow();
-    await expectPrep(window, { lines: true });
+    await window.goto(TITLE);
+    await expectPrep(window, { lines: true, buildings: true });
     await expectAbilities(window);
     await expectEnemyArtillery(window);
   } finally {
@@ -103,7 +110,7 @@ test('Menus in Electron: pause, Continue, no dead ends, and the HUD tidy at the 
   try {
     const window = await app.firstWindow();
     await expectPause(window);
-    await window.goto('app://zeroline/index.html?seed=42');
+    await window.goto(TITLE);
     await expectNoDeadEnds(window);
     await window.goto('app://zeroline/index.html?debug&seed=42');
     await expectLayout(window);

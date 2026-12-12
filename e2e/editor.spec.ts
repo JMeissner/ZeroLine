@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
+import { fit, worldToScreen } from '../client/src/render/camera';
 import { EDITOR_MAPS, EDITOR_MISSIONS, fixtureMap, removeMap } from './editorMaps';
 
 // The map editor against the preview server, whose files live in EDITOR_MAPS
@@ -26,8 +27,9 @@ async function screenAt(page: Page, p: [number, number], size = SIZE): Promise<{
   const box = await page.locator('#editor-canvas canvas').boundingBox();
   if (!box) throw new Error('no canvas');
   const margin = Math.max(size.width, size.height) * 0.08;
-  const zoom = Math.min(box.width / (size.width + 2 * margin), box.height / (size.height + 2 * margin));
-  return { x: box.x + box.width / 2 + (p[0] - size.width / 2) * zoom, y: box.y + box.height / 2 + (p[1] - size.height / 2) * zoom };
+  const room = { width: size.width + 2 * margin, height: size.height + 2 * margin };
+  const s = worldToScreen(fit(box, room), { x: p[0] + margin, y: p[1] + margin }, box);
+  return { x: box.x + s.x, y: box.y + s.y };
 }
 
 async function clickAt(page: Page, p: [number, number]): Promise<void> {

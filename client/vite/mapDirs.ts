@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -71,5 +72,23 @@ export class HttpError extends Error {
 export async function atomicWrite(file: string, data: Buffer | string): Promise<void> {
   const temporary = `${file}.${process.pid}.tmp`;
   await writeFile(temporary, data);
-  await rename(temporary, file);
+  await replace(temporary, file);
+}
+
+/** What Windows answers to renaming over a file that someone (an editor, a virus scanner)
+ * is reading just then. */
+const IN_USE = ['EPERM', 'EACCES', 'EBUSY'];
+const REPLACE_TRIES = 20;
+const REPLACE_WAIT_MS = 25;
+
+/** Renames over `file`, waiting for its readers to be done (0.5 s at most). */
+async function replace(temporary: string, file: string): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await rename(temporary, file);
+    } catch (e) {
+      if (tries >= REPLACE_TRIES || !IN_USE.includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+    }
+    await sleep(REPLACE_WAIT_MS);
+  }
 }

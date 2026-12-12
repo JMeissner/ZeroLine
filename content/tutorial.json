@@ -1,6 +1,6 @@
 {
   "mission": "river-town-tutorial",
-  "seed": 4,
+  "seed": 26,
   "next": "river-town",
   "steps": {
     "prep": [

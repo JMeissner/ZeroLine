@@ -26,6 +26,16 @@ Status: open · Area: ui / render · Source: own
 **Problem:** The sight and fire radius overlays can't be switched by target type, so with many units on screen the circles pile up and you can't tell what a unit can actually hit.
 **Wanted:** Checkboxes for the sight and fire radius, one per kind of target the unit can hurt: anti-infantry, AT (armor), AA (air), and so on. Only the radii of units that can hurt a ticked kind are drawn. Also a mode that shows the radii of the selected unit only.
 
+### Players leave the tutorial by accident
+Status: open · Area: ui (tutorial) · Source: playtest
+**Problem:** Every tutorial popup has a *Leave tutorial* button. Users constantly press it and drop out of the tutorial.
+**Wanted:** No *Leave tutorial* button in the popups. A popup only has a *Next* button, or says what the user needs to do.
+
+### Tutorial needs a second phase
+Status: open · Area: tutorial · Source: own
+**Problem:** The tutorial doesn't teach air units, buyable reinforcements, bases or the endless mode.
+**Wanted:** A second phase in which the map grows larger while it is being played. It explains the air units first, then buyable reinforcements, bases and the endless mode.
+
 ---
 
 ## Fixed

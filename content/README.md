@@ -78,7 +78,7 @@ The simulation reads the ten files together as one `ContentDef` (`{ units, weapo
 The guided first mission (M12), read by the client only (`client/src/app/tutorial/script.ts`, which checks every name in it against the content, River town and the missions; a bad name fails the client's tests). The sim never sees it: the tutorial pauses, speeds up and gates the player's commands on the client.
 
 ```json
-{ "mission": "river-town-tutorial", "seed": 4, "next": "river-town",
+{ "mission": "river-town-tutorial", "seed": 26, "next": "river-town",
   "steps": { "prep": [ … ], "assault": [ … ], "debrief": [ … ] } }
 ```
 

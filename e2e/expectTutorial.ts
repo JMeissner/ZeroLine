@@ -52,6 +52,8 @@ const ORDERS: Record<string, (page: Page, holes: Rect[]) => Promise<void>> = {
     await drag(page, holes[1]);
   },
   mg: async (page, holes) => {
+    // The card can be up a moment before the sim has drawn the rifle squad's zone.
+    await expect(page.getByTestId('budget')).toHaveAttribute('data-zones', '1');
     await click(page, holes[0]);
     await click(page, holes[1]);
   },

@@ -36,10 +36,10 @@ fn the_shipped_mission_parses_and_is_valid() {
     let (mission, groups) = setup.validate(&shipped_content(), &map).unwrap();
     assert_eq!(groups, []);
     assert_eq!(mission.opens, Phase::Prep);
-    assert_eq!(mission.budget, 2000);
+    assert_eq!(mission.budget, 2330);
     assert_eq!(mission.deploy_sectors.len(), 5);
     assert_eq!(mission.units.len(), 7);
-    assert_eq!(mission.structures.len(), 5);
+    assert_eq!(mission.structures.len(), 8);
     assert_eq!(mission.waves.len(), 4);
     assert_eq!(mission.interval.0, 90 * 20);
     assert_eq!(mission.starting.defender.len(), 5);
@@ -103,7 +103,10 @@ fn the_shipped_missions_validate_and_only_river_town_has_abilities() {
         ["artillery_barrage", "recon_drone", "air_strike"]
     );
     assert_eq!(names(Side::Attacker), ["artillery_barrage"]);
-    assert_eq!(mission.abilities.defender.points.every.0, 15 * 20);
+    // Its abilities are paid for by the buildings that cast them, not in command points.
+    for side in Side::BOTH {
+        assert_eq!(mission.abilities.of(side).points.max, 0);
+    }
     let (debug, _) = river_crossing().validate(&content, &map).unwrap();
     for side in Side::BOTH {
         assert_eq!(debug.abilities.of(side).uses, []);
