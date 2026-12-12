@@ -52,5 +52,7 @@ describe('which wreck a crash leaves', () => {
     expect(crashLookOf('attack')).toBe('bomber');
     expect(crashLookOf('drone')).toBe('drone');
     expect(crashLookOf('missile')).toBeUndefined();
+    expect(crashLookOf('fighter')).toBe('bomber');
+    expect(crashLookOf('loiter')).toBeUndefined();
   });
 });

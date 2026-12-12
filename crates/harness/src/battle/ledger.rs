@@ -42,6 +42,11 @@ pub struct AircraftLine {
     pub downed: u32,
     /// Soldiers (of either side) killed where its downed ones crashed.
     pub crash_kills: u32,
+    /// An armed kind's shots at aircraft, those that hit, and the aircraft it shot down
+    /// (plan M21: fighters).
+    pub air_shots: u32,
+    pub air_hits: u32,
+    pub kills: u32,
 }
 
 /// One ability on one side.
@@ -111,6 +116,14 @@ impl Ledger {
     }
 
     /// The unit of `side` that fires `weapon`.
+    /// The aircraft kind armed with `weapon` (plan M21), if one is.
+    fn flyer(sim: &Sim, weapon: u16) -> Option<u16> {
+        sim.content()
+            .aircraft_kinds()
+            .find(|(_, k)| k.weapon.is_some_and(|w| w.0 == weapon))
+            .map(|(id, _)| id.0)
+    }
+
     fn shooter(sim: &Sim, weapon: u16) -> Option<u16> {
         sim.content()
             .units()
@@ -286,6 +299,10 @@ impl Ledger {
                     let line = self.unit(side, u);
                     line.air_shots += 1;
                     line.air_hits += u32::from(hit);
+                } else if let Some(k) = Self::flyer(sim, weapon) {
+                    let line = self.aircraft(side, k);
+                    line.air_shots += 1;
+                    line.air_hits += u32::from(hit);
                 }
             }
             PresentationEvent::AircraftDowned {
@@ -298,6 +315,8 @@ impl Ledger {
                 self.aircraft(side, aircraft).downed += 1;
                 if let Some(u) = Self::shooter(sim, weapon) {
                     self.unit(by, u).downed += 1;
+                } else if let Some(k) = Self::flyer(sim, weapon) {
+                    self.aircraft(by, k).kills += 1;
                 }
             }
             _ => {}
@@ -326,6 +345,9 @@ impl Ledger {
                 mine.sorties += l.sorties;
                 mine.downed += l.downed;
                 mine.crash_kills += l.crash_kills;
+                mine.air_shots += l.air_shots;
+                mine.air_hits += l.air_hits;
+                mine.kills += l.kills;
             }
             for (i, l) in other.abilities[side].iter().enumerate() {
                 let mine = grow(&mut self.abilities[side], i);
@@ -462,7 +484,7 @@ pub fn table(content: &sim::content::Content, ledger: &Ledger) -> String {
 }
 
 /// The aircraft rows (sorties, shot down, crash kills) and the AA rows (air shots, hits,
-/// aircraft shot down), only for what flew or fired.
+/// aircraft shot down, by unit and then by armed aircraft), only for what flew or fired.
 fn air_rows(s: &mut String, content: &sim::content::Content, ledger: &Ledger) {
     let flew = ledger.aircraft.iter().flatten().any(|l| l.sorties > 0);
     let fired = ledger.units.iter().flatten().any(|l| l.air_shots > 0);
@@ -516,6 +538,29 @@ fn air_rows(s: &mut String, content: &sim::content::Content, ledger: &Ledger) {
                 l.air_shots,
                 hits(&hit),
                 l.downed
+            );
+        }
+    }
+    for side in [Side::Defender, Side::Attacker] {
+        for (i, l) in ledger.aircraft[side as usize].iter().enumerate() {
+            if l.air_shots == 0 {
+                continue;
+            }
+            let kind =
+                content.aircraft(sim::core::ids::AircraftDefId(u16::try_from(i).unwrap_or(0)));
+            let hit = UnitLine {
+                shots: l.air_shots,
+                hits: l.air_hits,
+                ..UnitLine::default()
+            };
+            let _ = writeln!(
+                *s,
+                "{:<20} {:<4} {:>9} {:>12} {:>6}",
+                kind.name,
+                side_letter(side),
+                l.air_shots,
+                hits(&hit),
+                l.kills
             );
         }
     }

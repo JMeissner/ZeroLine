@@ -26,6 +26,9 @@ const TICKS_PER_SECOND = 20;
 const LINE_PX = 2;
 const RING_PX = 1.5;
 const REVEAL_PX = 1;
+/** A radar sweep's beam turns once in this long, ms, and is this wide, rad (plan M21). */
+const SWEEP_TURN_MS = 2400;
+const SWEEP_BEAM = 0.5;
 /** A waiting circle's dashes; a corridor's dashes and gaps, m. */
 const CIRCLE_DASHES = 24;
 const DASH_M = 6;
@@ -43,7 +46,8 @@ const TIMER_PX = 12;
  * the caster's side color, dashed while it waits, with a ring closing from the circle to
  * its center until the first impact, then a faint fill until the strike ends; a line's
  * corridor the same way, its closing ring a narrowing band, with an arrow at its end. The
- * viewer's reveals as a thin circle while they last. And an ability tool's circle or
+ * viewer's reveals as a thin circle while they last; its radar sweeps (plan M21) as a dashed
+ * ring with a beam turning round it. And an ability tool's circle or
  * corridor under the pointer, with its aim (plan M15, Decision 11): each of the player's
  * buildings it comes from ringed (green when it could fire, amber with its countdown while
  * it reloads), each gun's reach dashed, a plane's way in from its air entry with the turn
@@ -64,10 +68,13 @@ export class StrikeLayer implements Layer {
     this.container.addChild(this.g);
   }
 
-  update({ snapshot, marks, camera }: Frame): void {
+  update({ snapshot, marks, camera, time }: Frame): void {
     const g = this.g.clear();
     const px = 1 / camera.zoom;
-    for (const e of snapshot?.effects ?? []) this.reveal(g, e, px);
+    for (const e of snapshot?.effects ?? []) {
+      if (e.kind === 'sweep') this.sweep(g, e, px, time.nowMs);
+      else this.reveal(g, e, px);
+    }
     const strikes = snapshot?.strikes ?? [];
     for (const s of strikes) this.strike(g, s, px);
     this.drawn = strikes.length;
@@ -191,6 +198,19 @@ export class StrikeLayer implements Layer {
     const t = Math.max(0, (length - ARROW_HEAD) / length);
     const neck = { x: s.from.x + (s.to.x - s.from.x) * t, y: s.from.y + (s.to.y - s.from.y) * t };
     g.poly(arrowPolygon(neck, s.to, width / 2, ARROW_HEAD)).fill({ color, alpha: 0.8 });
+  }
+
+  /** A radar sweep (plan M21): its ring dashed, and a beam turning round it. */
+  private sweep(g: Graphics, e: EffectView, px: number, nowMs: number): void {
+    const color = STRIKE_TINT[e.side];
+    const { x, y } = e.at;
+    for (const [a, b] of dashedArcs(Math.max(24, Math.min(96, Math.round(e.radius / 12))))) {
+      g.moveTo(x + Math.cos(a) * e.radius, y + Math.sin(a) * e.radius).arc(x, y, e.radius, a, b);
+    }
+    g.stroke({ width: REVEAL_PX * px, color, alpha: REVEAL_ALPHA });
+    const turn = ((nowMs % SWEEP_TURN_MS) / SWEEP_TURN_MS) * 2 * Math.PI;
+    g.moveTo(x, y).arc(x, y, e.radius, turn - SWEEP_BEAM, turn).lineTo(x, y).fill({ color, alpha: 0.12 });
+    g.moveTo(x, y).lineTo(x + Math.cos(turn) * e.radius, y + Math.sin(turn) * e.radius).stroke({ width: REVEAL_PX * px, color, alpha: REVEAL_ALPHA });
   }
 
   private reveal(g: Graphics, e: EffectView, px: number): void {

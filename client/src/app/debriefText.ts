@@ -38,6 +38,10 @@ const NOUN: Record<AbilityLook, string> = {
   drone: 'drones',
   rockets: 'rocket strikes',
   missile: 'cruise missiles',
+  awacs: 'AWACS flights',
+  sweep: 'radar sweeps',
+  loiter: 'loitering munitions',
+  fighters: 'fighter patrols',
 };
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];

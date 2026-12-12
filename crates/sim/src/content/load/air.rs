@@ -5,7 +5,7 @@ use crate::content::air::{AirRules, Aircraft, Carrier};
 use crate::content::defs::{AbilityDef, AirDef, ApproachDef, TargetsDef, WeaponDef};
 use crate::content::load::{ContentProblem, ContentSubject, Report};
 use crate::core::clock::Duration;
-use crate::core::ids::AircraftDefId;
+use crate::core::ids::{AircraftDefId, WeaponDefId};
 use crate::core::math::Scalar;
 
 const SIGHT: (Scalar, Scalar) = (10.0, 10_000.0);
@@ -23,8 +23,12 @@ const TRACKING: (Scalar, Scalar) = (1.0, 2_000.0);
 const AIR_DAMAGE: (Scalar, Scalar) = (0.0, 100_000.0);
 const CARRIERS: (u32, u32) = (1, 4);
 
-/// The rules and the aircraft kinds.
-pub(super) fn air(def: &AirDef, problems: &mut Vec<ContentProblem>) -> (AirRules, Vec<Aircraft>) {
+/// The rules and the aircraft kinds (an armed one's weapon among `weapons`).
+pub(super) fn air(
+    def: &AirDef,
+    weapons: &[WeaponDef],
+    problems: &mut Vec<ContentProblem>,
+) -> (AirRules, Vec<Aircraft>) {
     let mut r = Report {
         problems: &mut *problems,
         subject: ContentSubject::Air,
@@ -51,6 +55,15 @@ pub(super) fn air(def: &AirDef, problems: &mut Vec<ContentProblem>) -> (AirRules
             r.between("crash damage", c.damage, CRASH_DAMAGE);
             r.between("crash suppression", c.suppression, UNIT);
         }
+        if let Some(id) = &a.weapon {
+            match weapons.iter().find(|w| w.id == *id) {
+                None => r.push(format!("weapon: unknown weapon \"{id}\"")),
+                Some(w) if w.targets == TargetsDef::Ground || w.air.is_none() => r.push(format!(
+                    "weapon: \"{id}\" must target the air (an air block and targets \"air\")"
+                )),
+                Some(_) => {}
+            }
+        }
         seen.push(&a.id);
     }
     let rules = AirRules {
@@ -69,6 +82,12 @@ pub(super) fn air(def: &AirDef, problems: &mut Vec<ContentProblem>) -> (AirRules
             health: a.health,
             airframe: a.airframe,
             crash: a.crash,
+            weapon: a
+                .weapon
+                .as_ref()
+                .and_then(|id| weapons.iter().position(|w| w.id == *id))
+                .and_then(|i| u16::try_from(i).ok())
+                .map(WeaponDefId),
         })
         .collect();
     (rules, kinds)

@@ -49,8 +49,9 @@ export type StrikeView = {
   origin: Vec2 | undefined;
 };
 
-/** One of the viewer's effects: a reveal around `at`. */
-export type EffectView = { kind: 'reveal'; side: Side; at: Vec2; radius: number; endInTicks: number };
+/** One of the viewer's effects: a reveal around `at`, or a radar sweep for vehicles (plan
+ * M21). */
+export type EffectView = { kind: 'reveal' | 'sweep'; side: Side; at: Vec2; radius: number; endInTicks: number };
 
 /** An impact landing soon: where, when, and whose strike (its index in `strikes`). */
 export type IncomingView = { strike: number; at: Vec2; inTicks: number };
@@ -105,9 +106,9 @@ export function decodeAbilitySections(
   for (let i = 0; i < effectCount; i++) {
     const e = effectsAt + i * effect.stride;
     const info = word(e + effect.info);
-    // Kind 1 (a reveal) is the only kind there is.
+    // Kind 1 a reveal, 2 a sweep.
     effects.push({
-      kind: 'reveal',
+      kind: (info & 0xff) === 2 ? 'sweep' : 'reveal',
       side: ((info >>> 8) & 0xff) as Side,
       at: { x: float(e + effect.x), y: float(e + effect.y) },
       radius: float(e + effect.radius),

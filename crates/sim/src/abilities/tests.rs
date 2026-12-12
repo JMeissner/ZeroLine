@@ -46,11 +46,16 @@ fn play(w: &mut World, casts: &[Cast], ticks: u32) -> Vec<(u32, Explosion)> {
             &mut w.air,
             &w.abilities,
             &w.content,
+            &w.forces.agents,
             w.map.bounds(),
             Tick(t),
             &launches,
-            &mut explosions,
-            &mut out,
+            &mut crate::air::FlyOut {
+                rng: &mut w.rng,
+                explosions: &mut explosions,
+                air_hits: &mut EventQueue::default(),
+                out: &mut out,
+            },
         );
         blasts.extend(explosions.drain().map(|e| (t, e)));
     }
@@ -344,6 +349,7 @@ fn an_impact_point_is_a_function_of_the_strike_and_its_beat() {
         cast: Tick(0),
         next: 0,
         seed,
+        dive: crate::abilities::Dive::Pending,
     };
     let at = |s: Strike, beat| s.impact_point(ability, beat, &seen);
     assert_eq!(at(strike(7), 3), at(strike(7), 3));
@@ -457,6 +463,7 @@ fn a_planes_beats_count_from_its_arrival() {
         cast: Tick(100),
         next: 0,
         seed: 1,
+        dive: crate::abilities::Dive::Pending,
     };
     let flight = (240.0 / speed * SECOND as f32).ceil() as u32;
     assert_eq!(strike.start(ability), Tick(100 + flight));

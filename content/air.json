@@ -9,6 +9,12 @@
     { "id": "attack_jet", "name": "Attack jet", "speed": 140, "altitude": 500, "health": 200,
       "crash": { "radius": 10, "damage": 120, "suppression": 1.0 } },
     { "id": "cruise_missile", "name": "Cruise missile", "speed": 70, "altitude": 450, "health": 40,
-      "airframe": "missile" }
+      "airframe": "missile" },
+    { "id": "awacs", "name": "AWACS", "speed": 110, "altitude": 2800, "health": 400,
+      "crash": { "radius": 16, "damage": 200, "suppression": 1.0 } },
+    { "id": "fighter", "name": "Fighter", "speed": 220, "altitude": 1800, "health": 250,
+      "crash": { "radius": 10, "damage": 120, "suppression": 1.0 }, "weapon": "aam" },
+    { "id": "loitering_munition", "name": "Loitering munition", "speed": 45, "altitude": 300,
+      "health": 30 }
   ]
 }

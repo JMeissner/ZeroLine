@@ -19,6 +19,8 @@ const CATALOG = {
     { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6 },
     { id: 'rocket_strike', name: 'Rocket strike', cost: 0, cooldown: 60, target: { kind: 'area', radius: 40 }, look: 'rockets', warning: 1 },
     { id: 'cruise_missile', name: 'Cruise missile', cost: 0, cooldown: 45, target: { kind: 'area', radius: 10 }, look: 'missile', warning: 0 },
+    { id: 'fighter_cover', name: 'Fighter cover', cost: 0, cooldown: 120, target: { kind: 'area', radius: 300 }, look: 'fighters', warning: 0 },
+    { id: 'armor_radar_sweep', name: 'Armor radar sweep', cost: 0, cooldown: 45, target: { kind: 'area', radius: 500 }, look: 'sweep', warning: 1 },
   ],
 } as Catalog;
 
@@ -30,6 +32,8 @@ describe('strikeText', () => {
     expect(strikeText(3, { x: 5, y: 1 }, CATALOG, MAP, SECTORS)).toBe('Enemy rocket strike on Old town');
     expect(strikeText(4, { x: 5, y: 1 }, CATALOG, MAP, SECTORS)).toBe('Enemy cruise missile on Old town');
     expect(strikeText(0, { x: 50, y: 1 }, CATALOG, MAP, SECTORS)).toBe('Enemy artillery on the field');
+    expect(strikeText(5, { x: 5, y: 1 }, CATALOG, MAP, SECTORS)).toBe('Enemy fighters over Old town');
+    expect(strikeText(6, { x: 1, y: 3 }, CATALOG, MAP, SECTORS)).toBe('Enemy radar sweep over East suburb');
   });
 
   it('finds the sector under a point, if it is on the map', () => {

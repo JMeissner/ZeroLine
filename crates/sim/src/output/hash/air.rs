@@ -1,7 +1,7 @@
 //! The state hash of what flies (plan M18): the air rules and aircraft kinds, each weapon's
 //! reach into the air, and every aircraft in flight.
 
-use crate::air::Flight;
+use crate::air::{Duty, Flight};
 use crate::content::{AirFire, AirframeDef, Content, Targets};
 use crate::core::hash::Fnv1a;
 use crate::forces::Side;
@@ -42,6 +42,10 @@ pub(super) fn hash_content(h: &mut Fnv1a, content: &Content) {
             Some(c) => h.u8(1).f32(c.radius).f32(c.damage).f32(c.suppression),
             None => h.u8(0),
         };
+        match k.weapon {
+            Some(w) => h.u8(1).u16(w.0),
+            None => h.u8(0),
+        };
     }
 }
 
@@ -59,71 +63,24 @@ pub(super) fn hash_state(h: &mut Fnv1a, w: &crate::world::World) {
             .f32(a.pos.x)
             .f32(a.pos.y)
             .f32(a.heading);
-        match &a.flight {
-            Flight::Run {
-                path,
-                launched,
-                at_from,
-                speed,
-                done,
-            } => {
-                h.u8(0)
-                    .u32(launched.0)
-                    .u32(at_from.0)
-                    .f32(*speed)
-                    .u32(done.0);
-                for p in path {
-                    h.f32(p.x).f32(p.y);
-                }
-            }
-            Flight::Orbit {
-                home,
+        hash_flight(h, &a.flight);
+        match a.duty {
+            Duty::Carry => h.u8(0),
+            Duty::Patrol {
                 center,
                 radius,
-                launched,
-                arrive,
-                leave,
-                speed,
-            } => {
-                h.u8(1)
-                    .f32(home.x)
-                    .f32(home.y)
-                    .f32(center.x)
-                    .f32(center.y)
-                    .f32(*radius)
-                    .u32(launched.0)
-                    .u32(arrive.0)
-                    .u32(leave.0)
-                    .f32(*speed);
-            }
-            Flight::Missile {
                 from,
-                to,
-                launched,
-                arrive,
-            } => {
-                h.u8(3)
-                    .f32(from.x)
-                    .f32(from.y)
-                    .f32(to.x)
-                    .f32(to.y)
-                    .u32(launched.0)
-                    .u32(arrive.0);
-            }
-            Flight::Falling {
-                since,
-                from,
-                heading,
-                speed,
-            } => {
-                h.u8(2)
-                    .u32(since.0)
-                    .f32(from.x)
-                    .f32(from.y)
-                    .f32(*heading)
-                    .f32(*speed);
-            }
-        }
+                until,
+                next_shot,
+            } => h
+                .u8(1)
+                .f32(center.x)
+                .f32(center.y)
+                .f32(radius)
+                .u32(from.0)
+                .u32(until.0)
+                .u32(next_shot.0),
+        };
     }
     for side in Side::BOTH {
         let tracked = w.vision.tracked(side);
@@ -135,6 +92,89 @@ pub(super) fn hash_state(h: &mut Fnv1a, w: &crate::world::World) {
         h.u32(u32::try_from(warned.len()).unwrap_or(u32::MAX));
         for strike in warned {
             h.u64(strike.data().as_ffi());
+        }
+    }
+}
+
+/// An aircraft's flight, its shape included.
+fn hash_flight(h: &mut Fnv1a, flight: &Flight) {
+    match flight {
+        Flight::Run {
+            path,
+            launched,
+            at_from,
+            speed,
+            done,
+        } => {
+            h.u8(0)
+                .u32(launched.0)
+                .u32(at_from.0)
+                .f32(*speed)
+                .u32(done.0);
+            for p in path {
+                h.f32(p.x).f32(p.y);
+            }
+        }
+        Flight::Orbit {
+            home,
+            center,
+            radius,
+            launched,
+            arrive,
+            leave,
+            speed,
+        } => {
+            h.u8(1)
+                .f32(home.x)
+                .f32(home.y)
+                .f32(center.x)
+                .f32(center.y)
+                .f32(*radius)
+                .u32(launched.0)
+                .u32(arrive.0)
+                .u32(leave.0)
+                .f32(*speed);
+        }
+        Flight::Dive {
+            from,
+            to,
+            began,
+            lands,
+        } => {
+            h.u8(4)
+                .f32(from.x)
+                .f32(from.y)
+                .f32(to.x)
+                .f32(to.y)
+                .u32(began.0)
+                .u32(lands.0);
+        }
+        Flight::Missile {
+            from,
+            to,
+            launched,
+            arrive,
+        } => {
+            h.u8(3)
+                .f32(from.x)
+                .f32(from.y)
+                .f32(to.x)
+                .f32(to.y)
+                .u32(launched.0)
+                .u32(arrive.0);
+        }
+        Flight::Falling {
+            since,
+            from,
+            heading,
+            speed,
+        } => {
+            h.u8(2)
+                .u32(since.0)
+                .f32(from.x)
+                .f32(from.y)
+                .f32(*heading)
+                .f32(*speed);
         }
     }
 }

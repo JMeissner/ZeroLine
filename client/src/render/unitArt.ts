@@ -273,6 +273,61 @@ export function attackJetArt(size: number, mark: number): Art {
   return { g, frame: new Rectangle(0, 0, size, size) };
 }
 
+/** An AWACS (nose to +x, `size` px long), with its side's `mark` on the wings: a long body,
+ * long straight wings with four engines under them, a plain tail, and the rotodome, a wide
+ * disc on struts over the rear of the body. A generic shape, without markings (plan M21). */
+export function awacsArt(size: number, mark: number): Art {
+  const g = new Graphics();
+  // Drawn in a 40 × 40 box, scaled to its size; nose at x 39.
+  g.scaleTransform(size / 40, size / 40);
+  g.roundRect(2, 18.3, 37, 3.4, 1.7).fill(AIRCRAFT); // body
+  g.poly([24, 18.4, 18, 1.5, 15, 1.5, 17, 18.4]).fill(AIRCRAFT); // wings
+  g.poly([24, 21.6, 18, 38.5, 15, 38.5, 17, 21.6]).fill(AIRCRAFT);
+  for (const y of [6.5, 12, 28, 33.5]) g.roundRect(18.5, y - 0.9, 4.5, 1.8, 0.9).fill(AIRCRAFT); // engines
+  g.poly([6, 18.4, 3, 11, 1, 11, 2, 18.4]).fill(AIRCRAFT); // tailplanes
+  g.poly([6, 21.6, 3, 29, 1, 29, 2, 21.6]).fill(AIRCRAFT);
+  g.circle(10.5, 20, 6).fill(AIRCRAFT).stroke({ width: 0.8, color: EDGE }); // the rotodome
+  g.rect(7, 19.4, 7, 1.2).fill(EDGE);
+  g.circle(16, 5, 1.5).fill(mark).circle(16, 35, 1.5).fill(mark);
+  return { g, frame: new Rectangle(0, 0, size, size) };
+}
+
+/** A fighter after an F-16 (nose to +x, `size` px long), with its side's `mark` on the
+ * wings: a slim body with a pointed nose, a cropped delta wing, one tail fin and the
+ * tailplanes. A generic shape, without markings (plan M21). */
+export function fighterArt(size: number, mark: number): Art {
+  const g = new Graphics();
+  // Drawn in a 40 × 40 box, scaled to its size; nose at x 39.
+  g.scaleTransform(size / 40, size / 40);
+  g.poly([39, 20, 33, 18.7, 6, 18.4, 3, 19, 3, 21, 6, 21.6, 33, 21.3]).fill(AIRCRAFT); // body
+  g.poly([25, 18.6, 14, 6, 11.5, 6, 11, 18.6]).fill(AIRCRAFT); // the cropped delta
+  g.poly([25, 21.4, 14, 34, 11.5, 34, 11, 21.4]).fill(AIRCRAFT);
+  g.poly([7, 18.6, 3.5, 12.5, 1.5, 12.5, 2.5, 18.6]).fill(AIRCRAFT); // tailplanes
+  g.poly([7, 21.4, 3.5, 27.5, 1.5, 27.5, 2.5, 21.4]).fill(AIRCRAFT);
+  g.rect(3, 19.4, 7, 1.2).fill(EDGE); // the fin, seen from above
+  g.circle(14, 9, 1.4).fill(mark).circle(14, 31, 1.4).fill(mark);
+  return { g, frame: new Rectangle(0, 0, size, size) };
+}
+
+/** A loitering munition (nose to +x, `size` px long), with its side's `mark` on its body: a
+ * small round body, an X of four narrow wings at its middle and a smaller X at the tail
+ * (plan M21). */
+export function loiterArt(size: number, mark: number): Art {
+  const g = new Graphics();
+  // Drawn in a 22 × 22 box, scaled to its size; nose at x 21.
+  g.scaleTransform(size / 22, size / 22);
+  const wing = (x: number, reach: number, width: number) => {
+    for (const s of [-1, 1]) {
+      g.poly([x + width, 11, x + 1.5, 11 + s * reach, x - 0.5, 11 + s * reach, x - width, 11]).fill(AIRCRAFT);
+    }
+  };
+  wing(12, 9, 1.4);
+  wing(4, 5, 1);
+  g.roundRect(1.5, 9.8, 19.5, 2.4, 1.2).fill(AIRCRAFT); // body
+  g.rect(15, 9.8, 1.2, 2.4).fill(mark);
+  return { g, frame: new Rectangle(0, 0, size, size) };
+}
+
 /** A cruise missile (nose to +x, `size` px long), with its side's `mark` on its body: a thin
  * body with a rounded nose, small straight wings at its middle and a cross of fins at the
  * back. */

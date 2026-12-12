@@ -6,12 +6,16 @@ import type { Vec2 } from '../bridge/protocol';
 import type { AircraftView } from '../bridge/snapshot';
 
 /** How an aircraft kind is drawn, decided by the client from its id (content doesn't say):
- * a bomber's silhouette, an attack jet's, a drone's or a cruise missile's (plan M20). A kind
- * not known yet is drawn as a bomber. */
-export type AircraftLook = 'bomber' | 'attack' | 'drone' | 'missile';
+ * a bomber's silhouette, an attack jet's, a drone's or a cruise missile's (plan M20); an
+ * AWACS's, a fighter's or a loitering munition's (plan M21). A kind not known yet is drawn as
+ * a bomber. */
+export type AircraftLook = 'bomber' | 'attack' | 'drone' | 'missile' | 'awacs' | 'fighter' | 'loiter';
 
 export function aircraftLook(id: string | undefined): AircraftLook {
   if (id === undefined) return 'bomber';
+  if (id.includes('loitering')) return 'loiter';
+  if (id.includes('awacs')) return 'awacs';
+  if (id.includes('fighter')) return 'fighter';
   if (id.includes('drone')) return 'drone';
   if (id.includes('missile')) return 'missile';
   if (id.includes('attack')) return 'attack';

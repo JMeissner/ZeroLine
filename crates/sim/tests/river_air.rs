@@ -37,7 +37,13 @@ fn setup(aa: bool) -> MissionSetup {
     ))
     .unwrap();
     if !aa {
-        let aa_units = ["aa_team", "flak_tank", "sam_carrier", "aa_gun"];
+        let aa_units = [
+            "aa_team",
+            "flak_tank",
+            "sam_carrier",
+            "aa_gun",
+            "sam_battery",
+        ];
         defense
             .squads
             .retain(|s| !aa_units.contains(&s.unit.as_str()));

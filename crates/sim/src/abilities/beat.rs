@@ -1,14 +1,15 @@
 //! One beat of a strike: one arm per `Action`.
 
 use crate::abilities::{Delivery, Effect, EffectKind, EffectSource, Effects, Sighting, Strike};
-use crate::content::{Ability, Action};
+use crate::content::{Ability, Action, Quarry};
 use crate::core::clock::Tick;
 use crate::core::events::{Blast, BlastArea, EventQueue, Explosion};
 
 /// Does `action`, the `beat`-th of `strike`, now, delivered `by`: an impact is a blast for
 /// `combat::explode` (where `Strike::impact_point_off` says, as the snapshot's `incoming`
 /// did; a `largest` one from what `seen` shows), a reveal an effect that ends `lasts` from
-/// now (or when its carrier is shot down). A lost carrier's beat does nothing.
+/// now (or when its carrier is shot down; a sweep for vehicles only). A lost carrier's beat
+/// does nothing, and so does a patrol's.
 #[allow(clippy::too_many_arguments)] // one beat, and where it goes
 pub(super) fn play(
     strike: &Strike,
@@ -46,16 +47,23 @@ pub(super) fn play(
                 side: strike.side,
             },
         }),
-        Action::Reveal { radius, lasts } => {
+        Action::Reveal {
+            radius,
+            lasts,
+            only,
+        } => {
+            let at = strike.center(ability);
             effects.effects.insert(Effect {
                 side: strike.side,
-                kind: EffectKind::Reveal {
-                    at: strike.center(ability),
-                    radius,
+                kind: match only {
+                    Quarry::Any => EffectKind::Reveal { at, radius },
+                    Quarry::Vehicles => EffectKind::Sweep { at, radius },
                 },
                 ends_at: clock + lasts,
                 source,
             });
         }
+        // A patrol's work is its aircraft's (`air::fly`); a loiter is the runner's.
+        Action::Patrol { .. } | Action::Loiter { .. } => {}
     }
 }

@@ -20,7 +20,7 @@ import {
 } from './flights';
 import { direction, gunShells, type MuzzleBlast, muzzleFlash, muzzleOf, muzzleSmoke, MUZZLE_SMOKE_MS } from './guns';
 import type { Frame, FrameTime, Layer } from './Layer';
-import { attackJetArt, bomberArt, droneArt, missileArt } from './unitArt';
+import { attackJetArt, awacsArt, bomberArt, droneArt, fighterArt, loiterArt, missileArt } from './unitArt';
 import {
   AIRCRAFT_SHADOW,
   AIRCRAFT_SHADOW_ALPHA,
@@ -365,6 +365,12 @@ function art(look: AircraftLook, mark: number) {
       return attackJetArt(PLANE_PX, mark);
     case 'bomber':
       return bomberArt(PLANE_PX * 1.15, mark);
+    case 'awacs':
+      return awacsArt(PLANE_PX * 1.4, mark);
+    case 'fighter':
+      return fighterArt(PLANE_PX * 0.9, mark);
+    case 'loiter':
+      return loiterArt(DRONE_PX * 0.7, mark);
   }
 }
 

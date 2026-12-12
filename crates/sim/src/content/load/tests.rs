@@ -8,6 +8,7 @@ mod abilities;
 mod air;
 mod doctrines;
 mod guns;
+mod stations;
 
 fn messages(def: &ContentDef) -> Vec<String> {
     match Content::load(def) {
@@ -140,8 +141,16 @@ fn there_is_at_least_one_unit_and_class() {
     def.units.clear();
     def.movement.classes.clear();
     // Minefields name movement classes: without any, they'd name unknown ones. Abilities
-    // name their structures.
+    // name their structures; those that patrol or loiter need their carriers.
     def.structures.clear();
+    def.abilities.retain(|a| {
+        !a.steps.iter().any(|s| {
+            matches!(
+                s,
+                crate::content::StepDef::Patrol { .. } | crate::content::StepDef::Loiter { .. }
+            )
+        })
+    });
     for a in &mut def.abilities {
         a.assets = None;
         a.approach = crate::content::ApproachDef::None;

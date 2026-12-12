@@ -115,6 +115,14 @@ pub enum AbilityLook {
     Rockets,
     /// A cruise missile: the missile itself is the aircraft (plan M20).
     Missile,
+    /// An AWACS circling high over a front (plan M21).
+    Awacs,
+    /// A radar sweep for vehicles: nothing flies (plan M21).
+    Sweep,
+    /// A loitering munition that circles, then dives (plan M21).
+    Loiter,
+    /// Fighters patrolling over an area (plan M21).
+    Fighters,
 }
 
 /// One step of an ability: a primitive.
@@ -150,8 +158,22 @@ pub enum StepDef {
         #[serde(rename = "structureDamage")]
         structure_damage: Scalar,
     },
-    /// The caster's side sees everything within `radius` m of the target for `seconds`.
-    Reveal { radius: Scalar, seconds: Scalar },
+    /// The caster's side sees everything within `radius` m of the target for `seconds`, or
+    /// with `only: "vehicles"` the enemy vehicles there (plan M21), not the ground between.
+    Reveal {
+        radius: Scalar,
+        seconds: Scalar,
+        #[serde(default, skip_serializing_if = "Quarry::is_any")]
+        #[cfg_attr(feature = "ts", tsify(optional))]
+        only: Quarry,
+    },
+    /// The carriers circle over the target for `seconds`, each firing its own weapon at the
+    /// enemy aircraft over the target's area (plan M21). Needs an armed carrier.
+    Patrol { seconds: Scalar },
+    /// The carrier circles over the target until it finds an enemy vehicle there, then dives
+    /// on it (plan M21): the steps after it count from the dive's end. With none found in
+    /// `seconds` it flies home and they don't happen. One per ability, not in a repeat.
+    Loiter { seconds: Scalar },
 }
 
 /// Where an impact lands.
@@ -168,17 +190,20 @@ pub enum ImpactPlace {
     /// What the side sees in the zone when it lands (plan M20): its heaviest vehicle, else
     /// its densest group of soldiers, else the zone's center. Area targets only.
     Largest,
+    /// On the vehicle its loiter dove on, where it is now (plan M21). After a loiter only.
+    Dive,
 }
 
-/// What a `largest` impact picks from (plan M20).
+/// What a `largest` impact picks from (plan M20), or what a reveal shows (plan M21).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub enum Quarry {
-    /// The heaviest vehicle, else the densest group of soldiers.
+    /// The heaviest vehicle, else the densest group of soldiers; a reveal: everything.
     #[default]
     Any,
-    /// The heaviest vehicle, else the zone's center (the guided bomb).
+    /// The heaviest vehicle, else the zone's center (the guided bomb); a reveal: the enemy
+    /// vehicles only (the armor radar sweep).
     Vehicles,
 }
 

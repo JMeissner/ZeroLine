@@ -104,6 +104,9 @@ pub struct CatalogAbility {
     pub impacts: u32,
     /// How long its reveal lasts, s (0: none). The enemy's drone circles this long.
     pub reveal_seconds: Scalar,
+    /// How long its carriers circle over the target, s (0: they don't): a drone's or an
+    /// AWACS's reveal, a patrol, a loiter at the longest (plan M21).
+    pub station_seconds: Scalar,
     /// The buildings it's cast from (plan M15); none: anywhere, as its cooldown allows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub assets: Option<CatalogAssets>,
@@ -484,6 +487,10 @@ fn catalog_ability(a: &crate::content::Ability) -> CatalogAbility {
         warning: a.warning().seconds(),
         impacts: a.impacts(),
         reveal_seconds: a.reveal().seconds(),
+        station_seconds: a
+            .carrier
+            .and(a.station())
+            .map_or(0.0, |s| s.lasts.seconds()),
         assets: a.assets.as_ref().map(|s| CatalogAssets {
             structures: s.structures.iter().map(|k| k.0).collect(),
             reach: s.reach,

@@ -179,10 +179,12 @@
         "artillery_barrage",
         "recon_drone",
         "air_strike",
-        "rocket_strike",
-        "dumb_bomb",
         "guided_bomb",
-        "cruise_missile"
+        "cruise_missile",
+        "awacs",
+        "armor_radar_sweep",
+        "loitering_munition",
+        "fighter_cover"
       ],
       "airEntries": [
         "West air",

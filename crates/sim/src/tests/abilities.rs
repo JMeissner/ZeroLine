@@ -18,6 +18,7 @@ mod commander;
 mod content;
 mod credit;
 mod strikes;
+mod watch;
 
 const TICKS_PER_SECOND: u32 = 20;
 const SEEDS: u64 = 20;

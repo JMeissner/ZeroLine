@@ -90,9 +90,41 @@ impl Ability {
     pub fn reveal(&self) -> Duration {
         let lasts = self.timeline.iter().filter_map(|b| match b.action {
             Action::Reveal { lasts, .. } => Some(lasts.0),
-            Action::Impact { .. } => None,
+            _ => None,
         });
         Duration(lasts.max().unwrap_or(0))
+    }
+
+    /// Where its carrier keeps station (plan M21): its first reveal, patrol or loiter beat,
+    /// as when it starts (after the strike's start), how wide the circle's zone is (the
+    /// reveal's radius; the target's for a patrol or a loiter) and how long it stays.
+    pub fn station(&self) -> Option<Station> {
+        self.timeline.iter().find_map(|b| {
+            let (radius, lasts) = match b.action {
+                Action::Reveal { radius, lasts, .. } => (radius, lasts),
+                Action::Patrol { lasts } | Action::Loiter { lasts } => (self.reach(), lasts),
+                Action::Impact { .. } => return None,
+            };
+            Some(Station {
+                at: b.at,
+                radius,
+                lasts,
+            })
+        })
+    }
+
+    /// Its loiter beat, if it has one (plan M21): its index in the timeline.
+    pub fn loiter(&self) -> Option<usize> {
+        self.timeline
+            .iter()
+            .position(|b| matches!(b.action, Action::Loiter { .. }))
+    }
+
+    /// Whether its carriers patrol (plan M21).
+    pub fn patrols(&self) -> bool {
+        self.timeline
+            .iter()
+            .any(|b| matches!(b.action, Action::Patrol { .. }))
     }
 
     /// How far the target reaches from its point: an area's radius, half a line's length.
@@ -102,6 +134,15 @@ impl Ability {
             TargetDef::Line { length, .. } => length / 2.0,
         }
     }
+}
+
+/// Where an ability's carrier keeps station (plan M21): from `at` (after the strike's
+/// start) for `lasts`, circling a zone of `radius` m round the target.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Station {
+    pub at: Duration,
+    pub radius: Scalar,
+    pub lasts: Duration,
 }
 
 /// Something that happens `at` after the cast.
@@ -126,8 +167,19 @@ pub enum Action {
         suppression: Scalar,
         structure_damage: Scalar,
     },
-    /// The caster's side sees within `radius` of the target for `lasts`.
-    Reveal { radius: Scalar, lasts: Duration },
+    /// The caster's side sees within `radius` of the target for `lasts`: everything, or the
+    /// enemy vehicles only (plan M21).
+    Reveal {
+        radius: Scalar,
+        lasts: Duration,
+        only: Quarry,
+    },
+    /// The carriers fire at enemy aircraft over the target for `lasts` (plan M21). The beat
+    /// itself does nothing: the aircraft's duty does.
+    Patrol { lasts: Duration },
+    /// The carrier looks for a vehicle to dive on for up to `lasts` (plan M21). The beats
+    /// after it count from the dive's end; compiled, they come `lasts` after it.
+    Loiter { lasts: Duration },
 }
 
 /// Unrolls `steps` into beats, sorted by time. The steps must be valid.
@@ -150,6 +202,15 @@ pub fn compile(steps: &[StepDef]) -> Vec<Beat> {
                 }
                 at = at + Duration(interval.0 * u32::from(of));
             }
+            StepDef::Loiter { seconds } => {
+                beats.push(Beat {
+                    at,
+                    action: Action::Loiter {
+                        lasts: Duration::from_seconds(*seconds),
+                    },
+                });
+                at = at + Duration::from_seconds(*seconds);
+            }
             other => beats.extend(action(other, 0, 1).map(|action| Beat { at, action })),
         }
     }
@@ -157,7 +218,7 @@ pub fn compile(steps: &[StepDef]) -> Vec<Beat> {
     beats
 }
 
-/// The action of an impact or a reveal step; `None` for the others.
+/// The action of an impact, reveal, patrol or loiter step; `None` for the others.
 fn action(step: &StepDef, index: u16, of: u16) -> Option<Action> {
     match *step {
         StepDef::Impact {
@@ -179,8 +240,19 @@ fn action(step: &StepDef, index: u16, of: u16) -> Option<Action> {
             suppression,
             structure_damage,
         }),
-        StepDef::Reveal { radius, seconds } => Some(Action::Reveal {
+        StepDef::Reveal {
             radius,
+            seconds,
+            only,
+        } => Some(Action::Reveal {
+            radius,
+            lasts: Duration::from_seconds(seconds),
+            only,
+        }),
+        StepDef::Patrol { seconds } => Some(Action::Patrol {
+            lasts: Duration::from_seconds(seconds),
+        }),
+        StepDef::Loiter { seconds } => Some(Action::Loiter {
             lasts: Duration::from_seconds(seconds),
         }),
         StepDef::Delay { .. } | StepDef::Repeat { .. } => None,

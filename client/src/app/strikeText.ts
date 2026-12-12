@@ -10,7 +10,14 @@ const NOUN: Record<AbilityLook, string> = {
   drone: 'drone',
   rockets: 'rocket strike',
   missile: 'cruise missile',
+  awacs: 'AWACS',
+  sweep: 'radar sweep',
+  loiter: 'loitering munition',
+  fighters: 'fighters',
 };
+
+/** The looks that watch an area rather than strike it: `over` it, not `on` it. */
+const OVER: ReadonlySet<AbilityLook> = new Set(['drone', 'awacs', 'sweep', 'loiter', 'fighters']);
 
 /** The sector (an index into `map.sectors`) under `at`, if it's on the map. */
 export function sectorAt(sectors: Grid<number>, cellSize: number, at: Vec2): number | undefined {
@@ -21,10 +28,10 @@ export function sectorAt(sectors: Grid<number>, cellSize: number, at: Vec2): num
 }
 
 /** `Enemy artillery on Old town` (`Enemy air strike on …`, `Enemy rocket strike on …`, `Enemy
- * cruise missile on …`, `Enemy drone over …`). */
+ * cruise missile on …`, `Enemy drone over …`, `Enemy fighters over …`). */
 export function strikeText(ability: number, at: Vec2, catalog: Catalog, map: MapDef, sectors: Grid<number>): string {
   const look = catalog.abilities[ability]?.look ?? 'shells';
   const sector = sectorAt(sectors, map.cellSize, at);
   const place = (sector !== undefined && map.sectors[sector]?.name) || 'the field';
-  return `Enemy ${NOUN[look]} ${look === 'drone' ? 'over' : 'on'} ${place}`;
+  return `Enemy ${NOUN[look]} ${OVER.has(look) ? 'over' : 'on'} ${place}`;
 }

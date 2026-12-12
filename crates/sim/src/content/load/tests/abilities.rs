@@ -73,7 +73,8 @@ fn the_shipped_abilities_parse_and_compile() {
             at: Duration(80),
             action: Action::Reveal {
                 radius: 100.0,
-                lasts: Duration(400)
+                lasts: Duration(400),
+                only: crate::content::Quarry::Any,
             }
         }]
     );
@@ -89,7 +90,7 @@ fn ability_ids_are_unique_and_names_not_empty() {
         messages(&def),
         [
             "ability \"recon_drone\": name is empty",
-            "abilities[7]: id \"air_strike\" is used twice",
+            "abilities[11]: id \"air_strike\" is used twice",
         ]
     );
 }
@@ -104,7 +105,7 @@ fn costs_cooldowns_and_targets_are_checked() {
         messages(&def),
         [
             "ability \"artillery_barrage\": cooldown must be between 0 and 600, got 601",
-            "ability \"recon_drone\": radius must be between 1 and 200, got 0",
+            "ability \"recon_drone\": radius must be between 1 and 600, got 0",
             "ability \"air_strike\": cost must be between 0 and 99, got 120",
         ]
     );
@@ -241,8 +242,9 @@ fn impacts_and_reveals_are_checked() {
             count: 2,
             interval: 1.0,
             step: Box::new(StepDef::Reveal {
-                radius: 300.0,
+                radius: 700.0,
                 seconds: 0.0,
+                only: crate::content::Quarry::Any,
             }),
         },
     ]);
@@ -256,7 +258,7 @@ fn impacts_and_reveals_are_checked() {
             "ability \"test\": steps[0]: spread must be between 0 and 50, got 51",
             "ability \"test\": steps[0]: \"along\" needs a line target",
             "ability \"test\": steps[0]: \"only\" needs place \"largest\"",
-            "ability \"test\": steps[1].step: radius must be between 1 and 200, got 300",
+            "ability \"test\": steps[1].step: radius must be between 1 and 600, got 700",
             "ability \"test\": steps[1].step: seconds must be between 1 and 120, got 0",
         ]
     );
@@ -290,6 +292,7 @@ fn steps_after_a_repeat_start_count_times_interval_after_it() {
         StepDef::Reveal {
             radius: 10.0,
             seconds: 5.0,
+            only: crate::content::Quarry::Any,
         },
     ]);
     let at: Vec<u32> = beats.iter().map(|b| b.at.0).collect();

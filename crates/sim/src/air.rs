@@ -1,6 +1,8 @@
 //! What flies (plan M18): the aircraft of the strikes in flight. `air` is the only writer of
-//! them: `fly` launches each strike's carriers, moves them along their flights and crashes
-//! the downed; `apply_hits` takes AA's hits off their health.
+//! them: `fly` launches each strike's carriers, moves them along their flights (a loitering
+//! munition into its dive once its strike has found a vehicle), crashes the downed and lets
+//! the patrolling fire (plan M21); `apply_hits` takes AA's and fighters' hits off their
+//! health.
 //!
 //! An aircraft follows its strike's timeline, never the other way round: a plane reaches its
 //! run when the strike's first bomb is due, a drone its circle when its reveal starts. So a
@@ -12,11 +14,14 @@ mod flight;
 mod fly;
 mod hits;
 pub mod path;
+mod patrol;
+#[cfg(test)]
+mod station_tests;
 #[cfg(test)]
 mod tests;
 
 pub use flight::Flight;
-pub use fly::fly;
+pub use fly::{FlyOut, fly};
 pub use hits::apply_hits;
 
 use slotmap::SlotMap;
@@ -47,6 +52,24 @@ pub struct Aircraft {
     /// rad, 0 = +x.
     pub heading: Scalar,
     pub flight: Flight,
+    /// What it does besides carrying its strike's beats (plan M21).
+    pub duty: Duty,
+}
+
+/// What an aircraft does on its own (plan M21).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Duty {
+    /// Only what its strike's beats do.
+    Carry,
+    /// From `from` to `until` it fires its weapon at the enemy aircraft over the disc of
+    /// `radius` m round `center`, its next shot no sooner than `next_shot`.
+    Patrol {
+        center: Vec2,
+        radius: Scalar,
+        from: Tick,
+        until: Tick,
+        next_shot: Tick,
+    },
 }
 
 impl Aircraft {

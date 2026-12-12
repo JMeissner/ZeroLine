@@ -11,16 +11,19 @@ import type { Art } from './unitArt';
 /** The wrecks a crash leaves: a jet's (the bomber's and the attack jet's), or a drone's. */
 export type CrashLook = 'bomber' | 'drone';
 
-/** The wreck an aircraft drawn as `look` leaves: a jet's, a drone's, or none for a missile
- * (it just breaks up). */
+/** The wreck an aircraft drawn as `look` leaves: a jet's (the AWACS and the fighter too), a
+ * drone's, or none for a missile or a loitering munition (it just breaks up). */
 export function crashLookOf(look: AircraftLook): CrashLook | undefined {
   switch (look) {
     case 'bomber':
     case 'attack':
+    case 'awacs':
+    case 'fighter':
       return 'bomber';
     case 'drone':
       return 'drone';
     case 'missile':
+    case 'loiter':
       return undefined;
   }
 }

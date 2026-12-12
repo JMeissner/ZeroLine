@@ -307,7 +307,10 @@ describe('decodeSnapshot', () => {
         { side: Side.Attacker, def: 0, from: { x: 10, y: 20 }, to: { x: 10, y: 20 }, firstInTicks: 150, endInTicks: 270, origin: { x: 600, y: 220 } },
         { side: Side.Defender, def: 2, from: { x: 1, y: 2 }, to: { x: 101, y: 2 }, firstInTicks: 0, endInTicks: 10 },
       ],
-      effects: [{ kind: 'reveal', side: Side.Defender, at: { x: 5, y: 6 }, radius: 60, endInTicks: 400 }],
+      effects: [
+        { kind: 'reveal', side: Side.Defender, at: { x: 5, y: 6 }, radius: 60, endInTicks: 400 },
+        { kind: 'sweep', side: Side.Defender, at: { x: 50, y: 60 }, radius: 500, endInTicks: 160 },
+      ],
     });
 
     const s = decodeSnapshot(buffer, TEST_LAYOUT);
@@ -321,7 +324,10 @@ describe('decodeSnapshot', () => {
     expect(s.strikes[0]).toEqual({ side: Side.Attacker, def: 0, from: { x: 10, y: 20 }, to: { x: 10, y: 20 }, firstInTicks: 150, endInTicks: 270, origin: { x: 600, y: 220 } });
     expect(s.strikes[1]?.to).toEqual({ x: 101, y: 2 });
     expect(s.strikes[1]?.origin).toBeUndefined();
-    expect(s.effects).toEqual([{ kind: 'reveal', side: Side.Defender, at: { x: 5, y: 6 }, radius: 60, endInTicks: 400 }]);
+    expect(s.effects).toEqual([
+      { kind: 'reveal', side: Side.Defender, at: { x: 5, y: 6 }, radius: 60, endInTicks: 400 },
+      { kind: 'sweep', side: Side.Defender, at: { x: 50, y: 60 }, radius: 500, endInTicks: 160 },
+    ]);
     // The fog comes after the effects.
     expect([...s.fog]).toEqual([0b101]);
   });

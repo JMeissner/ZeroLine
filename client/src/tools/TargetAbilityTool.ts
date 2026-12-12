@@ -107,7 +107,7 @@ export class TargetAbilityTool implements Tool {
   }
 
   /** The buildings; for a plane its way in onto `run` (once there's one) or over `point`,
-   * a missile's straight onto `point`, and the air entries; for a drone its way from the
+   * a missile's (or a circling carrier's) straight onto `point`, and the air entries; for a drone its way from the
    * nearest station that could send it to `point`; and the known enemy AA along it. */
   private aimAt(context: ToolContext, run: { from: Vec2; to: Vec2 } | undefined, point: Vec2 | undefined): Aim {
     const def = context.catalog.abilities[this.ability];
@@ -120,7 +120,10 @@ export class TargetAbilityTool implements Tool {
       const onto = run ? { run } : { point: point! };
       const entry = nearestEntry(entries, run?.from ?? point!);
       const missile = def?.carrier ? context.catalog.aircraft[def.carrier.aircraft]?.airframe === 'missile' : false;
-      path = entry ? wayIn(entry, onto, approach.speed * (def?.warning ?? 0), missile) : undefined;
+      // A carrier that circles over its target (an AWACS, fighters: plan M21) flies straight
+      // there, as a missile does.
+      const straight = missile || (def?.stationSeconds ?? 0) > 0;
+      path = entry ? wayIn(entry, onto, approach.speed * (def?.warning ?? 0), straight) : undefined;
     } else if (def?.carrier && approach?.kind === 'asset' && point) {
       const home = nearestAsset(assets, point);
       path = home ? [home, point] : undefined;

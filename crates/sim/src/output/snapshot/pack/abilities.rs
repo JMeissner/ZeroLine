@@ -217,7 +217,7 @@ pub(super) fn sections(src: &Sources<'_>, view: View, bytes: &mut Vec<u8>) {
         float(bytes, origin.y);
     }
     for (_, e) in src.effects.iter().filter(|(_, e)| own(view, e.side)) {
-        let crate::abilities::EffectKind::Reveal { at, radius } = e.kind;
+        let (at, radius) = e.kind.area();
         word(bytes, e.kind.code() | (u32::from(e.side as u8) << 8));
         float(bytes, at.x);
         float(bytes, at.y);

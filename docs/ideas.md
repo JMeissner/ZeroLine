@@ -167,16 +167,6 @@ Status: new · Size: S · Source: own idea
 **Idea:** destroys a bridge without wiring it first. Expensive, with a long delay.
 **Notes:** a way out when your engineers died before they could wire it. Wiring in prep stays the cheap option. Reuses the bridge demolition; only the trigger is new.
 
-### Fighter cover
-Status: picked ([M21](implementation-plan.md#m21-loiter-and-sensing)) · Size: M · Source: own idea
-**Idea:** for 60 seconds, enemy air abilities over one area are intercepted.
-**Notes:** the defensive answer to enemy helicopters and paratroopers. Its timing has to be read off the enemy's tells. An effect with an area and an end time that enemy air abilities check when they arrive. Needs enemy abilities that fly.
-
-### AWACS
-Status: picked ([M21](implementation-plan.md#m21-loiter-and-sensing)) · Size: M · Source: own idea
-**Idea:** a plane that circles over an area for longer than the recon drone and sees much farther. Long reload. It needs a flight control building (the [air control post](implemented-ideas.md#abilities-come-from-assets-on-the-map) or one of its own).
-**Notes:** the big-picture sight: the drone looks at one spot, the AWACS shows a whole front for a minute or more. It's a `reveal` effect with a larger radius and an end time, as in the drone, only longer and wider. Now that [AA](implemented-ideas.md#aa-team-flak-tank-sam-carrier-aa-gun) exists, it can be shot down more easily than a drone, and then the sight and the cooldown are lost. Is its circle fixed on the spot the player picks, or does it fly a path?
-
 ### Stealth bomber
 Status: new · Size: M · Source: own idea
 **Idea:** an F-117-style bomber that drops one or two guided munitions on a hard target such as a SAM launcher or a radar. Very costly, with a very long cooldown. Radar can't see it and SAMs can't track it.
@@ -188,20 +178,10 @@ Status: new · Size: M · Source: own idea
 - Enemy side: the commander's air war ([SEAD](#the-commanders-air-war-sead)) could use one to take out the player's AA and radars before the main strike. Then the counter has to be something other than AA: spotting it by a unit that sees it (the air control post or an AWACS?), or fighter cover.
 - Shows on the map only when it releases, with a short line to the target, so the player can see what was hit.
 
-### Loitering munition
-Status: picked ([M21](implementation-plan.md#m21-loiter-and-sensing)) · Size: M · Source: own idea
-**Idea:** circles over an area for 30 seconds and dives onto the first vehicle it sees. AA can shoot it down, and jamming stops it.
-**Notes:** the AT strike as an ability. It needs a target that shows up during those 30 seconds. Close to the [FPV drone team](#fpv-drone-team): the drone team stays on the map, this one is cast from anywhere.
-
 ### Airlift
 Status: picked ([M22](implementation-plan.md#m22-helipad-helicopters-and-drops)) · Size: M · Source: own idea
 **Idea:** a helicopter moves one of your own squads, an AT team for example, to a spot. It doesn't create a new squad. AA can shoot down the helicopter.
 **Notes:** shifting your reserve fast is strong, but you're betting a whole squad against the enemy's AA. Shares the ride (mount, fly, dismount) with the [Fast reaction force](#fast-reaction-force) and [Paratroopers](#paratroopers). What happens to the squad when the helicopter is shot down?
-
-### Armor radar sweep
-Status: picked ([M21](implementation-plan.md#m21-loiter-and-sensing)) · Size: S · Source: own idea
-**Idea:** for a few seconds, shows every enemy vehicle on the map, but not infantry.
-**Notes:** cheaper than the recon drone and wider, but blind to the infantry that's coming with the tanks. A `reveal` effect filtered by movement class.
 
 ### Guided shell
 Status: new · Size: S · Source: own idea

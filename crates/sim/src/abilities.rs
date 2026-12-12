@@ -17,19 +17,24 @@
 //! gone doesn't happen, a damaged carrier's impact lands off its point, and a reveal lasts
 //! only while its carrier flies.
 //!
+//! A loiter (plan M21) holds its strike at that beat until its seeker finds a vehicle to
+//! dive on (`Strike::dive`); the beats after it then count from the dive's end. Found none
+//! by the loiter's end, or its carrier lost, the strike is over.
+//!
 //! The runner has no state per primitive: "what happens next" is one index into a list
-//! fixed at load.
+//! fixed at load, and a loiter's dive.
 
 pub mod assets;
 mod beat;
 pub mod largest;
+pub mod loiter;
 mod strike;
 #[cfg(test)]
 mod tests;
 
 pub use assets::{Asset, AssetUse, Availability};
 pub use largest::Sighting;
-pub use strike::{Impact, Strike, line_end};
+pub use strike::{Dive, Impact, Strike, line_end};
 
 use std::collections::BTreeMap;
 
@@ -206,7 +211,7 @@ pub fn carrier_of(ability: &Ability, beat: usize) -> Option<u8> {
                 .count();
             carrier.of_impact(u16::try_from(before).unwrap_or(u16::MAX))
         }
-        Action::Reveal { .. } => 0,
+        Action::Reveal { .. } | Action::Patrol { .. } | Action::Loiter { .. } => 0,
     })
 }
 
@@ -235,6 +240,9 @@ pub fn delivery(
 pub enum EffectKind {
     /// `side` sees everything within `radius` of `at`, forest and buildings included.
     Reveal { at: Vec2, radius: Scalar },
+    /// `side` sees the enemy vehicles whose middle is within `radius` of `at` (plan M21),
+    /// not the ground between them.
+    Sweep { at: Vec2, radius: Scalar },
 }
 
 impl EffectKind {
@@ -242,6 +250,14 @@ impl EffectKind {
     pub fn code(self) -> u32 {
         match self {
             EffectKind::Reveal { .. } => 1,
+            EffectKind::Sweep { .. } => 2,
+        }
+    }
+
+    /// Where it is and how far it reaches.
+    pub fn area(self) -> (Vec2, Scalar) {
+        match self {
+            EffectKind::Reveal { at, radius } | EffectKind::Sweep { at, radius } => (at, radius),
         }
     }
 }
@@ -316,6 +332,7 @@ pub fn run(
             cast: clock,
             next: 0,
             seed: u64::from(rng.next_u32()),
+            dive: Dive::Pending,
         };
         out.push(PresentationEvent::StrikeCalled {
             side: cast.side,
@@ -329,22 +346,34 @@ pub fn run(
     }
     for (id, strike) in &mut abilities.strikes {
         let ability = content.ability(strike.ability);
-        let start = strike.start(ability);
+        let over = u16::try_from(ability.timeline.len()).unwrap_or(u16::MAX);
         while let Some(b) = ability.timeline.get(usize::from(strike.next))
-            && start + b.at <= clock
+            && let Some(when) = strike.beat_at(ability, usize::from(strike.next))
+            && when <= clock
         {
             let by = delivery(air, content, id, strike, usize::from(strike.next), clock);
-            beat::play(
-                strike,
-                ability,
-                b.action,
-                strike.next,
-                by,
-                seen,
-                clock,
-                explosions,
-                effects,
-            );
+            if let Action::Loiter { lasts } = b.action {
+                match loiter::seek(strike, ability, by, air, seen, clock) {
+                    loiter::Seek::Found(dive) => strike.dive = dive,
+                    loiter::Seek::Searching if clock < when + lasts => break,
+                    loiter::Seek::Searching | loiter::Seek::Lost => {
+                        strike.next = over;
+                        break;
+                    }
+                }
+            } else {
+                beat::play(
+                    strike,
+                    ability,
+                    b.action,
+                    strike.next,
+                    by,
+                    seen,
+                    clock,
+                    explosions,
+                    effects,
+                );
+            }
             strike.next += 1;
         }
     }

@@ -149,6 +149,7 @@ fn mortar_and_flare() -> [AbilityDef; 2] {
             steps: vec![StepDef::Reveal {
                 radius: 40.0,
                 seconds: 10.0,
+                only: crate::content::Quarry::Any,
             }],
         },
     ]

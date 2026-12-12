@@ -10,8 +10,9 @@ export type Wreck = { at: Vec2; heading: number; side: Side; unit: number };
 /** A crashed aircraft: where, which way it was heading, whose, and its catalog index. */
 export type Crash = { at: Vec2; heading: number; side: Side; aircraft: number };
 
-/** How long a crashed aircraft lies on the ground, m, by its look (a missile leaves none). */
-export const CRASH_M = { bomber: 17, attack: 14, drone: 3.5, missile: 0 } as const;
+/** How long a crashed aircraft lies on the ground, m, by its look (a missile or a loitering
+ * munition leaves none). */
+export const CRASH_M = { bomber: 17, attack: 14, drone: 3.5, missile: 0, awacs: 22, fighter: 13, loiter: 0 } as const;
 
 /** The crashes in these steps, in order. */
 export function crashesOf(events: readonly TickEvents[]): Crash[] {

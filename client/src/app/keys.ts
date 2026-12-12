@@ -13,9 +13,10 @@ export type Action =
   /** ← → on the mission list. */
   | { kind: 'nextCard'; by: 1 | -1 };
 
-/** How many palette slots prep has keys for, and abilities the assault has. */
+/** How many palette slots prep has keys for, and abilities the assault has (a mission gives a
+ * side at most 9: the sim's `MAX_ABILITIES`). */
 const PREP_SLOTS = 7;
-const ABILITY_SLOTS = 3;
+const ABILITY_SLOTS = 9;
 
 /** `KeyboardEvent.key` as the table writes it: `Esc`, `Delete`, letters upper case. */
 export function keyLabel(key: string): string {

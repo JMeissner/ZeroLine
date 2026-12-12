@@ -40,8 +40,8 @@ pub enum Flight {
         speed: Scalar,
         done: Tick,
     },
-    /// A drone: from `home` to its circle round `center`, there at `arrive`, round it until
-    /// `leave`, then straight home at `speed`.
+    /// A drone (or any carrier on station, plan M21): from `home` to its circle round
+    /// `center`, there at `arrive`, round it until `leave`, then straight home at `speed`.
     Orbit {
         home: Vec2,
         center: Vec2,
@@ -51,6 +51,14 @@ pub enum Flight {
         leave: Tick,
         /// m per tick.
         speed: Scalar,
+    },
+    /// A loitering munition's dive (plan M21): straight from `from` toward `to` (the
+    /// vehicle, followed each tick), from `began`, spent at `lands`.
+    Dive {
+        from: Vec2,
+        to: Vec2,
+        began: Tick,
+        lands: Tick,
     },
     /// A missile (plan M20): straight from `from` onto `to`, launched at `launched`, there
     /// at `arrive` (its impact's tick), and spent then.
@@ -96,10 +104,6 @@ impl Flight {
         bounds: Bounds,
     ) -> Flight {
         let speed = kind.speed;
-        let reveal = ability.timeline.iter().find_map(|b| match b.action {
-            Action::Reveal { radius, lasts } => Some((b.at, radius, lasts)),
-            Action::Impact { .. } => None,
-        });
         let start = strike.start(ability);
         let (from, to) = strike.span(ability);
         let home = strike.origin.point_or(off_map(strike.side, from, bounds));
@@ -116,15 +120,16 @@ impl Flight {
                 arrive: first,
             };
         }
-        if let Some((at, radius, lasts)) = reveal {
-            let arrive = start + at;
+        if let Some(station) = ability.station() {
+            let arrive = start + station.at;
+            let radius = station.radius * ORBIT_SHARE;
             return Flight::Orbit {
                 home,
                 center: strike.center(ability),
-                radius: radius * ORBIT_SHARE,
+                radius,
                 launched: strike.cast,
                 arrive,
-                leave: arrive + lasts,
+                leave: arrive + station.lasts,
                 speed: speed / TPS,
             };
         }
@@ -241,12 +246,27 @@ impl Flight {
                 speed,
             } => orbit_pose(
                 *home,
-                *center,
-                *radius,
+                (*center, *radius),
                 (*launched, *arrive, *leave),
                 *speed,
                 t,
             ),
+            Flight::Dive {
+                from,
+                to,
+                began,
+                lands,
+            } => {
+                if t >= *lands {
+                    return Pose::Done;
+                }
+                let span = (ticks(*lands) - ticks(*began)).max(1.0);
+                let k = ((ticks(t) - ticks(*began)) / span).clamp(0.0, 1.0);
+                Pose::At {
+                    pos: from.lerp(*to, k),
+                    heading: atan2(to.y - from.y, to.x - from.x),
+                }
+            }
             Flight::Missile {
                 from,
                 to,
@@ -287,8 +307,7 @@ impl Flight {
 /// A drone's pose at `t`: in from `home`, round its circle, then home.
 fn orbit_pose(
     home: Vec2,
-    center: Vec2,
-    radius: Scalar,
+    (center, radius): (Vec2, Scalar),
     (launched, arrive, leave): (Tick, Tick, Tick),
     speed: Scalar,
     t: Tick,

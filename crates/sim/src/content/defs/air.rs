@@ -41,6 +41,11 @@ pub struct AircraftDef {
     /// What it does to the ground where it crashes; a drone or a missile just breaks up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crash: Option<CrashDef>,
+    /// What it fires at other aircraft (plan M21): a weapon id (`weapons.json`) that targets
+    /// the air. Its `air` block is used as AA's, over the altitude between them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub weapon: Option<String>,
 }
 
 /// How an aircraft flies (plan M20).

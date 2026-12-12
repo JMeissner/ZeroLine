@@ -4,7 +4,7 @@
 
 use slotmap::Key;
 
-use crate::abilities::{EffectKind, EffectSource, Effects, Origin};
+use crate::abilities::{Dive, EffectKind, EffectSource, Effects, Origin};
 use crate::content::{
     Action, AmmoDef, ApproachDef, Content, ImpactPlace, Quarry, ReachDef, TargetDef,
 };
@@ -41,6 +41,7 @@ pub(super) fn hash_defs(h: &mut Fnv1a, content: &Content) {
                         ImpactPlace::Along => 1,
                         ImpactPlace::Center => 2,
                         ImpactPlace::Largest => 3,
+                        ImpactPlace::Dive => 4,
                     })
                     .u8(match only {
                         Quarry::Any => 0,
@@ -53,7 +54,16 @@ pub(super) fn hash_defs(h: &mut Fnv1a, content: &Content) {
                     .f32(damage)
                     .f32(suppression)
                     .f32(structure_damage),
-                Action::Reveal { radius, lasts } => h.u8(1).f32(radius).u32(lasts.0),
+                Action::Reveal {
+                    radius,
+                    lasts,
+                    only,
+                } => h.u8(1).f32(radius).u32(lasts.0).u8(match only {
+                    Quarry::Any => 0,
+                    Quarry::Vehicles => 1,
+                }),
+                Action::Patrol { lasts } => h.u8(2).u32(lasts.0),
+                Action::Loiter { lasts } => h.u8(3).u32(lasts.0),
             };
         }
         match &a.assets {
@@ -124,6 +134,21 @@ pub(super) fn hash_state(h: &mut Fnv1a, w: &World) {
             Origin::Overhead => h.u8(0),
             Origin::From { at } => h.u8(1).f32(at.x).f32(at.y),
         };
+        match s.dive {
+            Dive::Pending => h.u8(0),
+            Dive::On {
+                agent,
+                at,
+                began,
+                lands,
+            } => h
+                .u8(1)
+                .u64(agent.data().as_ffi())
+                .f32(at.x)
+                .f32(at.y)
+                .u32(began.0)
+                .u32(lands.0),
+        };
     }
     for ready in w.abilities.cooldowns() {
         h.u32(ready.defender.0).u32(ready.attacker.0);
@@ -142,6 +167,7 @@ fn hash_effects(h: &mut Fnv1a, effects: &Effects) {
         h.u64(id.data().as_ffi()).u8(e.side as u8).u32(e.ends_at.0);
         match e.kind {
             EffectKind::Reveal { at, radius } => h.u8(0).f32(at.x).f32(at.y).f32(radius),
+            EffectKind::Sweep { at, radius } => h.u8(1).f32(at.x).f32(at.y).f32(radius),
         };
         match e.source {
             EffectSource::Overhead => h.u8(0),

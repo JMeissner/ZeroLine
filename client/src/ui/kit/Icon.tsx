@@ -10,6 +10,14 @@ const PATHS = {
   bomb: 'M9 7h6v7a3 3 0 0 1-6 0zM9 7l-1.5-4h9L15 7M12 20v1.5',
   guidedBomb: 'M9.5 7h5v6a2.5 2.5 0 0 1-5 0zM9.5 7l-1-3h7l-1 3M3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5',
   missile: 'M5 19L18 6l3-3M18 6l-1 4M18 6l-4 1M11 13l-4-1M11 13l1 4M5 19l-2-1M5 19l1 2',
+  // A plane seen from above with the rotodome's disc over it.
+  awacs: 'M12 2.5v19M4 12.5l8-2.5 8 2.5M8.5 20l3.5-1.5 3.5 1.5M12 14m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0',
+  // A radar scope: a ring, its beam and a blip.
+  sweep: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 12L18.5 5.8M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M16 15.5h.01',
+  // A small X-wing circling over a crosshair.
+  loiter: 'M12 4.5a7.5 7.5 0 0 1 7.5 7.5M12 19.5A7.5 7.5 0 0 1 4.5 12M9 9l6 6M15 9l-6 6M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22',
+  // Two fighters, one behind the other.
+  fighters: 'M8 3l1.2 4.5 4 2v1.5l-4-1-.6 3 1.6 1.2v1.2L8 14.8l-2.2.6v-1.2l1.6-1.2-.6-3-4 1V9.5l4-2zM16 9l1.2 4.5 4 2V17l-4-1-.6 3 1.6 1.2v1.2L16 20.8l-2.2.6v-1.2l1.6-1.2-.6-3-4 1v-1.5l4-2z',
   generic: 'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 8v8M8 12h8',
   clock: 'M12 13m-8 0a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 9v4l2.5 1.5M9.5 2.5h5',
 } as const;
@@ -33,6 +41,14 @@ export function abilityIcon(id: string): IconName {
       return 'guidedBomb';
     case 'cruise_missile':
       return 'missile';
+    case 'awacs':
+      return 'awacs';
+    case 'armor_radar_sweep':
+      return 'sweep';
+    case 'loitering_munition':
+      return 'loiter';
+    case 'fighter_cover':
+      return 'fighters';
     default:
       return 'generic';
   }

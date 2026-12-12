@@ -179,7 +179,7 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
     let classes = classes(&def.movement.classes, &mut problems);
     steering(&def.movement.steering, &mut problems);
     let weapons = combat::weapons(&def.weapons, &mut problems);
-    let (air, aircraft) = air::air(&def.air, &mut problems);
+    let (air, aircraft) = air::air(&def.air, &def.weapons, &mut problems);
     combat::combat(&def.combat, &mut problems);
     behavior::behavior(&def.behavior, &mut problems);
     let units = units(def, &mut problems);

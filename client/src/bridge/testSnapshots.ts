@@ -276,7 +276,7 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   });
   effects.forEach((e, i) => {
     const at = effectsAt + i * effect.stride;
-    view.setUint32(at + effect.info, (1 | (e.side << 8)) >>> 0, true);
+    view.setUint32(at + effect.info, ((e.kind === 'sweep' ? 2 : 1) | (e.side << 8)) >>> 0, true);
     view.setFloat32(at + effect.x, e.at.x, true);
     view.setFloat32(at + effect.y, e.at.y, true);
     view.setFloat32(at + effect.radius, e.radius, true);

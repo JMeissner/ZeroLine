@@ -66,6 +66,7 @@ fn aircraft(
             leave: Tick(u32::MAX),
             speed: 1.0,
         },
+        duty: crate::air::Duty::Carry,
     })
 }
 

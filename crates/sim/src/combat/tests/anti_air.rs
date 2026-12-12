@@ -17,6 +17,7 @@ fn low() -> AircraftDef {
         health: 400.0,
         airframe: crate::content::AirframeDef::Plane,
         crash: None,
+        weapon: None,
     }
 }
 
@@ -54,6 +55,7 @@ fn aircraft(w: &mut World, kind: &str, at: Vec2) -> AircraftId {
         pos: at,
         heading: 0.0,
         flight: Flight::downed(Tick(0), at, 0.0, 0.0),
+        duty: crate::air::Duty::Carry,
     });
     // Not falling: AA won't fire at a falling one.
     w.air.get_mut_for_test(id).unwrap().flight = Flight::Orbit {

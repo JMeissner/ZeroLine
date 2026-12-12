@@ -4,7 +4,7 @@
 use crate::content::Content;
 use crate::content::defs::{Accuracy, AirFireDef, AirframeDef, CrashDef, TargetsDef};
 use crate::core::clock::Duration;
-use crate::core::ids::AircraftDefId;
+use crate::core::ids::{AircraftDefId, WeaponDefId};
 use crate::core::math::Scalar;
 
 /// The rules for what flies.
@@ -30,6 +30,9 @@ pub struct Aircraft {
     pub health: Scalar,
     pub airframe: AirframeDef,
     pub crash: Option<CrashDef>,
+    /// What it fires at other aircraft, if it's armed (plan M21): a weapon that targets the
+    /// air.
+    pub weapon: Option<WeaponDefId>,
 }
 
 /// What a weapon fires at, and how it fires at aircraft.
@@ -110,10 +113,23 @@ impl AirFire {
     /// The slant range to `aircraft` `ground` m away (on the ground), if it reaches it:
     /// no higher than its ceiling and no farther than its range.
     pub fn reach(&self, ground: Scalar, aircraft: &Aircraft, cue: Cue) -> Option<Scalar> {
+        self.reach_from(0.0, ground, aircraft, cue)
+    }
+
+    /// `reach`, from `height` m up (an aircraft's weapon, plan M21): the slant range over
+    /// the altitude between them.
+    pub fn reach_from(
+        &self,
+        height: Scalar,
+        ground: Scalar,
+        aircraft: &Aircraft,
+        cue: Cue,
+    ) -> Option<Scalar> {
         if aircraft.altitude > self.ceiling {
             return None;
         }
-        let slant = (ground * ground + aircraft.altitude * aircraft.altitude).sqrt();
+        let up = aircraft.altitude - height;
+        let slant = (ground * ground + up * up).sqrt();
         (slant <= self.range(cue)).then_some(slant)
     }
 

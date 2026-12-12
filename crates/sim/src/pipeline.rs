@@ -89,18 +89,24 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &mut w.events.out,
         );
     });
-    // Right after the strikes: this tick's carriers take off, the rest fly on, and the
-    // downed whose fall is over crash (blasts for `combat::explode`).
+    // Right after the strikes: this tick's carriers take off, a munition whose strike found
+    // its vehicle dives, the rest fly on, the downed whose fall is over crash (blasts for
+    // `combat::explode`), and fighters on patrol fire (hits for `air::apply_hits`).
     profile::span!("air::fly", {
         air::fly(
             &mut w.air,
             &w.abilities,
             &w.content,
+            &w.forces.agents,
             w.map.bounds(),
             w.clock,
             &w.events.launches,
-            &mut w.events.explosions,
-            &mut w.events.out,
+            &mut air::FlyOut {
+                rng: &mut w.rng,
+                explosions: &mut w.events.explosions,
+                air_hits: &mut w.events.air_hits,
+                out: &mut w.events.out,
+            },
         );
     });
     // Last tick's territory and fog: the momentum, the fronts' sectors, and the forward

@@ -14,7 +14,7 @@ use crate::output::PresentationEvent;
 use crate::testing::{TestMap, TestWorld};
 use crate::world::World;
 
-const SECOND: u32 = 20;
+pub(super) const SECOND: u32 = 20;
 /// When the air strike's first bomb falls: its flight in from 200 m away at 120 m/s,
 /// rounded up to a tick, then its 2 s warning.
 const FIRST_BOMB: u32 = 34 + 2 * SECOND;
@@ -57,13 +57,13 @@ fn drone(w: &World) -> Cast {
 
 /// What one tick did.
 #[derive(Default)]
-struct Tick1 {
-    blasts: Vec<Explosion>,
-    events: Vec<PresentationEvent>,
+pub(super) struct Tick1 {
+    pub(super) blasts: Vec<Explosion>,
+    pub(super) events: Vec<PresentationEvent>,
 }
 
 /// One tick at `t`: the strikes (with `casts`), the flight, then `hits` on aircraft.
-fn tick(w: &mut World, t: u32, casts: &[Cast], hits: &[AirHit]) -> Tick1 {
+pub(super) fn tick(w: &mut World, t: u32, casts: &[Cast], hits: &[AirHit]) -> Tick1 {
     let mut queue = EventQueue::default();
     for &c in casts {
         queue.push(c);
@@ -92,17 +92,22 @@ fn tick(w: &mut World, t: u32, casts: &[Cast], hits: &[AirHit]) -> Tick1 {
         &mut explosions,
         &mut out,
     );
+    let mut air_hits = EventQueue::default();
     fly(
         &mut w.air,
         &w.abilities,
         &w.content,
+        &w.forces.agents,
         w.map.bounds(),
         Tick(t),
         &launches,
-        &mut explosions,
-        &mut out,
+        &mut crate::air::FlyOut {
+            rng: &mut w.rng,
+            explosions: &mut explosions,
+            air_hits: &mut air_hits,
+            out: &mut out,
+        },
     );
-    let mut air_hits = EventQueue::default();
     for &h in hits {
         air_hits.push(h);
     }
@@ -114,14 +119,14 @@ fn tick(w: &mut World, t: u32, casts: &[Cast], hits: &[AirHit]) -> Tick1 {
 }
 
 /// The only aircraft in the air.
-fn only(air: &Air) -> (AircraftId, Vec2) {
+pub(super) fn only(air: &Air) -> (AircraftId, Vec2) {
     let mut all = air.iter();
     let (id, a) = all.next().expect("one aircraft");
     assert!(all.next().is_none(), "only one aircraft");
     (id, a.pos)
 }
 
-fn hit(id: AircraftId, damage: f32) -> AirHit {
+pub(super) fn hit(id: AircraftId, damage: f32) -> AirHit {
     AirHit {
         aircraft: id,
         damage,
@@ -130,7 +135,7 @@ fn hit(id: AircraftId, damage: f32) -> AirHit {
     }
 }
 
-fn bombs(blasts: &[Explosion]) -> usize {
+pub(super) fn bombs(blasts: &[Explosion]) -> usize {
     blasts
         .iter()
         .filter(|b| matches!(b.from, Blast::Ability { .. }))

@@ -12,6 +12,9 @@ describe('aircraft', () => {
     expect(aircraftLook('bomber_jet')).toBe('bomber');
     expect(aircraftLook('attack_jet')).toBe('attack');
     expect(aircraftLook('cruise_missile')).toBe('missile');
+    expect(aircraftLook('awacs')).toBe('awacs');
+    expect(aircraftLook('fighter')).toBe('fighter');
+    expect(aircraftLook('loitering_munition')).toBe('loiter');
     expect(aircraftLook(undefined)).toBe('bomber');
   });
 

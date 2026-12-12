@@ -322,6 +322,9 @@ The **Air search radar** structure: a side tracks enemy aircraft within its rang
 **AWACS**, **Armor radar sweep**, **Loitering munition** and **Fighter cover** (fighters that shoot enemy aircraft over an area).
 **Done when:** each works as its idea says, the AWACS's reveal ends when it's shot down, fighter cover downs enemy aircraft in its area, and `npm run check` passes.
 
+**Plan:** [plans/m21-loiter-sensing.md](plans/m21-loiter-sensing.md)
+**Status:** implemented, 2026-12-12 (see the plan's *As built*). The user's checks: `npm run check`, `test:slow`, `test:river`, `test:determinism`, `test:e2e`.
+
 ### M22: Helipad, helicopters and drops
 The **Helipad** structure; the **Gunship**, **Airlift** (an own squad flown to a spot, lost with its helicopter) and **Paratroopers** (a real squad on landing).
 **Done when:** each can be cast and shot down, airlifted and dropped squads take orders on landing, and `npm run check` passes.

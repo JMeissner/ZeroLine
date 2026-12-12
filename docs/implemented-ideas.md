@@ -56,7 +56,7 @@ Status: done, first iteration (December 2026, [M15](implementation-plan.md#m15-a
 - On the map they're drawn as the units are, in their side's color (`AssetLayer`): the gun on its carriage in a pit ringed with sandbags, turning onto each target and recoiling as each shell leaves with a muzzle flash and smoke; the drone station's truck by its pad, its drone parked while it's home; the air control post's command vehicle with dish and mast in its ring of sandbags. Zoomed out each shows a map symbol (APP-6's field artillery, UAV and fixed-wing marks). Seen from above a shell flies straight from its gun, its height in its size and shadow; blasts leave a fireball, smoke and a scorch that fades. The plane flies in from its air entry and turns onto its run round a circle (`bridge/planePath.ts`); the drone joins and leaves its orbit along tangents.
 - Details and what differed from the plan: [plans/m15-ability-assets.md](plans/m15-ability-assets.md), *As built*.
 
-**Not built yet** (still open in [ideas.md](ideas.md)): the commander hunting and guarding assets, firing that reveals a gun ([Counter-battery](ideas.md#counter-battery)), [AA](#aa-team-flak-tank-sam-carrier-aa-gun) guarding an asset, resupply for empty guns, range for the drone and the post, picking the gun by hand, and placing assets in the editor (the air search radar came in [M19](#air-search-radar-and-sam-battery)). [Decoys](ideas.md#decoys), [Camouflage](ideas.md#camouflage), [Forward observer](ideas.md#forward-observer), [Command post](ideas.md#command-post), [Fighter cover](ideas.md#fighter-cover) and [Rocket launcher truck](ideas.md#rocket-launcher-truck) build on it.
+**Not built yet** (still open in [ideas.md](ideas.md)): the commander hunting and guarding assets, firing that reveals a gun ([Counter-battery](ideas.md#counter-battery)), [AA](#aa-team-flak-tank-sam-carrier-aa-gun) guarding an asset, resupply for empty guns, range for the drone and the post, picking the gun by hand, and placing assets in the editor (the air search radar came in [M19](#air-search-radar-and-sam-battery)). [Decoys](ideas.md#decoys), [Camouflage](ideas.md#camouflage), [Forward observer](ideas.md#forward-observer), [Command post](ideas.md#command-post), [Fighter cover](#awacs-armor-radar-sweep-loitering-munition-fighter-cover) and [Rocket launcher truck](ideas.md#rocket-launcher-truck) build on it.
 
 ---
 
@@ -215,6 +215,19 @@ Status: done (December 2026, [M20](implementation-plan.md#m20-the-strike-family)
 - Each strike from a post reloads on its own: a post can send a rocket strike and a cruise missile at once (an asset's reload and ammo are kept per ability). Sold only in the air debug missions so far.
 - Details: [plans/m20-strike-family.md](plans/m20-strike-family.md). Tests: `abilities/largest.rs`, `tests/abilities/strikes.rs`, the missile's flight in `air/tests.rs`, the content checks, and on the client the looks, the way in and the icons.
 **Not built yet:** smoke or jamming that spoils the guidance; the commander casting them ([M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)); a launcher structure for the missile; a bomb that breaks a [Bunker](ideas.md#bunker) (structure damage per weapon).
+
+### AWACS, Armor radar sweep, Loitering munition, Fighter cover
+Status: done (December 2026, [M21](implementation-plan.md#m21-loiter-and-sensing)) · Source: own ideas (four entries), air and AA planning ([plans/air-and-anti-air.md](plans/air-and-anti-air.md))
+**Problem:** a side's eyes over the battle were its soldiers, its observation posts and the recon drone's one spot for 20 s. Nothing watched a road for armor, and nothing in the air fought the enemy's aircraft.
+**Idea:** four abilities that watch rather than strike once: a wide, long look from high up, a short sweep that shows the armor and nothing else, a munition that waits over a road for a vehicle, and fighters that shoot down what flies over an area.
+**Built:**
+- **AWACS** (from the air control post): a big plane after a transport with a rotodome flies in from the air entry and circles 2,800 m up for 75 s, revealing everything within 350 m. Only SAMs reach that high; shot down, the reveal ends. Reload 3 minutes.
+- **Armor radar sweep** (from the post, nothing flies): for 8 s the side sees every enemy vehicle (and gun) whose middle is within 500 m, in woods too, but not the ground or the infantry between them.
+- **Loitering munition** (from the drone station): a small X-wing circles over an 80 m zone for up to 30 s and dives on the first enemy vehicle that's in it, nearest first, whether the side sees it or not (its own camera); 1,300 damage kills a tank. With none it flies home. Low and slow: the Flak tank, and even MGs, can shoot it down, also in its dive.
+- **Fighter cover** (from the post): two fighters (after an F-16) circle over a 300 m area for 60 s and fire air-to-air missiles at any enemy aircraft over it, by AA's hit rules, every 5 s each. They need no radar, and fight enemy fighters too.
+- New step kinds (`patrol`, `loiter`, `impact` at `place: "dive"`, a reveal's `only: "vehicles"`) and an aircraft's `weapon`. Sold only in the air debug missions so far.
+- Details: [plans/m21-loiter-sensing.md](plans/m21-loiter-sensing.md). Tests: `air/station_tests.rs`, `tests/abilities/watch.rs`, the content checks in `content/load/tests/stations.rs`, and on the client the looks, the icons, the sweep's effect and the way in.
+**Not built yet:** jamming that stops the munition; the AWACS as a flying air search radar (it reveals the ground, it doesn't track aircraft); the commander casting them ([M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)); a sweep of the whole map without aiming.
 
 ---
 

@@ -12,7 +12,7 @@ use crate::core::math::Scalar;
 
 const COST: (u32, u32) = (0, 99);
 const COOLDOWN: (Scalar, Scalar) = (0.0, 600.0);
-const AREA_RADIUS: (Scalar, Scalar) = (1.0, 200.0);
+const AREA_RADIUS: (Scalar, Scalar) = (1.0, 600.0);
 const LINE_LENGTH: (Scalar, Scalar) = (10.0, 400.0);
 const LINE_WIDTH: (Scalar, Scalar) = (1.0, 50.0);
 const DELAY: (Scalar, Scalar) = (0.0, 60.0);
@@ -22,8 +22,10 @@ const IMPACT_RADIUS: (Scalar, Scalar) = (0.5, 50.0);
 const DAMAGE: (Scalar, Scalar) = (0.0, 2000.0);
 const SPREAD: (Scalar, Scalar) = (0.0, 50.0);
 const UNIT: (Scalar, Scalar) = (0.0, 1.0);
-const REVEAL_RADIUS: (Scalar, Scalar) = (1.0, 200.0);
+const REVEAL_RADIUS: (Scalar, Scalar) = (1.0, 600.0);
 const REVEAL_SECONDS: (Scalar, Scalar) = (1.0, 120.0);
+/// How long a patrol or a loiter may last, s.
+const STATION_SECONDS: (Scalar, Scalar) = (1.0, 120.0);
 /// The longest a timeline may last, s.
 const LONGEST: Scalar = 120.0;
 /// How far an asset may reach, m.
@@ -67,7 +69,9 @@ pub(super) fn abilities(
         };
         check(a, &mut r);
         source(a, structures, &mut r);
-        carriers.push(super::air::carrier(a, air, &mut r));
+        let carrier = super::air::carrier(a, air, &mut r);
+        stationed(a, air, &mut r);
+        carriers.push(carrier);
     }
     defs.iter()
         .zip(carriers)
@@ -127,6 +131,28 @@ fn source(a: &AbilityDef, structures: &[StructureDef], r: &mut Report<'_>) {
     }
 }
 
+/// A patrol needs a carrier with a weapon, a loiter a carrier (plan M21).
+fn stationed(a: &AbilityDef, air: &AirDef, r: &mut Report<'_>) {
+    let steps = || {
+        a.steps.iter().flat_map(|s| match s {
+            StepDef::Repeat { step, .. } => std::slice::from_ref(&**step).iter(),
+            other => std::slice::from_ref(other).iter(),
+        })
+    };
+    let kind = a
+        .carrier
+        .as_ref()
+        .and_then(|c| air.aircraft.iter().find(|k| k.id == c.aircraft));
+    if steps().any(|s| matches!(s, StepDef::Patrol { .. }))
+        && kind.is_none_or(|k| k.weapon.is_none())
+    {
+        r.push("a patrol needs a carrier whose aircraft has a weapon".into());
+    }
+    if steps().any(|s| matches!(s, StepDef::Loiter { .. })) && a.carrier.is_none() {
+        r.push("a loiter needs a carrier".into());
+    }
+}
+
 fn check(a: &AbilityDef, r: &mut Report<'_>) {
     r.name(&a.name);
     r.between_u32("cost", a.cost, COST);
@@ -144,6 +170,7 @@ fn check(a: &AbilityDef, r: &mut Report<'_>) {
     };
     let before = r.problems.len();
     let mut does = false;
+    let mut loitered = false;
     for (i, step) in a.steps.iter().enumerate() {
         let path = format!("steps[{i}]");
         if let StepDef::Repeat {
@@ -156,11 +183,18 @@ fn check(a: &AbilityDef, r: &mut Report<'_>) {
             r.between(&format!("{path}: interval"), *interval, INTERVAL);
             if matches!(**inner, StepDef::Repeat { .. }) {
                 r.push(format!("{path}: a repeat can't hold a repeat"));
+            } else if matches!(**inner, StepDef::Loiter { .. }) {
+                r.push(format!("{path}: a repeat can't hold a loiter"));
             } else {
-                does |= primitive(inner, &format!("{path}.step"), line, r);
+                let at = Place { line, loitered };
+                does |= primitive(inner, &format!("{path}.step"), at, r);
             }
         } else {
-            does |= primitive(step, &path, line, r);
+            if matches!(step, StepDef::Loiter { .. }) && loitered {
+                r.push(format!("{path}: an ability loiters at most once"));
+            }
+            does |= primitive(step, &path, Place { line, loitered }, r);
+            loitered |= matches!(step, StepDef::Loiter { .. });
         }
     }
     if !does {
@@ -174,9 +208,18 @@ fn check(a: &AbilityDef, r: &mut Report<'_>) {
     }
 }
 
-/// Checks a step that isn't a repeat. Returns whether it does something (an impact or a
-/// reveal).
-fn primitive(step: &StepDef, path: &str, line: bool, r: &mut Report<'_>) -> bool {
+/// Where a step stands: whether its ability's target is a line, and whether a loiter comes
+/// before it.
+#[derive(Clone, Copy)]
+struct Place {
+    line: bool,
+    loitered: bool,
+}
+
+/// Checks a step that isn't a repeat. Returns whether it does something (an impact, a
+/// reveal or a patrol).
+fn primitive(step: &StepDef, path: &str, at: Place, r: &mut Report<'_>) -> bool {
+    let Place { line, loitered } = at;
     let field = |name: &str| format!("{path}: {name}");
     match *step {
         StepDef::Delay { seconds } => {
@@ -206,12 +249,31 @@ fn primitive(step: &StepDef, path: &str, line: bool, r: &mut Report<'_>) -> bool
             if only != Quarry::Any && place != ImpactPlace::Largest {
                 r.push(format!("{path}: \"only\" needs place \"largest\""));
             }
+            if place == ImpactPlace::Dive && !loitered {
+                r.push(format!("{path}: \"dive\" needs a loiter before it"));
+            }
             true
         }
-        StepDef::Reveal { radius, seconds } => {
+        StepDef::Reveal {
+            radius, seconds, ..
+        } => {
             r.between(&field("radius"), radius, REVEAL_RADIUS);
             r.between(&field("seconds"), seconds, REVEAL_SECONDS);
             true
+        }
+        StepDef::Patrol { seconds } => {
+            r.between(&field("seconds"), seconds, STATION_SECONDS);
+            if line {
+                r.push(format!("{path}: a patrol needs an area target"));
+            }
+            true
+        }
+        StepDef::Loiter { seconds } => {
+            r.between(&field("seconds"), seconds, STATION_SECONDS);
+            if line {
+                r.push(format!("{path}: a loiter needs an area target"));
+            }
+            false
         }
         StepDef::Repeat { .. } => unreachable!("handled by the caller"),
     }

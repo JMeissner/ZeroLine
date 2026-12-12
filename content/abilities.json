@@ -77,5 +77,43 @@
     "steps": [
       { "kind": "impact", "place": "center", "radius": 10, "damage": 500, "suppression": 1.0,
         "structureDamage": 400 }
+    ] },
+  { "id": "awacs", "name": "AWACS", "cost": 0, "cooldown": 180,
+    "target": { "kind": "area", "radius": 350 },
+    "look": "awacs",
+    "assets": { "structures": ["air_control_post"] },
+    "approach": { "kind": "airEntry", "speed": 110 },
+    "carrier": { "aircraft": "awacs" },
+    "steps": [
+      { "kind": "reveal", "radius": 350, "seconds": 75 }
+    ] },
+  { "id": "armor_radar_sweep", "name": "Armor radar sweep", "cost": 0, "cooldown": 45,
+    "target": { "kind": "area", "radius": 500 },
+    "look": "sweep",
+    "assets": { "structures": ["air_control_post"] },
+    "steps": [
+      { "kind": "delay", "seconds": 1 },
+      { "kind": "reveal", "radius": 500, "seconds": 8, "only": "vehicles" }
+    ] },
+  { "id": "loitering_munition", "name": "Loitering munition", "cost": 0, "cooldown": 60,
+    "target": { "kind": "area", "radius": 80 },
+    "look": "loiter",
+    "assets": { "structures": ["drone_station"] },
+    "approach": { "kind": "asset" },
+    "carrier": { "aircraft": "loitering_munition" },
+    "steps": [
+      { "kind": "delay", "seconds": 3 },
+      { "kind": "loiter", "seconds": 30 },
+      { "kind": "impact", "place": "dive", "radius": 3, "damage": 1300, "suppression": 0.6,
+        "structureDamage": 200 }
+    ] },
+  { "id": "fighter_cover", "name": "Fighter cover", "cost": 0, "cooldown": 120,
+    "target": { "kind": "area", "radius": 300 },
+    "look": "fighters",
+    "assets": { "structures": ["air_control_post"] },
+    "approach": { "kind": "airEntry", "speed": 220 },
+    "carrier": { "aircraft": "fighter", "count": 2 },
+    "steps": [
+      { "kind": "patrol", "seconds": 60 }
     ] }
 ]
