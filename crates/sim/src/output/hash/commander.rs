@@ -1,7 +1,7 @@
 //! The state hash of the enemy commander and of the doctrines.
 
-use crate::ai::{Commander, Course, Effort, Ledger, Leg, Picture, Push, Reserve};
-use crate::content::{DoctrineTuning, Method};
+use crate::ai::{Commander, Course, Effort, Fate, Ledger, Leg, Picture, Push, Reserve};
+use crate::content::{CallIns, DoctrineTuning, Method};
 use crate::core::hash::Fnv1a;
 
 /// The commander's kind, rng, efforts (pushes, probes) and picture.
@@ -193,6 +193,23 @@ fn hash_picture(h: &mut Fnv1a, picture: &Picture) {
             h.u16(r);
         }
     }
+    let known = picture.known();
+    h.u32(u32::try_from(known.aa().len()).unwrap_or(u32::MAX));
+    for k in known.aa() {
+        h.u16(k.unit.0)
+            .f32(k.at.x)
+            .f32(k.at.y)
+            .u16(k.shooters)
+            .u32(k.seen.0);
+    }
+    h.u32(u32::try_from(known.buildings().len()).unwrap_or(u32::MAX));
+    for k in known.buildings() {
+        h.u16(k.def.0).f32(k.at.x).f32(k.at.y);
+        match k.fate {
+            Fate::Gone => h.u8(0),
+            Fate::Standing { struck } => h.u8(1).f32(struck),
+        };
+    }
 }
 
 fn hash_ledger(h: &mut Fnv1a, ledger: &Ledger) {
@@ -274,17 +291,10 @@ pub(super) fn hash_doctrine(h: &mut Fnv1a, d: &DoctrineTuning) {
         .u32(push.attack_max.0)
         .f32(push.fire_support.standoff)
         .f32(push.fire_support.scoot);
-    match d.support.bombard {
+    hash_support(h, &d.support);
+    match push.escort {
         None => h.u8(0),
-        Some(b) => h.u8(1).u16(b.ability.0).u32(b.min).f32(b.clear),
-    };
-    match d.support.air_strike {
-        None => h.u8(0),
-        Some(b) => h.u8(1).u16(b.ability.0).u32(b.min).f32(b.clear),
-    };
-    match d.support.drone {
-        None => h.u8(0),
-        Some(dr) => h.u8(1).u16(dr.ability.0).u32(dr.stale.0),
+        Some(e) => h.u8(1).f32(e.standoff).f32(e.spacing),
     };
     let t = d.traits;
     h.f32(t.learns.map_or(0.0, |l| l.spread))
@@ -304,4 +314,39 @@ pub(super) fn hash_doctrine(h: &mut Fnv1a, d: &DoctrineTuning) {
     ] {
         h.f32(v);
     }
+}
+
+fn hash_support(h: &mut Fnv1a, s: &CallIns) {
+    match s.bombard {
+        None => h.u8(0),
+        Some(b) => h.u8(1).u16(b.ability.0).u32(b.min).f32(b.clear),
+    };
+    match s.air_strike {
+        None => h.u8(0),
+        Some(b) => h.u8(1).u16(b.ability.0).u32(b.min).f32(b.clear),
+    };
+    match s.drone {
+        None => h.u8(0),
+        Some(dr) => h.u8(1).u16(dr.ability.0).u32(dr.stale.0),
+    };
+    for list in [&s.strafe, &s.precision] {
+        h.u32(u32::try_from(list.len()).unwrap_or(u32::MAX));
+        for b in list {
+            h.u16(b.ability.0).u32(b.min).f32(b.clear);
+        }
+    }
+    for list in [&s.suppress, &s.hunt] {
+        h.u32(u32::try_from(list.len()).unwrap_or(u32::MAX));
+        for at in list {
+            h.u16(at.ability.0).f32(at.clear);
+        }
+    }
+    match s.drop {
+        None => h.u8(0),
+        Some(dr) => h.u8(1).u16(dr.ability.0).u32(dr.most),
+    };
+    match s.air {
+        None => h.u8(0),
+        Some(a) => h.u8(1).f32(a.risk).u32(a.memory.0),
+    };
 }

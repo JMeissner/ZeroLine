@@ -170,7 +170,7 @@ Status: new · Size: M · Source: own idea
 - It reuses the guided bomb's primitive, an `Impact` that picks its target when it falls, restricted to structures and AA (`"place": "largest"` doesn't fit; this one picks by kind). One or two munitions are two `Impact`s.
 - Being unseen is data on the aircraft, not a flag set by the mission: a `stealth` value that radar sensing and AA targeting check against. Do SAMs get no lock at all, or only a lock from close range, so AA that stands right under the flight path can still react?
 - The price is the cooldown and the cost, set in `content/`. As a bomber it shares its cooldown with the type, as in [Cooldowns per unit type](#cooldowns-per-unit-type-then-pick-the-weapon). Does it have a weapon choice, such as one big or two small munitions?
-- Enemy side: the commander's air war ([SEAD](#the-commanders-air-war-sead)) could use one to take out the player's AA and radars before the main strike. Then the counter has to be something other than AA: spotting it by a unit that sees it (the air control post or an AWACS?), or fighter cover.
+- Enemy side: the commander's air war ([built](implemented-ideas.md#the-commanders-air-war)) could use one to take out the player's AA and radars before the main strike. Then the counter has to be something other than AA: spotting it by a unit that sees it (the air control post or an AWACS?), or fighter cover.
 - Shows on the map only when it releases, with a short line to the target, so the player can see what was hit.
 
 ### Guided shell
@@ -269,10 +269,6 @@ Status: considered · Size: M · Source: playtest, round 1 (tester 1, River town
 1. ***Feint* doctrine:** the commander masses openly on one sector and reports it, then strikes another. Its lies are part of its plan, as [m8-enemy-commander.md](plans/m8-enemy-commander.md) already intends ("*Feint* later reports falsely").
 2. **"Unreliable intel" mission modifier:** some reports, from a seeded roll, name a wrong sector. It's applied at load and shown in the briefing, so the player knows not to trust every line.
 **Notes:** *Feint* is built ([implemented](implemented-ideas.md#feint), M17), but honest: it misleads only by leaving its main force out of the radio until a late, minimum warning. A report that lies is still open. The player must be able to tell, or it's only noise. Give a lie a tell: a mass seen on the map that doesn't match the report, or a confidence on the line ("likely", "confirmed"). Start with *Feint* (see [More doctrines](implemented-ideas.md#more-doctrines)); *Steamroller* stays honest, so the first missions teach reading reports before they can lie.
-
-### The commander's air war (SEAD)
-Status: picked ([M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)) · Size: M · Source: own idea, air and AA planning ([plans/air-and-anti-air.md](plans/air-and-anti-air.md))
-**Idea:** the enemy commander remembers where it saw your AA and where it was fired on. It weighs that threat along an air ability's flight path, shells AA and radars before it flies, and keeps its own AA vehicles close behind its push.
 
 ### Enemy combat engineers
 Status: new · Size: M · Source: own idea, design-research §B.6

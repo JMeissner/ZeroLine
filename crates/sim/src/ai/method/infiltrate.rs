@@ -8,9 +8,12 @@
 //! A group's way: first to the cover in its `through` sector nearest the line from where it
 //! sets off to its target's rally point, then on to the rally point. It's done when its
 //! squads are gone (a setback) or its target is taken. Squads not in a group wait where
-//! they are for the next; those that lob never go.
+//! they are for the next; those that lob never go. Paratroopers it calls in (`support.drop`)
+//! come down behind a sector its groups slip through: each squad of them is a group of its
+//! own, already at its target (plan M23).
 
 use crate::ai::effort::{Effort, Infiltration, Leg};
+use crate::ai::escort;
 use crate::ai::method::Ending;
 use crate::ai::push::Over;
 use crate::ai::scoring::{self, Weighing};
@@ -48,7 +51,7 @@ impl Infiltrate<'_> {
         out: &mut Decision,
     ) {
         efforts.resize(1, Effort::Waiting);
-        let all: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
+        let all: Vec<OwnSquad> = escort::line(self.tuning, view);
         let mut groups = match &efforts[0] {
             Effort::Infiltrating { groups } => groups.clone(),
             _ => Vec::new(),
@@ -85,6 +88,14 @@ impl Infiltrate<'_> {
             .copied()
             .filter(|s| !busy.contains(&s.squad) && !view.lobs(s.unit))
             .collect();
+        idle.retain(|s| match landed(view, s) {
+            Some(group) => {
+                out.commands.push(advance(s.squad, group.via));
+                groups.push(group);
+                false
+            }
+            None => true,
+        });
         while self.ending == Ending::Continue
             && groups.len() < self.groups
             && idle.len() >= self.squads
@@ -94,6 +105,14 @@ impl Infiltrate<'_> {
             };
             groups.push(group);
         }
+        // What it calls in supports its groups' ways in; before there are any, every one.
+        let candidates = scoring::candidates(view);
+        let mut ways: Vec<SectorId> = groups.iter().map(|g| g.through).collect();
+        ways.retain(|s| candidates.contains(s));
+        if ways.is_empty() {
+            ways = candidates;
+        }
+        super::call_in(self.tuning, self.weighing, &ways, view, out);
         efforts[0] = if groups.is_empty() {
             Effort::Waiting
         } else {
@@ -126,7 +145,7 @@ impl Infiltrate<'_> {
             scores.retain(|s| !used.contains(&s.sector));
         }
         let through = scoring::pick(&scores, self.tuning.target.tie, rng)?;
-        let target = behind(view, through).unwrap_or(through);
+        let target = scoring::behind(view, through).unwrap_or(through);
         let from = middle(&mine.iter().collect::<Vec<_>>())?;
         let goal = view.rally_point(target);
         let class = view.unit(mine[0].unit).movement;
@@ -147,6 +166,21 @@ impl Infiltrate<'_> {
     }
 }
 
+/// The group of a squad that came down behind the line: it stands in an enemy sector the
+/// commander couldn't attack.
+fn landed(view: &CommanderView<'_>, s: &OwnSquad) -> Option<Infiltration> {
+    let sector = view.sector_at(s.centroid);
+    let behind =
+        view.sector(sector).holder != view.side() && !scoring::candidates(view).contains(&sector);
+    behind.then(|| Infiltration {
+        target: sector,
+        through: sector,
+        via: view.rally_point(sector),
+        squads: vec![s.squad],
+        leg: Leg::Goal,
+    })
+}
+
 fn advance(squad: SquadRef, to: Vec2) -> Command {
     Command::new(Order::Advance { squad, to })
 }
@@ -159,29 +193,6 @@ fn middle(squads: &[&OwnSquad]) -> Option<Vec2> {
     }
     let sum = squads.iter().fold(Vec2::ZERO, |s, q| s + q.centroid);
     Some(sum / squads.len() as Scalar)
-}
-
-/// The enemy's sector behind `through`: bordering it, not one the commander could attack
-/// already, the fewest steps from the enemy's home (ties: the lower ID).
-fn behind(view: &CommanderView<'_>, through: SectorId) -> Option<SectorId> {
-    let me = view.side();
-    let candidates = scoring::candidates(view);
-    let steps = scoring::steps_to_enemy_home(view);
-    view.borders()
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| view.crossable_by_any(*i))
-        .filter_map(|(_, b)| {
-            if b.a == through {
-                Some(b.b)
-            } else if b.b == through {
-                Some(b.a)
-            } else {
-                None
-            }
-        })
-        .filter(|&s| view.sector(s).holder != me && !candidates.contains(&s))
-        .min_by_key(|s| (steps[s.index()].unwrap_or(u32::MAX), *s))
 }
 
 /// The point in cover in `sector` that `class` can stand on nearest the line from `from` to

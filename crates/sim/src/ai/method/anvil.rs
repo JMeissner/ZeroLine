@@ -12,6 +12,7 @@
 //! `Fixing` names the sector under fire, `Massing` and `Attacking` the hammer's target.
 
 use crate::ai::effort::Effort;
+use crate::ai::escort;
 use crate::ai::method::Ending;
 use crate::ai::push::{self, Turn, zones};
 use crate::ai::scoring::{self, Weighing};
@@ -42,7 +43,7 @@ impl Pin<'_> {
         out: &mut Decision,
     ) {
         efforts.resize(2, Effort::Waiting);
-        let all: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
+        let all: Vec<OwnSquad> = escort::line(self.tuning, view);
         let anvil = efforts[1].squads();
         let hammer: Vec<OwnSquad> = all
             .iter()

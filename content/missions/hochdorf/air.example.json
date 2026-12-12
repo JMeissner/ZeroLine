@@ -1,0 +1,1609 @@
+{
+  "zones": [
+    {
+      "area": {
+        "x": 1095,
+        "y": 228,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 1095,
+        "y": 293,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 1095,
+        "y": 358,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 1095,
+        "y": 423,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 1095,
+        "y": 488,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 1095,
+        "y": 553,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 1095,
+        "y": 618,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 1095,
+        "y": 683,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 1095,
+        "y": 748,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 935,
+        "y": 213,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 935,
+        "y": 263,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 935,
+        "y": 313,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 935,
+        "y": 363,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 935,
+        "y": 413,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 935,
+        "y": 463,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 935,
+        "y": 513,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 935,
+        "y": 563,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 935,
+        "y": 613,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 935,
+        "y": 663,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 935,
+        "y": 713,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 935,
+        "y": 763,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 492,
+        "y": 73,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 501,
+        "y": 128,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 513,
+        "y": 183,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 499,
+        "y": 238,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 496,
+        "y": 293,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 512,
+        "y": 348,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 531,
+        "y": 403,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 534,
+        "y": 458,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 505,
+        "y": 513,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 492,
+        "y": 568,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 420,
+        "y": 623,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 349,
+        "y": 678,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 356,
+        "y": 733,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 356,
+        "y": 788,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 280,
+        "y": 293,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 280,
+        "y": 328,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 280,
+        "y": 363,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 280,
+        "y": 398,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 280,
+        "y": 433,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 280,
+        "y": 468,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 280,
+        "y": 503,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 280,
+        "y": 538,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 280,
+        "y": 573,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 260,
+        "y": 313,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 260,
+        "y": 393,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 260,
+        "y": 473,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 260,
+        "y": 553,
+        "width": 2,
+        "height": 14
+      }
+    },
+    {
+      "area": {
+        "x": 1080,
+        "y": 500,
+        "width": 6,
+        "height": 6
+      }
+    },
+    {
+      "area": {
+        "x": 920,
+        "y": 400,
+        "width": 6,
+        "height": 6
+      }
+    },
+    {
+      "area": {
+        "x": 920,
+        "y": 700,
+        "width": 6,
+        "height": 6
+      }
+    },
+    {
+      "area": {
+        "x": 480,
+        "y": 450,
+        "width": 6,
+        "height": 6
+      }
+    },
+    {
+      "area": {
+        "x": 900,
+        "y": 500,
+        "width": 6,
+        "height": 6
+      }
+    }
+  ],
+  "squads": [
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 0
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 1
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 1
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 2
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 3
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 3
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 4
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 5
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 5
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 6
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 7
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 7
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 8
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 9
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 9
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 9
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 10
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 10
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 11
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 11
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 12
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 12
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 12
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 13
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 13
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 14
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 14
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 15
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 15
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 15
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 16
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 16
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 17
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 17
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 18
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 18
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 18
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 19
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 19
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 20
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 20
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 21
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 21
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 21
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 22
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 22
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 23
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 23
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 24
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 24
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 24
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 25
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 25
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 26
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 26
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 27
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 27
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 27
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 28
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 28
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 29
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 29
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 30
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 30
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 30
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 31
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 31
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 32
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 32
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 33
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 33
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 33
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 34
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 34
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 35
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 35
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 35
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 36
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 36
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 36
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 37
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 37
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 37
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 38
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 38
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 38
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 39
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 39
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 39
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 40
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 40
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 40
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 41
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 41
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 41
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 42
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 42
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 42
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 43
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "zone",
+        "zone": 43
+      }
+    },
+    {
+      "unit": "mg_team",
+      "to": {
+        "kind": "zone",
+        "zone": 43
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 44
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 45
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 46
+      }
+    },
+    {
+      "unit": "at_team",
+      "to": {
+        "kind": "zone",
+        "zone": 47
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Nussdorf 1"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Nussdorf 2"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Nussdorf 4"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Nussdorf 3"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Nussdorf 7"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Nussdorf 6"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Eberdingen 1"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Eberdingen 2"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Eberdingen 3"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Riet 2"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Riet 3"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Riet 1"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Hochdorf 1"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Hochdorf 2"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Hochdorf 3"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Hochdorf 4"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Hochdorf 6"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Hochdorf 7"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Hochdorf 5"
+      }
+    },
+    {
+      "unit": "rifle_squad",
+      "to": {
+        "kind": "building",
+        "building": "Hochdorf 9"
+      }
+    },
+    {
+      "unit": "aa_team",
+      "to": {
+        "kind": "zone",
+        "zone": 48
+      }
+    },
+    {
+      "unit": "aa_team",
+      "to": {
+        "kind": "zone",
+        "zone": 49
+      }
+    },
+    {
+      "unit": "aa_team",
+      "to": {
+        "kind": "zone",
+        "zone": 50
+      }
+    },
+    {
+      "unit": "aa_team",
+      "to": {
+        "kind": "zone",
+        "zone": 51
+      }
+    },
+    {
+      "unit": "flak_tank",
+      "to": {
+        "kind": "zone",
+        "zone": 52
+      }
+    },
+    {
+      "unit": "sam_battery",
+      "to": {
+        "kind": "emplacement",
+        "at": {
+          "x": 300,
+          "y": 900
+        },
+        "toward": {
+          "x": 2000,
+          "y": 900
+        }
+      }
+    }
+  ],
+  "structures": [
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 1100,
+        "y": 234
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 1100,
+        "y": 299
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 1100,
+        "y": 364
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 1100,
+        "y": 429
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 1100,
+        "y": 494
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 1100,
+        "y": 559
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 1100,
+        "y": 624
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 1100,
+        "y": 754
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 418
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 423
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 468
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 473
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 518
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 523
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 568
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 573
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 668
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 673
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 718
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 723
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 768
+      },
+      "turned": true
+    },
+    {
+      "structure": "sandbags",
+      "at": {
+        "x": 940,
+        "y": 773
+      },
+      "turned": true
+    },
+    {
+      "structure": "minefield",
+      "at": {
+        "x": 365,
+        "y": 747
+      },
+      "turned": false
+    },
+    {
+      "structure": "artillery_gun",
+      "at": {
+        "x": 690,
+        "y": 300
+      }
+    },
+    {
+      "structure": "artillery_gun",
+      "at": {
+        "x": 690,
+        "y": 600
+      }
+    },
+    {
+      "structure": "drone_station",
+      "at": {
+        "x": 600,
+        "y": 450
+      }
+    },
+    {
+      "structure": "air_control_post",
+      "at": {
+        "x": 15,
+        "y": 379
+      }
+    },
+    {
+      "structure": "observation_post",
+      "at": {
+        "x": 930,
+        "y": 495
+      },
+      "turned": false
+    },
+    {
+      "structure": "observation_post",
+      "at": {
+        "x": 930,
+        "y": 695
+      },
+      "turned": false
+    },
+    {
+      "structure": "barbed_wire",
+      "from": {
+        "x": 950,
+        "y": 410
+      },
+      "to": {
+        "x": 950,
+        "y": 445
+      }
+    },
+    {
+      "structure": "helipad",
+      "at": {
+        "x": 60,
+        "y": 420
+      }
+    },
+    {
+      "structure": "air_search_radar",
+      "at": {
+        "x": 165,
+        "y": 415
+      }
+    }
+  ]
+}

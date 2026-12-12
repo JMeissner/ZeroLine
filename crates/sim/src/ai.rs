@@ -13,6 +13,7 @@
 mod call_in;
 mod commanded;
 mod effort;
+mod escort;
 mod fit;
 mod ledger;
 mod method;
@@ -22,6 +23,7 @@ mod push;
 #[cfg(test)]
 mod scenario;
 pub mod scoring;
+mod threat;
 mod view;
 
 pub use commanded::{Commanded, Course, Route};
@@ -29,7 +31,7 @@ pub use effort::{Effort, Infiltration, Leg, Mark, MarkKind, Probe};
 pub use fit::{Situation, Why};
 pub use ledger::{Held, Ledger, Loss, Struck};
 pub use picture::Role;
-pub use picture::{Picture, Sighting};
+pub use picture::{Fate, Known, KnownAa, KnownBuilding, Picture, Sighting};
 pub use plan::Plan;
 pub use push::{Over, Push, Resolve};
 pub use view::{

@@ -31,6 +31,18 @@
       "question": "Where is your line weakest?",
       "length": "20–25 minutes",
       "enemy": "Recon in force: probes your line, then strikes the weakest spot; a second front opens on the heights"
+    },
+    {
+      "id": "linthal/air",
+      "question": "How much of your line do you trade for a closed sky?",
+      "length": "20–25 minutes",
+      "enemy": "Recon in force, with jets, gunships and missiles: it flies where it has seen no anti-air"
+    },
+    {
+      "id": "hochdorf/air",
+      "question": "Where do you hide your anti-air until it counts?",
+      "length": "20–35 minutes",
+      "enemy": "Broad front on three axes, with planes over each and flak behind its columns"
     }
   ]
 }

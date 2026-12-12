@@ -17,6 +17,7 @@
 
 use crate::ai::Decision;
 use crate::ai::effort::Effort;
+use crate::ai::escort;
 use crate::ai::method::Ending;
 use crate::ai::push::{self, Turn, zones};
 use crate::ai::scoring::{self, Scores, Weighing};
@@ -55,7 +56,7 @@ impl Mass<'_> {
         rng: &mut Rng,
         out: &mut Decision,
     ) {
-        let all: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
+        let all: Vec<OwnSquad> = escort::line(self.tuning, view);
         for i in 0..efforts.len() {
             let share: Vec<OwnSquad> = shares(efforts, view, &all)[i].iter().map(|s| **s).collect();
             efforts[i] = self.next(efforts, i, view, &share, &all, rng, out);

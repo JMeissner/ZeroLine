@@ -7,7 +7,7 @@ export async function openMission(page: Page, name: string, objective: RegExp): 
   await page.getByRole('button', { name: /^Missions/ }).click();
   const list = page.getByTestId('missions');
   await expect(list).toBeVisible();
-  await expect(list.getByTestId('mission-card')).toHaveCount(4);
+  await expect(list.getByTestId('mission-card')).toHaveCount(6);
   await list.getByRole('button', { name: `Play ${name}`, exact: true }).click();
   await toPrep(page, objective);
 }

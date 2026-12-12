@@ -189,7 +189,7 @@ Status: done (December 2026, [M18](implementation-plan.md#m18-aircraft-and-the-f
 - Aircraft are a store of their own (`air`, `content/air.json`): the air strike's bomber and the recon drone fly their strike's timeline, so their bombs and reveal come when they did. A damaged carrier's bombs land off their points, a downed one drops nothing more and its reveal ends; it falls for 4 s and crashes (the bomber with a blast, the drone without).
 - A weapon may reach the air (`targets`, an `air` block): slant range, a ceiling, and `tracking` against the aircraft's speed. Four units: the **AA team** (missiles, air only), the **Flak tank** (twin guns, both, weak against jets), the **SAM carrier** (missiles, air only, expensive, kills jets) and the **AA gun** (emplaced, turns all the way round, both). MGs, HMGs, autocannons and tank guns reach the air too, but under the bomber and the drone.
 - A side sees and fires at enemy aircraft within 700 m of its squads. Crash sites: a burnt wreck where one came down.
-- On the map: aircraft from the snapshot, AA tracers and flak bursts, missile trails, smoke from the damaged, a downed one spinning down in flames; the AA units' looks and APP-6 air defense symbols. Sold only in the debug missions so far (`river-town-air`, `?mission=river-air`).
+- On the map: aircraft from the snapshot, AA tracers and flak bursts, missile trails, smoke from the damaged, a downed one spinning down in flames; the AA units' looks and APP-6 air defense symbols. Sold in debug missions and, since M23, in the *Skies over …* missions (`river-town-air`, `?mission=river-air`).
 - Details: [plans/m18-aircraft-aa.md](plans/m18-aircraft-aa.md). Tests: `air/tests.rs`, `combat/tests/anti_air.rs`, `tests/river_air.rs`.
 
 ### Air search radar and SAM battery
@@ -202,7 +202,7 @@ Status: done (December 2026, [M19](implementation-plan.md#m19-air-search-radar-a
 - Prep rings: an AA squad's reach into the air (its far range under a radar), a radar's range. Aiming an air ability shows the known enemy AA that reaches its aircraft and the stretches of the way in they cover.
 - A crashed bomber or drone lies broken apart, its pieces round it, laid out three ways.
 - Details: [plans/m19-radar-sam.md](plans/m19-radar-sam.md). Tests: `combat/tests/radar.rs`, the content's cued range and radar, and on the client `airThreats`, `airText`, `coverageAir` and `crashArt`.
-**Not built yet:** the enemy commander's use of radars and its fear of SAMs ([M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)); a SAM battery in an assault start or an attack wave (emplaced units come only from the player's prep).
+**Not built yet:** a SAM battery in an assault start or an attack wave (emplaced units come only from the player's prep).
 
 ### Rocket strike, Dumb bomb, Guided bomb, Cruise missile
 Status: done (December 2026, [M20](implementation-plan.md#m20-the-strike-family)) · Source: own ideas (four entries), air and AA planning ([plans/air-and-anti-air.md](plans/air-and-anti-air.md))
@@ -212,9 +212,9 @@ Status: done (December 2026, [M20](implementation-plan.md#m20-the-strike-family)
 - **Rocket strike:** two attack jets (after an Su-25), 12 rockets in a ripple at the zone's largest target, each within 8 m of it. **Dumb bomb:** one bomber, one 1,000-damage blast of 14 m where it was aimed. **Guided bomb:** one bomber, one bomb that kills a tank, on the heaviest vehicle seen in a 60 m zone, else its center. **Cruise missile:** a missile at 70 m/s from the air entry, straight onto the point; spent there, or falls without a blast if shot down.
 - **"Largest"** (`abilities/largest.rs`): picked as the impact lands, from what the caster's side saw last tick: the heaviest seen enemy vehicle (armor, then its kind's health; a body over 1 m in radius is a vehicle or a gun), else the middle of the densest seen group of soldiers, else the zone's center. The snapshot's incoming impacts use the same pick, so a guided bomb is drawn falling onto the vehicle.
 - Jets and the missile fly above every ground weapon's ceiling: only AA brings them down. The missile is slow, so the Flak tank tracks it well.
-- Each strike from a post reloads on its own: a post can send a rocket strike and a cruise missile at once (an asset's reload and ammo are kept per ability). Sold only in the air debug missions so far.
+- Each strike from a post reloads on its own: a post can send a rocket strike and a cruise missile at once (an asset's reload and ammo are kept per ability). Sold in the air debug missions and, since M23, in *Skies over Linthal* and *Skies over Hochdorf*.
 - Details: [plans/m20-strike-family.md](plans/m20-strike-family.md). Tests: `abilities/largest.rs`, `tests/abilities/strikes.rs`, the missile's flight in `air/tests.rs`, the content checks, and on the client the looks, the way in and the icons.
-**Not built yet:** smoke or jamming that spoils the guidance; the commander casting them ([M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)); a launcher structure for the missile; a bomb that breaks a [Bunker](ideas.md#bunker) (structure damage per weapon).
+**Not built yet:** smoke or jamming that spoils the guidance; a launcher structure for the missile; a bomb that breaks a [Bunker](ideas.md#bunker) (structure damage per weapon).
 
 ### AWACS, Armor radar sweep, Loitering munition, Fighter cover
 Status: done (December 2026, [M21](implementation-plan.md#m21-loiter-and-sensing)) · Source: own ideas (four entries), air and AA planning ([plans/air-and-anti-air.md](plans/air-and-anti-air.md))
@@ -225,9 +225,9 @@ Status: done (December 2026, [M21](implementation-plan.md#m21-loiter-and-sensing
 - **Armor radar sweep** (from the post, nothing flies): for 8 s the side sees every enemy vehicle (and gun) whose middle is within 500 m, in woods too, but not the ground or the infantry between them.
 - **Loitering munition** (from the drone station): a small X-wing circles over an 80 m zone for up to 30 s and dives on the first enemy vehicle that's in it, nearest first, whether the side sees it or not (its own camera); 1,300 damage kills a tank. With none it flies home. Low and slow: the Flak tank, and even MGs, can shoot it down, also in its dive.
 - **Fighter cover** (from the post): two fighters (after an F-16) circle over a 300 m area for 60 s and fire air-to-air missiles at any enemy aircraft over it, by AA's hit rules, every 5 s each. They need no radar, and fight enemy fighters too.
-- New step kinds (`patrol`, `loiter`, `impact` at `place: "dive"`, a reveal's `only: "vehicles"`) and an aircraft's `weapon`. Sold only in the air debug missions so far.
+- New step kinds (`patrol`, `loiter`, `impact` at `place: "dive"`, a reveal's `only: "vehicles"`) and an aircraft's `weapon`. Sold in the air debug missions and, since M23, in *Skies over Linthal* and *Skies over Hochdorf*.
 - Details: [plans/m21-loiter-sensing.md](plans/m21-loiter-sensing.md). Tests: `air/station_tests.rs`, `tests/abilities/watch.rs`, the content checks in `content/load/tests/stations.rs`, and on the client the looks, the icons, the sweep's effect and the way in.
-**Not built yet:** jamming that stops the munition; the AWACS as a flying air search radar (it reveals the ground, it doesn't track aircraft); the commander casting them ([M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)); a sweep of the whole map without aiming.
+**Not built yet:** jamming that stops the munition; the AWACS as a flying air search radar (it reveals the ground, it doesn't track aircraft); the commander casting the AWACS, the sweep or fighter cover (it casts the munition since [M23](#the-commanders-air-war)); a sweep of the whole map without aiming.
 
 ### Helipad, Gunship, Airlift, Paratroopers
 Status: done (December 2026, [M22](implementation-plan.md#m22-helipad-helicopters-and-drops)) · Source: own ideas (two entries), design-research §B.6, §F (helicopter), air and AA planning ([plans/air-and-anti-air.md](plans/air-and-anti-air.md))
@@ -238,9 +238,22 @@ Status: done (December 2026, [M22](implementation-plan.md#m22-helipad-helicopter
 - **Gunship:** hovers at the edge of a 120 m area for 30 s and fires at the enemy its side sees there, vehicles first. It wipes out a squad in the open; a Flak tank or an AA team brings it down about two times in three, an AA gun nearly always.
 - **Airlift:** pick a squad on foot, then the spot. The squad waits, boards after 4 s, and comes out as hurt as it went in, under the same name. Orders given while it flies are carried out on landing. Shot down with it aboard, the whole squad is lost; a squad that left before the pickup isn't taken, and the radio says so.
 - **Paratroopers** (from the air control post): a transport plane drops an assault squad (or the unit the mission names) over a 35 m area. It lands 7 s later, scattered, then gathers and takes orders. The plane can be shot down, the men on their parachutes can't.
-- Helicopters fly low: machine guns, autocannons and tanks fire at them too, poorly. Sold only in debug missions so far (`?mission=river-helicopters`).
+- Helicopters fly low: machine guns, autocannons and tanks fire at them too, poorly. Sold in debug missions and, since M23, partly in the *Skies over …* missions (`?mission=river-helicopters`).
 - Details: [plans/m22-helicopters-drops.md](plans/m22-helicopters-drops.md). Tests: `air/helicopter_tests.rs`, `tests/abilities/lifts.rs`, `content/load/tests/helicopters.rs`, and on the client `lift`, `chutes`, `rotors`.
-**Not built yet:** a helicopter the player steers; the commander casting them ([M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)); lifting a gun or a vehicle.
+**Not built yet:** a helicopter the player steers; the commander casting the airlift (it casts the other two since [M23](#the-commanders-air-war)); lifting a gun or a vehicle.
+
+### The commander's air war
+Status: done (December 2026, [M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)) · Source: own idea, air and AA planning ([plans/air-and-anti-air.md](plans/air-and-anti-air.md))
+**Problem:** the enemy commander flew straight over your AA every time, knew only the air strike and the drone, and sent its own AA into the assault.
+**Idea:** it remembers where it saw your AA, weighs that threat along a flight, shells AA before it flies, and keeps its own AA close behind its push.
+**Built:**
+- It remembers the AA, the radars and the posts it has seen, and flies only where the AA it knows of is worth the risk. Otherwise it shells that AA, flies elsewhere, or waits until it has forgotten it.
+- So AA out of its sight shoots down a plane or two; AA in plain sight keeps the planes away, and draws the guns.
+- It casts the guided bomb and the loitering munition on vehicles and guns, the gunship, the rocket strike and the dumb bomb on groups, the cruise missile on your posts and guns; *Infiltrator* drops paratroopers behind your line.
+- Its AA follows 250 m behind its pushes.
+- Two new missions: *Skies over Linthal* and *Skies over Hochdorf*.
+- Details: [plans/m23-air-war.md](plans/m23-air-war.md). Tests: `ai/picture/known`, `ai/threat`, `ai/call_in/air_tests.rs`, `ai/escort`.
+**Not built yet:** the commander casting the AWACS, the radar sweep, fighter cover or the airlift; radio reports of its air war beyond the strikes themselves.
 
 ---
 

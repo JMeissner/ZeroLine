@@ -500,6 +500,27 @@ pub fn place(w: &mut World, id: &str, side: Side, x: u32, y: u32) {
     );
 }
 
+/// Takes the structure whose middle is `at` off the map.
+pub fn clear(w: &mut World, at: Vec2) {
+    let found = w
+        .map
+        .structures()
+        .iter()
+        .find(|(_, s)| (w.map.footprint_center(&s.footprint) - at).length() < 0.1);
+    let structure = found.expect("a structure there").0;
+    let mut clears = EventQueue::default();
+    clears.push(crate::core::events::Clear { structure });
+    crate::map::build(
+        &mut w.map,
+        &w.content,
+        &EventQueue::default(),
+        &clears,
+        &EventQueue::default(),
+        &EventQueue::default(),
+        &mut EventQueue::default(),
+    );
+}
+
 /// What `ai::decide` would read from `w` now.
 pub fn commander_reads(w: &World) -> crate::ai::Reads<'_> {
     crate::ai::Reads {

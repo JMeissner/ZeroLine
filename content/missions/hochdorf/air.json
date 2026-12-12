@@ -1,0 +1,1234 @@
+{
+  "player": "defender",
+  "home": {
+    "defender": {
+      "x": 30,
+      "y": 760
+    },
+    "attacker": {
+      "x": 3040,
+      "y": 1000
+    }
+  },
+  "territory": {
+    "defender": [
+      "Seehöfe",
+      "Hochdorf",
+      "Hardt",
+      "Spitzenhöfe",
+      "Steingrube",
+      "Rieter Tal",
+      "Weissacher Berg",
+      "Eberdingen",
+      "Riet",
+      "Lerchenhof",
+      "Hegwald",
+      "Ampfertal",
+      "Nussdorf",
+      "Eichhof",
+      "Buchhalde",
+      "Langer Wald",
+      "Sonnenberg",
+      "Grenzbach",
+      "Iptingen",
+      "Sorgenmühle"
+    ],
+    "attacker": [
+      "Grenzbachhof",
+      "Sonnenhalde",
+      "Kleiner Grund"
+    ]
+  },
+  "attack": {
+    "doctrine": "three_axes",
+    "interval": 75,
+    "waves": [
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 6,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 6,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 6,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 6,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Serres road"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Serres road"
+          },
+          {
+            "unit": "flak_tank",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "flak_tank",
+            "count": 1,
+            "from": "Serres road"
+          },
+          {
+            "unit": "sam_carrier",
+            "count": 1,
+            "from": "Serres road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Glattbach road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Waldenser road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Glattbach road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "flak_tank",
+            "count": 1,
+            "from": "Waldenser road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "tank",
+            "count": 1,
+            "from": "Wiernsheim road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Glattbach road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "rocket_truck",
+            "count": 1,
+            "from": "Wiernsheim road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "sam_carrier",
+            "count": 1,
+            "from": "Wiernsheim road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "tank",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "tank",
+            "count": 1,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rocket_truck",
+            "count": 1,
+            "from": "Serres road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Glattbach road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "rocket_truck",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "flak_tank",
+            "count": 1,
+            "from": "Serres road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Glattbach road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "tank",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "tank",
+            "count": 1,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rocket_truck",
+            "count": 1,
+            "from": "Serres road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Serres road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glattbach road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Wiernsheim road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Serres road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Waldenser road"
+          },
+          {
+            "unit": "militia",
+            "count": 3,
+            "from": "Glattbach road"
+          }
+        ]
+      }
+    ]
+  },
+  "abilities": {
+    "defender": {
+      "use": [
+        "artillery_barrage",
+        "recon_drone",
+        "air_strike",
+        "rocket_strike",
+        "guided_bomb",
+        "cruise_missile",
+        "fighter_cover",
+        "awacs",
+        "gunship"
+      ],
+      "airEntries": [
+        "West air",
+        "Southwest air"
+      ]
+    },
+    "attacker": {
+      "use": [
+        "artillery_barrage",
+        "recon_drone",
+        "air_strike",
+        "guided_bomb",
+        "rocket_strike",
+        "cruise_missile",
+        "gunship"
+      ],
+      "airEntries": [
+        "East air"
+      ],
+      "assets": [
+        {
+          "structure": "artillery_gun",
+          "at": {
+            "x": 1486,
+            "y": 696
+          }
+        },
+        {
+          "structure": "artillery_gun",
+          "at": {
+            "x": 1490,
+            "y": 780
+          }
+        },
+        {
+          "structure": "air_control_post",
+          "at": {
+            "x": 1495,
+            "y": 300
+          }
+        },
+        {
+          "structure": "air_control_post",
+          "at": {
+            "x": 1502,
+            "y": 566
+          }
+        },
+        {
+          "structure": "air_control_post",
+          "at": {
+            "x": 1495,
+            "y": 640
+          }
+        },
+        {
+          "structure": "drone_station",
+          "at": {
+            "x": 1480,
+            "y": 480
+          }
+        },
+        {
+          "structure": "helipad",
+          "at": {
+            "x": 1480,
+            "y": 600
+          }
+        }
+      ]
+    }
+  },
+  "briefing": {
+    "name": "Skies over Hochdorf",
+    "text": "The enemy comes through Iptingen with everything it has, and with planes over every road. Its flak follows its columns, and its missiles hunt the guns and radars it has found. Fall back village by village, keep your anti-air out of sight until it can fire, and hold Hochdorf for thirty-five minutes."
+  },
+  "objective": {
+    "kind": "holdTheLine",
+    "keep": [
+      "Hochdorf"
+    ],
+    "seconds": 2100
+  },
+  "score": {
+    "per": {
+      "held": 400,
+      "retaken": 200,
+      "kept": 10,
+      "budget": 0,
+      "secondsLeft": 5
+    },
+    "tiers": {
+      "silver": 6300,
+      "gold": 6700,
+      "platinum": 7750,
+      "diamond": 9000
+    }
+  },
+  "start": {
+    "kind": "prep",
+    "budget": 17000,
+    "deploy": [
+      "Seehöfe",
+      "Hochdorf",
+      "Hardt",
+      "Spitzenhöfe",
+      "Steingrube",
+      "Rieter Tal",
+      "Weissacher Berg",
+      "Eberdingen",
+      "Riet",
+      "Lerchenhof",
+      "Hegwald",
+      "Ampfertal",
+      "Nussdorf",
+      "Eichhof",
+      "Buchhalde",
+      "Langer Wald",
+      "Sonnenberg"
+    ],
+    "units": [
+      "rifle_squad",
+      "mg_team",
+      "at_team",
+      "engineers",
+      "sniper_team",
+      "mortar_team",
+      "at_gun",
+      "militia",
+      "forward_observer",
+      "aa_team",
+      "aa_gun",
+      "flak_tank",
+      "sam_carrier",
+      "sam_battery"
+    ],
+    "structures": [
+      "sandbags",
+      "roadblock",
+      "minefield",
+      "trench",
+      "at_mines",
+      "artillery_gun",
+      "drone_station",
+      "air_control_post",
+      "observation_post",
+      "dragons_teeth",
+      "barbed_wire",
+      "air_search_radar",
+      "helipad"
+    ],
+    "limits": {
+      "artillery_gun": 4,
+      "drone_station": 4,
+      "air_control_post": 4,
+      "observation_post": 4,
+      "air_search_radar": 2,
+      "helipad": 2
+    }
+  }
+}

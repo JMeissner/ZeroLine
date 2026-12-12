@@ -84,7 +84,10 @@ pub(super) fn use_ability(
             asset_at.map_or(Origin::Overhead, |at| Origin::From { at })
         }
         ApproachDef::AirEntry { .. } => Origin::From {
-            at: air_entry(side, at, r).ok_or_else(|| format!("No air entry for {}", def.name))?,
+            at: r
+                .mission
+                .air_entry(side, at, r.map)
+                .ok_or_else(|| format!("No air entry for {}", def.name))?,
         },
     };
     w.economy.spend_points(side, def.cost)?;
@@ -144,18 +147,6 @@ fn take_asset(
         Refusal::Empty => format!("Your {name}s are out of ammo"),
         Refusal::Reloading(wait) => format!("{name} ready in {}", clock_text(wait)),
     })
-}
-
-/// `side`'s air entry nearest `at` (the first of equals).
-fn air_entry(side: Side, at: Vec2, r: &Reads<'_>) -> Option<Vec2> {
-    let mut best: Option<Vec2> = None;
-    for &i in &r.mission.abilities.of(side).air_entries {
-        let p = r.map.air_entries.get(i)?.at;
-        if best.is_none_or(|b| (p - at).length_squared() < (b - at).length_squared()) {
-            best = Some(p);
-        }
-    }
-    best
 }
 
 /// "a" or "an", by the word's first letter.

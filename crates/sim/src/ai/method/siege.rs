@@ -8,6 +8,7 @@
 //! and units out of the shelling until the assault comes.
 
 use crate::ai::effort::Effort;
+use crate::ai::escort;
 use crate::ai::method::Ending;
 use crate::ai::push::{self, Over, Push, Turn, zones};
 use crate::ai::scoring::{self, Weighing};
@@ -38,7 +39,7 @@ impl Siege<'_> {
         out: &mut Decision,
     ) {
         efforts.resize(1, Effort::Waiting);
-        let all: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
+        let all: Vec<OwnSquad> = escort::line(self.tuning, view);
         efforts[0] = match &efforts[0] {
             Effort::Waiting if self.ending == Ending::Continue && !all.is_empty() => {
                 self.gather(view, &all, None, rng, out)

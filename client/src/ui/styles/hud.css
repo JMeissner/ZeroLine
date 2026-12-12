@@ -330,7 +330,9 @@
 .swatch-artillery_gun,
 .swatch-drone_station,
 .swatch-air_control_post,
-.swatch-observation_post {
+.swatch-observation_post,
+.swatch-air_search_radar,
+.swatch-helipad {
   width: 12px;
   height: 12px;
   margin: 0 5px;
@@ -352,6 +354,14 @@
 
 .swatch-air_control_post {
   background: radial-gradient(circle, #ece6cc 1.6px, transparent 1.9px, transparent 3px, #ece6cc 3.2px 3.9px, transparent 4.1px), #5a6248;
+}
+
+.swatch-air_search_radar {
+  background: linear-gradient(transparent 5px, #ece6cc 5px 7px, transparent 7px), #5a6248;
+}
+
+.swatch-helipad {
+  background: linear-gradient(90deg, transparent 3px, #ece6cc 3px 4.5px, transparent 4.5px 7.5px, #ece6cc 7.5px 9px, transparent 9px) 0 3px / 12px 6px no-repeat, linear-gradient(transparent 5.3px, #ece6cc 5.3px 6.7px, transparent 6.7px) 3px 0 / 6px 12px no-repeat, #5a6248;
 }
 
 .placed {

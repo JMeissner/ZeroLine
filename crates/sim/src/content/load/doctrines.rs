@@ -2,8 +2,8 @@
 
 use crate::content::DoctrineTuning;
 use crate::content::defs::{
-    AbilityDef, CallInsDef, DoctrineDef, FitDef, MethodDef, PushDef, TargetDef, TargetingDef,
-    TimingDef,
+    AbilityDef, BombardDef, CallInsDef, DoctrineDef, FitDef, MethodDef, PushDef, StepDef,
+    TargetDef, TargetingDef, TimingDef,
 };
 use crate::content::load::{ContentProblem, ContentSubject, Report};
 use crate::core::ids::AbilityDefId;
@@ -17,6 +17,7 @@ const MEMORY: (Scalar, Scalar) = (0.0, 600.0);
 const WEIGHT: (Scalar, Scalar) = (0.0, 10.0);
 const FIT: (Scalar, Scalar) = (-10.0, 10.0);
 const BOMBARD_MIN: (u32, u32) = (1, 100);
+const DROP_MOST: (u32, u32) = (0, 100);
 const AXES: (u32, u32) = (1, 8);
 const CLEAR: (Scalar, Scalar) = (0.0, 5.0);
 const WIDTH: (u32, u32) = (1, 8);
@@ -157,6 +158,10 @@ fn push(r: &mut Report<'_>, push: &PushDef) {
     let fire = push.fire_support;
     r.between("push fireSupport standoff", fire.standoff, (0.1, 1.0));
     r.between("push fireSupport scoot", fire.scoot, (0.0, 300.0));
+    if let Some(escort) = push.escort {
+        r.between("push escort standoff", escort.standoff, (0.0, 1000.0));
+        r.between("push escort spacing", escort.spacing, (0.0, 300.0));
+    }
 }
 
 fn target(r: &mut Report<'_>, target: &TargetingDef) {
@@ -198,48 +203,91 @@ fn fit(r: &mut Report<'_>, fit: &FitDef) {
 
 fn support(r: &mut Report<'_>, support: &CallInsDef, abilities: &[AbilityDef]) {
     if let Some(air) = &support.air_strike {
-        match abilities.iter().find(|a| a.id == air.ability) {
-            None => r.push(format!("support airStrike: no ability \"{}\"", air.ability)),
-            Some(a) if !matches!(a.target, TargetDef::Line { .. }) => {
-                r.push(format!(
-                    "support airStrike: \"{}\" needs a line target",
-                    air.ability
-                ));
-            }
-            Some(_) => {}
-        }
-        r.between_u32("support airStrike min", air.min, BOMBARD_MIN);
-        r.between("support airStrike clear", air.clear, CLEAR);
+        ability(
+            r,
+            "airStrike",
+            &air.ability,
+            abilities,
+            "a line target",
+            |a| matches!(a.target, TargetDef::Line { .. }),
+        );
+        bombard(r, "airStrike", air);
     }
     if let Some(drone) = &support.drone {
-        match abilities.iter().find(|a| a.id == drone.ability) {
-            None => r.push(format!("support drone: no ability \"{}\"", drone.ability)),
-            Some(a) if !matches!(a.target, TargetDef::Area { .. }) => {
-                r.push(format!(
-                    "support drone: \"{}\" needs an area target",
-                    drone.ability
-                ));
-            }
-            Some(_) => {}
-        }
+        ability(
+            r,
+            "drone",
+            &drone.ability,
+            abilities,
+            "an area target",
+            area,
+        );
         r.between("support drone stale", drone.stale, MEMORY);
     }
-    let Some(bombard) = &support.bombard else {
-        return;
-    };
-    match abilities.iter().find(|a| a.id == bombard.ability) {
-        None => r.push(format!(
-            "support bombard: no ability \"{}\"",
-            bombard.ability
-        )),
-        Some(a) if !matches!(a.target, TargetDef::Area { .. }) => {
-            r.push(format!(
-                "support bombard: \"{}\" needs an area target",
-                bombard.ability
-            ));
+    if let Some(b) = &support.bombard {
+        ability(r, "bombard", &b.ability, abilities, "an area target", area);
+        bombard(r, "bombard", b);
+    }
+    for (slot, list) in [
+        ("strafe", &support.strafe),
+        ("precision", &support.precision),
+    ] {
+        for b in list {
+            ability(r, slot, &b.ability, abilities, "an area target", area);
+            bombard(r, slot, b);
         }
+    }
+    for (slot, list) in [("suppress", &support.suppress), ("hunt", &support.hunt)] {
+        for s in list {
+            let wants = "an area target and an impact";
+            ability(r, slot, &s.ability, abilities, wants, |a| {
+                area(a) && a.steps.iter().any(hits)
+            });
+            r.between(&format!("support {slot} clear"), s.clear, CLEAR);
+        }
+    }
+    if let Some(drop) = &support.drop {
+        ability(r, "drop", &drop.ability, abilities, "a drop step", |a| {
+            a.steps.iter().any(|s| matches!(s, StepDef::Drop { .. }))
+        });
+        r.between_u32("support drop most", drop.most, DROP_MOST);
+    }
+    if let Some(air) = &support.air {
+        r.between("support air risk", air.risk, WEIGHT);
+        r.between("support air memory", air.memory, MEMORY);
+    }
+}
+
+/// A slot's ability exists and is `right` for it.
+fn ability(
+    r: &mut Report<'_>,
+    slot: &str,
+    id: &str,
+    abilities: &[AbilityDef],
+    needs: &str,
+    right: impl Fn(&AbilityDef) -> bool,
+) {
+    match abilities.iter().find(|a| a.id == id) {
+        None => r.push(format!("support {slot}: no ability \"{id}\"")),
+        Some(a) if !right(a) => r.push(format!("support {slot}: \"{id}\" needs {needs}")),
         Some(_) => {}
     }
-    r.between_u32("support bombard min", bombard.min, BOMBARD_MIN);
-    r.between("support bombard clear", bombard.clear, CLEAR);
+}
+
+fn bombard(r: &mut Report<'_>, slot: &str, b: &BombardDef) {
+    r.between_u32(&format!("support {slot} min"), b.min, BOMBARD_MIN);
+    r.between(&format!("support {slot} clear"), b.clear, CLEAR);
+}
+
+fn area(a: &AbilityDef) -> bool {
+    matches!(a.target, TargetDef::Area { .. })
+}
+
+/// Whether a step is an impact, or repeats one.
+fn hits(step: &StepDef) -> bool {
+    match step {
+        StepDef::Impact { .. } => true,
+        StepDef::Repeat { step, .. } => hits(step),
+        _ => false,
+    }
 }

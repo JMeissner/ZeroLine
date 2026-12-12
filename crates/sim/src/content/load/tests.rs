@@ -159,6 +159,10 @@ fn there_is_at_least_one_unit_and_class() {
         a.approach = crate::content::ApproachDef::None;
         a.carrier = None;
     }
+    // Doctrines name their abilities.
+    for d in &mut def.doctrines {
+        d.support = crate::content::CallInsDef::default();
+    }
     assert_eq!(
         messages(&def),
         ["content: no units", "content: no movement classes"]

@@ -336,6 +336,9 @@ The **Helipad** structure; the **Gunship**, **Airlift** (an own squad flown to a
 The enemy commander remembers the defender's AA, scores the threat along a flight path, shells AA and radars before an air cast, escorts its pushes with its own AA, and casts the new abilities. The shipped missions that get air and AA are decided with the user and balanced.
 **Done when:** the commander loses fewer aircraft to AA it has seen than to AA it hasn't, the chosen missions hold their balance targets, and `npm run check` passes.
 
+**Plan:** [plans/m23-air-war.md](plans/m23-air-war.md)
+**Status:** implemented, 2026-12-12 (see the plan's *As built*). The user's checks: `npm run check`, `test:slow`, `test:river`, `test:e2e`.
+
 ### M24–M28: Reinforcements, the command post and FOBs
 Five milestones that let both sides spend a new currency, **Supplies**, on fresh squads during the assault. Supplies are earned by kills, and unspent prep budget carries over. The decisions and the shared model are in [plans/reinforcements-and-bases.md](plans/reinforcements-and-bases.md); each milestone gets its own plan when work on it starts.
 

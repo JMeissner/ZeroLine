@@ -33,6 +33,7 @@
 //! target is cut. The snapshot's intel is the first strike's; probes are only on the radio.
 
 use crate::ai::effort::{Effort, Probe};
+use crate::ai::escort;
 use crate::ai::method::Ending;
 use crate::ai::push::{self, Turn, zones};
 use crate::ai::scoring::{self, Scores, Weighing};
@@ -83,7 +84,7 @@ impl Recon<'_> {
         rng: &mut Rng,
         out: &mut Decision,
     ) {
-        let all: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
+        let all: Vec<OwnSquad> = escort::line(self.tuning, view);
         // Each front's squads (a squad of a front this doctrine doesn't know joins the main).
         let fronts = efforts.len();
         let effort_of = |s: &OwnSquad| {

@@ -2,7 +2,8 @@
 
 use crate::content::Content;
 use crate::content::defs::{
-    DoctrineDef, FireSupportDef, FitDef, MethodDef, ResistanceDef, WeightsDef,
+    BombardDef, CallInsDef, DoctrineDef, EscortDef, FireSupportDef, FitDef, MethodDef,
+    ResistanceDef, StrikeAtDef, WeightsDef,
 };
 use crate::core::clock::Duration;
 use crate::core::ids::{AbilityDefId, DoctrineId};
@@ -123,15 +124,50 @@ pub struct PushTuning {
     pub attack_max: Duration,
     /// Where squads that lob their rounds fire from, and how far they scoot.
     pub fire_support: FireSupportDef,
+    /// How its anti-air units follow it; none: they go in with the rest.
+    pub escort: Option<EscortDef>,
 }
 
 /// The abilities the commander calls in, validated.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct CallIns {
     pub bombard: Option<Bombard>,
     /// A line ability: the same rule, along a corridor.
     pub air_strike: Option<Bombard>,
     pub drone: Option<Drone>,
+    /// Area abilities flown at groups of soldiers, in order of preference (plan M23).
+    pub strafe: Vec<Bombard>,
+    /// Area abilities flown at vehicles and guns (`min` counts those).
+    pub precision: Vec<Bombard>,
+    /// What it silences known anti-air with.
+    pub suppress: Vec<StrikeAt>,
+    /// What it strikes known buildings with.
+    pub hunt: Vec<StrikeAt>,
+    pub drop: Option<Drop>,
+    /// How careful it is with its aircraft; none: not at all.
+    pub air: Option<AirCare>,
+}
+
+/// How careful the commander is with its aircraft, validated.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AirCare {
+    /// The share of an aircraft's health it risks at most.
+    pub risk: Scalar,
+    pub memory: Duration,
+}
+
+/// An ability cast at something known, validated.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StrikeAt {
+    pub ability: AbilityDefId,
+    pub clear: Scalar,
+}
+
+/// When to drop paratroopers, validated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Drop {
+    pub ability: AbilityDefId,
+    pub most: u32,
 }
 
 /// When to send the drone, validated.
@@ -149,6 +185,48 @@ pub struct Bombard {
     pub min: u32,
     /// No cast with an own soldier within `clear` × the radius of the aim point.
     pub clear: Scalar,
+}
+
+impl CallIns {
+    fn new(s: &CallInsDef, ability: &impl Fn(&str) -> Option<AbilityDefId>) -> CallIns {
+        let bombard = |b: &BombardDef| {
+            Some(Bombard {
+                ability: ability(&b.ability)?,
+                min: b.min,
+                clear: b.clear,
+            })
+        };
+        let strike_at = |s: &StrikeAtDef| {
+            Some(StrikeAt {
+                ability: ability(&s.ability)?,
+                clear: s.clear,
+            })
+        };
+        CallIns {
+            bombard: s.bombard.as_ref().and_then(bombard),
+            air_strike: s.air_strike.as_ref().and_then(bombard),
+            strafe: s.strafe.iter().filter_map(bombard).collect(),
+            precision: s.precision.iter().filter_map(bombard).collect(),
+            suppress: s.suppress.iter().filter_map(strike_at).collect(),
+            hunt: s.hunt.iter().filter_map(strike_at).collect(),
+            drop: s.drop.as_ref().and_then(|d| {
+                Some(Drop {
+                    ability: ability(&d.ability)?,
+                    most: d.most,
+                })
+            }),
+            air: s.air.map(|a| AirCare {
+                risk: a.risk,
+                memory: Duration::from_seconds(a.memory),
+            }),
+            drone: s.drone.as_ref().and_then(|d| {
+                Some(Drone {
+                    ability: ability(&d.ability)?,
+                    stale: Duration::from_seconds(d.stale),
+                })
+            }),
+        }
+    }
 }
 
 impl DoctrineTuning {
@@ -217,29 +295,9 @@ impl DoctrineTuning {
                 spent: p.spent,
                 attack_max: Duration::from_seconds(p.attack.max),
                 fire_support: p.fire_support,
+                escort: p.escort,
             },
-            support: CallIns {
-                bombard: def.support.bombard.as_ref().and_then(|b| {
-                    Some(Bombard {
-                        ability: ability(&b.ability)?,
-                        min: b.min,
-                        clear: b.clear,
-                    })
-                }),
-                air_strike: def.support.air_strike.as_ref().and_then(|b| {
-                    Some(Bombard {
-                        ability: ability(&b.ability)?,
-                        min: b.min,
-                        clear: b.clear,
-                    })
-                }),
-                drone: def.support.drone.as_ref().and_then(|d| {
-                    Some(Drone {
-                        ability: ability(&d.ability)?,
-                        stale: Duration::from_seconds(d.stale),
-                    })
-                }),
-            },
+            support: CallIns::new(&def.support, &ability),
             fit: def.fit,
             traits: Traits {
                 learns: def.traits.learns.map(|l| Learns { spread: l.spread }),

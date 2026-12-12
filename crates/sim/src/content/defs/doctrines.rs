@@ -250,6 +250,21 @@ pub struct PushDef {
     /// Where squads whose weapon lobs (a mortar, a rocket truck) fire from in an attack.
     #[serde(rename = "fireSupport")]
     pub fire_support: FireSupportDef,
+    /// How its anti-air units follow the push (plan M23); none: they go in with the rest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub escort: Option<EscortDef>,
+}
+
+/// How a push's anti-air units escort it (plan M23): `standoff` m behind its main body,
+/// `spacing` m apart.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct EscortDef {
+    /// m.
+    pub standoff: Scalar,
+    /// m.
+    pub spacing: Scalar,
 }
 
 /// When the reserve goes in.
@@ -299,12 +314,68 @@ pub struct CallInsDef {
     /// in nothing else).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drone: Option<DroneDef>,
+    /// What it flies at the groups of soldiers it sees in the target (a gunship, rockets, a
+    /// bomb), the first that can before the next (plan M23).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub strafe: Vec<BombardDef>,
+    /// What it flies at the vehicles and guns it sees in the target (a guided bomb, a
+    /// loitering munition): `min` counts those.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub precision: Vec<BombardDef>,
+    /// What it shells the anti-air it knows of with, when that keeps its aircraft away.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub suppress: Vec<StrikeAtDef>,
+    /// What it strikes the buildings it knows of with: those abilities are cast from, and
+    /// radars.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hunt: Vec<StrikeAtDef>,
+    /// Paratroopers behind the line it's going for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drop: Option<DropDef>,
+    /// How much anti-air it flies into; none: it flies regardless.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub air: Option<AirCareDef>,
 }
 
 impl CallInsDef {
     fn is_empty(&self) -> bool {
-        self.bombard.is_none() && self.air_strike.is_none() && self.drone.is_none()
+        *self == CallInsDef::default()
     }
+}
+
+/// How careful the commander is with its aircraft (plan M23).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct AirCareDef {
+    /// The most it risks: how much of an aircraft's health the anti-air it knows of would
+    /// take on the way, at most (1: all of it).
+    pub risk: Scalar,
+    /// How long it remembers anti-air it saw, s.
+    pub memory: Scalar,
+}
+
+/// An ability the commander casts at something it knows of (plan M23).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct StrikeAtDef {
+    /// An ability `id` with an area target and an impact.
+    pub ability: String,
+    /// No cast with an own soldier within `clear` × the radius of the aim point.
+    pub clear: Scalar,
+}
+
+/// When the commander drops paratroopers (plan M23): at the rally point of a sector behind
+/// one it's going through.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct DropDef {
+    /// An ability `id` that drops a squad.
+    pub ability: String,
+    /// Only where it remembers at most this many enemy soldiers.
+    pub most: u32,
 }
 
 /// When the commander sends its drone (plan M17).

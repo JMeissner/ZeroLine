@@ -28,6 +28,7 @@ use crate::core::grid::{Cell, CellRect, Grid};
 use crate::core::ids::{AbilityDefId, FrontId, SectorId, StructureDefId, UnitDefId};
 use crate::core::math::Vec2;
 use crate::forces::{PerSide, Side, SquadOrder};
+use crate::map::Map;
 use crate::objectives::{Objective, Outcome};
 use crate::output::PresentationEvent;
 use crate::setup::Briefing;
@@ -185,6 +186,19 @@ pub struct CommandPointRules {
 }
 
 impl Mission {
+    /// `side`'s air entry nearest `at`: where its planes to there come from (the first of
+    /// equals).
+    pub fn air_entry(&self, side: Side, at: Vec2, map: &Map) -> Option<Vec2> {
+        let mut best: Option<Vec2> = None;
+        for &i in &self.abilities.of(side).air_entries {
+            let p = map.air_entries.get(i)?.at;
+            if best.is_none_or(|b| (p - at).length_squared() < (b - at).length_squared()) {
+                best = Some(p);
+            }
+        }
+        best
+    }
+
     /// Whether every cell of `area` is inside the deployment area.
     pub fn can_deploy(&self, area: CellRect) -> bool {
         (area.min.y..=area.max.y).all(|y| {

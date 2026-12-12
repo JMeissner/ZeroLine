@@ -156,7 +156,12 @@
   bottom: var(--edge);
   transform: translateX(-50%);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 2px;
+  width: max-content;
+  /* Clear of the squad panel and the radio beside it: more than fit go into a second row. */
+  max-width: calc(100vw - 2 * (var(--edge) + 312px));
   padding: 3px;
 }
 
@@ -281,6 +286,10 @@
 }
 
 /* ---- assault: radio handset (bottom right) ---- */
+.ability-bar:has(.ability:nth-child(7)) ~ .toast {
+  bottom: calc(var(--edge) + 54px + 48px + 12px);
+}
+
 .radio {
   right: var(--edge);
   bottom: var(--edge);

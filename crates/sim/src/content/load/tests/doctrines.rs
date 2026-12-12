@@ -168,3 +168,53 @@ fn the_loaded_doctrine_counts_in_ticks() {
     assert_eq!(d.target.memory.0, 1200);
     assert!(content.doctrine_id("steamroler").is_none());
 }
+
+#[test]
+fn what_it_calls_in_must_fit_its_slot() {
+    use crate::content::{AirCareDef, BombardDef, DropDef, EscortDef, StrikeAtDef};
+    let bombard = |ability: &str| BombardDef {
+        ability: ability.into(),
+        min: 1,
+        clear: 1.0,
+    };
+    let at = |ability: &str| StrikeAtDef {
+        ability: ability.into(),
+        clear: 9.0,
+    };
+    let mut def = crate::testing::shipped_content_def();
+    let d = &mut def.doctrines[0];
+    d.support.strafe = vec![bombard("air_strike"), bombard("gunship")];
+    d.support.precision = vec![bombard("nothing")];
+    d.support.suppress = vec![at("recon_drone")];
+    d.support.hunt = vec![StrikeAtDef {
+        clear: 1.0,
+        ..at("cruise_missile")
+    }];
+    d.support.drop = Some(DropDef {
+        ability: "airlift".into(),
+        most: 101,
+    });
+    d.support.air = Some(AirCareDef {
+        risk: -1.0,
+        memory: 601.0,
+    });
+    d.push.escort = Some(EscortDef {
+        standoff: 1001.0,
+        spacing: -1.0,
+    });
+    assert_eq!(
+        messages(&def),
+        [
+            "doctrines[0]: push escort standoff must be between 0 and 1000, got 1001",
+            "doctrines[0]: push escort spacing must be between 0 and 300, got -1",
+            "doctrines[0]: support strafe: \"air_strike\" needs an area target",
+            "doctrines[0]: support precision: no ability \"nothing\"",
+            "doctrines[0]: support suppress: \"recon_drone\" needs an area target and an impact",
+            "doctrines[0]: support suppress clear must be between 0 and 5, got 9",
+            "doctrines[0]: support drop: \"airlift\" needs a drop step",
+            "doctrines[0]: support drop most must be between 0 and 100, got 101",
+            "doctrines[0]: support air risk must be between 0 and 10, got -1",
+            "doctrines[0]: support air memory must be between 0 and 600, got 601",
+        ]
+    );
+}

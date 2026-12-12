@@ -139,6 +139,29 @@ pub fn steps_to_enemy_home(view: &CommanderView<'_>) -> Vec<Option<u32>> {
     steps
 }
 
+/// The enemy's sector behind `through`: bordering it, not one the commander could attack
+/// already, the fewest steps from the enemy's home (ties: the lower ID).
+pub fn behind(view: &CommanderView<'_>, through: SectorId) -> Option<SectorId> {
+    let me = view.side();
+    let candidates = candidates(view);
+    let steps = steps_to_enemy_home(view);
+    view.borders()
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| view.crossable_by_any(*i))
+        .filter_map(|(_, b)| {
+            if b.a == through {
+                Some(b.b)
+            } else if b.b == through {
+                Some(b.a)
+            } else {
+                None
+            }
+        })
+        .filter(|&s| view.sector(s).holder != me && !candidates.contains(&s))
+        .min_by_key(|s| (steps[s.index()].unwrap_or(u32::MAX), *s))
+}
+
 /// The mean centroid of `squads`, if there are any.
 #[allow(clippy::cast_precision_loss)] // squad counts are small
 pub fn center_of(squads: &[OwnSquad]) -> Option<Vec2> {

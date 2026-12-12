@@ -3,8 +3,8 @@ import menu from '../../../content/menu.json';
 import { parseMenu } from './menu';
 
 describe('menu.json', () => {
-  it('lists River town’s two missions, Hochdorf’s and Linthal’s with their copy, and the backdrop', () => {
-    const ids = ['river-town', 'river-town-bridges', 'hochdorf/hold', 'linthal/hold'];
+  it('lists River town’s two missions, and Hochdorf’s and Linthal’s two each, with their copy, and the backdrop', () => {
+    const ids = ['river-town', 'river-town-bridges', 'hochdorf/hold', 'linthal/hold', 'linthal/air', 'hochdorf/air'];
     const parsed = parseMenu(menu, ids);
     expect(parsed.missions.map((m) => m.id)).toEqual(ids);
     expect(parsed.missions[0]?.question).toBe('Where do you hold the river?');

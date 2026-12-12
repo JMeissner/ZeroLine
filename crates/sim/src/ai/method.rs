@@ -16,6 +16,7 @@
 //! `doctrines.json`.
 
 use crate::ai::Decision;
+use crate::ai::call_in::{self, Caller};
 use crate::ai::effort::Effort;
 use crate::ai::push::Push;
 use crate::ai::scoring::{self, Scores, Weighing};
@@ -175,7 +176,12 @@ pub(super) fn call_in(
     view: &CommanderView<'_>,
     out: &mut Decision,
 ) {
-    crate::ai::call_in::call_in(tuning.support, weighing.picture, targets, view, out);
+    let caller = Caller {
+        support: &tuning.support,
+        picture: weighing.picture,
+        memory: tuning.target.memory,
+    };
+    call_in::call_in(caller, targets, view, out);
 }
 
 /// How many steps back toward its start a firing line on ground its squad can't stand on

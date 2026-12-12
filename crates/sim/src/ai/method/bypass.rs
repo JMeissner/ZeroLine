@@ -9,6 +9,7 @@
 //! gone, its target is taken, or after `attack.max`. Then they're the push's again.
 
 use crate::ai::effort::Effort;
+use crate::ai::escort;
 use crate::ai::method::Ending;
 use crate::ai::push::{self, Push, Turn, zones};
 use crate::ai::scoring::{self, Weighing};
@@ -37,7 +38,7 @@ impl Thrust<'_> {
         out: &mut Decision,
     ) {
         efforts.resize(2, Effort::Waiting);
-        let all: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
+        let all: Vec<OwnSquad> = escort::line(self.tuning, view);
         // The thrust first: is it over?
         if let Effort::Thrusting {
             target,

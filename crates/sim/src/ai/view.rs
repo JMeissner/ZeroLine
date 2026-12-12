@@ -27,8 +27,10 @@ use crate::territory::{self, Territory};
 use crate::vision::Vision;
 use crate::zones::{self, ZoneRef, Zones};
 
+mod air;
 mod knows;
 
+pub use air::{AaKind, Flight, SeenAa, SeenBuilding};
 pub use knows::{NextWave, StruckBy};
 
 /// What the commander's view is built from.

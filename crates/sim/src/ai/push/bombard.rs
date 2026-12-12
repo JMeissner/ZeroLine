@@ -13,10 +13,7 @@ use crate::orders::{Command, Order, Target};
 
 /// The cast, if the rule says to shell now.
 pub fn bombard(view: &CommanderView<'_>, tuning: Bombard, target: SectorId) -> Option<Command> {
-    let own = view.abilities().find(|a| a.ability == tuning.ability)?;
-    if !own.ready || view.command_points() < own.cost {
-        return None;
-    }
+    let own = view.castable(tuning.ability)?;
     let seen: Vec<Vec2> = view
         .enemies()
         .filter(|s| view.sector_at(s.pos) == target)
@@ -39,11 +36,7 @@ pub fn bombard(view: &CommanderView<'_>, tuning: Bombard, target: SectorId) -> O
     if count < usize::try_from(tuning.min).unwrap_or(usize::MAX) {
         return None;
     }
-    let clear = tuning.clear * own.radius;
-    if view
-        .own_soldiers()
-        .any(|p| (p - aim).length_squared() <= clear * clear)
-    {
+    if view.own_within(aim, tuning.clear * own.radius) {
         return None;
     }
     Some(Command::new(Order::UseAbility {

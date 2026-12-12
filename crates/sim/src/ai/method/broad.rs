@@ -12,6 +12,7 @@
 
 use crate::ai::Decision;
 use crate::ai::effort::Effort;
+use crate::ai::escort;
 use crate::ai::method::Ending;
 use crate::ai::push::{self, Push, Turn, zones};
 use crate::ai::scoring::{self, Weighing};
@@ -42,7 +43,7 @@ impl Broad<'_> {
         rng: &mut Rng,
         out: &mut Decision,
     ) {
-        let all: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
+        let all: Vec<OwnSquad> = escort::line(self.tuning, view);
         // Never more pushes than squads to push with.
         let fronts = scoring::candidates(view)
             .len()

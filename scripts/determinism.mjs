@@ -20,6 +20,8 @@
 //   (territory, momentum, forward spawns).
 // - river-helicopters: a gunship's fire, a squad lifted and ordered on while it's in the air,
 //   one that leaves before its pickup, and paratroopers (cargo, sticks, squads spawned).
+// - river-town-air: the commander's air war (what it knows of the AA, the risk of its flights,
+//   its strikes, its escort) against a defense with AA teams, a Flak tank and a radar.
 // Also reports the WASM step time, which includes passing the tick's events (shots) to JS.
 // Run `npm run build:wasm` first.
 import { spawnSync } from 'node:child_process';
@@ -67,6 +69,12 @@ const RUNS = [
     mission: 'content/debug/river-helicopters.json',
     commands: 'content/debug/river-helicopters.commands.json',
     ticks: 1800,
+    budget: false,
+  },
+  {
+    mission: 'content/debug/river-town-air.json',
+    commands: 'content/debug/river-town-air.commands.json',
+    ticks: 6000,
     budget: false,
   },
 ];

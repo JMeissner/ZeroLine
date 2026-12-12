@@ -1,0 +1,1405 @@
+{
+  "player": "defender",
+  "home": {
+    "defender": {
+      "x": 464.0,
+      "y": 728.0
+    },
+    "attacker": {
+      "x": 1759.0,
+      "y": 2.0
+    }
+  },
+  "territory": {
+    "defender": [
+      "Marglen",
+      "Diesbach",
+      "Schluchen",
+      "Betschwanden",
+      "Häntschen",
+      "Braunwald",
+      "Bergguet",
+      "Rüti",
+      "Mittelwald",
+      "Sasberg",
+      "Rietalp",
+      "Stachelberg",
+      "Sändli",
+      "Restiberg",
+      "Ennetlinth",
+      "Linthal",
+      "Sattelwald",
+      "Fruttberg",
+      "Hütten"
+    ],
+    "attacker": [
+      "Hätzingen",
+      "Gerenegg",
+      "Bodmen",
+      "Schwettiberg"
+    ]
+  },
+  "attack": {
+    "doctrine": "recon_in_force",
+    "interval": 50.0,
+    "fronts": [
+      {
+        "entries": [
+          "Schwettiberg"
+        ],
+        "opens": {
+          "kind": "taken",
+          "sector": "Betschwanden"
+        }
+      }
+    ],
+    "waves": [
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 6,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 6,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 4,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "flak_tank",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "sam_carrier",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Luchsingen road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Luchsingen road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Luchsingen road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "flak_tank",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Luchsingen road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rocket_truck",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "tank",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Luchsingen road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "sam_carrier",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rocket_truck",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Luchsingen road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rocket_truck",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "tank",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "militia",
+            "count": 2,
+            "from": "Luchsingen road"
+          }
+        ]
+      },
+      {
+        "groups": [
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Luchsingen road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 2,
+            "from": "Gerenegg slope"
+          },
+          {
+            "unit": "apc",
+            "count": 1,
+            "from": "Glarus road"
+          },
+          {
+            "unit": "rifle_squad",
+            "count": 3,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "assault_squad",
+            "count": 1,
+            "from": "Schwettiberg"
+          },
+          {
+            "unit": "humvee",
+            "count": 1,
+            "from": "Glarus road"
+          }
+        ]
+      }
+    ]
+  },
+  "abilities": {
+    "defender": {
+      "use": [
+        "artillery_barrage",
+        "recon_drone",
+        "air_strike",
+        "guided_bomb",
+        "fighter_cover",
+        "gunship",
+        "airlift"
+      ],
+      "airEntries": [
+        "South air",
+        "West air"
+      ]
+    },
+    "attacker": {
+      "use": [
+        "artillery_barrage",
+        "recon_drone",
+        "air_strike",
+        "guided_bomb",
+        "rocket_strike",
+        "cruise_missile",
+        "gunship"
+      ],
+      "airEntries": [
+        "North air"
+      ],
+      "assets": [
+        {
+          "structure": "artillery_gun",
+          "at": {
+            "x": 956,
+            "y": 38
+          }
+        },
+        {
+          "structure": "artillery_gun",
+          "at": {
+            "x": 968,
+            "y": 392
+          }
+        },
+        {
+          "structure": "air_control_post",
+          "at": {
+            "x": 930,
+            "y": 34
+          }
+        },
+        {
+          "structure": "drone_station",
+          "at": {
+            "x": 938,
+            "y": 58
+          }
+        },
+        {
+          "structure": "helipad",
+          "at": {
+            "x": 932,
+            "y": 62
+          }
+        }
+      ]
+    }
+  },
+  "briefing": {
+    "name": "Skies over Linthal",
+    "text": "The enemy is coming down the Linth valley, and this time it has the sky. Its planes strike what they can see; its own flak follows the push. Anti-air it has seen keeps them away until its guns find it. Once Betschwanden falls, a second force comes over the Schwettiberg. Keep Linthal until the clock runs out."
+  },
+  "objective": {
+    "kind": "holdTheLine",
+    "keep": [
+      "Linthal"
+    ],
+    "seconds": 1290.0
+  },
+  "score": {
+    "per": {
+      "held": 400,
+      "retaken": 200,
+      "kept": 10,
+      "budget": 0,
+      "secondsLeft": 5
+    },
+    "tiers": {
+      "silver": 6100,
+      "gold": 6750,
+      "platinum": 7550,
+      "diamond": 8600
+    }
+  },
+  "start": {
+    "kind": "prep",
+    "budget": 10900,
+    "deploy": [
+      "Marglen",
+      "Diesbach",
+      "Schluchen",
+      "Betschwanden",
+      "Häntschen",
+      "Braunwald",
+      "Bergguet",
+      "Rüti",
+      "Mittelwald",
+      "Sasberg",
+      "Rietalp",
+      "Stachelberg",
+      "Sändli",
+      "Restiberg",
+      "Ennetlinth",
+      "Linthal",
+      "Sattelwald",
+      "Fruttberg",
+      "Hütten"
+    ],
+    "units": [
+      "rifle_squad",
+      "mg_team",
+      "at_team",
+      "engineers",
+      "sniper_team",
+      "mortar_team",
+      "at_gun",
+      "militia",
+      "forward_observer",
+      "aa_team",
+      "aa_gun",
+      "flak_tank",
+      "sam_carrier",
+      "sam_battery"
+    ],
+    "structures": [
+      "sandbags",
+      "roadblock",
+      "minefield",
+      "trench",
+      "at_mines",
+      "artillery_gun",
+      "drone_station",
+      "air_control_post",
+      "observation_post",
+      "dragons_teeth",
+      "barbed_wire",
+      "air_search_radar",
+      "helipad"
+    ],
+    "limits": {
+      "artillery_gun": 3,
+      "drone_station": 3,
+      "air_control_post": 3,
+      "observation_post": 3,
+      "air_search_radar": 1,
+      "helipad": 1
+    }
+  }
+}

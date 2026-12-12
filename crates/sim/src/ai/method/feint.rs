@@ -11,6 +11,7 @@
 //! from the real thing). With a single candidate there's nothing to feint: a plain push.
 
 use crate::ai::effort::Effort;
+use crate::ai::escort;
 use crate::ai::method::Ending;
 use crate::ai::push::{self, Push, Turn, zones};
 use crate::ai::scoring::{self, Weighing};
@@ -42,7 +43,7 @@ impl Feint<'_> {
         out: &mut Decision,
     ) {
         efforts.resize(2, Effort::Waiting);
-        let all: Vec<OwnSquad> = view.own_squads().filter(|s| !s.shaken()).collect();
+        let all: Vec<OwnSquad> = escort::line(self.tuning, view);
         let named = efforts[0].squads();
         let decoys: Vec<OwnSquad> = all
             .iter()

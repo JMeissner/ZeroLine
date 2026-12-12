@@ -10,6 +10,7 @@
 //! `Massing` is still followed by `Attacking`.
 
 use crate::ai::effort::Effort;
+use crate::ai::escort;
 use crate::ai::fit::{Situation, Why};
 use crate::ai::ledger::Ledger;
 use crate::ai::method::{self, Ending};
@@ -319,6 +320,8 @@ impl Doctrine for Commanded {
             targeting: tuning.target,
         };
         method::decide(tuning, weighing, ending, &mut self.efforts, view, rng, out);
+        escort::orders(tuning, &self.efforts, view, out);
+        self.picture.strike(view, &out.commands);
         for over in std::mem::take(&mut out.ends) {
             if let Over::Spent { .. } = over {
                 self.plan.set_back();

@@ -7,6 +7,11 @@
 use crate::ai::view::CommanderView;
 use crate::core::clock::{Duration, Tick};
 use crate::core::ids::SectorId;
+use crate::orders::Command;
+
+mod known;
+
+pub use known::{Fate, Known, KnownAa, KnownBuilding};
 
 /// What a soldier is to the commander, from its unit's public facts (`CommanderView::role`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -47,10 +52,12 @@ pub struct Sighting {
     pub at: Tick,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Picture {
     /// Per sector.
     seen: Vec<Sighting>,
+    /// The enemy's anti-air and buildings (plan M23).
+    known: Known,
 }
 
 impl Picture {
@@ -58,6 +65,7 @@ impl Picture {
     pub fn new(sectors: usize) -> Picture {
         Picture {
             seen: vec![Sighting::default(); sectors],
+            known: Known::default(),
         }
     }
 
@@ -77,6 +85,17 @@ impl Picture {
                 *s = Sighting { at: now, ..count };
             }
         }
+        self.known.update(view);
+    }
+
+    /// Notes what `commands` strike (`Known::strike`).
+    pub fn strike(&mut self, view: &CommanderView<'_>, commands: &[Command]) {
+        self.known.strike(view, commands);
+    }
+
+    /// What it knows of the enemy's anti-air and buildings.
+    pub fn known(&self) -> &Known {
+        &self.known
     }
 
     /// The enemy soldiers remembered in `sector` at `now`: the last sighting, unless it's

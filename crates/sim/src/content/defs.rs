@@ -26,9 +26,9 @@ pub use behavior::{
     OutOfContactDef, RoutDef, SupportDef,
 };
 pub use doctrines::{
-    AdaptsDef, AttackDef, BaitDef, BombardDef, CallInsDef, CommitDef, DoctrineDef, DroneDef,
-    FireSupportDef, FitDef, LearnsDef, MethodDef, PushDef, ResistanceDef, StagingDef, TargetingDef,
-    TimingDef, TraitsDef, WeightsDef,
+    AdaptsDef, AirCareDef, AttackDef, BaitDef, BombardDef, CallInsDef, CommitDef, DoctrineDef,
+    DroneDef, DropDef, EscortDef, FireSupportDef, FitDef, LearnsDef, MethodDef, PushDef,
+    ResistanceDef, StagingDef, StrikeAtDef, TargetingDef, TimingDef, TraitsDef, WeightsDef,
 };
 pub use guns::{CrewDef, MobilityDef, TrajectoryDef};
 pub use structures::{

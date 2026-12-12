@@ -50,6 +50,18 @@ fn abilities_for(units: &[UnitDef]) -> Vec<AbilityDef> {
     abilities
 }
 
+/// `shipped_doctrines`, calling in nothing `abilities` doesn't have.
+fn doctrines_for(abilities: &[AbilityDef]) -> Vec<DoctrineDef> {
+    let mut doctrines = shipped_doctrines();
+    for d in &mut doctrines {
+        let drop = &mut d.support.drop;
+        *drop = drop
+            .take()
+            .filter(|s| abilities.iter().any(|a| a.id == s.ability));
+    }
+    doctrines
+}
+
 /// `content/territory.json`, as read.
 pub fn shipped_territory() -> TerritoryDef {
     serde_json::from_str(include_str!("../../../../content/territory.json"))
@@ -143,8 +155,10 @@ impl TestContent {
         } else {
             self.units
         };
+        let abilities = abilities_for(&units);
         ContentDef {
-            abilities: abilities_for(&units),
+            doctrines: doctrines_for(&abilities),
+            abilities,
             units,
             weapons: shipped_weapons(),
             movement: shipped_movement(),
@@ -153,7 +167,6 @@ impl TestContent {
             structures: shipped_structures(),
             orders: shipped_orders(),
             territory: shipped_territory(),
-            doctrines: shipped_doctrines(),
             air: shipped_air(),
         }
     }
