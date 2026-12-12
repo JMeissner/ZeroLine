@@ -165,6 +165,11 @@ def confirm(rng, i):
     return np.concatenate([s.radio_call(rng, 3, pitch=118, urgency=0.15), beeps(2, 1200)])
 
 
+def recruited(rng, i):
+    """A short blip: a squad reports in from the command post."""
+    return np.concatenate([s.squelch(rng, 0.04, 0.35), beeps(1, 880, each=0.06), np.zeros(s.samples(0.03)), beeps(1, 1320, each=0.09)])
+
+
 def intel(syllables, pitch, urgency, prefix=None):
     def recipe(rng, i):
         call = s.radio_call(rng, syllables, pitch=pitch, urgency=urgency, hiss=0.09)
@@ -289,6 +294,11 @@ def invalid(rng, i):
 
 def refund(rng, i):
     return np.concatenate([click(rng, 0), np.zeros(s.samples(0.05)), click(rng, 1) * 0.8])
+
+
+def supplies(rng, i):
+    """A soft tick: kills paid."""
+    return s.tone(1560, 0.05) * s.decay(0.05, 0.014, attack=0.001) * 0.6
 
 
 def arm(rng, i):
@@ -426,6 +436,7 @@ RECIPES = {
     "lost": ("radio", 2, lost),
     "wired": ("radio", 1, wired),
     "confirm": ("radio", 2, confirm),
+    "recruited": ("radio", 1, recruited),
     "intel-probing": ("radio", 1, intel(4, 110, 0.1)),
     "intel-massing": ("radio", 1, intel(7, 120, 0.5)),
     "intel-attacking": ("radio", 1, intel(5, 125, 0.8, prefix=lambda r: beeps(3, 900))),
@@ -446,6 +457,7 @@ RECIPES = {
     "garrison": ("ui", 2, garrison),
     "invalid": ("ui", 1, invalid),
     "refund": ("ui", 1, refund),
+    "supplies": ("ui", 1, supplies),
     "arm": ("ui", 1, arm),
     "cast": ("ui", 1, cast),
     "speed": ("ui", 1, speed),

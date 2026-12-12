@@ -16,7 +16,6 @@ use crate::core::events::{
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
 use crate::demolition::Charges;
-use crate::economy::Economy;
 use crate::forces::{Forces, Rosters};
 use crate::map::Map;
 use crate::mission::{Fronts, Mission, Phase, Waves};
@@ -25,6 +24,7 @@ use crate::objectives::Verdict;
 use crate::orders::Command;
 use crate::output::PresentationEvent;
 use crate::record::Record;
+use crate::supplies::Supplies;
 use crate::territory::Territory;
 use crate::vision::Vision;
 use crate::zones::Zones;
@@ -52,9 +52,9 @@ pub struct World {
     pub fronts: Fronts,
     /// Who holds each sector, and the momentum. Written only by `territory::update`.
     pub territory: Territory,
-    /// The prep budget (spent and refunded only by `orders`) and the command points (earned
-    /// only by `economy::accrue`, spent only by `orders`).
-    pub economy: Economy,
+    /// What each side buys with: the prep budget, then Supplies. Spent and refunded only by
+    /// `orders`, earned only by `supplies::earn`.
+    pub supplies: Supplies,
     /// The zones the players drew. Written only by `orders`.
     pub zones: Zones,
     pub forces: Forces,
@@ -149,7 +149,7 @@ impl World {
             waves: Waves::new(&mission),
             fronts: Fronts::new(&mission),
             territory,
-            economy: Economy::new(mission.budget, &mission),
+            supplies: Supplies::new(mission.supplies.start),
             mission,
             zones: Zones::default(),
             forces: Forces::default(),

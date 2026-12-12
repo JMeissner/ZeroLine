@@ -40,7 +40,7 @@ import { WorkerSimClient } from '../bridge/WorkerSimClient';
 import { loadMapFont } from '../render/ground/font';
 import type { MapLook } from '../render/ground/look';
 import { Renderer } from '../render/Renderer';
-import { type MapPicture, type Settings, useViewModel, type YourMap } from '../state/store';
+import { canRecruit, type MapPicture, type Settings, useViewModel, type YourMap } from '../state/store';
 import { App, type UiActions } from '../ui/App';
 import { approaches } from './approaches';
 import { missionCard, setupObjectiveText } from './briefingText';
@@ -216,6 +216,13 @@ export async function start(): Promise<void> {
     if (mapName === FIRST_MAP) flow.startTutorial();
     else window.location.assign('?play=tutorial');
   };
+  /** Unfolds the Recruit panel, or folds it and puts a unit picked from it away. */
+  const toggleRecruit = () => {
+    const state = useViewModel.getState();
+    if (!canRecruit(state)) return;
+    view.setRecruitPanel(state.recruitPanel === 'shown' ? 'hidden' : 'shown');
+    if (state.recruitPanel === 'shown' && state.tool.kind === 'recruit') parts.host?.key('Escape');
+  };
   const actions: UiActions = {
     onContinue: () => flow.continue(),
     onTutorial: startTutorial,
@@ -250,6 +257,7 @@ export async function start(): Promise<void> {
     onLook: (point) => parts.renderer?.lookAt(point),
     onHold: () => parts.host?.hold(),
     onArm: (order) => parts.host?.arm(order),
+    onRecruit: () => toggleRecruit(),
     onLoadExample: () => flow.loadExample(),
     onClear: () => flow.loadDefense(undefined),
     onRadioLog: () => flow.toggleRadioLog(),
@@ -471,6 +479,9 @@ export async function start(): Promise<void> {
         break;
       case 'hold':
         host.hold();
+        break;
+      case 'recruit':
+        toggleRecruit();
         break;
       case 'slower':
       case 'faster':

@@ -7,7 +7,6 @@ use serde::Serialize;
 
 use crate::core::clock::Tick;
 use crate::core::events::EventQueue;
-use crate::economy::Economy;
 use crate::forces::Forces;
 use crate::map::Map;
 use crate::mission::{Mission, Phase};
@@ -15,6 +14,7 @@ use crate::objectives::{Outcome, Verdict};
 use crate::output::PresentationEvent;
 use crate::record::{Breach, Counts, Record, Timed, breach};
 use crate::score::{self, ScoreCard};
+use crate::supplies::Supplies;
 use crate::territory::Territory;
 
 /// How the battle ended and how it went.
@@ -46,7 +46,7 @@ pub struct Reads<'a> {
     pub territory: &'a Territory,
     pub forces: &'a Forces,
     pub map: &'a Map,
-    pub economy: &'a Economy,
+    pub supplies: &'a Supplies,
     pub clock: Tick,
 }
 
@@ -87,7 +87,7 @@ pub fn result(phase: Phase, r: &Reads<'_>) -> Option<MissionResult> {
             territory: r.territory,
             forces: r.forces,
             map: r.map,
-            budget: r.economy.budget(),
+            supplies: r.supplies.stock(r.mission.player),
             held,
             reason,
         })),

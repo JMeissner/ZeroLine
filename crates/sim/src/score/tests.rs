@@ -58,7 +58,7 @@ fn world(blown: bool) -> World {
     w
 }
 
-fn card_of(w: &World, held: u32, reason: WinReason, budget: u32) -> ScoreCard {
+fn card_of(w: &World, held: u32, reason: WinReason, supplies: u32) -> ScoreCard {
     card(&Reads {
         mission: &w.mission,
         objective: w.mission.objective.as_ref().unwrap(),
@@ -66,7 +66,7 @@ fn card_of(w: &World, held: u32, reason: WinReason, budget: u32) -> ScoreCard {
         territory: &w.territory,
         forces: &w.forces,
         map: &w.map,
-        budget,
+        supplies,
         held: Duration(held * 20),
         reason,
     })
@@ -89,7 +89,7 @@ fn each_term_counts_from_the_end_state() {
             (TermKind::Held, 2, 800),
             (TermKind::Retaken, 0, 0),
             (TermKind::Kept, 5, 50),
-            (TermKind::Budget, 120, 120),
+            (TermKind::Supplies, 120, 120),
             (TermKind::SecondsLeft, 70, 350),
         ]
     );
@@ -115,10 +115,10 @@ fn the_tier_is_the_highest_threshold_reached() {
         held: 0,
         retaken: 0,
         kept: 0,
-        budget: 1,
+        supplies: 1,
         seconds_left: 0,
     };
-    let tier = |budget| card_of(&w, 120, WinReason::Held, budget).tier;
+    let tier = |supplies| card_of(&w, 120, WinReason::Held, supplies).tier;
     assert_eq!(tier(0), Tier::Bronze);
     assert_eq!(tier(999), Tier::Bronze);
     assert_eq!(tier(1000), Tier::Silver);
@@ -138,7 +138,7 @@ fn a_loss_has_no_card() {
         territory: &w.territory,
         forces: &w.forces,
         map: &w.map,
-        economy: &w.economy,
+        supplies: &w.supplies,
         clock: w.clock,
     };
     let lost = Phase::Resolved {

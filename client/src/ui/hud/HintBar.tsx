@@ -24,6 +24,12 @@ export function toolHint(tool: ToolState, mission: MissionView): { name: string;
       if (unit?.shape === 'gun') return { name, how: 'press where it stands, drag the way it faces' };
       return { name, how: 'drag on the map to draw its zone, or click a zone or building' };
     }
+    case 'recruit': {
+      const unit = mission.units.find((u) => u.index === tool.unit);
+      const name = unit?.name ?? 'Squad';
+      if (unit?.shape === 'gun') return { name, how: 'press where it goes, drag the way it faces. It’s towed there' };
+      return { name, how: 'click where it goes, or drag a zone' };
+    }
     case 'build': {
       const item = mission.structures.find((s) => s.index === tool.structure);
       const name = item?.name ?? 'Structure';
@@ -36,14 +42,15 @@ export function toolHint(tool: ToolState, mission: MissionView): { name: string;
   }
 }
 
-/** Prep, bottom center, dark: the armed tool's hint, the selection's, or why the last order
- * was refused (in red); `Right-click or Esc cancels` while a tool is armed. */
+/** Bottom center. Prep: the armed tool's hint, the selection's, or why the last order
+ * was refused (in red); `Right-click or Esc cancels` while a tool is armed. The assault: only how to
+ * place the unit picked to recruit (a refusal is the toast's). */
 export function HintBar() {
   const mission = useViewModel((vm) => vm.mission);
   const tool = useViewModel((vm) => vm.tool);
-  const notice = useViewModel((vm) => vm.notice);
+  const notice = useViewModel((vm) => (vm.mission?.phase === 'prep' ? vm.notice : undefined));
   const selection = useViewModel((vm) => vm.selection);
-  if (mission?.phase !== 'prep') return null;
+  if (!mission || (mission.phase !== 'prep' && tool.kind !== 'recruit')) return null;
   const hint = toolHint(tool, mission);
   let line;
   if (notice) line = notice;

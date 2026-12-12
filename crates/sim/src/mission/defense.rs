@@ -94,8 +94,10 @@ pub fn report_defense(r: &DefenseReads<'_>) -> Defense {
         zones,
         squads,
         structures,
+        assault: Vec::new(),
     }
 }
+
 /// `side`'s structures in store order: a fixed shape as its piece; a line once, at its first
 /// piece, when all its pieces stand, and otherwise each piece left as a line of its own.
 fn structures(r: &DefenseReads<'_>) -> Vec<DefenseStructure> {

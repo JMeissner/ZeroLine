@@ -37,8 +37,9 @@ export function ammoPips(ammo: number | undefined, rounds: number | undefined): 
 /** An ability's building, by what it's drawn as: an artillery gun in its pit, a drone
  * station's truck and pad, an air control post's command vehicle in its ring of sandbags;
  * an observation post's tower, seen from above; an air search radar's trailer with its
- * sweeping antenna (plan M19); or a helipad, its H and the net tent beside it (plan M22). */
-export type Building = 'gun' | 'station' | 'post' | 'tower' | 'radar' | 'helipad';
+ * sweeping antenna (plan M19); a helipad, its H and the net tent beside it (plan M22); or the
+ * command post's compound (plan M24). */
+export type Building = 'gun' | 'station' | 'post' | 'tower' | 'radar' | 'helipad' | 'command';
 
 /** Which building a structure is, by its catalog id; none for the rest. */
 export function buildingOf(id: string | undefined): Building | undefined {
@@ -55,6 +56,8 @@ export function buildingOf(id: string | undefined): Building | undefined {
       return 'radar';
     case 'helipad':
       return 'helipad';
+    case 'command_post':
+      return 'command';
     default:
       return undefined;
   }
@@ -67,7 +70,8 @@ export function buildingOf(id: string | undefined): Building | undefined {
  * on it; the post's command vehicle; the radar's trailer, its antenna's span, and how fast it
  * sweeps (rad per s); the helipad's circle, its H (half its width and height) and its tent,
  * beside the pad; the ring of sandbags round the gun and the post (radius,
- * and the gap at the back, rad).
+ * and the gap at the back, rad); the command post's bunker (half its sides, and its sandbag
+ * wall's thickness), its dish, its mast and its flag, each with where it stands.
  */
 export const BUILDING_M = {
   gun: { length: 4.2, width: 0.8, pivot: 0.12, shield: 0.75, barrel: 4.4 },
@@ -76,6 +80,12 @@ export const BUILDING_M = {
   tower: { cabin: 1.1, leg: 0.25 },
   radar: { trailer: { length: 4.2, width: 0.5 }, antenna: 5.2, sweep: 0.7 },
   helipad: { ring: 3.4, h: { x: 1.1, y: 1.7 }, tent: { gap: 0.6, length: 5.6, width: 3 } },
+  command: {
+    bunker: { x: 2.5, y: 1.9, wall: 0.8 },
+    dish: { x: -0.9, y: 0.3, r: 0.95 },
+    mast: { x: 1.3, y: -0.7, stay: 1.1 },
+    flag: { x: 3.1, y: -2.9, pole: 2.3, width: 1.9, height: 1.1 },
+  },
   pit: { gun: 2.9, post: 3.7, gap: 0.9 },
 } as const;
 

@@ -346,6 +346,9 @@ Five milestones that let both sides spend a new currency, **Supplies**, on fresh
 Command points are removed. Supplies replace them: unspent prep budget carries over, and each enemy killed pays a share of its cost. Every mission places a **command post** in a kept sector, and losing it loses the mission. The player recruits the prep units from it during the assault (a panel, then click a point or drag a zone), with limits and cooldowns.
 **Done when:** a squad bought in the assault spawns at the command post and walks to its target; kills raise Supplies; a destroyed command post loses the mission; every mission has one; `npm run check` passes.
 
+**Plan:** [plans/m24-supplies-command-post.md](plans/m24-supplies-command-post.md)
+**Status:** implemented, 2026-12-12 (see the plan's *As built*). The user's checks: `npm run check`, `test:slow`, `test:river`, `test:e2e`.
+
 ### M25: FOBs
 Up to two **FOBs**, placed in prep or built by engineers in the assault for Supplies. A bought squad spawns at the active FOB nearest its destination. A FOB is inactive while the enemy holds its sector. Routed squads rally at FOBs and the command post.
 **Done when:** squads spawn at the nearest active FOB by path, not at one in a lost sector; engineers can't build a third; `npm run check` passes.

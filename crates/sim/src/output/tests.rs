@@ -47,14 +47,14 @@ fn packs_the_documented_bytes() {
     let w = |v: u32| v.to_le_bytes().to_vec();
     let f = |v: f32| v.to_le_bytes().to_vec();
     let expected: Vec<u8> = [
-        // header: version 16, tick 7, 3 agents, 2 squads, 1 destructible, view all, no fog,
-        // the assault, no budget, no zones, no structures, 1 sector, no momentum, no waves
-        // (0 of 0, none coming), quiet (no intel, at the origin); no command points, no
+        // header: version 17, tick 7, 3 agents, 2 squads, 1 destructible, view all, no fog,
+        // the assault, no Supplies, no zones, no structures, 1 sector, no momentum, no waves
+        // (0 of 0, none coming), quiet (no intel, at the origin); nothing earned, no
         // abilities, strikes or effects; no objective, no clock; nothing incoming, no marks,
-        // no aircraft, no assets
-        w(16), w(7), w(3), w(2), w(1), w(255), w(0), w(1), w(0), w(0), w(0),
+        // no aircraft, no assets; nothing spent, nothing to recruit
+        w(17), w(7), w(3), w(2), w(1), w(255), w(0), w(1), w(0), w(0), w(0),
         w(1), w(0), w(0), w(0), w(u32::MAX), w(0), f(0.0), f(0.0),
-        w(0), w(0), w(0), w(0), w(0), w(u32::MAX), w(0), w(0), w(0), w(0),
+        w(0), w(0), w(0), w(0), w(0), w(u32::MAX), w(0), w(0), w(0), w(0), w(0), w(0),
         // agent 0: prev (1, 2), pos (1.5, 2.5), attacker, squad slot 1, facing east with
         // nothing to aim at
         f(1.0), f(2.0), f(1.5), f(2.5), w(1 | (1 << 16)), w(0),

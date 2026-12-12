@@ -50,7 +50,8 @@ export type MissionToolChoice =
   | { kind: 'deploy' }
   | { kind: 'keep' }
   | { kind: 'demolish' }
-  | { kind: 'home'; side: 'defender' | 'attacker' };
+  | { kind: 'home'; side: 'defender' | 'attacker' }
+  | { kind: 'commandPost' };
 
 /** The last `harness map build` of the open file (dev server only). */
 export type Build = { kind: 'none' } | { kind: 'done'; ok: boolean; output: string };

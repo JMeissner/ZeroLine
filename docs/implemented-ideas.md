@@ -49,7 +49,7 @@ Status: done, first iteration (December 2026, [M15](implementation-plan.md#m15-a
 **Built:**
 - Three structures, each one asset: `artillery_gun` (3×3), `drone_station` (3×3) and `air_control_post` (4×4), bought in prep and rebuilt by engineers in the assault. A destroyed one takes its casts away.
 - An ability lists its `assets` in `content/abilities.json`: `reach` (`anywhere` or `within { range }`) and `ammo` (`unlimited` or `rounds { count }`). The gun reaches 500 m and holds 5 barrages, reloading in 65 s; the station and the post only enable their ability. Each asset's `ready_at` and `fired` are stored, and "reloading" and "ammo left" are derived. A cast picks the asset with the most ammo, then the nearest, and a refusal says why ("Build an Artillery gun first", "Out of range of your guns", "Artillery gun ready in 0:12").
-- Command points are gone from the three abilities; assets, reload and ammo are the limits. Missions make `commandPoints` optional.
+- Command points are gone from the three abilities; assets, reload and ammo are the limits. Missions make `commandPoints` optional (M24 removed them).
 - The air strike's plane flies in from an **air entry**, a named point at the map's edge (`"kind": "airEntry"` in `maps-src`), then turns in along the dragged run. Its first bomb falls when it arrives.
 - The enemy has guns too: a mission places them for the attacker (`abilities.<side>.assets`), hidden by fog, and the commander's `bombard` only aims where a usable gun reaches. Shells leave their gun, and enemy shells come out of the fog.
 - Readability: the ability bar shows ready assets, the next ready time and the barrage's ammo; picking an ability highlights its assets and draws each gun's range.

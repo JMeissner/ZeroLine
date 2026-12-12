@@ -1,7 +1,7 @@
 // View-model store: what the UI shows. Data and plain setters only; no game logic.
 import { create } from 'zustand';
 import { type Clock, DEFAULT_VIEW, type View } from '../bridge/protocol';
-import { type IntelView, type Phase, QUIET, type SquadStatus } from '../bridge/snapshot';
+import { type IntelView, NO_SUPPLIES, type Phase, QUIET, type SquadStatus, type SuppliesView } from '../bridge/snapshot';
 
 export type { Clock } from '../bridge/protocol';
 
@@ -24,6 +24,8 @@ export type SimView =
 export type ToolState =
   | { kind: 'select' }
   | { kind: 'deploy'; unit: number }
+  /** Buying a squad of `unit` during the assault (plan M24). */
+  | { kind: 'recruit'; unit: number }
   | { kind: 'build'; structure: number; turned: boolean; line: LineMeasure | undefined }
   /** Laying a line out for the selected engineers to build (the assault). */
   | { kind: 'construct'; structure: number }
@@ -36,6 +38,7 @@ export type LineMeasure = { meters: number; cost: number };
  * puts it away. */
 export type ToolChoice =
   | { kind: 'deploy'; unit: number }
+  | { kind: 'recruit'; unit: number }
   | { kind: 'build'; structure: number }
   /** For the selected squad of engineers, in the assault. */
   | { kind: 'construct'; structure: number }
@@ -119,8 +122,8 @@ export type PaletteItem = {
    * structure's piece, or a line. */
   shape: 'squad' | 'gun' | 'fixed' | 'line';
   card: CardView;
-  /** A structure the mission limits: the most the player may have, and how many they have
-   * (built or a site). */
+  /** A unit or structure the mission limits: the most the player may have, and how many they
+   * have (standing, or a site). */
   limit?: { most: number; have: number };
 };
 
@@ -139,7 +142,7 @@ export type PlacedView = { squads: number; squadCost: number; structures: number
 /** The mission's state, as the HUD shows it. */
 export type MissionView = {
   phase: Phase;
-  /** The budget left (the viewer's). */
+  /** The budget left (the viewer's); in the assault, its Supplies. */
   budget: number;
   /** The budget at the start of prep. */
   total: number;
@@ -214,14 +217,15 @@ export type GroupSelection = { kind: 'group'; count: number; moves: boolean; nex
  * or for a whole fixed shape (an AT field). */
 export type BuildOption = { structure: number; name: string; seconds: number; per: 'cell' | 'piece' };
 
-/** The viewer's command points, as the top bar shows them. */
-export type CommandInfo = {
-  points: number;
-  max: number;
-  /** Toward the next point, 0–1. */
-  progress: number;
-  /** Game seconds per point (0: no income). */
-  every: number;
+/** A unit the player can buy during the assault (plan M24): its prep card's item, when it can
+ * be bought again, and why it can't be bought at all now. */
+export type RecruitItem = PaletteItem & {
+  /** Game seconds until it's ready (0: now), and the full cooldown. */
+  readySeconds: number;
+  cooldown: number;
+  /** In the sim's words (no command post, its limit, too many squads, too dear); none when
+   * it can be bought, or only waits for its cooldown. */
+  blocked: string | undefined;
 };
 
 /** One button of the ability bar, in the mission's order (hotkey: its position + 1). */
@@ -231,8 +235,6 @@ export type AbilityItem = {
   /** The content id (`artillery_barrage`). */
   id: string;
   name: string;
-  /** Command points. */
-  cost: number;
   /** Game seconds until it's ready (0: now), and the full cooldown (an asset's reload). */
   readySeconds: number;
   cooldown: number;
@@ -243,8 +245,6 @@ export type AbilityItem = {
    * none when it can (or only waits for a reload). */
   blocked: string | undefined;
 };
-
-export const NO_COMMAND_POINTS: CommandInfo = { points: 0, max: 0, progress: 0, every: 0 };
 
 /** A line on the radio: the enemy commander's reports and strikes (red), news of the front
  * (blue). */
@@ -324,8 +324,12 @@ export type ViewModel = {
   radio: RadioLine[];
   /** The enemy's first wave, in prep. */
   prepIntel: PrepIntel | undefined;
-  /** The viewer's command points. */
-  command: CommandInfo;
+  /** What the viewer buys with. */
+  supplies: SuppliesView;
+  /** The units the player can buy in the assault (none in a battle that sells none). */
+  recruits: RecruitItem[];
+  /** The Recruit panel, in the assault: open, or folded to its head. */
+  recruitPanel: 'shown' | 'hidden';
   /** The viewer's abilities, in the mission's order. */
   abilities: AbilityItem[];
   settings: Settings;
@@ -364,7 +368,9 @@ export type ViewModel = {
   setIntel: (intel: IntelView) => void;
   setRadio: (radio: RadioLine[]) => void;
   setPrepIntel: (prepIntel: PrepIntel | undefined) => void;
-  setCommand: (command: CommandInfo) => void;
+  setSupplies: (supplies: SuppliesView) => void;
+  setRecruits: (recruits: RecruitItem[]) => void;
+  setRecruitPanel: (recruitPanel: 'shown' | 'hidden') => void;
   setAbilities: (abilities: AbilityItem[]) => void;
   setSettings: (settings: Settings) => void;
   setBest: (best: BestMedals) => void;
@@ -373,6 +379,13 @@ export type ViewModel = {
   setTutorialProgress: (tutorialProgress: TutorialProgress) => void;
   setTutorialNext: (tutorialNext: { mission: MissionId; name: string } | undefined) => void;
 };
+
+/** Whether the player can recruit now: in the assault of a battle that sells units. The
+ * tutorial doesn't teach it yet (M28), so it stays out of there. */
+export function canRecruit(vm: Pick<ViewModel, 'mission' | 'recruits' | 'screen'>): boolean {
+  const tutorial = vm.screen.kind === 'battle' && vm.screen.mode === 'tutorial';
+  return vm.mission?.phase === 'assault' && vm.recruits.length > 0 && !tutorial;
+}
 
 export const NO_TUTORIAL: TutorialView = { kind: 'off' };
 
@@ -421,7 +434,9 @@ export const useViewModel = create<ViewModel>()((set) => ({
   intel: QUIET,
   radio: [],
   prepIntel: undefined,
-  command: NO_COMMAND_POINTS,
+  supplies: NO_SUPPLIES,
+  recruits: [],
+  recruitPanel: 'hidden',
   abilities: [],
   settings: DEFAULT_SETTINGS,
   best: {},
@@ -455,7 +470,9 @@ export const useViewModel = create<ViewModel>()((set) => ({
   setIntel: (intel) => set({ intel }),
   setRadio: (radio) => set({ radio }),
   setPrepIntel: (prepIntel) => set({ prepIntel }),
-  setCommand: (command) => set({ command }),
+  setSupplies: (supplies) => set({ supplies }),
+  setRecruits: (recruits) => set({ recruits }),
+  setRecruitPanel: (recruitPanel) => set({ recruitPanel }),
   setAbilities: (abilities) => set({ abilities }),
   setSettings: (settings) => set({ settings }),
   setBest: (best) => set({ best }),

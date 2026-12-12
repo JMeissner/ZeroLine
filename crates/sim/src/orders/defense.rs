@@ -111,7 +111,7 @@ pub fn place_assets(
             .ok_or_else(|| fail(format!("unknown structure \"{}\"", s.structure())))?;
         let kind = r.content.structure(def);
         let at = layout(kind, s).map_err(fail)?;
-        let footprint = prep::ground_site(kind, at, r).map_err(fail)?;
+        let footprint = prep::ground_site(kind, at, r.map).map_err(fail)?;
         prep::clear_of(def, &footprint, r, w).map_err(fail)?;
         for (piece, _) in kind.pieces(footprint) {
             w.events.build.push(Build {

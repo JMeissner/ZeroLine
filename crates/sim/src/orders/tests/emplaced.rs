@@ -51,7 +51,7 @@ fn an_at_gun_stands_on_its_point_facing_the_way_it_was_dragged() {
             toward: at(40.0, 30.0)
         }
     );
-    assert_eq!(w.economy.budget(), 300 - 150);
+    assert_eq!(w.supplies.stock(Side::Defender), 300 - 150);
 }
 
 #[test]
@@ -110,12 +110,12 @@ fn every_order_that_would_move_an_at_gun_is_refused_but_it_sells_back() {
     ] {
         assert_eq!(reason(&mut w, order), "AT gun can't move");
     }
-    let budget = w.economy.budget();
+    let budget = w.supplies.stock(Side::Defender);
     assert_eq!(
         rejections(&mut w, &[Command::new(Order::Withdraw { squad: gun })]),
         Vec::<String>::new()
     );
-    assert_eq!(w.economy.budget(), budget + 150);
+    assert_eq!(w.supplies.stock(Side::Defender), budget + 150);
 }
 
 #[test]

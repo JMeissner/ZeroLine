@@ -32,8 +32,8 @@ pub enum TermKind {
     Retaken,
     /// Own soldiers alive in a held sector connected to the player's home.
     Kept,
-    /// Prep budget left.
-    Budget,
+    /// Supplies left.
+    Supplies,
     /// Seconds left on the objective's clock.
     SecondsLeft,
 }
@@ -64,7 +64,8 @@ pub struct Reads<'a> {
     pub territory: &'a Territory,
     pub forces: &'a Forces,
     pub map: &'a Map,
-    pub budget: u32,
+    /// The player's Supplies left.
+    pub supplies: u32,
     /// How long the assault lasted.
     pub held: Duration,
     pub reason: WinReason,
@@ -112,7 +113,7 @@ pub fn card(r: &Reads<'_>) -> ScoreCard {
         term(TermKind::Held, held, per.held),
         term(TermKind::Retaken, r.record.counts().retaken, per.retaken),
         term(TermKind::Kept, kept, per.kept),
-        term(TermKind::Budget, r.budget, per.budget),
+        term(TermKind::Supplies, r.supplies, per.supplies),
         term(TermKind::SecondsLeft, seconds_left, per.seconds_left),
     ];
     let total = terms

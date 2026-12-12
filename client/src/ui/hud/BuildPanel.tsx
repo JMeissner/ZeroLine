@@ -1,61 +1,14 @@
 import { slotKey } from '../../state/keys';
 import { type PaletteItem, type ToolChoice, useViewModel } from '../../state/store';
-import { paletteAnchor } from '../../state/tutorial';
 import { count } from '../format';
 import { Button } from '../kit/Button';
-import { Kbd } from '../kit/Kbd';
 import { Panel } from '../kit/Panel';
-import { UnitSymbol } from '../kit/UnitSymbol';
+import { type Offer, PaletteRow } from './PaletteRow';
 
-/** A structure's swatch, after the design canvas; a plain block for an id without one. */
-function Swatch({ id }: { id: string }) {
-  return <span className={`swatch swatch-${id}`} aria-hidden="true" />;
-}
-
-function Item({
-  item,
-  keyHint,
-  active,
-  budget,
-  onPick,
-  kind,
-}: {
-  item: PaletteItem;
-  keyHint: string;
-  active: boolean;
-  budget: number;
-  onPick: () => void;
-  kind: 'unit' | 'structure';
-}) {
-  const { limit } = item;
-  const full = limit !== undefined && limit.have >= limit.most;
-  return (
-    <button
-      type="button"
-      className="palette-item"
-      aria-pressed={active}
-      disabled={item.cost > budget || full}
-      title={full ? `All ${limit.most} placed` : undefined}
-      onClick={onPick}
-      data-tutorial={paletteAnchor(item.id)}
-    >
-      {kind === 'unit' ? <UnitSymbol unit={item.id} side="defender" /> : <Swatch id={item.id} />}
-      <span className="palette-name">
-        <b>{item.name}</b>
-        {kind === 'unit' && <span className="muted"> {item.soldiers}</span>}
-        {limit && (
-          <span className="muted tabular" data-testid={`limit-${item.id}`}>
-            {' '}
-            {limit.have}/{limit.most}
-          </span>
-        )}
-      </span>
-      <span className="palette-cost tabular">{item.price}</span>
-      <span className="palette-key">
-        <Kbd>{keyHint}</Kbd>
-      </span>
-    </button>
-  );
+/** What prep offers: what the budget pays for and the mission's limit leaves room for. */
+function offerOf({ cost, limit }: PaletteItem, budget: number): Offer {
+  if (limit && limit.have >= limit.most) return { kind: 'barred', why: `All ${limit.most} placed` };
+  return cost > budget ? { kind: 'barred', why: undefined } : { kind: 'ready' };
 }
 
 export type BuildPanelProps = {
@@ -84,12 +37,12 @@ export function BuildPanel({ onTool, onLoadExample, onClear }: BuildPanelProps) 
       <span className="divider">Units</span>
       <div className="palette" role="group" aria-label="Units">
         {mission.units.map((item, i) => (
-          <Item
+          <PaletteRow
             key={item.index}
             kind="unit"
             item={item}
             keyHint={slotKey(i)}
-            budget={mission.budget}
+            offer={offerOf(item, mission.budget)}
             active={tool.kind === 'deploy' && tool.unit === item.index}
             onPick={() => onTool({ kind: 'deploy', unit: item.index })}
           />
@@ -98,12 +51,12 @@ export function BuildPanel({ onTool, onLoadExample, onClear }: BuildPanelProps) 
       <span className="divider">Structures</span>
       <div className="palette" role="group" aria-label="Structures">
         {mission.structures.map((item, i) => (
-          <Item
+          <PaletteRow
             key={item.index}
             kind="structure"
             item={item}
             keyHint={slotKey(mission.units.length + i)}
-            budget={mission.budget}
+            offer={offerOf(item, mission.budget)}
             active={tool.kind === 'build' && tool.structure === item.index}
             onPick={() => onTool({ kind: 'build', structure: item.index })}
           />

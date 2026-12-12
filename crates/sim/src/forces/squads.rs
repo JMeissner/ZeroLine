@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use slotmap::SlotMap;
 
 use crate::behavior::SquadState;
+use crate::content::Unit;
 use crate::core::grid::Cell;
 use crate::core::ids::{DestructibleId, FrontId, SquadId, UnitDefId, key_from_parts, key_parts};
 use crate::core::math::{Scalar, Vec2};
@@ -41,6 +42,17 @@ impl Squad {
             front: FrontId::MAIN,
         }
     }
+
+    /// Whether it's a gun that stands on its point for good. One bought during the assault is
+    /// towed there first (plan M24): then it's `Advancing`.
+    pub fn planted(&self, unit: &Unit) -> bool {
+        unit.mobility.emplaced() && self.state != SquadState::Advancing
+    }
+
+    /// Whether it's a gun on its way to its point: it can't fire.
+    pub fn towed(&self, unit: &Unit) -> bool {
+        unit.mobility.emplaced() && self.state == SquadState::Advancing
+    }
 }
 
 /// What a squad was told to do. How it does it is its `SquadState`.
@@ -71,7 +83,8 @@ pub enum SquadOrder {
     /// by piece, each cell in order (engineers; `construction::work` counts the work). Done,
     /// hold where it stands.
     Construct { from: Cell, to: Cell },
-    /// Stand at `at` (m) facing `toward`, for good: an emplaced gun, placed in prep.
+    /// Stand at `at` (m) facing `toward`, for good: an emplaced gun, placed in prep, or bought
+    /// in the assault and towed there.
     Emplaced { at: Vec2, toward: Vec2 },
 }
 

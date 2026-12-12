@@ -1,5 +1,6 @@
 //! `--ledger`: why a battle went the way it did. One line per unit type and side (squads,
-//! soldiers, lost, broke, kills, kills per 100 command points, shots, hits), one per ability
+//! soldiers, lost, broke, kills, kills per 100 of its cost, shots, hits, squads bought in the
+//! assault, the Supplies its kills earned), one per ability
 //! (casts, kills, soldiers pinned by its impacts), one per structure (built, lost, and for
 //! an ability's asset the shots it fired and how many ran out of ammo; mine kills), one per
 //! aircraft kind (sorties, shot down, soldiers its crashes and its own fire killed) and one per unit that fired
@@ -18,7 +19,7 @@ use sim::forces::{Side, SquadRef};
 use sim::{PresentationEvent, Sim};
 
 /// One unit type on one side.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct UnitLine {
     pub squads: u32,
     pub soldiers: u32,
@@ -33,6 +34,9 @@ pub struct UnitLine {
     pub air_shots: u32,
     pub air_hits: u32,
     pub downed: u32,
+    /// Squads bought during the assault (in `squads` too), and the Supplies its kills earned.
+    pub bought: u32,
+    pub bounty: f32,
 }
 
 /// One aircraft kind on one side (plan M18).
@@ -76,7 +80,7 @@ pub struct StructureLine {
 }
 
 /// The tallies of one battle, or of many added up. Indexed `[side][catalog index]`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ledger {
     pub units: [Vec<UnitLine>; 2],
     pub abilities: [Vec<AbilityLine>; 2],
@@ -196,7 +200,10 @@ impl Ledger {
                 PresentationEvent::Killed { unit, side, by, .. } => {
                     self.unit(side, unit).lost += 1;
                     match by {
-                        Cause::Weapon { weapon } => self.credit(sim, other(side), weapon, unit),
+                        Cause::Weapon { weapon } => {
+                            self.credit(sim, other(side), weapon, unit);
+                            self.pay(sim, other(side), weapon, unit);
+                        }
                         Cause::Blast {
                             from: Blast::Ability { ability, side: by },
                         } => self.ability(by, ability).kills += 1,
@@ -213,8 +220,14 @@ impl Ledger {
                         }
                         Cause::Blast {
                             from: Blast::Weapon { weapon, side: by },
-                            // Credited like an ability's: friends it hit count too.
-                        } => self.credit(sim, by, weapon, unit),
+                            // Credited like an ability's: friends it hit count too, but earn
+                            // nothing.
+                        } => {
+                            self.credit(sim, by, weapon, unit);
+                            if by != side {
+                                self.pay(sim, by, weapon, unit);
+                            }
+                        }
                         Cause::Blast {
                             from: Blast::Demolition,
                         } => self.demolition_kills[side as usize] += 1,
@@ -258,6 +271,10 @@ impl Ledger {
                         .count();
                     self.ability(side, ability).pinned += u32::try_from(pinned).unwrap_or(0);
                 }
+                PresentationEvent::SquadRecruited { side, unit, .. } => {
+                    self.unit(side, unit).bought += 1;
+                    self.muster(sim);
+                }
                 PresentationEvent::WaveArrived { .. } => self.muster(sim),
                 _ => {}
             }
@@ -276,6 +293,15 @@ impl Ledger {
             line.armor += u32::from(armored);
         } else if let Some(k) = Self::flyer(sim, weapon) {
             self.aircraft(by, k).ground_kills += 1;
+        }
+    }
+
+    /// The bounty for a soldier of `unit`, to the unit of `by`'s that fires `weapon`.
+    fn pay(&mut self, sim: &Sim, by: Side, weapon: u16, unit: u16) {
+        if let Some(u) = Self::shooter(sim, weapon) {
+            let unit = sim::core::ids::UnitDefId(unit);
+            let bounty = sim::supplies::bounty(unit, sim.content(), sim.mission());
+            self.unit(by, u).bounty += bounty;
         }
     }
 
@@ -336,6 +362,8 @@ impl Ledger {
                 mine.air_shots += l.air_shots;
                 mine.air_hits += l.air_hits;
                 mine.downed += l.downed;
+                mine.bought += l.bought;
+                mine.bounty += l.bounty;
             }
             for (i, l) in other.aircraft[side].iter().enumerate() {
                 let mine = grow(&mut self.aircraft[side], i);
@@ -377,7 +405,7 @@ impl Ledger {
     }
 }
 
-/// `kills/100cp` for the defender (what a squad bought), `—` for the attacker.
+/// `kills/100` (of its cost) for the defender (what a squad bought), `—` for the attacker.
 #[allow(clippy::cast_precision_loss)]
 pub fn per_cost(side: Side, line: &UnitLine, cost: u32) -> String {
     let paid = line.squads * cost;
@@ -412,7 +440,7 @@ pub fn table(content: &sim::content::Content, ledger: &Ledger) -> String {
     let mut s = String::new();
     let _ = writeln!(
         s,
-        "{:<14} {:<4} {:>6} {:>8} {:>5} {:>5} {:>5} {:>5} {:>11} {:>7} {:>12}",
+        "{:<14} {:<4} {:>6} {:>8} {:>5} {:>5} {:>5} {:>5} {:>9} {:>7} {:>12} {:>6} {:>6}",
         "unit",
         "side",
         "squads",
@@ -421,9 +449,11 @@ pub fn table(content: &sim::content::Content, ledger: &Ledger) -> String {
         "broke",
         "kills",
         "armor",
-        "kills/100cp",
+        "kills/100",
         "shots",
-        "hits"
+        "hits",
+        "bought",
+        "bounty"
     );
     for side in [Side::Defender, Side::Attacker] {
         for (i, l) in ledger.units[side as usize].iter().enumerate() {
@@ -433,7 +463,7 @@ pub fn table(content: &sim::content::Content, ledger: &Ledger) -> String {
             let unit = content.unit(sim::core::ids::UnitDefId(u16::try_from(i).unwrap_or(0)));
             let _ = writeln!(
                 s,
-                "{:<14} {:<4} {:>6} {:>8} {:>5} {:>5} {:>5} {:>5} {:>11} {:>7} {:>12}",
+                "{:<14} {:<4} {:>6} {:>8} {:>5} {:>5} {:>5} {:>5} {:>9} {:>7} {:>12} {:>6} {:>6.0}",
                 unit.name,
                 side_letter(side),
                 l.squads,
@@ -445,6 +475,8 @@ pub fn table(content: &sim::content::Content, ledger: &Ledger) -> String {
                 per_cost(side, l, unit.cost),
                 l.shots,
                 hits(l),
+                l.bought,
+                l.bounty,
             );
         }
     }

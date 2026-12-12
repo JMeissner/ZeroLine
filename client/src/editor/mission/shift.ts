@@ -1,6 +1,6 @@
 // A map grown or cropped by `(left, top)` meters at its west and north edges moves
-// everything on it: a mission's homes and squads' points move with it (meters), and its
-// example defense's zones and structures by whole cells.
+// everything on it: a mission's homes, command post and squads' points move with it
+// (meters), and its example defense's zones and structures by whole cells.
 import type { Cell, CellArea, Defense, DefenseStructure, MissionSetup, SquadOrder, Vec2 } from '../../bridge/protocol';
 
 export type Shift = { left: number; top: number; cell: number };
@@ -16,6 +16,7 @@ function order(o: SquadOrder | undefined, s: Shift): SquadOrder | undefined {
 export function shiftMission(m: MissionSetup, s: Shift): MissionSetup {
   if (s.left === 0 && s.top === 0) return m;
   let next: MissionSetup = { ...m, home: { defender: point(m.home.defender, s), attacker: point(m.home.attacker, s) } };
+  if (next.commandPost) next = { ...next, commandPost: { at: point(next.commandPost.at, s) } };
   if (next.attack) {
     next = {
       ...next,

@@ -46,7 +46,6 @@ fn open(seed: u64) -> TestWorld {
     with_buildings(TestWorld::shipped().seed(seed).map(road()).abilities(
         Side::Defender,
         &["artillery_barrage", "recon_drone", "air_strike"],
-        (10, 5.0, 10),
     ))
 }
 
@@ -333,7 +332,7 @@ fn reasons(out: &crate::output::TickOutput) -> Vec<String> {
 #[test]
 fn a_gun_reloads_and_has_five_barrages() {
     let mut w = open(1)
-        .abilities(Side::Defender, &["artillery_barrage"], (0, 60.0, 0))
+        .abilities(Side::Defender, &["artillery_barrage"])
         .build();
     let barrage = cast(&w, "artillery_barrage", point(vec2(150.0, 20.0)));
     let cast_now = |w: &mut World| reasons(&step(w, std::slice::from_ref(&barrage)));
@@ -361,7 +360,7 @@ fn a_gun_reloads_and_has_five_barrages() {
 fn momentum_halves_the_attackers_reload() {
     let ready = |momentum: Scalar| {
         let mut w = open(1)
-            .abilities(Side::Attacker, &["artillery_barrage"], (0, 20.0, 0))
+            .abilities(Side::Attacker, &["artillery_barrage"])
             .structure("artillery_gun", Side::Attacker, 90, 0)
             .build();
         let first = crate::core::ids::SectorId(0);

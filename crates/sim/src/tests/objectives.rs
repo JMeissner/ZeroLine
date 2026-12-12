@@ -55,7 +55,7 @@ fn result(w: &World) -> crate::mission::MissionResult {
             territory: &w.territory,
             forces: &w.forces,
             map: &w.map,
-            economy: &w.economy,
+            supplies: &w.supplies,
             clock: w.clock,
         },
     )

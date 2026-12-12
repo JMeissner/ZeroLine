@@ -10,8 +10,8 @@
 //! summary print the sim's outcome, its reason, the tier and the breach. Without one, the
 //! harness's own rule above decides.
 //!
-//! Each line ends with the enemy commander's reports as a timeline and the count of its
-//! rejected commands (none expected). `--respond` plays a defense that reads the reports
+//! Each line ends with the enemy commander's reports as a timeline, the count of its rejected
+//! commands (none expected), and each side's Supplies (left, earned, spent). `--respond` plays a defense that reads the reports
 //! (`respond.rs`); `--explain` prints the scores of every candidate whenever the commander
 //! picks a new target.
 
@@ -52,7 +52,8 @@ pub struct Result {
     pub outcome: Outcome,
     /// Game seconds of the assault until the end (or the time limit).
     pub seconds: u32,
-    /// Soldiers left, and in all (at the start, and in the waves that arrived), per side
+    /// Soldiers left, and in all (at the start, in the waves that arrived, and bought in the
+    /// assault), per side
     /// (defender, attacker).
     pub left: [usize; 2],
     pub start: [usize; 2],
@@ -71,8 +72,9 @@ pub struct Result {
     pub played: Vec<(u32, String, String)>,
     /// The commander's commands `orders` rejected.
     pub rejected: usize,
-    /// Per side (defender, attacker): command points spent, and strikes called.
-    pub spent: [u32; 2],
+    /// Per side (defender, attacker): the Supplies it has at the end, and what it earned and
+    /// spent in the assault; and strikes called.
+    pub supplies: [SuppliesLine; 2],
     pub strikes: [u32; 2],
     /// The sim's result, for a mission with an objective that was decided in time.
     pub decided: Option<sim::mission::MissionResult>,
@@ -80,6 +82,32 @@ pub struct Result {
     pub objective: bool,
     /// What each unit, ability and structure did (`--ledger`).
     pub ledger: Ledger,
+}
+
+/// One side's Supplies over a battle.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SuppliesLine {
+    pub left: u32,
+    pub earned: u32,
+    pub spent: u32,
+}
+
+impl SuppliesLine {
+    fn of(sim: &Sim, side: Side) -> SuppliesLine {
+        let s = sim.supplies();
+        SuppliesLine {
+            left: s.stock(side),
+            earned: s.earned(side),
+            spent: s.spent(side),
+        }
+    }
+}
+
+impl std::fmt::Display for SuppliesLine {
+    /// `340 +820 −760`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} +{} −{}", self.left, self.earned, self.spent)
+    }
 }
 
 /// What a battle does besides playing its command log.
@@ -174,7 +202,7 @@ pub fn fight(
     let mut target = None;
     // A `Massing`'s staging point the barrage is still to go to.
     let mut shell: Option<(sim::core::math::Vec2, sim::core::ids::SectorId)> = None;
-    let (mut spent, mut strikes) = ([0u32; 2], [0u32; 2]);
+    let mut strikes = [0u32; 2];
     // The first wave arrives with the assault's first tick.
     while elapsed < seconds && (elapsed == 0 || !beaten(&sim, standing)) {
         for _ in 0..TICKS_PER_SECOND {
@@ -218,10 +246,12 @@ pub fn fight(
                             target = Some(*sector);
                         }
                     }
-                    PresentationEvent::StrikeCalled { side, ability, .. } => {
-                        let id = sim::core::ids::AbilityDefId(*ability);
+                    PresentationEvent::SquadRecruited { side, unit, .. } => {
+                        let unit = sim.content().unit(sim::core::ids::UnitDefId(*unit));
+                        start[*side as usize] += unit.squad_size as usize;
+                    }
+                    PresentationEvent::StrikeCalled { side, .. } => {
                         strikes[*side as usize] += 1;
-                        spent[*side as usize] += sim.content().ability(id).cost;
                     }
                     PresentationEvent::CommandRejected { reason, command } => {
                         eprintln!(
@@ -271,7 +301,7 @@ pub fn fight(
         reports,
         played,
         rejected,
-        spent,
+        supplies: Side::BOTH.map(|side| SuppliesLine::of(&sim, side)),
         strikes,
         decided: sim.result(),
         objective,
@@ -358,7 +388,7 @@ pub fn line(map: &MapDef, r: &Result) -> String {
     };
     let waves: Vec<String> = r.waves.iter().map(ToString::to_string).collect();
     format!(
-        "seed {}: {what} · left D {}/{} A {}/{} · routed D {} / A {} · sectors lost {} · waves at {} s · peak momentum {:.2} · CP D {}/{} · A {}/{} · {} · rejected {}",
+        "seed {}: {what} · left D {}/{} A {}/{} · routed D {} / A {} · sectors lost {} · waves at {} s · peak momentum {:.2} · strikes D {} / A {} · {} · rejected {} · S D {} · A {}",
         r.seed,
         r.left[0],
         r.start[0],
@@ -373,12 +403,12 @@ pub fn line(map: &MapDef, r: &Result) -> String {
             waves.join(", ")
         },
         r.peak_momentum,
-        r.spent[0],
         r.strikes[0],
-        r.spent[1],
         r.strikes[1],
         r.timeline,
         r.rejected,
+        r.supplies[0],
+        r.supplies[1],
     )
 }
 
@@ -403,7 +433,7 @@ pub fn summary(map: &MapDef, results: &[Result]) -> String {
     let mut s = outcome::objectives(map, results);
     let _ = write!(
         s,
-        "defender wins {} · attacker wins {} · draw {} · mean {mean:.0} s · left D {:.0}% / A {:.0}% · routed D {:.0} / A {:.0} · sectors lost {:.1} · waves {:.1} · peak momentum {:.2} · strikes D {:.1} / A {:.1} · rejected {}",
+        "defender wins {} · attacker wins {} · draw {} · mean {mean:.0} s · left D {:.0}% / A {:.0}% · routed D {:.0} / A {:.0} · sectors lost {:.1} · waves {:.1} · peak momentum {:.2} · strikes D {:.1} / A {:.1} · rejected {} · Supplies D +{:.0} −{:.0} / A +{:.0} −{:.0}",
         count(Outcome::Won(Side::Defender)),
         count(Outcome::Won(Side::Attacker)),
         count(Outcome::Draw),
@@ -417,6 +447,10 @@ pub fn summary(map: &MapDef, results: &[Result]) -> String {
         mean_of(&|r| f64::from(r.strikes[0])),
         mean_of(&|r| f64::from(r.strikes[1])),
         results.iter().map(|r| r.rejected).sum::<usize>(),
+        mean_of(&|r| f64::from(r.supplies[0].earned)),
+        mean_of(&|r| f64::from(r.supplies[0].spent)),
+        mean_of(&|r| f64::from(r.supplies[1].earned)),
+        mean_of(&|r| f64::from(r.supplies[1].spent)),
     );
     s
 }

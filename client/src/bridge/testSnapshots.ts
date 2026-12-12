@@ -4,7 +4,6 @@ import type { CellArea, SnapshotLayout, SquadRef } from './protocol';
 import {
   type AbilityView,
   type AircraftView,
-  type CommandView,
   type DestructibleView,
   type EffectView,
   decodeSnapshot,
@@ -27,6 +26,9 @@ import {
   type WavesView,
   WIN_REASONS,
   NO_POST,
+  NO_SUPPLIES,
+  type RecruitView,
+  type SuppliesView,
   type SquadPost,
   type ZoneView,
 } from './snapshot';
@@ -39,9 +41,9 @@ export type TestStrike = Omit<StrikeView, 'origin'> & { origin?: StrikeView['ori
 export type TestStructure = Omit<StructureView, 'asset' | 'uses'> & { asset?: StructureView['asset']; uses?: StructureView['uses'] };
 
 export const TEST_LAYOUT: SnapshotLayout = {
-  version: 16,
+  version: 17,
   header: {
-    bytes: 116,
+    bytes: 124,
     version: 0,
     tick: 4,
     agentCount: 8,
@@ -50,7 +52,7 @@ export const TEST_LAYOUT: SnapshotLayout = {
     viewer: 20,
     fogWords: 24,
     phase: 28,
-    budget: 32,
+    supplies: 32,
     zoneCount: 36,
     structureCount: 40,
     sectorCount: 44,
@@ -61,7 +63,7 @@ export const TEST_LAYOUT: SnapshotLayout = {
     intel: 64,
     intelX: 68,
     intelY: 72,
-    command: 76,
+    suppliesEarned: 76,
     abilityCount: 80,
     strikeCount: 84,
     effectCount: 88,
@@ -71,6 +73,8 @@ export const TEST_LAYOUT: SnapshotLayout = {
     markCount: 104,
     aircraftCount: 108,
     assetCount: 112,
+    suppliesSpent: 116,
+    recruitCount: 120,
   },
   agent: { stride: 24, prevX: 0, prevY: 4, x: 8, y: 12, style: 16, facing: 20 },
   squad: {
@@ -96,6 +100,7 @@ export const TEST_LAYOUT: SnapshotLayout = {
   mark: { stride: 12, info: 0, x: 4, y: 8 },
   aircraft: { stride: 28, index: 0, version: 4, info: 8, x: 12, y: 16, heading: 20, fall: 24 },
   asset: { stride: 16, structure: 0, def: 4, ready: 8, ammo: 12 },
+  recruit: { stride: 12, unit: 0, ready: 4, standing: 8 },
   fog: { stride: 4 },
 };
 
@@ -143,7 +148,10 @@ export type TestWorld = {
   fog?: number[];
   /** Default `assault`. */
   phase?: Phase;
-  budget?: number;
+  /** Default none. */
+  supplies?: Partial<SuppliesView>;
+  /** Default none. */
+  recruits?: RecruitView[];
   zones?: ZoneView[];
   structures?: TestStructure[];
   sectors?: SectorView[];
@@ -157,8 +165,6 @@ export type TestWorld = {
   outcome?: OutcomeView;
   /** Default none (no clock running). */
   ticksLeft?: number;
-  /** Default none. */
-  command?: CommandView;
   abilities?: TestAbility[];
   strikes?: TestStrike[];
   effects?: EffectView[];
@@ -168,10 +174,10 @@ export type TestWorld = {
 };
 
 export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOUT): ArrayBuffer {
-  const { agents = [], squads = [], viewer = 'all', fog = [], phase = 'assault', budget = 0 } = world;
+  const { agents = [], squads = [], viewer = 'all', fog = [], phase = 'assault', recruits = [] } = world;
   const { zones = [], structures = [], sectors = [], momentum = 0 } = world;
   const { abilities = [], strikes = [], effects = [], incoming = [], marks = [], aircraft = [] } = world;
-  const command = world.command ?? { points: 0, max: 0, progress: 0 };
+  const supplies = { ...NO_SUPPLIES, ...world.supplies };
   const waves = world.waves ?? { arrived: 0, total: 0, nextInTicks: undefined };
   const destroyed: DestructibleView[] =
     world.destructibles ?? (world.destroyed ?? []).map((d) => ({ destroyed: d, holder: undefined, seated: 0, wiring: 0 }));
@@ -190,7 +196,8 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   const aircraftAt = marksAt + marks.length * layout.mark.stride;
   const assetUses = structures.flatMap((s, i) => (s.uses ?? []).map((u) => ({ structure: i, ...u })));
   const assetsAt = aircraftAt + aircraft.length * layout.aircraft.stride;
-  const fogAt = assetsAt + assetUses.length * layout.asset.stride;
+  const recruitsAt = assetsAt + assetUses.length * layout.asset.stride;
+  const fogAt = recruitsAt + recruits.length * layout.recruit.stride;
   const buffer = new ArrayBuffer(fogAt + fog.length * layout.fog.stride);
   const view = new DataView(buffer);
   view.setUint32(header.version, layout.version, true);
@@ -203,7 +210,16 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   view.setUint32(header.phase, ['prep', 'assault', 'resolved'].indexOf(phase), true);
   view.setUint32(header.objective, objectiveWord(world.outcome), true);
   view.setUint32(header.ticksLeft, world.ticksLeft ?? 0xffffffff, true);
-  view.setUint32(header.budget, budget, true);
+  view.setUint32(header.supplies, supplies.left, true);
+  view.setUint32(header.suppliesEarned, supplies.earned, true);
+  view.setUint32(header.suppliesSpent, supplies.spent, true);
+  view.setUint32(header.recruitCount, recruits.length, true);
+  recruits.forEach((r, i) => {
+    const at = recruitsAt + i * layout.recruit.stride;
+    view.setUint32(at + layout.recruit.unit, r.unit, true);
+    view.setUint32(at + layout.recruit.ready, r.readyInTicks, true);
+    view.setUint32(at + layout.recruit.standing, r.standing, true);
+  });
   view.setUint32(header.zoneCount, zones.length, true);
   view.setUint32(header.structureCount, structures.length, true);
   view.setUint32(header.sectorCount, sectors.length, true);
@@ -221,7 +237,6 @@ export function packSnapshot(tick: number, world: TestWorld, layout = TEST_LAYOU
   view.setUint32(header.intel, (kind | (intelSector << 8) | flags) >>> 0, true);
   view.setFloat32(header.intelX, point.x, true);
   view.setFloat32(header.intelY, point.y, true);
-  view.setUint32(header.command, (command.points | (command.max << 8) | (Math.round(command.progress * 255) << 16)) >>> 0, true);
   view.setUint32(header.abilityCount, abilities.length, true);
   view.setUint32(header.strikeCount, strikes.length, true);
   view.setUint32(header.effectCount, effects.length, true);

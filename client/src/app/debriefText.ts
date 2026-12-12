@@ -27,7 +27,7 @@ const TERMS: Record<ScoreCard['terms'][number]['kind'], (n: number) => string> =
   held: (n) => `${n} ${n === 1 ? 'sector' : 'sectors'} held`,
   retaken: (n) => `${n} retaken`,
   kept: (n) => `${n} ${n === 1 ? 'soldier' : 'soldiers'} brought through`,
-  budget: (n) => `${n.toLocaleString('en-US')} budget left`,
+  supplies: (n) => `${n.toLocaleString('en-US')} Supplies left`,
   secondsLeft: (n) => `${countdownText(n)} to spare`,
 };
 
@@ -103,6 +103,8 @@ export function debriefTitle(result: MissionResult, map: MapDef): string {
       return `Your last squads broke at ${held}`;
     case 'bridgesStanding':
       return `The bridges still stood at ${held}`;
+    case 'commandPost':
+      return `The command post was destroyed at ${held}`;
   }
 }
 

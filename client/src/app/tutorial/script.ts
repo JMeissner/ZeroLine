@@ -76,7 +76,7 @@ export type TutorialScript = { mission: MissionId; seed: bigint; next: MissionId
 /** What the names in a script are checked against. Content lists in file order: indices
  * into them are the catalog's. */
 export type ScriptContext = {
-  content: { units: readonly { id: string }[]; structures: readonly { id: string }[]; abilities: readonly { id: string; cost: number }[] };
+  content: { units: readonly { id: string }[]; structures: readonly { id: string }[]; abilities: readonly { id: string }[] };
   map: MapDef;
   missions: Readonly<Record<MissionId, MissionSetup>>;
 };
@@ -339,8 +339,5 @@ export function parseTutorial(json: unknown, ctx: ScriptContext): TutorialScript
     if (s.act.kind === 'end' && i !== steps.length - 1) fail(`step "${s.id}".act`, 'only the last step ends');
   });
   if (steps.at(-1)?.act.kind !== 'end') fail(`step "${steps.at(-1)?.id}".act`, 'the last step must be "end"');
-  const start = mission.abilities?.defender?.commandPoints?.start ?? 0;
-  const cost = steps.reduce((sum, s) => sum + (s.act.kind === 'do' && s.act.order.kind === 'useAbility' ? (ctx.content.abilities[s.act.order.ability]?.cost ?? 0) : 0), 0);
-  if (cost > start) fail('mission', `starts with ${start} command points; the steps' casts cost ${cost}`);
   return { mission: missionId, seed: BigInt(root.seed as number), next, steps };
 }

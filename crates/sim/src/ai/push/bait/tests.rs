@@ -52,7 +52,7 @@ fn a_barrage_on_the_bait_launches_the_rest_while_the_guns_reload() {
         600.0,
         hunter(120.0),
     )
-    .abilities(Side::Defender, &["artillery_barrage"], (10, 5.0, 10))
+    .abilities(Side::Defender, &["artillery_barrage"])
     .structure("artillery_gun", Side::Defender, 0, 0)
     .build();
     let mut log = Log::default();

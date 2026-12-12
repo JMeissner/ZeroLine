@@ -68,9 +68,12 @@ pub fn describe(file: &str, setup: &MissionSetup, map: &MapDef, content: &Conten
             let units: Vec<String> = prep
                 .units
                 .iter()
-                .map(|u| match cost(u) {
-                    Some(c) => format!("{u} {c} ({} for the budget)", prep.budget / c.max(1)),
-                    None => format!("{u} (unknown)"),
+                .map(|u| match (cost(u), prep.limits.get(u)) {
+                    (Some(c), Some(most)) => format!("{u} {c} (at most {most})"),
+                    (Some(c), None) => {
+                        format!("{u} {c} ({} for the budget)", prep.budget / c.max(1))
+                    }
+                    (None, _) => format!("{u} (unknown)"),
                 })
                 .collect();
             let _ = writeln!(out, "  units: {}", list(&units));
@@ -101,6 +104,7 @@ pub fn describe(file: &str, setup: &MissionSetup, map: &MapDef, content: &Conten
             );
         }
     }
+    supplies(&mut out, setup);
     waves(&mut out, setup, map, content);
     abilities(&mut out, "defender", setup.abilities.defender.as_ref());
     abilities(&mut out, "attacker", setup.abilities.attacker.as_ref());
@@ -135,8 +139,8 @@ pub fn describe(file: &str, setup: &MissionSetup, map: &MapDef, content: &Conten
         let t = score.tiers;
         let _ = writeln!(
             out,
-            "score per: held {}, retaken {}, kept {}, budget {}, second left {}",
-            w.held, w.retaken, w.kept, w.budget, w.seconds_left
+            "score per: held {}, retaken {}, kept {}, Supplies {}, second left {}",
+            w.held, w.retaken, w.kept, w.supplies, w.seconds_left
         );
         let _ = writeln!(
             out,
@@ -145,6 +149,20 @@ pub fn describe(file: &str, setup: &MissionSetup, map: &MapDef, content: &Conten
         );
     }
     out
+}
+
+/// The command post, what kills pay and how many squads may stand.
+fn supplies(out: &mut String, setup: &MissionSetup) {
+    let post = setup.command_post.map_or_else(
+        || "none".to_owned(),
+        |p| format!("({}, {})", p.at.x, p.at.y),
+    );
+    let s = &setup.supplies;
+    let _ = writeln!(
+        out,
+        "\ncommand post: {post}; a kill pays {} of the soldier's cost; at most {} squads of the defender's, {} of the attacker's; the attacker starts with {}",
+        s.bounty, s.max_squads.defender, s.max_squads.attacker, s.attacker.start
+    );
 }
 
 /// Who commands the attack: `doctrine steamroller`, `phases: … then a pool of …`.
@@ -262,17 +280,7 @@ fn abilities(out: &mut String, side: &str, a: Option<&SideAbilitiesDef>) {
     let Some(a) = a else {
         return;
     };
-    let _ = match a.command_points {
-        Some(p) => writeln!(
-            out,
-            "{side} abilities: {}; command points {} at the start, one every {} s, at most {}",
-            list(&a.uses),
-            p.start,
-            p.every,
-            p.max
-        ),
-        None => writeln!(out, "{side} abilities: {}", list(&a.uses)),
-    };
+    let _ = writeln!(out, "{side} abilities: {}", list(&a.uses));
     if !a.assets.is_empty() {
         let names: Vec<&str> = a
             .assets

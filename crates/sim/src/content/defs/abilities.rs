@@ -1,5 +1,5 @@
 //! `content/abilities.json`: what a side can call in during the assault (plan M9,
-//! Decision 3). An ability is a cost, a cooldown, a target shape and a list of steps built
+//! Decision 3). An ability is a cooldown, a target shape and a list of steps built
 //! from four primitives; `Content::load` compiles the steps into a timeline.
 
 use serde::{Deserialize, Serialize};
@@ -13,8 +13,6 @@ use crate::core::math::Scalar;
 pub struct AbilityDef {
     pub id: String,
     pub name: String,
-    /// Command points per use.
-    pub cost: u32,
     /// Seconds from one use to the next.
     pub cooldown: Scalar,
     pub target: TargetDef,

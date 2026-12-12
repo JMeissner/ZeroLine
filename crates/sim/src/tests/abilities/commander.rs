@@ -1,5 +1,5 @@
 //! Tests 8 and 9, on M8's two-axis map: *Steamroller* shells the target while its push
-//! gathers, never its own troops; and the milestone's question: does spending command points
+//! gathers, never its own troops; and the milestone's question: does calling in strikes
 //! on what the telegraph shows pay off?
 
 use super::{SEEDS, TICKS_PER_SECOND};
@@ -45,7 +45,7 @@ mod slow {
                 2,
                 &lines(),
             )
-            .abilities(Side::Attacker, &["artillery_barrage"], (0, 20.0, 0))
+            .abilities(Side::Attacker, &["artillery_barrage"])
             // Two guns in the attacker's rear, the north-east corner.
             .structure("artillery_gun", Side::Attacker, 176, 0)
             .structure("artillery_gun", Side::Attacker, 172, 0)

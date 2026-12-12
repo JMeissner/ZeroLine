@@ -8,7 +8,7 @@ import { testMap } from '../bridge/testMaps';
 import { testSnapshot, type TestWorld } from '../bridge/testSnapshots';
 import { useViewModel } from '../state/store';
 import { BridgeButtons } from '../ui/hud/BridgeButtons';
-import { ObjectivePanel } from '../ui/hud/ObjectivePanel';
+import { MissionPanel } from '../ui/hud/MissionPanel';
 import { type Battlefield, connectSim } from './connectSim';
 
 const MAP: MapDef = {
@@ -31,11 +31,13 @@ const CATALOG = {
     units: [],
     structures: [],
     limits: [],
+    unitLimits: [],
+    maxSquads: 60,
     waves: 1,
     waveInterval: 60,
     abilities: {
-      defender: { use: [], commandPoints: { start: 0, every: 0, max: 0 } },
-      attacker: { use: [], commandPoints: { start: 0, every: 0, max: 0 } },
+      defender: { use: [] },
+      attacker: { use: [] },
     },
     briefing: { name: 'Wire', text: 'Blow it.' },
     objective: {
@@ -44,7 +46,7 @@ const CATALOG = {
       keep: [0],
       bridges: [0],
       score: {
-        per: { held: 400, retaken: 200, kept: 10, budget: 1, secondsLeft: 5 },
+        per: { held: 400, retaken: 200, kept: 10, supplies: 1, secondsLeft: 5 },
         tiers: { silver: 1, gold: 2, platinum: 3, diamond: 4 },
       },
     },
@@ -68,7 +70,7 @@ describe('the objective in the battle', () => {
     connectSim(sim, MAP, useViewModel.getState(), NOWHERE, undefined, { onResolved: (r) => resolved.push(r) });
     render(
       <>
-        <ObjectivePanel onLook={(at) => looked.push(at)} />
+        <MissionPanel onLook={(at) => looked.push(at)} />
         <BridgeButtons onBlow={(b) => blown.push(b)} />
       </>,
     );
@@ -124,7 +126,7 @@ describe('the objective in the battle', () => {
         arrived: 10,
         lost: 0,
         retaken: 0,
-        spent: { defender: 0, attacker: 0 },
+        bought: { defender: 0, attacker: 0 },
         strikes: { defender: 0, attacker: 0 },
         blown: 1,
       },

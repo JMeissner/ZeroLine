@@ -9,14 +9,14 @@
 // Territory is public: every view has every sector's holder and status, the momentum and the
 // wave clock. So is the intel: the enemy commander's plan as its radio reports tell it. And
 // so are the strikes: every ability in flight, from its cast, in every view (the telegraph).
-// The command points, the abilities and the effects (reveals) are the viewer's own, and so
-// is the wiring of each bridge. The objective's clock and outcome are public.
-import { type AbilityView, type CommandView, decodeAbilitySections, type EffectView, type IncomingView, type StrikeView } from './abilitySections';
+// The Supplies, the abilities and the effects (reveals) are the viewer's own, and so is
+// the wiring of each bridge. The objective's clock and outcome are public.
+import { type AbilityView, decodeAbilitySections, type EffectView, type IncomingView, type StrikeView } from './abilitySections';
 import type { Cell, CellArea, SnapshotLayout, SquadRef, StructureRef, Vec2, ZoneRef } from './protocol';
 import { Side } from './side';
 
 export { Side } from './side';
-export { type AbilityView, type Availability, type CommandView, type EffectView, type IncomingView, NO_COMMAND, type StrikeView } from './abilitySections';
+export { type AbilityView, type Availability, type EffectView, type IncomingView, type StrikeView } from './abilitySections';
 
 /** Offsets in 4-byte words, relative to one agent record. */
 export type AgentFields = {
@@ -223,7 +223,7 @@ export type Phase = 'prep' | 'assault' | 'resolved';
 /** Why a battle was won, in the order of the sim's `WinReason` codes. */
 export const WIN_REASONS = ['held', 'attackSpent', 'bridgesDown'] as const;
 /** Why a battle was lost, in the order of the sim's `LossReason` codes. */
-export const LOSS_REASONS = ['sectorLost', 'forceGone', 'bridgesStanding'] as const;
+export const LOSS_REASONS = ['sectorLost', 'forceGone', 'bridgesStanding', 'commandPost'] as const;
 
 /** How the battle ended, from the header's objective word. */
 export type OutcomeView =
@@ -238,6 +238,16 @@ const WIRED = 127;
 /** How an agent's dot is drawn, as packed in bits 8–11 of its style. Derived by the sim. */
 export const VISUALS = ['steady', 'suppressed', 'pinned', 'routing'] as const;
 export type Visual = (typeof VISUALS)[number];
+
+/** What the viewer buys with (all 0 for the `all` view): what's left (its budget, in prep),
+ * and what it earned and spent in the assault. */
+export type SuppliesView = { left: number; earned: number; spent: number };
+
+export const NO_SUPPLIES: SuppliesView = { left: 0, earned: 0, spent: 0 };
+
+/** A unit the player may buy in the assault (plan M24): its index in the catalog, the ticks
+ * until it may be bought again (0: now), and how many squads of it stand. */
+export type RecruitView = { unit: number; readyInTicks: number; standing: number };
 
 /** One tick's view of the battlefield. `floats` and `words` share one buffer. */
 export type Snapshot = {
@@ -260,8 +270,9 @@ export type Snapshot = {
   /** Ticks left on the objective's clock; undefined without an objective, in prep, or once
    * resolved. */
   ticksLeft: number | undefined;
-  /** The viewer's budget left (0 for the `all` view). */
-  budget: number;
+  supplies: SuppliesView;
+  /** In the player's own view, in the mission's order. */
+  recruits: RecruitView[];
   zones: ZoneView[];
   structures: StructureView[];
   /** Per sector, in map order. */
@@ -272,7 +283,6 @@ export type Snapshot = {
   intel: IntelView;
   /** Every mark of the enemy commander's plan; `intel` is the first push's. */
   marks: MarkView[];
-  command: CommandView;
   abilities: AbilityView[];
   strikes: StrikeView[];
   effects: EffectView[];
@@ -396,6 +406,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   const markCount = word(header.markCount);
   const aircraftCount = word(header.aircraftCount);
   const assetCount = word(header.assetCount);
+  const recruitCount = word(header.recruitCount);
 
   const squadsAt = header.bytes + agentCount * agent.stride;
   const destructiblesAt = squadsAt + squadCount * squad.stride;
@@ -409,7 +420,8 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
   const marksAt = incomingAt + incomingCount * layout.incoming.stride;
   const aircraftAt = marksAt + markCount * layout.mark.stride;
   const assetsAt = aircraftAt + aircraftCount * layout.aircraft.stride;
-  const fogAt = assetsAt + assetCount * layout.asset.stride;
+  const recruitsAt = assetsAt + assetCount * layout.asset.stride;
+  const fogAt = recruitsAt + recruitCount * layout.recruit.stride;
   const expected = fogAt + fogWords * fog.stride;
   if (buffer.byteLength !== expected) {
     throw new Error(
@@ -417,7 +429,7 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
         `${squadCount} squads, ${destructibleCount} destructibles, ${zoneCount} zones, ` +
         `${structureCount} structures, ${sectorCount} sectors, ${abilityCount} abilities, ` +
         `${strikeCount} strikes, ${effectCount} effects, ${incomingCount} incoming, ${markCount} marks, ` +
-        `${aircraftCount} aircraft, ${assetCount} assets and ${fogWords} fog words`,
+        `${aircraftCount} aircraft, ${assetCount} assets, ${recruitCount} recruits and ${fogWords} fog words`,
     );
   }
   const area = (at: number, origin: number, size: number): CellArea => {
@@ -510,7 +522,6 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
     effects: effectCount,
     incoming: incomingCount,
   });
-  const command = word(header.command);
   const nextWave = word(header.nextWave);
   const intelWord = word(header.intel);
   const intelAt = { x: float(header.intelX), y: float(header.intelY) };
@@ -553,6 +564,16 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
     });
   }
 
+  const recruits: RecruitView[] = [];
+  for (let i = 0; i < recruitCount; i++) {
+    const at = recruitsAt + i * layout.recruit.stride;
+    recruits.push({
+      unit: word(at + layout.recruit.unit),
+      readyInTicks: word(at + layout.recruit.ready),
+      standing: word(at + layout.recruit.standing),
+    });
+  }
+
   const ticksLeft = word(header.ticksLeft);
   const agentWords = (agentCount * agent.stride) / WORD;
   return {
@@ -576,7 +597,8 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
     phase: PHASES[word(header.phase)] ?? 'assault',
     outcome: outcomeOf(word(header.objective)),
     ticksLeft: ticksLeft === NO_CLOCK ? undefined : ticksLeft,
-    budget: word(header.budget),
+    supplies: { left: word(header.supplies), earned: word(header.suppliesEarned), spent: word(header.suppliesSpent) },
+    recruits,
     zones,
     structures,
     sectors,
@@ -588,7 +610,6 @@ export function decodeSnapshot(buffer: ArrayBuffer, layout: SnapshotLayout): Sna
     },
     intel,
     marks,
-    command: { points: command & 0xff, max: (command >>> 8) & 0xff, progress: ((command >>> 16) & 0xff) / 255 },
     abilities,
     strikes,
     effects,

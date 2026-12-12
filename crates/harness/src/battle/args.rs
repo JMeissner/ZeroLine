@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::Value;
 use sim::forces::Side;
-use sim::setup::{Defense, ObjectiveDef};
+use sim::setup::{AssaultOrder, Defense, ObjectiveDef};
 use sim::{Command, ContentDef, MapDef, MissionSetup, Order, ScheduledCommand, Start};
 
 use crate::battle::{Options, Result, fight};
@@ -38,7 +38,8 @@ pub struct BattleArgs {
     #[arg(long)]
     pub commands: Option<PathBuf>,
     /// A defense placed before the first tick, as the client's Load example defense places
-    /// it, for example content/missions/river-town.example.json.
+    /// it, for example content/missions/river-town.example.json. Its `assault` commands are
+    /// played too, each `at` seconds after the assault starts.
     #[arg(long)]
     pub defense: Option<PathBuf>,
     /// A defense that reads the enemy commander's reports: on each `Massing`, the
@@ -141,8 +142,9 @@ impl BattleArgs {
             }
             None => 300,
         });
+        let assault = files.defense.as_ref().map_or(&[][..], |d| &d.assault);
         Ok(Battle {
-            commands: with_start(&setup, &files.commands),
+            commands: with_assault(with_start(&setup, &files.commands), assault),
             content,
             map: files.map.clone(),
             setup,
@@ -166,6 +168,26 @@ pub fn with_start(setup: &MissionSetup, log: &[ScheduledCommand]) -> Vec<Schedul
         });
         log.sort_by_key(|c| c.tick);
     }
+    log
+}
+
+/// The log (which starts the assault) with a defense's `assault` commands, each `at` seconds
+/// after the tick the assault starts in.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a battle's seconds
+pub fn with_assault(
+    mut log: Vec<ScheduledCommand>,
+    assault: &[AssaultOrder],
+) -> Vec<ScheduledCommand> {
+    let start = log
+        .iter()
+        .find(|c| matches!(c.command.order, Order::StartAssault))
+        .map_or(0, |c| c.tick);
+    log.extend(assault.iter().map(|o| ScheduledCommand {
+        // In the starting tick itself it's still prep.
+        tick: start + ((o.at.max(0.0) * 20.0).round() as u32).max(1),
+        command: o.command.clone(),
+    }));
+    log.sort_by_key(|c| c.tick);
     log
 }
 

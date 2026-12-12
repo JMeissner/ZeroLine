@@ -145,16 +145,15 @@ export class TargetAbilityTool implements Tool {
     return { kind: 'corridor', from, to, width: target.width, hint: this.hint(from, context) };
   }
 
-  /** `ok` when the player can pay, the ability is ready, a building of its own reaches `at`
+  /** `ok` when the ability is ready, a building of its own reaches `at`
    * (if it's cast from them) and `at` is on the map. */
   private hint(at: Vec2, context: ToolContext): Hint {
     const def = context.catalog.abilities[this.ability];
-    const cost = def?.cost ?? Infinity;
     const ready = context.abilities.find((a) => a.def === this.ability)?.readyInTicks === 0;
     const { cellSize, mapWidth, mapHeight } = context;
     const inside = at.x >= 0 && at.y >= 0 && at.x < mapWidth * cellSize && at.y < mapHeight * cellSize;
     const reached = !def?.assets || ownAssets(this.ability, context).some((a) => a.usable && (a.range === undefined || Math.hypot(at.x - a.at.x, at.y - a.at.y) <= a.range));
-    return ready && inside && reached && context.command.points >= cost ? 'ok' : 'blocked';
+    return def && ready && inside && reached ? 'ok' : 'blocked';
   }
 
   /** The buildings; for a plane its way in onto `run` (once there's one) or over `point`,

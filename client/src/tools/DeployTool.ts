@@ -1,4 +1,4 @@
-import { type Command, PLAYER, type Place, type Vec2 } from '../bridge/protocol';
+import { type CellArea, type Command, PLAYER, type Place, type Vec2 } from '../bridge/protocol';
 import { areaCenter, cellOf, dragArea, everyCell, isDrag } from './geometry';
 import { destructibleAt, zoneAt } from './hitTest';
 import { NO_PREVIEW, type Placing, type Shape, type Tool, type ToolContext, type ToolPreview } from './Tool';
@@ -6,18 +6,22 @@ import { NO_PREVIEW, type Placing, type Shape, type Tool, type ToolContext, type
 /** The shortest drag that gives an emplaced gun a facing, m (the sim's minimum). */
 export const FACING_M = 0.5;
 
-/** Prep: buys a squad of one unit. Drag to draw a new zone for it; click in an own zone to
- * add it there, or on a standing building to garrison it. An emplaced gun (the AT gun) is
- * placed instead: press where it stands and drag the way it faces, its field of fire shown.
+/** Buys a squad of one unit: in prep it stands where it's put (`deploy`), in the assault it
+ * comes from the command post (`recruit`, plan M24). Drag to draw a new zone for it; click in
+ * an own zone to add it there, or on a standing building to garrison it; in the assault, a
+ * click on open ground sends it to that point. An emplaced gun (the AT gun) is placed
+ * instead: press where it stands and drag the way it faces, its field of fire shown.
  * Where the squad would stand (the pointer, a new zone's middle, the gun) is `placing`, so
  * its sight and range are ringed before it's bought. */
 export class DeployTool implements Tool {
-  readonly kind = 'deploy';
   private drag: { from: Vec2; to: Vec2 } | undefined;
   private shape: Shape | undefined;
   private placing: Placing | undefined;
 
-  constructor(readonly unit: number) {}
+  constructor(
+    readonly unit: number,
+    readonly kind: 'deploy' | 'recruit' = 'deploy',
+  ) {}
 
   onPointerDown(at: Vec2): Command[] {
     this.drag = { from: at, to: at };
@@ -55,7 +59,7 @@ export class DeployTool implements Tool {
     this.placing = this.at(at, undefined);
     if (!drag) return [];
     const to = this.place(drag.from, at, context);
-    return to ? [{ player: PLAYER, order: { kind: 'deploy', unit: this.unit, to } }] : [];
+    return to ? [{ player: PLAYER, order: { kind: this.kind, unit: this.unit, to } }] : [];
   }
 
   onKey(key: string): Command[] {
@@ -89,13 +93,19 @@ export class DeployTool implements Tool {
     if (building !== undefined && context.destructibles[building]?.kind === 'building' && !context.destroyed[building]) {
       return { kind: 'building', building };
     }
-    return undefined;
+    return this.kind === 'recruit' ? { kind: 'point', at: { x: to.x, y: to.y } } : undefined;
+  }
+
+  /** Whether the squad may stand on every cell of `area` as far as the tool knows: in prep,
+   * inside the deployment area. */
+  private allowed(area: CellArea, context: ToolContext): boolean {
+    return this.kind === 'recruit' || everyCell(area, context.deployable);
   }
 
   private zoneShape(from: Vec2, to: Vec2, context: ToolContext): Shape {
     const area = dragArea(from, to, context.cellSize, context.mapWidth, context.mapHeight);
     const cost = context.catalog.units[this.unit]?.cost ?? 0;
-    const ok = cost <= context.budget && everyCell(area, context.deployable);
+    const ok = cost <= context.supplies && this.allowed(area, context);
     return { kind: 'zone', area, hint: ok ? 'ok' : 'blocked' };
   }
 
@@ -105,7 +115,7 @@ export class DeployTool implements Tool {
     const arc = unit?.mobility.kind === 'emplaced' ? unit.mobility.arc : 360;
     const range = context.catalog.weapons[unit?.weapon ?? -1]?.range ?? 0;
     const cell = cellOf(from, context.cellSize);
-    const ok = (unit?.cost ?? 0) <= context.budget && context.deployable(cell.x, cell.y);
+    const ok = (unit?.cost ?? 0) <= context.supplies && this.allowed({ ...cell, width: 1, height: 1 }, context);
     return { kind: 'arc', center: from, toward: to, arc, range, hint: ok ? 'ok' : 'blocked' };
   }
 }

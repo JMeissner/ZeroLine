@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MissionSetup } from '../../bridge/protocol';
 import { newMap } from '../doc/newMap';
 import type { EditorContext } from '../tools/Tool';
-import { addGroup, addWave, arrivals, cycleTerritory, removeWave, setAttack, setObjectiveKind, setPrep, toggleDemolish, toggleDeploy, toggleKeep } from './edits';
+import { addGroup, addWave, arrivals, cycleTerritory, removeWave, setAttack, setCommandPost, setObjectiveKind, setPrep, setSupplies, toggleDemolish, toggleDeploy, toggleKeep } from './edits';
 import { MissionTool } from './MissionTool';
 import { renamedBy, renameInMission } from './rename';
 import { shiftMission } from './shift';
@@ -13,7 +13,7 @@ const MISSION: MissionSetup = {
   territory: { defender: ['West', 'Middle'], attacker: ['East'] },
   attack: { doctrine: 'steamroller', interval: 90, waves: [{ groups: [{ unit: 'rifle_squad', count: 2, from: 'Gate' }] }] },
   objective: { kind: 'holdTheLine', keep: ['West'], seconds: 300 },
-  score: { per: { held: 1, retaken: 1, kept: 1, budget: 1, secondsLeft: 1 }, tiers: { silver: 1, gold: 2, platinum: 3, diamond: 4 } },
+  score: { per: { held: 1, retaken: 1, kept: 1, supplies: 1, secondsLeft: 1 }, tiers: { silver: 1, gold: 2, platinum: 3, diamond: 4 } },
   start: {
     kind: 'prep',
     budget: 1000,
@@ -48,6 +48,13 @@ describe('mission edits', () => {
     expect(setPrep(limited, { structures: ['artillery_gun'] }).start).toMatchObject({ limits: { artillery_gun: 2 } });
     expect(setPrep(limited, { structures: [] }).start).not.toHaveProperty('limits');
     expect(setPrep(limited, { budget: 5 }).start).toMatchObject({ budget: 5, limits: { artillery_gun: 2, drone_station: 1 } });
+  });
+
+  it('place the command post, and set what kills pay', () => {
+    const placed = setCommandPost(MISSION, { x: 20.2, y: 31.8 });
+    expect(placed.commandPost).toEqual({ at: { x: 20, y: 32 } });
+    expect(shiftMission(placed, { left: 10, top: -4, cell: 2 }).commandPost).toEqual({ at: { x: 30, y: 28 } });
+    expect(setSupplies(MISSION, { bounty: 0.4 }).supplies).toEqual({ bounty: 0.4, maxSquads: { defender: 60, attacker: 120 } });
   });
 
   it('add and remove waves and groups, and say when each arrives', () => {

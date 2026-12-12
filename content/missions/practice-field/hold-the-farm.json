@@ -10,6 +10,8 @@
       "y": 160.0
     }
   },
+  "commandPost": { "at": { "x": 64, "y": 130 } },
+  "supplies": { "bounty": 0.4, "maxSquads": { "defender": 60, "attacker": 120 } },
   "territory": {
     "defender": [
       "Farm",
@@ -114,7 +116,7 @@
       "held": 400,
       "retaken": 200,
       "kept": 10,
-      "budget": 1,
+      "supplies": 1,
       "secondsLeft": 5
     },
     "tiers": {

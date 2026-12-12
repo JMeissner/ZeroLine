@@ -1,17 +1,9 @@
-// The ability sections of a snapshot (v12): the viewer's command points and abilities (with
+// The ability sections of a snapshot (v12): the viewer's abilities (with
 // their assets' availability and ammo, plan M15), every strike in flight (in every view: the
 // telegraph, with where it comes from), the viewer's effects (reveals), and the impacts
 // landing in the next 1.5 s (in every view).
 import type { SnapshotLayout, Vec2 } from './protocol';
 import type { Side } from './side';
-
-/** The viewer's command points (all 0 for the `all` view). */
-export type CommandView = {
-  points: number;
-  max: number;
-  /** Toward the next point, 0–1. */
-  progress: number;
-};
 
 /** Whether an ability can be cast now (where it's aimed aside): `empty`, every asset out of
  * ammo; `noAsset`, none standing. */
@@ -55,8 +47,6 @@ export type EffectView = { kind: 'reveal' | 'sweep'; side: Side; at: Vec2; radiu
 
 /** An impact landing soon: where, when, and whose strike (its index in `strikes`). */
 export type IncomingView = { strike: number; at: Vec2; inTicks: number };
-
-export const NO_COMMAND: CommandView = { points: 0, max: 0, progress: 0 };
 
 /** How many records each ability section holds. */
 export type AbilityCounts = { abilities: number; strikes: number; effects: number; incoming: number };

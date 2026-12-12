@@ -26,6 +26,8 @@ export type MissionPicture = {
   /** Every bridge, drawn by hand or built over a crossing; `target` when it's to be blown. */
   bridges: readonly { name: string; rect: readonly [number, number, number, number]; target: boolean }[];
   homes: { defender: Point; attacker: Point };
+  /** The command post's middle, if the mission has one. */
+  commandPost: Point | undefined;
 };
 
 /** A mission file's text: as `harness mission` writes it. */
@@ -252,6 +254,7 @@ export function missionFiles(wasm: MapWasm) {
         keep: doc.objective?.keep ?? [],
         bridges: bridges().map((b) => ({ ...b, target: targets.includes(b.name) })),
         homes: { defender: [doc.home.defender.x, doc.home.defender.y], attacker: [doc.home.attacker.x, doc.home.attacker.y] },
+        commandPost: doc.commandPost && [doc.commandPost.at.x, doc.commandPost.at.y],
       };
     },
 

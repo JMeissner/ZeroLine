@@ -11,7 +11,7 @@ use crate::world::World;
 /// The prep world with a budget for three guns and at most two of them.
 fn limited() -> World {
     let mut w = prep_world();
-    w.economy.refund(1000);
+    w.supplies.refund(Side::Defender, 1000);
     let gun = structure(&w, "artillery_gun");
     w.mission.limits = vec![(gun, 2)];
     w
@@ -33,13 +33,13 @@ fn prep_refuses_one_more_than_the_limit_and_selling_back_frees_one() {
     let second = build(&w, "artillery_gun", 10, 2);
     step(&mut w, &[Command::new(first), Command::new(second)]);
     assert_eq!(guns(&w), 2);
-    let budget = w.economy.budget();
+    let budget = w.supplies.stock(Side::Defender);
     let third = build(&w, "artillery_gun", 20, 2);
     assert_eq!(
         reason(&mut w, third.clone()),
         "Artillery gun limit reached (2)"
     );
-    assert_eq!(w.economy.budget(), budget);
+    assert_eq!(w.supplies.stock(Side::Defender), budget);
     // Other structures aren't limited.
     let post = build(&w, "drone_station", 30, 2);
     assert_eq!(rejections(&mut w, &[Command::new(post)]), [] as [String; 0]);

@@ -21,9 +21,10 @@
   "abilities": {
     "defender": { "use": ["artillery_barrage", "recon_drone"] }
   },
+  "supplies": { "bounty": 0.4, "maxSquads": { "defender": 60, "attacker": 120 } },
   "hold": 300,
   "score": {
-    "per": { "held": 400, "retaken": 200, "kept": 10, "budget": 1, "secondsLeft": 5 },
+    "per": { "held": 400, "retaken": 200, "kept": 10, "supplies": 1, "secondsLeft": 5 },
     "tiers": { "silver": 1000, "gold": 1500, "platinum": 2000, "diamond": 2500 }
   }
 }

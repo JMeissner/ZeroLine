@@ -175,7 +175,6 @@ fn each_event_lands_as_its_count_and_moment() {
         ],
     );
     let c = r.counts();
-    assert_eq!(c.spent.attacker, w.content.ability(barrage).cost);
     assert_eq!((c.strikes.attacker, c.strikes.defender), (1, 0));
     assert_eq!(c.blown, 1);
     let kinds: Vec<Moment> = r.moments().iter().map(|t| t.moment).collect();

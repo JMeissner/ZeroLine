@@ -18,6 +18,7 @@ const MG: CatalogUnit = {
   mobility: { kind: 'mobile' },
   crew: { kind: 'all' },
   cost: 120,
+  recruitCooldown: 10,
   speed: 1.2,
   nerve: 1,
   role: 'Pins infantry at long range.',

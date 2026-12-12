@@ -162,6 +162,8 @@ A wave group comes `from` a map entry with a `moveTo` or `assault` order; the pl
 
 **As built (M15):** abilities come from buildings (docs/plans/m15-ability-assets.md). An ability's optional `assets { structures, reach, ammo }` names the structures it's cast from (`artillery_gun`, `drone_station`, `air_control_post`: fixed shapes on the new ground `post`), and `approach` where its strike comes from (`none | asset | airEntry { speed }`). A side's `abilities` gains `airEntries` (the map's, by name; `MapDef.airEntries`, the editor's point kind `airEntry`), `assets` (placed at load, free, through the defense's site checks: `orders::place_assets`) and an optional `commandPoints`; the check refuses an ability the side can never get a building for and a plane without an air entry. `useAbility` picks the asset (`abilities::assets::pick`: in reach, loaded, ready, not taken this tick; the most ammo, then the nearest) or refuses in that order; `Cast` carries `reload: Side | Asset(id)` and `origin: Overhead | From { at }`. `Abilities` keeps `SecondaryMap<StructureId, AssetUse { ready_at, fired }>`, written only by `abilities::run`, which forgets the buildings that are gone. A strike's beats count from `Strike::start` (a plane's arrival from its air entry, derived); `flight_path()` is for AA later. `CommanderView::own_assets` / `reaches`, and `bombard` aims only where a ready, loaded gun reaches. The catalog's abilities gain `assets` and `approach`, each side `airEntries`. The reported defense lists only what the mission sells (what it placed itself is placed again on a retry).
 
+**As built (M24):** command points are gone, and the setup gains `commandPost { at }` (the player's, its middle in meters; an objective needs one) and `supplies { bounty, maxSquads, attacker.start }` (docs/plans/m24-supplies-command-post.md). `limits` names units too. The command post is a structure with `base: command`, built before the first tick; `bases` derives from what stands where a side's recruits appear, and `objectives::judge` loses the mission when it's gone. `Sim::supplies()` serves the harness.
+
 **As built (M10):** the setup gains `briefing { name, text }`, `objective` (none by default: the battle never ends on its own) and `score` (required with an objective), and `Prep` gains `defense`:
 
 ```rust
@@ -284,13 +286,12 @@ mission::start_assault … territory::update    as in M7 (reinforce: a group wit
 
 The commander sees what the player would at the start of the tick, and its commands take effect in the same tick, like the player's.
 
-**As built (M9).** One line for the income and one for the runner; vision reads the effects, and `collect` stamps who may get each event:
+**As built (M9).** One line for the runner (and one for the command points, gone with M24); vision reads the effects, and `collect` stamps who may get each event:
 
 ```
-ai::decide                    + the commander's view gives its side's command points and abilities
-orders::apply                 + useAbility: checks, spends the points, pushes a Cast request
+ai::decide                    + the commander's view gives its side's abilities
+orders::apply                 + useAbility: checks, pushes a Cast request
 mission::start_assault
-economy::accrue               command points, in the assault (one per `every`, up to `max`)
 abilities::run                starts this tick's casts (cooldowns, StrikeCalled); plays every
                               strike's due beats → Explosion (for combat::explode), reveal
                               effects; removes ended strikes and effects
@@ -368,6 +369,21 @@ output::collect               as in M9
 
 ## 4. Simulation core in detail
 
+**As built (M24): Supplies and recruits.** One new line, and two that do more (docs/plans/m24-supplies-command-post.md):
+
+```
+orders::apply                 + recruit: checks, spends Supplies, pushes Deploy with Spawn::At
+                              (the base `bases::source` picks for where it's going)
+forces::deploy                + Spawn::At: the squad appears beside its base on free cells
+                              (SquadRecruited) and walks to its order's target
+… forces::despawn_dead
+supplies::earn                the bounties of this tick's Killed events, on the ground or aboard
+                              a helicopter; not friendly fire
+… objectives::judge           + the command post's loss, first of all
+```
+
+A gun bought in the assault has its `Emplaced` order from the start and is `Advancing` until it's on its point: towed, it can't fire (`Squad::towed`). Once there it's `planted` for good, and turns to the way it faces. Guns from prep stand on their point from the first tick.
+
 ### 4.1 Module layout
 
 ```
@@ -393,7 +409,8 @@ crates/sim/src/
   map/              terrain grid, sector graph, destructibles (bridges, buildings)
   forces/           stores for agents, squads, structures; spawn/despawn; apply_hits
   orders/           Command validation + application (phase rules, budget, ownership)
-  economy/          budget (prep), command points (assault), per player
+  supplies.rs       what each side buys with: the prep budget, then Supplies; the bounties
+  bases.rs          where a side's recruits come from: its command post, derived
   vision/           line of sight on the grid, fog per side
   behavior/         squad state machine (operational) + agent tactics
   movement/         flow fields (cached), steering, cover search
@@ -439,7 +456,7 @@ Each module exposes **data types** and **system functions** through its module f
 | Wave clock | `mission::reinforce` | reads the phase and last tick's momentum and forward sectors |
 | The enemy commander (its push, its picture of the enemy, its rng) | `ai::decide` | — (it reads the world only through `CommanderView`; its commands go through `orders`) |
 | Where a shaken squad runs (`Rally` in its state) | `behavior::update_squads` | reads last tick's territory (`territory::rally_pick`) |
-| Command points | `economy::accrue` (the income) | `orders` spends through `Economy::spend_points` |
+| Supplies (the prep budget, then the assault's) | `supplies::earn` (the bounties) | `orders` pays, refunds and spends through `Supplies`, nothing else |
 | Strikes in flight, cooldowns | `abilities::run` | `Cast` requests from `orders` (checked and paid for there) |
 | Effects (reveals) | `abilities::run` (created from beats, removed at `ends_at`, or when the drone that carries one falls) | — (`vision` reads them) |
 | Aircraft (place, health, flight, cargo) | `air::fly` (launch, move, crash, set down), `air::load` (cargo), `air::apply_hits` (health, shot down) | `Launch` and `Handling` from `abilities::run`; `Boarded` from `forces::embark`; `AirHit` from `combat::fire` and `air::fly` |
@@ -449,10 +466,9 @@ Each module exposes **data types** and **system functions** through its module f
 | Phase | `mission::start_assault` (prep → assault), `mission::resolve` (→ resolved) | `StartAssault` request (from `orders`, accepted only in prep); `Verdict` from `objectives::judge` |
 | Charges (each side's work on each bridge) | `demolition::wire` | — (reads squads, rosters, agents, the map); wired is derived |
 | The record (counts, moments) | `record::note` | — (reads the tick's presentation events) |
-| Prep budget | `economy` (`spend`, `refund`) | `orders` spends and refunds through it, nothing else |
 | Zones | `orders` | `Command`s only (`deploy`/`send` with a new zone, `eraseZone`) |
 | Structures | `map::build` (and `map::demolish`, for those on a blown bridge) | `Build`, `Clear` requests from `orders`; `Work` from `construction::work`; `MineSpent` from `combat::mines`; emits `MapChanged` |
-| Bought and sold squads | `forces::deploy` spawns, `forces::despawn_dead` removes | `Deploy`, `Withdraw` requests from `orders` |
+| Bought and sold squads | `forces::deploy` spawns (on their target in prep, at their base in the assault), `forces::despawn_dead` removes | `Deploy`, `Withdraw` requests from `orders` |
 
 - Events are **typed queues** (`EventQueue<Hit>`, `EventQueue<Death>`, …) stored in `World.events`. They're filled and read in pipeline order and cleared at the end of the tick. They're not callbacks: nothing runs "somewhere else" when an event is emitted.
 - "Why did this agent die?" has exactly one place to look (`apply_hits`), and the `Hit` event says who caused it.
@@ -714,6 +730,7 @@ These are enforced by code review, a small `clippy` configuration, and the deter
 
 - **As built (M15):** snapshot v12. The ability record grows to 16 bytes: the availability word (0 ready, 1 reloading, 2 empty, 3 no asset; ready assets bits 8–15, assets standing 16–23) and the ammo left over them (`u32::MAX` unlimited). The strike record grows to 36 bytes with its origin (info bit 24; its gun, station or air entry). The structure record grows to 48 bytes with an asset word for the viewer's own standing assets (reload ticks, ammo, a bit), 0 for everything else. The client draws an enemy shell only over ground the viewer sees (`render/flights.ts` `groundSeen`).
 - **As built (M11.3d):** snapshot v11. The squad record grows to 36 bytes with a `post` word, for the viewer's own squads only: 0 none, 1 a zone (its slot index in bits 8–31), 2 a building (its destructible index); the client reads it as `SquadPost` (`none | zone | building`). The header (104 bytes) gains the incoming count, and an `incoming` section follows the effects (before the fog): every impact landing within `INCOMING_TICKS` (30), in every view like the telegraph, as the strike's index in the strike section, the point and the ticks to go. New order `relocate { squad, to, approach }`.
+- **As built (M24):** snapshot v17. The header (124 bytes) calls the budget `supplies` (the viewer's stock, in both phases); the command points' word is now what it earned, and it gains what it spent and the recruit count. A `recruit` section, last before the fog and in the player's own view only: per unit for sale, its index, the ticks until it may be bought again and the squads of it standing. New order `recruit { unit, to }`, new place `point { at }`, new event `squadRecruited { squad, side, unit, at }` (to its side, and the other if it sees `at`), new loss reason `commandPost`.
 - **Snapshots are fog-filtered per viewer.** The client never receives enemies it shouldn't see.
 - **Debug channel (dev builds only):** flow fields, line-of-sight rays, sector scores and AI utility values, for overlay rendering. This is essential for tuning AI legibility.
 
@@ -775,7 +792,7 @@ The same principles as the simulation apply:
 - **Pause:** every menu stops the worker's clock (`setPaused`): `TickSchedule.pause/resume` re-anchors on resume, so no burst of missed ticks follows. The worker reports its clock (`{ kind: 'running' | 'paused', speed }`) in `ready`, every snapshot and a `clock` message; `SimView.running.clock` carries it. The battle, the briefing and the debrief run it; the title, the missions and every overlay but the radio log stop it. A restart keeps the clock as it was.
 - **Keys:** one table, `app/keys.ts`'s `actionFor(screen, phase, key, toolArmed)`, read by one `keydown` listener in `start.ts`; the hints read their labels from the same table (`state/keys.ts`), so a hint can't disagree with the key that works. WASD and the arrows keep panning, so the palette is on the digits (units, then structures) and the abilities on 1–3. The camera and the tools listen only in a battle with nothing over it (`renderer.setInput`).
 - **Title and missions:** `content/menu.json` holds the menu's copy: the tagline, the backdrop (one image, `client/public/backdrops/title.webp`, captured from the game by `npm run capture:backdrop`), and the missions the list shows, in order, with the question, length and enemy the setup doesn't have (`app/menu.ts` checks it). The cards are built from the setups, the map and `menu.json`, with no sim (`missionCard`). Settings (volume, key hints, quality) and the best medal per mission persist in `localStorage` through `app/persist.ts`'s `Persist` (a `Map` in tests).
-- **The battle HUD (`ui/hud/`):** a 36 px `TopBar` (map and mission; the steps in the briefing and prep, the clock, waves, sectors held and momentum in the assault; the budget and **Start the assault**, or the command points and speed; **Menu**), and panels 12 px from the edges, 48 px from the top. Prep: `BuildPanel` (top left: units with their NATO symbols, structures with their swatches, keys, what's placed and its cost, **Load example defense** when the mission ships `content/missions/<id>.example.json`, **Clear**), `IntelPanel` (bottom right: the first wave by road, `app/prepIntelText.ts`) and the dark `HintBar` (bottom center). Assault: `ObjectivePanel` (top left), `SquadPanel` (bottom left: the squad numbered per unit in buying order, `app/squadNames.ts`, its sector and status, soldiers, suppression and morale, and **Hold** / **Advance** / **Assault**, which arm the select tool's next click), `AbilityBar` (bottom center: 76 × 64 tiles), `RadioHandset` (bottom right: the last four lines, the newest hostile one highlighted; every line in the `RadioLog` overlay on Tab) and a `Toast` for refusals. News of the front (`North crossing lost`, `Wave 3 arrived`, `Town bridge wired`) goes on the radio with a blue dot; the old assault bar, radio line and news are gone. `Minimap` (top right, in prep and the assault) is an SVG over `MapPicture` (`app/mapPicture.ts`: the terrain as a data URL, each sector as merged row runs, the borders between sectors); the renderer reports its view (`onCamera`, in meters, once a frame, past a meter of movement) and a click moves it there (`lookAt`). The smallest supported window is 1280 × 720; below 1600 px the top bar drops its words.
+- **The battle HUD (`ui/hud/`):** a 36 px `TopBar` (map and mission; the steps in the briefing and prep, the clock, waves, sectors held and momentum in the assault; the budget and **Start the assault**, or the command points and speed; **Menu**), and panels 12 px from the edges, 48 px from the top. Prep: `BuildPanel` (top left: units with their NATO symbols, structures with their swatches, keys, what's placed and its cost, **Load example defense** when the mission ships `content/missions/<id>.example.json`, **Clear**), `IntelPanel` (bottom right: the first wave by road, `app/prepIntelText.ts`) and the dark `HintBar` (bottom center). Assault: `MissionPanel` (under the minimap since M24: the objective, the sectors, the momentum), `RecruitPanel` (top left, M24), `SquadPanel` (bottom left: the squad numbered per unit in buying order, `app/squadNames.ts`, its sector and status, soldiers, suppression and morale, and **Hold** / **Advance** / **Assault**, which arm the select tool's next click), `AbilityBar` (bottom center: 76 × 64 tiles), `RadioHandset` (bottom right: the last four lines, the newest hostile one highlighted; every line in the `RadioLog` overlay on Tab) and a `Toast` for refusals. News of the front (`North crossing lost`, `Wave 3 arrived`, `Town bridge wired`) goes on the radio with a blue dot; the old assault bar, radio line and news are gone. `Minimap` (top right, in prep and the assault) is an SVG over `MapPicture` (`app/mapPicture.ts`: the terrain as a data URL, each sector as merged row runs, the borders between sectors); the renderer reports its view (`onCamera`, in meters, once a frame, past a meter of movement) and a click moves it there (`lookAt`). The smallest supported window is 1280 × 720; below 1600 px the top bar drops its words.
 - **Approaches:** `ApproachLayer` (over the fog) draws, in the briefing and prep, a solid red arrow per entry road the first wave uses, from the entry toward the defender's nearest ground, 24 m short of it, with the road's name at the tail (`app/approaches.ts`, geometry in `render/approach.ts`).
 - **Debrief:** a page (`ui/debrief/`) with the frozen field in a frame: the frame is a hole the canvas shows through, painted around by its own outer shadow, and `renderer.fitInto(rect)` fits the camera inside it (a `ResizeObserver` keeps it there). It shows the time held against the clock, **Try again** (the same defense, the assault at once), **Change the defense** (prep with it) and **Missions**; *What broke* (each sector the attacker took, numbered as on the map, with why: `breaks` in `app/debriefText.ts`), a win's score card, the momentum chart (sampled once per game second, `app/momentumHistory.ts`), the stats, the medals and a timeline whose labels don't collide (`ui/debrief/timelineLayout.ts`).
 

@@ -198,7 +198,6 @@ fn shell(delay: f32) -> AbilityDef {
     AbilityDef {
         id: "shell".into(),
         name: "Shell".into(),
-        cost: 1,
         cooldown: 5.0,
         target: TargetDef::Area { radius: 5.0 },
         look: AbilityLook::Shells,

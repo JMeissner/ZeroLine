@@ -3,15 +3,15 @@ use crate::core::math::vec2;
 use crate::setup::{Attack, MissionSetup, Prep, SetupError, Start, WaveDef, WaveGroupDef};
 use crate::testing::{TestMap, rect, shipped_content};
 
-/// 20 × 4 m: sectors W and X (the defender's) west of a river, E (the attacker's) east,
+/// 36 × 16 m: sectors W and X (the defender's) west of a river, E (the attacker's) east,
 /// a bridge and a hut.
 fn map() -> Map {
     Map::load(
-        &TestMap::rows(&["....~~....", "....~~...."])
-            .sectors(&["WWXXXXEEEE", "WWXXXXEEEE"])
-            .entry("East", vec2(19.0, 3.0))
-            .bridge("Bridge", rect(3, 0, 4, 1))
-            .building("Hut", rect(8, 1, 1, 1), 2)
+        &TestMap::rows(&["............~~...."; 8])
+            .sectors(&["WWWWWWWWWWXXXXEEEE"; 8])
+            .entry("East", vec2(35.0, 3.0))
+            .bridge("Bridge", rect(11, 0, 4, 1))
+            .building("Hut", rect(16, 1, 1, 1), 2)
             .build(),
     )
     .unwrap()
@@ -22,7 +22,7 @@ fn setup() -> MissionSetup {
         player: Side::Defender,
         home: PerSide {
             defender: vec2(1.0, 1.0),
-            attacker: vec2(19.0, 3.0),
+            attacker: vec2(35.0, 3.0),
         },
         territory: PerSide {
             defender: vec!["Sector W".into(), "Sector X".into()],
@@ -45,6 +45,10 @@ fn setup() -> MissionSetup {
             doctrine: None,
         },
         abilities: crate::setup::AbilitiesDef::default(),
+        command_post: Some(crate::setup::CommandPostDef {
+            at: vec2(10.0, 10.0),
+        }),
+        supplies: crate::setup::SuppliesDef::default(),
         briefing: Some(Briefing {
             name: "Test".into(),
             text: "Hold.".into(),
@@ -58,7 +62,7 @@ fn setup() -> MissionSetup {
                 held: 400,
                 retaken: 200,
                 kept: 10,
-                budget: 1,
+                supplies: 1,
                 seconds_left: 5,
             },
             tiers: TierThresholds {

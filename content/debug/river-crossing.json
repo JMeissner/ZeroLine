@@ -1,6 +1,8 @@
 {
   "player": "defender",
   "home": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
+  "commandPost": { "at": { "x": 72, "y": 190 } },
+  "supplies": { "bounty": 0.4, "maxSquads": { "defender": 60, "attacker": 120 } },
   "territory": {
     "defender": ["West road", "North crossing", "Old town", "Church hill", "Mill quarter"],
     "attacker": ["East fields", "East suburb", "South woods"]

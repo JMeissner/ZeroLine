@@ -19,15 +19,16 @@ mod air;
 mod commander;
 mod guns;
 mod objectives;
+mod supplies;
 use crate::zones::ZoneRef;
 
 /// A hash of the full simulation state, for native-vs-WASM determinism checks.
 /// Derived stores (the spatial hash, rosters, the ground and sight grids, flow fields,
 /// squad statuses, occupancy) are left out; everything they come from is in, and so are the
 /// fog and its muzzle flashes, the aims and the shells in the air, the squads' states and morale and the stances, which depend on earlier
-/// ticks; and the phase, the budget, the zones, the structures, each sector's control, the
+/// ticks; and the phase, each side's Supplies, the zones, the structures, each sector's control, the
 /// momentum and the wave clock, and the enemy commander (its rng, its push, its picture);
-/// each side's command points, the strikes in flight, the cooldowns and the effects; each
+/// the strikes in flight, the cooldowns and the effects; each
 /// side's work on each bridge, and the record (its counts, how many moments, the last one).
 /// Presence and crossable borders are derived and left out.
 /// The map, the content and the mission are in too, so the tick-0 hash catches a file that
@@ -138,7 +139,8 @@ fn hash_content(h: &mut Fnv1a, content: &Content) {
             .u8(u8::from(u.garrison))
             .u8(u8::from(u.wires))
             .u8(u8::from(u.builds))
-            .u32(u.cost);
+            .u32(u.cost)
+            .u32(u.recruit_cooldown.0);
         guns::hash_mobility(h, u.mobility);
         guns::hash_crew(h, u.crew);
     }
@@ -254,6 +256,7 @@ fn hash_map(h: &mut Fnv1a, map: &Map) {
 
 fn hash_mission(h: &mut Fnv1a, m: &Mission) {
     h.u8(m.player as u8).u32(m.budget);
+    supplies::hash_mission(h, m);
     hash_phase(h, m.opens);
     for s in &m.deploy_sectors {
         h.u16(s.0);
@@ -376,10 +379,10 @@ fn id_bits(id: crate::core::ids::AgentId) -> u64 {
     id.data().as_ffi()
 }
 
-/// The phase, the budget, the zones and the structures.
+/// The phase, the Supplies, the zones and the structures.
 fn hash_prep(h: &mut Fnv1a, w: &World) {
     hash_phase(h, w.phase);
-    h.u32(w.economy.budget());
+    supplies::hash_supplies(h, &w.supplies);
     for (id, z) in w.zones.iter() {
         let r = ZoneRef::of(id);
         h.u32(r.index)
@@ -466,7 +469,8 @@ fn hash_structure_defs(h: &mut Fnv1a, content: &Content) {
             .u32(s.cost)
             .u32(s.work.map_or(0, |w| w.0))
             .f32(s.sight.unwrap_or(0.0))
-            .f32(s.radar.unwrap_or(0.0));
+            .f32(s.radar.unwrap_or(0.0))
+            .u8(u8::from(s.command_post()));
         match s.shape {
             StructureShape::Fixed { width, height } => h.u8(0).u32(width).u32(height),
             StructureShape::Line { length } => {

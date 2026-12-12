@@ -1,6 +1,6 @@
 import type { MapDef, MissionSetup, ObjectiveDef, WaveGroupDef } from '../../bridge/protocol';
 import { CONTENT } from '../content';
-import { addGroup, addWave, arrivals, prepOf, removeGroup, removeWave, setAttack, setGroup, setObjectiveKind, setPrep } from '../mission/edits';
+import { addGroup, addWave, arrivals, DEFAULT_SUPPLIES, prepOf, removeGroup, removeWave, setAttack, setGroup, setObjectiveKind, setPrep, setSupplies } from '../mission/edits';
 import type { EditorActions } from './actions';
 
 type Props = { doc: MissionSetup; map: MapDef; actions: EditorActions };
@@ -31,7 +31,10 @@ export function MissionForm({ doc, map, actions }: Props) {
         Attacker: {names(doc.territory.attacker)}
       </p>
       <p className="ed-hint" data-field="home" tabIndex={-1}>
-        Homes: defender ({doc.home.defender.x}, {doc.home.defender.y}), attacker ({doc.home.attacker.x}, {doc.home.attacker.y}). Territory, Deploy, Keep, Bridges and the homes are clicked on the map.
+        Homes: defender ({doc.home.defender.x}, {doc.home.defender.y}), attacker ({doc.home.attacker.x}, {doc.home.attacker.y}). Territory, Deploy, Keep, Bridges, the homes and the command post are clicked on the map.
+      </p>
+      <p data-field="commandPost.at" tabIndex={-1}>
+        Command post: {doc.commandPost ? `(${doc.commandPost.at.x}, ${doc.commandPost.at.y})` : 'none'}
       </p>
 
       <Objective doc={doc} change={change} />
@@ -47,12 +50,14 @@ export function MissionForm({ doc, map, actions }: Props) {
           <Checks
             label="Structures for sale"
             field="start.structures"
-            options={CONTENT.structures.map((s) => s.id)}
+            options={CONTENT.structures.filter((s) => s.base === undefined).map((s) => s.id)}
             chosen={prep.structures}
             onChange={(s) => change(setPrep(doc, { structures: s }), 'Structures')}
           />
         </>
       )}
+
+      <Supplies doc={doc} change={change} />
 
       <h3>Attack</h3>
       <label className="ed-field">
@@ -127,7 +132,7 @@ function Objective({ doc, change }: { doc: MissionSetup; change: (m: MissionSetu
         <>
           <h3>Score</h3>
           <div className="ed-grid2">
-            {(['held', 'retaken', 'kept', 'budget', 'secondsLeft'] as const).map((k) => (
+            {(['held', 'retaken', 'kept', 'supplies', 'secondsLeft'] as const).map((k) => (
               <Num key={k} label={`per ${k}`} field={`score.per.${k}`} value={score.per[k]} onChange={(v) => change({ ...doc, score: { ...score, per: { ...score.per, [k]: v } } }, 'Score')} />
             ))}
             {(['silver', 'gold', 'platinum', 'diamond'] as const).map((k) => (
@@ -136,6 +141,29 @@ function Objective({ doc, change }: { doc: MissionSetup; change: (m: MissionSetu
           </div>
         </>
       )}
+    </>
+  );
+}
+
+function Supplies({ doc, change }: { doc: MissionSetup; change: (m: MissionSetup, label: string) => void }) {
+  const s = { ...DEFAULT_SUPPLIES, ...doc.supplies };
+  const set = (fields: Parameters<typeof setSupplies>[1]) => change(setSupplies(doc, fields), 'Supplies');
+  return (
+    <>
+      <h3>Supplies</h3>
+      <div className="ed-grid2">
+        <Num label="bounty" field="supplies.bounty" value={s.bounty ?? 0} onChange={(bounty) => set({ bounty })} />
+        <Num label="attacker start" field="supplies.attacker.start" value={doc.supplies?.attacker?.start ?? 0} onChange={(start) => set({ attacker: { start } })} />
+        {(['defender', 'attacker'] as const).map((side) => (
+          <Num
+            key={side}
+            label={`most ${side} squads`}
+            field={`supplies.maxSquads.${side}`}
+            value={s.maxSquads[side]}
+            onChange={(most) => set({ maxSquads: { ...s.maxSquads, [side]: most } })}
+          />
+        ))}
+      </div>
     </>
   );
 }
@@ -232,22 +260,6 @@ function SideAbilities({
               chosen={a.airEntries ?? []}
               onChange={(entries) => set(entries.length > 0 ? { ...a, airEntries: entries } : without(a, 'airEntries'))}
             />
-          )}
-          <label className="ed-check">
-            <input
-              type="checkbox"
-              checked={!!a.commandPoints}
-              onChange={(e) => set(e.target.checked ? { ...a, commandPoints: { start: 0, every: 30, max: 6 } } : without(a, 'commandPoints'))}
-            />{' '}
-            Command points
-          </label>
-          {a.commandPoints && (
-            <div className="ed-grid2">
-              {(['start', 'every', 'max'] as const).map((k) => {
-                const points = a.commandPoints!;
-                return <Num key={k} label={`points ${k}`} field={`abilities.${side}.commandPoints.${k}`} value={points[k]} onChange={(v) => set({ ...a, commandPoints: { ...points, [k]: v } })} />;
-              })}
-            </div>
           )}
         </>
       )}

@@ -25,7 +25,7 @@ mod squads;
 
 pub use agents::{Agent, Agents};
 pub use damage::{apply_hits, despawn_dead};
-pub use deploy::deploy;
+pub use deploy::{DeployReads, deploy};
 pub use land::{LandOut, LandReads, Stick, land};
 pub use riders::{Rider, embark};
 pub use rosters::{Roster, Rosters};

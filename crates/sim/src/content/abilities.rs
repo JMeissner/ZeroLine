@@ -16,7 +16,6 @@ use crate::core::math::{Scalar, Vec2};
 pub struct Ability {
     pub id: String,
     pub name: String,
-    pub cost: u32,
     pub cooldown: Duration,
     pub target: TargetShape,
     pub look: AbilityLook,

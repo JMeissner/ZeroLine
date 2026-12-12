@@ -8,13 +8,13 @@
 pub mod abilities;
 pub mod ai;
 pub mod air;
+pub mod bases;
 pub mod behavior;
 pub mod combat;
 pub mod construction;
 pub mod content;
 pub mod core;
 pub mod demolition;
-pub mod economy;
 pub mod forces;
 pub mod map;
 pub mod mission;
@@ -28,6 +28,7 @@ pub mod profile;
 pub mod record;
 pub mod score;
 pub mod setup;
+pub mod supplies;
 pub mod territory;
 #[cfg(test)]
 mod testing;
@@ -64,6 +65,7 @@ impl Sim {
         let map = map::Map::load(map).map_err(SetupError::Map)?;
         let (mission, groups) = setup.validate(&content, &map).map_err(SetupError::Setup)?;
         let mut w = World::new(content, map, mission, seed);
+        place_command_post(&mut w);
         forces::spawn_groups(
             &groups,
             "start.squads",
@@ -149,7 +151,7 @@ impl Sim {
                 territory: &w.territory,
                 forces: &w.forces,
                 map: &w.map,
-                economy: &w.economy,
+                supplies: &w.supplies,
                 clock: w.clock,
             },
         )
@@ -180,14 +182,15 @@ impl Sim {
         })
     }
 
-    /// The player's budget left.
+    /// The player's Supplies left: its budget, in prep.
     pub fn budget(&self) -> u32 {
-        self.world.economy.budget()
+        let w = &self.world;
+        w.supplies.stock(w.mission.player)
     }
 
-    /// `side`'s command points.
-    pub fn command_points(&self, side: forces::Side) -> u32 {
-        self.world.economy.points(side)
+    /// What each side has, earned and spent.
+    pub fn supplies(&self) -> &supplies::Supplies {
+        &self.world.supplies
     }
 
     /// What the asset `id` has done with `ability`: when it may fire it again, how often it
@@ -283,7 +286,6 @@ impl Sim {
                 map: &w.map,
                 mission: &w.mission,
                 content: &w.content,
-                economy: &w.economy,
                 abilities: &w.abilities,
                 phase: w.phase,
                 waves: w.waves,
@@ -308,6 +310,29 @@ impl Sim {
     }
 }
 
+/// Builds the mission's command post before anything else stands. The setup checked its site.
+fn place_command_post(w: &mut World) {
+    let Some(post) = w.mission.command_post else {
+        return;
+    };
+    w.events.build.push(core::events::Build {
+        def: post.def,
+        side: post.side,
+        footprint: post.footprint,
+        start: core::events::StructureStart::Placed,
+    });
+    map::build(
+        &mut w.map,
+        &w.content,
+        &w.events.build,
+        &w.events.clear,
+        &EventQueue::default(),
+        &w.events.mine_spent,
+        &mut w.events.map_changed,
+    );
+    w.events.build.clear();
+}
+
 /// Places each side's assets the mission gives it (plan M15, Decision 9) before the first
 /// tick, and builds them.
 fn place_assets(w: &mut World, abilities: &setup::AbilitiesDef) -> Result<(), setup::FieldError> {
@@ -330,7 +355,7 @@ fn place_assets(w: &mut World, abilities: &setup::AbilitiesDef) -> Result<(), se
         let mut writes = orders::Writes {
             squads: &mut w.forces.squads,
             zones: &mut w.zones,
-            economy: &mut w.economy,
+            supplies: &mut w.supplies,
             events: &mut w.events,
         };
         orders::place_assets(&def.assets, side, &reads, &mut writes)?;
@@ -370,18 +395,21 @@ fn place_defense(w: &mut World, defense: &setup::Defense) -> Result<(), setup::F
     let mut writes = orders::Writes {
         squads: &mut w.forces.squads,
         zones: &mut w.zones,
-        economy: &mut w.economy,
+        supplies: &mut w.supplies,
         events: &mut w.events,
     };
     orders::place_defense(defense, w.mission.player, &reads, &mut writes)?;
     forces::deploy(
         &w.events.deploy,
-        &w.zones,
-        &w.content,
-        &w.map,
-        &w.mission.home,
+        &forces::DeployReads {
+            zones: &w.zones,
+            content: &w.content,
+            map: &w.map,
+            home: &w.mission.home,
+        },
         &mut w.rng,
         &mut w.forces,
+        &mut w.events.out,
     );
     map::build(
         &mut w.map,

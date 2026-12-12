@@ -6,8 +6,8 @@ export type PipsProps = {
   count: number;
   filled: number;
   tone: Tone;
-  /** Command points (tall pips) or a squad's soldiers (a row that fills its space). */
-  shape: 'cp' | 'soldiers';
+  /** A squad's soldiers (a row that fills its space). */
+  shape: 'soldiers';
 };
 
 /** A row of pips: `filled` of `count` in the tone's color, the rest grey. */

@@ -20,7 +20,7 @@ fn barrage_by(side: Side, seed: u64) -> (Vec<(u32, Vec2)>, crate::abilities::Str
     let mut w = TestWorld::shipped()
         .seed(seed)
         .map(road())
-        .abilities(side, &["artillery_barrage"], (10, 5.0, 10))
+        .abilities(side, &["artillery_barrage"])
         .structure("artillery_gun", side, 0, 0)
         .squad(
             "rifle_squad",
@@ -112,7 +112,6 @@ fn mortar_and_flare() -> [AbilityDef; 2] {
         AbilityDef {
             id: "mortar".into(),
             name: "Mortar".into(),
-            cost: 1,
             cooldown: 10.0,
             target: TargetDef::Area { radius: 15.0 },
             look: AbilityLook::Shells,
@@ -139,7 +138,6 @@ fn mortar_and_flare() -> [AbilityDef; 2] {
         AbilityDef {
             id: "flare".into(),
             name: "Flare".into(),
-            cost: 1,
             cooldown: 20.0,
             target: TargetDef::Area { radius: 40.0 },
             look: AbilityLook::Drone,
@@ -168,7 +166,7 @@ fn new_abilities_come_from_content_alone() {
     let mut w = TestWorld::shipped()
         .map(TestMap::rows(&rows))
         .tune(|c| c.abilities.extend(mortar_and_flare()))
-        .abilities(Side::Defender, &["mortar", "flare"], (5, 10.0, 10))
+        .abilities(Side::Defender, &["mortar", "flare"])
         .squad(
             "rifle_squad",
             Side::Defender,
@@ -217,5 +215,4 @@ fn new_abilities_come_from_content_alone() {
             .iter()
             .all(|(_, at)| (*at - vec2(140.0, 40.0)).length() <= 15.0 + 1e-3)
     );
-    assert_eq!(w.economy.points(Side::Defender), 3);
 }

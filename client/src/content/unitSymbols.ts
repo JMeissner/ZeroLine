@@ -34,6 +34,8 @@
 // - air search radar (plan M19): radar's dish with its zig-zag beam (`GR.IC.RADAR`), filled.
 // - helipad (plan M22): rotary-wing aviation's bow tie, its ends cut straight
 //   (`GR.IC.AVIATION ROTARY WING`), over a pad's line.
+// - command post (plan M24): a flag; below the frame, the staff that marks a headquarters
+//   (`HQ_STAFF`, APP-6's headquarters staff indicator).
 // Above the frame, the echelon (`ECHELON_MARKS`): dots for a squad, section and platoon, bars
 // for a company and battalion, as APP-6 draws them.
 import type { CatalogClass, CatalogUnit } from '../bridge/protocol';
@@ -90,7 +92,13 @@ export const ASSET_MARKS: Readonly<Record<string, string>> = {
   observation_post: 'M12 3.6L16.2 11.4H7.8Z',
   air_search_radar: 'M7 5.2A6.2 6.2 0 0 0 14.6 12.8L10.8 9Z M10.4 8.6L14.2 6.4L13.6 7.9L17.4 5.6L15.1 8.6L15.6 7.3Z',
   helipad: 'M6.13 4.6L11 6.9H13L17.87 4.6V9.4L13 7.1H11L6.13 9.4Z M7.6 11H16.4V12.2H7.6Z',
+  command_post: 'M8.2 3.4H9.4V12.6H8.2Z M9.4 3.4H16.6L14.9 5.7L16.6 8H9.4Z',
 };
+
+/** The buildings that are a headquarters: a staff hangs from the frame's lower left corner,
+ * this far below the box, in its units. */
+export const HEADQUARTERS: ReadonlySet<string> = new Set(['command_post']);
+export const HQ_STAFF = 9;
 
 /** APP-6's echelons (field B) that a map symbol can stand for: how many squads it groups. */
 export type Echelon = 'squad' | 'section' | 'platoon' | 'company' | 'battalion';

@@ -23,6 +23,7 @@ pub struct SnapshotLayout {
     pub mark: MarkLayout,
     pub aircraft: AircraftLayout,
     pub asset: AssetLayout,
+    pub recruit: RecruitLayout,
     pub fog: FogLayout,
 }
 
@@ -39,7 +40,7 @@ pub struct HeaderLayout {
     pub viewer: u32,
     pub fog_words: u32,
     pub phase: u32,
-    pub budget: u32,
+    pub supplies: u32,
     pub zone_count: u32,
     pub structure_count: u32,
     pub sector_count: u32,
@@ -50,7 +51,7 @@ pub struct HeaderLayout {
     pub intel: u32,
     pub intel_x: u32,
     pub intel_y: u32,
-    pub command: u32,
+    pub supplies_earned: u32,
     pub ability_count: u32,
     pub strike_count: u32,
     pub effect_count: u32,
@@ -60,6 +61,8 @@ pub struct HeaderLayout {
     pub mark_count: u32,
     pub aircraft_count: u32,
     pub asset_count: u32,
+    pub supplies_spent: u32,
+    pub recruit_count: u32,
 }
 
 /// Offsets within one agent record.
@@ -258,6 +261,20 @@ pub struct AssetLayout {
     pub ammo: u32,
 }
 
+/// Offsets within one recruit record (plan M24): a unit the player may buy in the assault.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct RecruitLayout {
+    pub stride: u32,
+    /// The unit's index in the catalog.
+    pub unit: u32,
+    /// Ticks until it may be bought again (0: now).
+    pub ready: u32,
+    /// Squads of it the player has standing.
+    pub standing: u32,
+}
+
 /// The fog section: `fogWords` words of `stride` bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -268,9 +285,9 @@ pub struct FogLayout {
 
 impl SnapshotLayout {
     pub const CURRENT: SnapshotLayout = SnapshotLayout {
-        version: 16,
+        version: 17,
         header: HeaderLayout {
-            bytes: 116,
+            bytes: 124,
             version: 0,
             tick: 4,
             agent_count: 8,
@@ -279,7 +296,7 @@ impl SnapshotLayout {
             viewer: 20,
             fog_words: 24,
             phase: 28,
-            budget: 32,
+            supplies: 32,
             zone_count: 36,
             structure_count: 40,
             sector_count: 44,
@@ -290,7 +307,7 @@ impl SnapshotLayout {
             intel: 64,
             intel_x: 68,
             intel_y: 72,
-            command: 76,
+            supplies_earned: 76,
             ability_count: 80,
             strike_count: 84,
             effect_count: 88,
@@ -300,6 +317,8 @@ impl SnapshotLayout {
             mark_count: 104,
             aircraft_count: 108,
             asset_count: 112,
+            supplies_spent: 116,
+            recruit_count: 120,
         },
         agent: AgentLayout {
             stride: 24,
@@ -409,6 +428,12 @@ impl SnapshotLayout {
             def: 4,
             ready: 8,
             ammo: 12,
+        },
+        recruit: RecruitLayout {
+            stride: 12,
+            unit: 0,
+            ready: 4,
+            standing: 8,
         },
         fog: FogLayout { stride: 4 },
     };

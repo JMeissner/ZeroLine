@@ -28,14 +28,14 @@ pub(super) fn erase_zone(
                 continue;
             }
             let unit = w.squads.get(squad).expect("a holder").unit;
-            w.economy.refund(r.content.unit(unit).cost);
+            w.supplies.refund(side, r.content.unit(unit).cost);
             w.events.withdraw.push(Withdraw { squad });
         }
-        let (content, economy) = (r.content, &mut *w.economy);
+        let (content, supplies) = (r.content, &mut *w.supplies);
         w.events.deploy.retain(|d| {
             let into = d.order.zone() == Some(zone);
             if into {
-                economy.refund(content.unit(d.unit).cost);
+                supplies.refund(side, content.unit(d.unit).cost);
             }
             !into
         });

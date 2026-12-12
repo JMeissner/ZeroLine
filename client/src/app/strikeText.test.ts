@@ -14,15 +14,15 @@ const MAP: MapDef = {
 const SECTORS = decodeSectors(MAP);
 const CATALOG = {
   abilities: [
-    { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8 },
-    { id: 'recon_drone', name: 'Recon drone', cost: 2, cooldown: 30, target: { kind: 'area', radius: 60 }, look: 'drone', warning: 4 },
-    { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6 },
-    { id: 'rocket_strike', name: 'Rocket strike', cost: 0, cooldown: 60, target: { kind: 'area', radius: 40 }, look: 'rockets', warning: 1 },
-    { id: 'cruise_missile', name: 'Cruise missile', cost: 0, cooldown: 45, target: { kind: 'area', radius: 10 }, look: 'missile', warning: 0 },
-    { id: 'fighter_cover', name: 'Fighter cover', cost: 0, cooldown: 120, target: { kind: 'area', radius: 300 }, look: 'fighters', warning: 0 },
-    { id: 'armor_radar_sweep', name: 'Armor radar sweep', cost: 0, cooldown: 45, target: { kind: 'area', radius: 500 }, look: 'sweep', warning: 1 },
-    { id: 'airlift', name: 'Airlift', cost: 0, cooldown: 60, target: { kind: 'lift', radius: 30 }, look: 'airlift', warning: 4 },
-    { id: 'gunship', name: 'Gunship', cost: 0, cooldown: 120, target: { kind: 'area', radius: 120 }, look: 'gunship', warning: 0 },
+    { id: 'artillery_barrage', name: 'Artillery barrage', cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8 },
+    { id: 'recon_drone', name: 'Recon drone', cooldown: 30, target: { kind: 'area', radius: 60 }, look: 'drone', warning: 4 },
+    { id: 'air_strike', name: 'Air strike', cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6 },
+    { id: 'rocket_strike', name: 'Rocket strike', cooldown: 60, target: { kind: 'area', radius: 40 }, look: 'rockets', warning: 1 },
+    { id: 'cruise_missile', name: 'Cruise missile', cooldown: 45, target: { kind: 'area', radius: 10 }, look: 'missile', warning: 0 },
+    { id: 'fighter_cover', name: 'Fighter cover', cooldown: 120, target: { kind: 'area', radius: 300 }, look: 'fighters', warning: 0 },
+    { id: 'armor_radar_sweep', name: 'Armor radar sweep', cooldown: 45, target: { kind: 'area', radius: 500 }, look: 'sweep', warning: 1 },
+    { id: 'airlift', name: 'Airlift', cooldown: 60, target: { kind: 'lift', radius: 30 }, look: 'airlift', warning: 4 },
+    { id: 'gunship', name: 'Gunship', cooldown: 120, target: { kind: 'area', radius: 120 }, look: 'gunship', warning: 0 },
   ],
 } as Catalog;
 

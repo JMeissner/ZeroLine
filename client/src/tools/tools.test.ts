@@ -31,8 +31,8 @@ const HOUSE: DestructibleDef = { kind: 'building', name: 'House', area: { x: 20,
 
 const CATALOG: Catalog = {
   units: [
-    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, builds: false, mobility: { kind: 'mobile' }, crew: { kind: 'all' }, cost: 100, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
-    { id: 'engineers', name: 'Engineers', squadSize: 6, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 120, weapon: 0, garrison: true, wires: true, builds: true, mobility: { kind: 'mobile' }, crew: { kind: 'all' }, cost: 90, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, builds: false, mobility: { kind: 'mobile' }, crew: { kind: 'all' }, cost: 100, recruitCooldown: 10, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'engineers', name: 'Engineers', squadSize: 6, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 120, weapon: 0, garrison: true, wires: true, builds: true, mobility: { kind: 'mobile' }, crew: { kind: 'all' }, cost: 90, recruitCooldown: 10, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
   ],
   weapons: [],
   movementClasses: [],
@@ -41,8 +41,8 @@ const CATALOG: Catalog = {
     { id: 'at_mines', name: 'AT mines', cost: 60, shape: { kind: 'fixed', width: 6, height: 4 }, effect: { kind: 'mines', charges: 3, triggeredBy: [1] }, on: ['open'], role: '', work: 15 },
   ],
   abilities: [
-    { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0, stationSeconds: 0, approach: { kind: 'none' } },
-    { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6, impacts: 16, revealSeconds: 0, stationSeconds: 0, approach: { kind: 'none' } },
+    { id: 'artillery_barrage', name: 'Artillery barrage', cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0, stationSeconds: 0, approach: { kind: 'none' } },
+    { id: 'air_strike', name: 'Air strike', cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6, impacts: 16, revealSeconds: 0, stationSeconds: 0, approach: { kind: 'none' } },
   ],
   aircraft: [],
   sightGrid: { width: 1, height: 1, cellSize: 4 },
@@ -53,11 +53,13 @@ const CATALOG: Catalog = {
     units: [0],
     structures: [0],
     limits: [],
+    unitLimits: [],
+    maxSquads: 60,
     waves: 0,
     waveInterval: 60,
     abilities: {
-      defender: { use: [0, 1], commandPoints: { start: 3, every: 15, max: 10 }, airEntries: [] },
-      attacker: { use: [], commandPoints: { start: 0, every: 0, max: 0 }, airEntries: [] },
+      defender: { use: [0, 1], airEntries: [] },
+      attacker: { use: [], airEntries: [] },
     },
   },
 };
@@ -75,9 +77,8 @@ const CONTEXT: ToolContext = {
   catalog: CATALOG,
   player: Side.Defender,
   phase: 'prep',
-  budget: 1000,
+  supplies: 1000,
   deployable: (x) => x < 50,
-  command: { points: 10, max: 10, progress: 0 },
   abilities: [
     { def: 0, readyInTicks: 0, availability: 'ready', assetsReady: 0, assets: 0, ammo: undefined },
     { def: 1, readyInTicks: 0, availability: 'ready', assetsReady: 0, assets: 0, ammo: undefined },
@@ -188,6 +189,19 @@ describe('DeployTool', () => {
     expect(tool.onPointerUp({ x: 150, y: 150 }, PREP)).toEqual([]);
   });
 
+  it('recruits in the assault: to a point, or a zone anywhere, and hints blocked only when it’s too dear', () => {
+    const tool = new DeployTool(0, 'recruit');
+    const context: ToolContext = { ...PREP, phase: 'assault' };
+    tool.onPointerDown({ x: 150, y: 150 });
+    expect(tool.onPointerUp({ x: 150, y: 150 }, context)).toEqual([{ player: 0, order: { kind: 'recruit', unit: 0, to: { kind: 'point', at: { x: 150, y: 150 } } } }]);
+    tool.onPointerDown({ x: 150, y: 10 });
+    tool.onPointerMove({ x: 158, y: 14 }, context);
+    expect(tool.preview().shape).toMatchObject({ kind: 'zone', hint: 'ok' });
+    tool.onPointerMove({ x: 158, y: 14 }, { ...context, supplies: 99 });
+    expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
+    expect(tool.onPointerUp({ x: 158, y: 14 }, context)).toMatchObject([{ order: { kind: 'recruit', to: { kind: 'newZone' } } }]);
+  });
+
   it('hints blocked outside the deployment area and when the budget is short', () => {
     const tool = new DeployTool(0);
     tool.onPointerDown({ x: 90, y: 10 });
@@ -195,7 +209,7 @@ describe('DeployTool', () => {
     expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
     tool.onPointerMove({ x: 98, y: 14 }, PREP);
     expect(tool.preview().shape).toMatchObject({ hint: 'ok' });
-    tool.onPointerMove({ x: 98, y: 14 }, { ...PREP, budget: 99 });
+    tool.onPointerMove({ x: 98, y: 14 }, { ...PREP, supplies: 99 });
     expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
   });
 
@@ -311,16 +325,16 @@ describe('BuildTool', () => {
   it('keeps a line within its longest and what the budget pays for', () => {
     const tool = new BuildTool(0);
     expect(drag(tool, { x: 1, y: 11 }, { x: 99, y: 11 })).toEqual(line({ x: 0, y: 5 }, { x: 29, y: 5 }));
-    expect(drag(tool, { x: 1, y: 11 }, { x: 99, y: 11 }, { ...PREP, budget: 42 })).toEqual(line({ x: 0, y: 5 }, { x: 7, y: 5 }));
+    expect(drag(tool, { x: 1, y: 11 }, { x: 99, y: 11 }, { ...PREP, supplies: 42 })).toEqual(line({ x: 0, y: 5 }, { x: 7, y: 5 }));
   });
   it('hints blocked outside the deployment area and when the budget is short', () => {
     const tool = new BuildTool(0);
     tool.onPointerMove({ x: 101, y: 11 }, PREP);
     expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
     // Short of the shortest line (2 cells at 5).
-    tool.onPointerMove({ x: 11, y: 11 }, { ...PREP, budget: 9 });
+    tool.onPointerMove({ x: 11, y: 11 }, { ...PREP, supplies: 9 });
     expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
-    tool.onPointerMove({ x: 11, y: 11 }, { ...PREP, budget: 10 });
+    tool.onPointerMove({ x: 11, y: 11 }, { ...PREP, supplies: 10 });
     expect(tool.preview().shape).toMatchObject({ hint: 'ok' });
   });
 });
@@ -330,7 +344,7 @@ describe('engineers building in the assault', () => {
   // 4 cells built at cells (20–23, 40).
   const ENGINEERS = { ...squad(8, 60, 120), side: Side.Defender, unit: 1 };
   const SITE = { ...SANDBAGS, ref: { index: 2, version: 1 }, built: 1, progress: 0, asset: undefined };
-  const ASSAULT: ToolContext = { ...CONTEXT, phase: 'assault', budget: 0, squads: [ENGINEERS], structures: [SITE] };
+  const ASSAULT: ToolContext = { ...CONTEXT, phase: 'assault', supplies: 0, squads: [ENGINEERS], structures: [SITE] };
 
   it('lays a line out for them anywhere, for free, and sends construct', () => {
     const tool = new BuildTool(0, { kind: 'engineers', squad: ENGINEERS.ref });
@@ -650,10 +664,8 @@ describe('TargetAbilityTool', () => {
     expect(tool.onPointerUp({ x: 20.2, y: 20 }, ASSAULT)).toEqual([]);
   });
 
-  it('hints blocked when the points are short, while it cools down, and off the map', () => {
+  it('hints blocked while it cools down, and off the map', () => {
     const tool = new TargetAbilityTool(0);
-    tool.onPointerMove({ x: 40, y: 50 }, { ...ASSAULT, command: { points: 2, max: 10, progress: 0 } });
-    expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
     tool.onPointerMove({ x: 40, y: 50 }, { ...ASSAULT, abilities: [{ def: 0, readyInTicks: 20, availability: 'reloading', assetsReady: 0, assets: 0, ammo: undefined }] });
     expect(tool.preview().shape).toMatchObject({ hint: 'blocked' });
     tool.onPointerMove({ x: 201, y: 50 }, ASSAULT);

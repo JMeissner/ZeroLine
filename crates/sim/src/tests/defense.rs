@@ -67,6 +67,7 @@ fn defense() -> Defense {
             turned: true,
             length: None,
         })],
+        assault: Vec::new(),
     }
 }
 
@@ -335,6 +336,7 @@ fn an_at_gun_in_a_defense_is_placed_facing_its_way_and_reported_the_same() {
         zones: Vec::new(),
         squads: vec![gun],
         structures: Vec::new(),
+        assault: Vec::new(),
     };
     let mut with_gun = setup(defense.clone());
     if let Start::Prep(prep) = &mut with_gun.start {

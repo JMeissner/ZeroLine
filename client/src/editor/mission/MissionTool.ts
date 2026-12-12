@@ -1,12 +1,13 @@
 // The mission tools, in Missions mode (the map read-only): a click on a sector passes it to
 // the other side (Territory), adds it to or takes it from the deployment area (Deploy) or
 // the objective's keep (Keep); a click on a bridge makes it a demolish target or not
-// (Bridges); Home puts a side's home where it's clicked, or drags it.
+// (Bridges); Home puts a side's home, and Command post the player's, where it's clicked, or
+// drags it.
 import type { Point } from '../doc/doc';
 import type { MissionToolChoice } from '../doc/store';
 import { distance } from '../tools/geometry';
 import { type EditorContext, type EditorTool, type Effect, reach, type Sketch } from '../tools/Tool';
-import { cycleTerritory, holder, prepOf, setHome, toggleDeploy, toggleDemolish, toggleKeep } from './edits';
+import { cycleTerritory, holder, prepOf, setCommandPost, setHome, toggleDeploy, toggleDemolish, toggleKeep } from './edits';
 
 let drags = 0;
 
@@ -28,6 +29,8 @@ export class MissionTool implements EditorTool {
         return 'Click a bridge to blow it, or not (a Demolish objective)';
       case 'home':
         return `Click or drag the ${this.mission.side}’s home: where its shaken squads go`;
+      case 'commandPost':
+        return 'Click or drag the command post: recruited squads come from it, and losing it loses the mission';
     }
   }
 
@@ -42,6 +45,12 @@ export class MissionTool implements EditorTool {
       const label = `${t.side === 'defender' ? 'Defender' : 'Attacker'} home`;
       if (distance([home.x, home.y], at) <= reach(context)) return [];
       return [{ kind: 'missionEdit', doc: setHome(doc, t.side, { x: at[0], y: at[1] }), label, group: this.drag }];
+    }
+    if (t.kind === 'commandPost') {
+      this.drag = `command-post-${++drags}`;
+      const post = doc.commandPost?.at;
+      if (post && distance([post.x, post.y], at) <= reach(context)) return [];
+      return [{ kind: 'missionEdit', doc: setCommandPost(doc, { x: at[0], y: at[1] }), label: 'Command post', group: this.drag }];
     }
     if (t.kind === 'demolish') {
       if (doc.objective?.kind !== 'demolish') return [{ kind: 'status', text: 'Set the objective to Demolish first' }];
@@ -67,7 +76,11 @@ export class MissionTool implements EditorTool {
 
   move(at: Point, context: EditorContext): Effect[] {
     const m = context.mission;
-    if (!this.drag || !m || this.mission.kind !== 'home') return [];
+    if (!this.drag || !m) return [];
+    if (this.mission.kind === 'commandPost') {
+      return [{ kind: 'missionEdit', doc: setCommandPost(m.doc, { x: at[0], y: at[1] }), label: 'Move command post', group: this.drag }];
+    }
+    if (this.mission.kind !== 'home') return [];
     return [{ kind: 'missionEdit', doc: setHome(m.doc, this.mission.side, { x: at[0], y: at[1] }), label: 'Move home', group: this.drag }];
   }
 

@@ -1,5 +1,5 @@
 //! `useAbility`: each rejection in its order (the asset's included: plan M15, Decision 4),
-//! command points for an ability without assets, and the commander's casts.
+//! the cooldown of an ability without assets, and the commander's casts.
 
 use super::{rejections, rejections_as};
 use crate::core::ids::AbilityDefId;
@@ -10,16 +10,12 @@ use crate::testing::{TestMap, TestWorld, rect};
 use crate::world::World;
 
 /// 50 × 50 m with an air entry on the west edge, in the assault. The defender has the
-/// barrage and the air strike, and no points; the attacker the barrage.
+/// barrage and the air strike; the attacker the barrage.
 fn base() -> TestWorld {
     TestWorld::shipped()
         .map(TestMap::open(25, 25).air_entry("West air", vec2(0.0, 25.0)))
-        .abilities(
-            Side::Defender,
-            &["artillery_barrage", "air_strike"],
-            (0, 10.0, 0),
-        )
-        .abilities(Side::Attacker, &["artillery_barrage"], (0, 10.0, 0))
+        .abilities(Side::Defender, &["artillery_barrage", "air_strike"])
+        .abilities(Side::Attacker, &["artillery_barrage"])
 }
 
 /// `base` with the defender's gun in the north-west corner and its air control post in the
@@ -59,20 +55,9 @@ fn reason(w: &mut World, command: Command) -> String {
 }
 
 fn reason_as(w: &mut World, side: Side, command: Command) -> String {
-    let points = [
-        w.economy.points(Side::Defender),
-        w.economy.points(Side::Attacker),
-    ];
     let casts = w.events.cast.len();
     let mut r = rejections_as(w, side, &[command]);
     assert_eq!(r.len(), 1, "{r:?}");
-    assert_eq!(
-        points,
-        [
-            w.economy.points(Side::Defender),
-            w.economy.points(Side::Attacker)
-        ]
-    );
     assert_eq!(w.events.cast.len(), casts);
     r.remove(0)
 }
@@ -89,7 +74,7 @@ fn fire_and_wait(w: &mut World, t: u32) {
 fn the_assault_must_have_started() {
     let mut w = TestWorld::shipped()
         .prep(100, rect(0, 0, 5, 5))
-        .abilities(Side::Defender, &["artillery_barrage"], (5, 10.0, 10))
+        .abilities(Side::Defender, &["artillery_barrage"])
         .build();
     let c = cast(&w, "artillery_barrage", point(10.0, 10.0));
     assert_eq!(reason(&mut w, c), "The assault hasn't started");
@@ -188,14 +173,13 @@ fn a_reload_counts_down_from_the_cast() {
 fn an_ability_without_assets_says_when_before_it_says_points() {
     // A drone with no station: 3 points a flight, the side's own cooldown.
     let mut w = base()
-        .abilities(Side::Defender, &["recon_drone"], (5, 10.0, 10))
+        .abilities(Side::Defender, &["recon_drone"])
         .tune(|def| {
             let drone = def.abilities.iter_mut().find(|a| a.id == "recon_drone");
             let drone = drone.unwrap();
             drone.assets = None;
             drone.approach = crate::content::ApproachDef::None;
             drone.carrier = None;
-            drone.cost = 3;
         })
         .build();
     let c = cast(&w, "recon_drone", point(10.0, 10.0));
@@ -203,15 +187,11 @@ fn an_ability_without_assets_says_when_before_it_says_points() {
         rejections(&mut w, std::slice::from_ref(&c)),
         Vec::<String>::new()
     );
-    assert_eq!(w.economy.points(Side::Defender), 2);
     assert_eq!(reason(&mut w, c.clone()), "Recon drone ready in 0:30");
     fire_and_wait(&mut w, 12 * 20 + 7);
     assert_eq!(reason(&mut w, c.clone()), "Recon drone ready in 0:18");
     w.clock = crate::core::clock::Tick(30 * 20);
-    assert_eq!(
-        reason(&mut w, c),
-        "Not enough command points: needs 3, 2 left"
-    );
+    assert_eq!(rejections(&mut w, &[c]), Vec::<String>::new());
 }
 
 #[test]

@@ -18,7 +18,7 @@ use crate::core::math::{Scalar, Vec2, vec2};
 use crate::forces::{Agent, PerSide, Side, Squad, SquadOrder};
 use crate::map::{CellArea, Map, MapDef};
 use crate::mission::{
-    CommandPointRules, CommanderKind, Mission, Phase, SideAbilities, Wave, WaveGroup,
+    CommandPost, CommanderKind, Mission, Phase, SideAbilities, SuppliesRules, Wave, WaveGroup,
 };
 use crate::movement::flow_fields;
 use crate::objectives::{Objective, ObjectiveKind, ScoreRules, ScoreWeights, TierThresholds};
@@ -109,12 +109,14 @@ pub struct TestWorld {
     prep: Option<(u32, CellArea)>,
     /// The doctrine commanding the attacker (by id), if any.
     doctrine: Option<String>,
-    /// Per side: ability ids and `(start, every s, max)` command points.
-    abilities: Vec<(Side, Vec<String>, PointsSpec)>,
+    /// Per side: ability ids.
+    abilities: Vec<(Side, Vec<String>)>,
     /// The objective: its kind, the keys of the sectors to keep, and the seconds.
     objective: Option<(ObjectiveKind, Vec<char>, Scalar)>,
     /// Structures standing from the start: `(structure id, side, top-left cell x, y)`.
     placed: Vec<(String, Side, u32, u32)>,
+    /// The top-left cell of the player's command post, if it has one.
+    command_post: Option<Cell>,
 }
 
 /// The score rules of test objectives: Decision 8's first guesses, tiers at 1,000 steps.
@@ -123,7 +125,7 @@ pub const SCORE: ScoreRules = ScoreRules {
         held: 400,
         retaken: 200,
         kept: 10,
-        budget: 1,
+        supplies: 1,
         seconds_left: 5,
     },
     tiers: TierThresholds {
@@ -133,9 +135,6 @@ pub const SCORE: ScoreRules = ScoreRules {
         diamond: 4000,
     },
 };
-
-/// Command points: `(start, every s, max)`.
-type PointsSpec = (u32, Scalar, u32);
 
 impl TestWorld {
     pub fn new() -> TestWorld {
@@ -158,6 +157,7 @@ impl TestWorld {
             doctrine: None,
             abilities: Vec::new(),
             placed: Vec::new(),
+            command_post: None,
             objective: None,
         }
     }
@@ -169,11 +169,16 @@ impl TestWorld {
         self
     }
 
-    /// `side` may use these abilities (by id), with `points`: `(start, every s, max)`, flying
-    /// from every air entry the map has.
-    pub fn abilities(mut self, side: Side, ids: &[&str], points: (u32, Scalar, u32)) -> TestWorld {
+    /// The player's command post, its top-left cell at `(x, y)`: 4 × 4 cells.
+    pub fn command_post(mut self, x: u32, y: u32) -> TestWorld {
+        self.command_post = Some(Cell { x, y });
+        self
+    }
+
+    /// `side` may use these abilities (by id), flying from every air entry the map has.
+    pub fn abilities(mut self, side: Side, ids: &[&str]) -> TestWorld {
         let ids = ids.iter().map(|s| (*s).to_owned()).collect();
-        self.abilities.push((side, ids, points));
+        self.abilities.push((side, ids));
         self
     }
 
@@ -300,17 +305,12 @@ impl TestWorld {
             let doctrine = content.doctrine_id(id).expect("a shipped doctrine");
             mission.commander = CommanderKind::doctrine(doctrine);
         }
-        for (side, ids, (start, every, max)) in self.abilities {
+        for (side, ids) in self.abilities {
             *mission.abilities.of_mut(side) = SideAbilities {
                 uses: ids
                     .iter()
                     .map(|id| content.ability_id(id).expect("a test ability"))
                     .collect(),
-                points: CommandPointRules {
-                    start,
-                    every: Duration::from_seconds(every),
-                    max,
-                },
                 // Every air entry the map has.
                 air_entries: (0..map.air_entries.len()).collect(),
                 paratroopers: None,
@@ -329,6 +329,17 @@ impl TestWorld {
                 score: SCORE,
             });
         }
+        if let Some(at) = self.command_post {
+            let (def, kind) = content
+                .structures()
+                .find(|(_, s)| s.command_post())
+                .expect("the shipped content has one");
+            mission.command_post = Some(CommandPost {
+                def,
+                side: mission.player,
+                footprint: kind.piece_at(at, false).expect("a fixed shape"),
+            });
+        }
         let mut w = World::new(content, map, mission, self.seed);
         for (unit, side, order, agents) in self.squads {
             let unit = w.content.unit_id(&unit).expect("a test unit");
@@ -337,6 +348,9 @@ impl TestWorld {
             for pos in agents {
                 w.forces.agents.spawn(Agent::new(squad, pos, 0.0, health));
             }
+        }
+        if let Some(Cell { x, y }) = self.command_post {
+            place(&mut w, "command_post", Side::Defender, x, y);
         }
         for (id, side, x, y) in self.placed {
             place(&mut w, &id, side, x, y);
@@ -374,8 +388,25 @@ fn test_mission(
         deploy_sectors: Vec::new(),
         deploy,
         units: content.units().map(|(id, _)| id).collect(),
-        structures: content.structures().map(|(id, _)| id).collect(),
+        structures: content
+            .structures()
+            .filter(|(_, s)| !s.command_post())
+            .map(|(id, _)| id)
+            .collect(),
         limits: Vec::new(),
+        unit_limits: Vec::new(),
+        command_post: None,
+        supplies: SuppliesRules {
+            start: PerSide {
+                defender: budget,
+                attacker: 0,
+            },
+            bounty: 0.0,
+            max_squads: PerSide {
+                defender: 100,
+                attacker: 100,
+            },
+        },
         home,
         starting: PerSide {
             defender: Vec::new(),
@@ -533,7 +564,6 @@ pub fn commander_reads(w: &World) -> crate::ai::Reads<'_> {
         map: &w.map,
         mission: &w.mission,
         content: &w.content,
-        economy: &w.economy,
         abilities: &w.abilities,
         phase: w.phase,
         waves: w.waves,

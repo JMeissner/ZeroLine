@@ -1,14 +1,13 @@
 import { useViewModel } from '../../state/store';
 import { Panel } from '../kit/Panel';
 
-/** Prep, next to the build panel: the picked unit's or structure's card, what it's for, its
+/** Next to the Build panel (prep) or the Recruit panel (the assault): the picked unit's or structure's card, what it's for, its
  * numbers, what it's good against and what beats it. Nothing while nothing is picked. */
 export function PaletteCard() {
   const item = useViewModel((vm) => {
     const tool = vm.tool;
-    if (vm.mission?.phase !== 'prep') return undefined;
-    if (tool.kind === 'deploy') return vm.mission.units.find((u) => u.index === tool.unit);
-    if (tool.kind === 'build') return vm.mission.structures.find((s) => s.index === tool.structure);
+    if (tool.kind === 'deploy' || tool.kind === 'recruit') return vm.mission?.units.find((u) => u.index === tool.unit);
+    if (tool.kind === 'build') return vm.mission?.structures.find((s) => s.index === tool.structure);
     return undefined;
   });
   if (!item) return null;

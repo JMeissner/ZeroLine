@@ -93,13 +93,13 @@ fn a_full_defense_fits_the_budget_and_stands_before_the_assault() {
     );
 
     let snapshot = s.snapshot(View::of(Side::Defender));
-    assert_eq!(snapshot.budget(), left);
+    assert_eq!(snapshot.supplies(), left);
     assert_eq!(snapshot.zones().count(), 6);
     assert!(snapshot.zones().all(|z| z.squads == 2));
     let structures: Vec<_> = snapshot.structures().collect();
-    // The lines, the roadblock and the minefield, and the gun, drone station and air control
-    // post (the enemy's gun is in the fog).
-    assert_eq!(structures.len(), 18);
+    // The lines, the roadblock and the minefield, the gun, drone station and air control
+    // post, and the mission's command post (the enemy's gun is in the fog).
+    assert_eq!(structures.len(), 19);
     // The roadblock stands on Town bridge, the minefield before the ford.
     assert!(structures.iter().any(|st| st.def == 1
         && st.area

@@ -27,7 +27,7 @@ export const MISSION = {
   player: 'defender',
   home: { defender: { x: 1, y: 1 }, attacker: { x: 39, y: 1 } },
   territory: { defender: ['Sector A'], attacker: ['Sector B'] },
-  abilities: { defender: { use: ['artillery_barrage'], commandPoints: { start: 3, every: 30, max: 6 } } },
+  abilities: { defender: { use: ['artillery_barrage'] } },
   start: { kind: 'prep', budget: 500, deploy: ['Sector A'], units: ['rifle_squad', 'engineers'], structures: ['sandbags'] },
 } as unknown as MissionSetup;
 
@@ -36,7 +36,7 @@ export function context(): ScriptContext {
     content: {
       units: [{ id: 'rifle_squad' }, { id: 'mg_team' }, { id: 'engineers' }],
       structures: [{ id: 'sandbags' }],
-      abilities: [{ id: 'artillery_barrage', cost: 3 }, { id: 'air_strike', cost: 5 }],
+      abilities: [{ id: 'artillery_barrage' }, { id: 'air_strike' }],
     },
     map: tutorialMap(),
     missions: { lesson: MISSION, next: MISSION },

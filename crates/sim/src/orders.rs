@@ -1,10 +1,9 @@
 //! Orders: turns `Command`s into changes. The only writer of squad orders and zones, and
-//! the only spender of the budget (through `Economy`). Everything else is requested from
+//! the only one that pays with `Supplies` (the budget, in prep). Everything else is requested from
 //! the system that owns it: `StartAssault` from `mission`, `Deploy` and `Withdraw` from
 //! `forces`, `Build` and `Clear` from `map::build`, `Demolish` from `map::demolish` (a
 //! debug demolition, or a `blow` of a wired bridge), `Cast` from `abilities` (which sets
-//! the cooldown). It also spends command points. Once the battle is resolved, it rejects
-//! everything: `The battle is over`.
+//! the cooldown). Once the battle is resolved, it rejects everything: `The battle is over`.
 //!
 //! Every command that can't be applied comes back as `CommandRejected`, with a short reason
 //! that names the thing; nothing fails silently, and nothing is spent. Checks run in this
@@ -23,6 +22,7 @@ mod defense;
 mod demolition;
 mod lift;
 mod prep;
+mod recruit;
 mod squads;
 #[cfg(test)]
 mod tests;
@@ -31,19 +31,20 @@ mod zones;
 pub use command::{Command, Layout, Order, Place, PlayerId, ScheduledCommand, Target, due};
 pub use defense::{place_assets, place_defense};
 pub use demolition::can_wire;
+pub use prep::ground_site;
 
 use crate::abilities::Abilities;
 use crate::content::{Content, Unit};
-use crate::core::clock::Tick;
+use crate::core::clock::{Duration, TICKS_PER_SECOND, Tick};
 use crate::core::ids::DestructibleId;
 use crate::core::math::Scalar;
 use crate::core::math::Vec2;
 use crate::demolition::Charges;
-use crate::economy::Economy;
 use crate::forces::{Rosters, Side, SquadOrder, SquadRef, Squads};
 use crate::map::{DestructibleKind, DestructibleState, Map};
 use crate::mission::{Mission, Phase};
 use crate::output::PresentationEvent;
+use crate::supplies::Supplies;
 use crate::territory::Territory;
 use crate::world::Events;
 use crate::zones::Zones;
@@ -70,12 +71,11 @@ pub struct Reads<'a> {
     pub territory: &'a Territory,
 }
 
-/// What `apply` writes: orders, zones, the budget and command points directly; the rest as
-/// requests.
+/// What `apply` writes: orders, zones and Supplies directly; the rest as requests.
 pub struct Writes<'a> {
     pub squads: &'a mut Squads,
     pub zones: &'a mut Zones,
-    pub economy: &'a mut Economy,
+    pub supplies: &'a mut Supplies,
     pub events: &'a mut Events,
 }
 
@@ -140,6 +140,7 @@ fn apply_one(
             squads::advance(squad, to, side, r, w, |to| SquadOrder::Assault { to })?;
         }
         Order::Deploy { unit, to } => prep::deploy(unit, to, side, r, w)?,
+        Order::Recruit { unit, to } => recruit::recruit(unit, to, side, r, w)?,
         Order::Send { squad, to } => squads::send(squad, to, side, r, w)?,
         Order::Withdraw { squad } => prep::withdraw(squad, side, r, w)?,
         Order::EraseZone { zone } => zones::erase_zone(zone, side, r, w)?,
@@ -211,6 +212,7 @@ fn movable(order: &Order, r: &Reads<'_>, w: &Writes<'_>) -> Result<(), String> {
         | Order::Wire { squad, .. } => squad,
         Order::DebugDemolish { .. }
         | Order::Deploy { .. }
+        | Order::Recruit { .. }
         | Order::Withdraw { .. }
         | Order::EraseZone { .. }
         | Order::Build { .. }
@@ -268,4 +270,10 @@ pub fn can_garrison(unit: &Unit, building: DestructibleId, map: &Map) -> Result<
         return Err(format!("{} can't garrison", unit.name));
     }
     Ok(())
+}
+
+/// `m:ss`, rounded up to the second.
+fn clock_text(d: Duration) -> String {
+    let seconds = d.0.div_ceil(TICKS_PER_SECOND);
+    format!("{}:{:02}", seconds / 60, seconds % 60)
 }

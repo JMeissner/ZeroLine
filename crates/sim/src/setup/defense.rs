@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::core::grid::Cell;
 use crate::core::math::Vec2;
 use crate::map::CellArea;
+use crate::orders::Command;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -21,9 +22,35 @@ pub struct Defense {
     pub squads: Vec<DefenseSquad>,
     #[serde(default)]
     pub structures: Vec<DefenseStructure>,
+    /// What a played defense does during the assault. The simulation ignores it: the harness
+    /// plays it (`--defense`), so a battle it runs is one somebody fought.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assault: Vec<AssaultOrder>,
+}
+
+/// A command `at` seconds after the assault starts, as a command log has it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct AssaultOrder {
+    pub at: crate::core::math::Scalar,
+    /// `{ "player": 0, "order": { "kind": "recruit", … } }`.
+    #[cfg_attr(feature = "schema", schemars(schema_with = "any_command"))]
+    pub command: Command,
+}
+
+/// A command's schema: the log's format, which the mission schema doesn't spell out.
+#[cfg(feature = "schema")]
+fn any_command(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({
+        "type": "object",
+        "required": ["player", "order"]
+    })
 }
 
 impl Defense {
+    /// Whether it places nothing before the assault.
     pub fn is_empty(&self) -> bool {
         self.zones.is_empty() && self.squads.is_empty() && self.structures.is_empty()
     }

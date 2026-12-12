@@ -10,6 +10,8 @@
       "y": 1000
     }
   },
+  "commandPost": { "at": { "x": 30, "y": 744 } },
+  "supplies": { "bounty": 0.4, "maxSquads": { "defender": 160, "attacker": 250 } },
   "territory": {
     "defender": [
       "Seehöfe",
@@ -1079,7 +1081,7 @@
       "held": 400,
       "retaken": 200,
       "kept": 10,
-      "budget": 1,
+      "supplies": 1,
       "secondsLeft": 5
     },
     "tiers": {

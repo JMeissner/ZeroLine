@@ -103,13 +103,8 @@ fn the_shipped_missions_validate_and_only_river_town_has_abilities() {
         ["artillery_barrage", "recon_drone", "air_strike"]
     );
     assert_eq!(names(Side::Attacker), ["artillery_barrage"]);
-    // Its abilities are paid for by the buildings that cast them, not in command points.
-    for side in Side::BOTH {
-        assert_eq!(mission.abilities.of(side).points.max, 0);
-    }
     let (debug, _) = river_crossing().validate(&content, &map).unwrap();
     for side in Side::BOTH {
         assert_eq!(debug.abilities.of(side).uses, []);
-        assert_eq!(debug.abilities.of(side).points.max, 0);
     }
 }

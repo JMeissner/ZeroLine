@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { type MapPicture, type MissionView, useViewModel } from '../../state/store';
+import { canRecruit, type MapPicture, type MissionView, type RecruitItem, useViewModel } from '../../state/store';
 import { BuildPanel } from './BuildPanel';
 import { HintBar } from './HintBar';
 import { Minimap } from './Minimap';
 import { PaletteCard } from './PaletteCard';
-import { nextPointText } from './TopBar';
+import { offerOf, RecruitPanel } from './RecruitPanel';
+import { Supplies } from './Supplies';
 
 const NO_CARD = { role: '', stats: [], strong: [], weak: [] };
 
@@ -138,10 +139,65 @@ describe('the minimap', () => {
   });
 });
 
-describe('the top bar', () => {
-  it('counts down to the next command point, and says nothing at the maximum', () => {
-    expect(nextPointText({ points: 6, max: 10, progress: 0.4, every: 15 })).toBe('+1 in 0:09');
-    expect(nextPointText({ points: 10, max: 10, progress: 0, every: 15 })).toBeUndefined();
-    expect(nextPointText({ points: 2, max: 10, progress: 0.4, every: 0 })).toBeUndefined();
+describe('the Recruit panel', () => {
+  const rifles: RecruitItem = { index: 0, id: 'rifle_squad', name: 'Rifle squad', cost: 85, price: '85', soldiers: 10, shape: 'squad', card: NO_CARD, readySeconds: 0, cooldown: 10, blocked: undefined };
+
+  it('is prep’s panel without the structures: the units, their limit and cooldown, the picked one’s card', () => {
+    const tank: RecruitItem = { ...rifles, index: 5, id: 'tank', name: 'Tank', cost: 400, price: '400', limit: { most: 2, have: 1 }, readySeconds: 8, cooldown: 60 };
+    useViewModel.setState({
+      mission: { ...MISSION, phase: 'assault' },
+      recruits: [rifles, tank],
+      recruitPanel: 'shown',
+      tool: { kind: 'recruit', unit: 0 },
+      supplies: { left: 290, earned: 0, spent: 0 },
+      screen: { kind: 'battle', mission: 'm', mode: 'mission', overlay: 'none' },
+    });
+    const onTool = vi.fn();
+    render(
+      <>
+        <RecruitPanel onTool={onTool} onToggle={() => {}} />
+        <PaletteCard />
+      </>,
+    );
+    expect(screen.queryByRole('group', { name: 'Structures' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Rifle squad/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('palette-card')).toHaveTextContent('Holds ground and houses.');
+    const button = screen.getByRole('button', { name: /^Tank/ });
+    expect(button).toHaveTextContent('1/20:08400');
+    fireEvent.click(button);
+    expect(onTool).toHaveBeenCalledWith({ kind: 'recruit', unit: 5 });
+  });
+
+  it('dims what can’t be bought now, but lets it be picked', () => {
+    expect(offerOf(rifles)).toEqual({ kind: 'ready' });
+    expect(offerOf({ ...rifles, readySeconds: 3 })).toEqual({ kind: 'later', why: undefined, readySeconds: 3, cooldown: 10 });
+    expect(offerOf({ ...rifles, blocked: 'No command post' })).toMatchObject({ kind: 'later', why: 'No command post' });
+  });
+
+  it('is there only in an assault that sells units, and not in the tutorial', () => {
+    const battle = { kind: 'battle', mission: 'm', mode: 'mission', overlay: 'none' } as const;
+    const mission: MissionView = { ...MISSION, phase: 'assault' };
+    expect(canRecruit({ mission, recruits: [rifles], screen: battle })).toBe(true);
+    expect(canRecruit({ mission: MISSION, recruits: [rifles], screen: battle })).toBe(false);
+    expect(canRecruit({ mission, recruits: [], screen: battle })).toBe(false);
+    expect(canRecruit({ mission, recruits: [rifles], screen: { ...battle, mode: 'tutorial' } })).toBe(false);
+  });
+});
+
+describe('the Supplies', () => {
+  it('add up a second’s bounties into one number', () => {
+    vi.useFakeTimers();
+    const earn = (earned: number) => act(() => useViewModel.setState({ supplies: { left: earned, earned, spent: 0 } }));
+    useViewModel.setState({ mission: { ...MISSION, phase: 'assault' }, supplies: { left: 0, earned: 0, spent: 0 }, recruits: [] });
+    render(<Supplies />);
+    earn(4);
+    earn(12);
+    expect(screen.getByTestId('supplies')).not.toHaveTextContent('+');
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByTestId('supplies')).toHaveTextContent('+12');
+    earn(20);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByTestId('supplies')).toHaveTextContent('+8');
+    vi.useRealTimers();
   });
 });

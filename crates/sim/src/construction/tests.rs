@@ -194,14 +194,14 @@ fn a_site_given_up_in_the_assault_is_gone_and_nothing_comes_back() {
     let mut w = world("engineers", &engineers());
     let lay = trench(&w, c(10, 10), c(13, 10));
     step(&mut w, &[lay]);
-    let budget = w.economy.budget();
+    let budget = w.supplies.stock(Side::Defender);
     let site = w.map.structures().iter().next().unwrap().0;
     let give_up = Command::new(Order::RemoveStructure {
         structure: crate::map::StructureRef::of(site),
     });
     assert_eq!(rejected(&mut w, give_up), [""; 0]);
     assert!(w.map.structures().is_empty());
-    assert_eq!(w.economy.budget(), budget);
+    assert_eq!(w.supplies.stock(Side::Defender), budget);
     assert!(!matches!(
         *w.map.ground().get(c(10, 10)),
         Ground::Structure { .. }

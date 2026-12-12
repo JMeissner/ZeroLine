@@ -1,5 +1,5 @@
 //! The state hash of the abilities: their definitions (assets and approach included), each
-//! side's command points and air entries, the strikes in flight (with their origin), the
+//! side's air entries, the strikes in flight (with their origin), the
 //! cooldowns, what each asset has done, and the effects.
 
 use slotmap::Key;
@@ -15,7 +15,7 @@ use crate::world::World;
 
 pub(super) fn hash_defs(h: &mut Fnv1a, content: &Content) {
     for (_, a) in content.abilities() {
-        h.bytes(a.id.as_bytes()).u32(a.cost).u32(a.cooldown.0);
+        h.bytes(a.id.as_bytes()).u32(a.cooldown.0);
         match a.target {
             TargetDef::Area { radius } => h.u8(0).f32(radius),
             TargetDef::Line { length, width } => h.u8(1).f32(length).f32(width),
@@ -106,9 +106,6 @@ pub(super) fn hash_mission(h: &mut Fnv1a, m: &Mission) {
         for u in &a.uses {
             h.u16(u.0);
         }
-        h.u32(a.points.start)
-            .u32(a.points.every.0)
-            .u32(a.points.max);
         for &e in &a.air_entries {
             h.u32(u32::try_from(e).unwrap_or(u32::MAX));
         }
@@ -118,12 +115,8 @@ pub(super) fn hash_mission(h: &mut Fnv1a, m: &Mission) {
     }
 }
 
-/// Command points, strikes, cooldowns and effects.
+/// Strikes, cooldowns and effects.
 pub(super) fn hash_state(h: &mut Fnv1a, w: &World) {
-    for side in Side::BOTH {
-        let c = w.economy.command(side);
-        h.u32(c.points).u32(c.toward.0);
-    }
     for (id, s) in w.abilities.strikes() {
         h.u64(id.data().as_ffi())
             .u16(s.ability.0)

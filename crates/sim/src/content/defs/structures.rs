@@ -34,6 +34,18 @@ pub struct StructureDef {
     /// Its air search radar, once it stands (plan M19); without it, it tracks nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radar: Option<crate::content::defs::RadarDef>,
+    /// What kind of base it is, if its side's reinforcements come from it (plan M24).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<BaseDef>,
+}
+
+/// A kind of base: where a side's squads bought in the assault appear.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub enum BaseDef {
+    /// The command post: placed by the mission, never for sale; losing it loses the mission.
+    Command,
 }
 
 /// A structure's footprint in cells, unturned (a turned one swaps width and height).

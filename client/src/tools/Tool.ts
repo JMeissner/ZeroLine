@@ -1,7 +1,7 @@
 // Tools turn world-space pointer input into Commands. They hold only their own selection
 // and drag, never game state, and never import render/ or ui/ (app/ wires them up).
 import type { Catalog, Cell, CellArea, Command, DestructibleDef, SquadRef, StructureRef, Vec2, ZoneRef } from '../bridge/protocol';
-import type { AbilityView, CommandView, Phase, Side, SquadView, StructureView, ZoneView } from '../bridge/snapshot';
+import type { AbilityView, Phase, Side, SquadView, StructureView, ZoneView } from '../bridge/snapshot';
 import type { AirThreat } from './airThreats';
 
 /** What a tool may look at: the latest picture, from bridge/, and the map's facts. */
@@ -20,11 +20,11 @@ export type ToolContext = {
   /** The side the player commands. */
   player: Side;
   phase: Phase;
-  budget: number;
+  /** What the player has left to buy with: the budget in prep, then its Supplies. */
+  supplies: number;
   /** Whether cell `(x, y)` is in the player's deployment area. */
   deployable: (x: number, y: number) => boolean;
-  /** The player's command points, and its abilities' readiness. */
-  command: CommandView;
+  /** The player's abilities' readiness. */
   abilities: readonly AbilityView[];
   /** The player's map symbols while zoomed out (none otherwise), drawn over the squads. */
   symbols: readonly SymbolTarget[];
@@ -92,7 +92,7 @@ export type Placing =
 /** What a tool shows while active. */
 export type ToolPreview = { selection: Selection | undefined; shape: Shape | undefined; aim?: Aim | undefined; placing?: Placing | undefined };
 
-export type ToolKind = 'select' | 'deploy' | 'build' | 'construct' | 'demolish' | 'ability';
+export type ToolKind = 'select' | 'deploy' | 'recruit' | 'build' | 'construct' | 'demolish' | 'ability';
 
 export const NO_PREVIEW: ToolPreview = { selection: undefined, shape: undefined };
 

@@ -1,7 +1,7 @@
 import { Container, Graphics, GraphicsPath, Matrix, Rectangle, type Renderer, Sprite, Text, type Texture } from 'pixi.js';
 import type { Catalog } from '../bridge/protocol';
 import { sameRef, type Side, type Snapshot } from '../bridge/snapshot';
-import { ASSET_MARKS, type Echelon, ECHELON_MARKS, ENEMY_MARK, FRAME, markOf, movementOf, SYMBOL_BOX } from '../content/unitSymbols';
+import { ASSET_MARKS, type Echelon, ECHELON_MARKS, ENEMY_MARK, FRAME, HEADQUARTERS, HQ_STAFF, markOf, movementOf, SYMBOL_BOX } from '../content/unitSymbols';
 import type { Frame, Layer } from './Layer';
 import { INK, LABEL_HALO, SYMBOL_EDGE, SYMBOL_FILL, SYMBOL_SELECTED_EDGE, SYMBOL_SELECTED_FILL } from './palette';
 import { ECHELON_DOTS_MAX, ECHELON_H, echelonOf, SYMBOL_H, SYMBOL_W, symbolAlpha, symbolStacks } from './symbols';
@@ -85,7 +85,8 @@ export class SymbolLayer implements Layer {
       if (id === undefined || ASSET_MARKS[id] === undefined || s.built < s.area.width * s.area.height) continue;
       const sprite = this.sprite(n++);
       sprite.texture = this.assetTexture(id, s.side, s.side === own, sameRef(s.ref, selected));
-      sprite.anchor.set(0.5);
+      // On the frame's middle: a headquarters' staff hangs below it.
+      sprite.anchor.set(0.5, SYMBOL_H / 2 / sprite.texture.height);
       sprite.position.set((s.area.x + s.area.width / 2) * cs, (s.area.y + s.area.height / 2) * cs);
       sprite.scale.set(px);
     }
@@ -108,6 +109,12 @@ export class SymbolLayer implements Layer {
     // As `texture` draws a unit's, its matrices written out (see there).
     const g = new Graphics();
     const dy = (SYMBOL_H - SYMBOL_BOX.height * DRAW_SCALE) / 2;
+    const staff = HEADQUARTERS.has(id) ? HQ_STAFF * DRAW_SCALE : 0;
+    if (staff > 0) {
+      const x = own ? DRAW_SCALE : SYMBOL_W / 2;
+      const y = dy + (own ? 15 : 15.2) * DRAW_SCALE;
+      g.moveTo(x, y).lineTo(x, y + staff).stroke({ width: 1.5 * DRAW_SCALE, color: edge });
+    }
     g.setTransform(new Matrix(DRAW_SCALE, 0, 0, DRAW_SCALE, 0, dy));
     g.path(new GraphicsPath(own ? FRAME.own : FRAME.enemy)).fill(fill).stroke({ width: 1.5 * DRAW_SCALE, color: edge, join: 'miter' });
     if (own) {
@@ -117,7 +124,7 @@ export class SymbolLayer implements Layer {
       g.setTransform(new Matrix(s, 0, 0, s, ENEMY_MARK.x * DRAW_SCALE, dy + ENEMY_MARK.y * DRAW_SCALE));
       g.path(mark).fill(edge);
     }
-    const texture = this.renderer.generateTexture({ target: g, frame: new Rectangle(0, 0, SYMBOL_W, SYMBOL_H), resolution: RESOLUTION, antialias: true });
+    const texture = this.renderer.generateTexture({ target: g, frame: new Rectangle(0, 0, SYMBOL_W, SYMBOL_H + staff), resolution: RESOLUTION, antialias: true });
     g.destroy();
     this.textures.set(key, texture);
     return texture;

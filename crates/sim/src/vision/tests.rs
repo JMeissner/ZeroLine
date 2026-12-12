@@ -196,7 +196,7 @@ fn forest(attacker: bool) -> World {
     let map = TestMap::rows(&rows).building("House", rect(92, 6, 4, 8), 4);
     let mut t = TestWorld::shipped()
         .map(map)
-        .abilities(Side::Defender, &["recon_drone"], (10, 10.0, 10))
+        .abilities(Side::Defender, &["recon_drone"])
         .structure("drone_station", Side::Defender, 0, 0)
         .squad(
             "rifle_squad",

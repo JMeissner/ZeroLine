@@ -34,7 +34,14 @@ fn the_summary_counts_outcomes() {
         peak_momentum: 0.25,
         timeline: "M Old town 0s · A 40s".into(),
         rejected: 0,
-        spent: [6, 3],
+        supplies: [
+            SuppliesLine {
+                left: 340,
+                earned: 820,
+                spent: 760,
+            },
+            SuppliesLine::default(),
+        ],
         strikes: [2, 1],
         decided: None,
         objective: false,
@@ -50,12 +57,35 @@ fn the_summary_counts_outcomes() {
     ];
     assert_eq!(
         summary(&map, &results),
-        "defender wins 1 · attacker wins 1 · draw 1 · mean 60 s · left D 33% / A 33% · routed D 0 / A 3 · sectors lost 1.0 · waves 2.0 · peak momentum 0.25 · strikes D 2.0 / A 1.0 · rejected 0"
+        "defender wins 1 · attacker wins 1 · draw 1 · mean 60 s · left D 33% / A 33% · routed D 0 / A 3 · sectors lost 1.0 · waves 2.0 · peak momentum 0.25 · strikes D 2.0 / A 1.0 · rejected 0 · Supplies D +820 −760 / A +0 −0"
     );
     assert_eq!(
         line(&map, &results[0]),
-        "seed 1: defender wins at 60 s · left D 5/10 A 0/20 · routed D 0 / A 3 · sectors lost 1 · waves at 0, 90 s · peak momentum 0.25 · CP D 6/2 · A 3/1 · M Old town 0s · A 40s · rejected 0"
+        "seed 1: defender wins at 60 s · left D 5/10 A 0/20 · routed D 0 / A 3 · sectors lost 1 · waves at 0, 90 s · peak momentum 0.25 · strikes D 2 / A 1 · M Old town 0s · A 40s · rejected 0 · S D 340 +820 −760 · A 0 +0 −0"
     );
+}
+
+#[test]
+fn a_defenses_assault_commands_come_after_the_assault_starts() {
+    use crate::battle::args::{START_TICK, with_assault};
+    let defense: sim::setup::Defense = serde_json::from_str(
+        r#"{ "assault": [
+            { "at": 120, "command": { "player": 0, "order": { "kind": "recruit", "unit": 0,
+              "to": { "kind": "point", "at": { "x": 1, "y": 2 } } } } },
+            { "at": 0, "command": { "player": 0, "order": { "kind": "blow", "bridge": 0 } } }
+        ] }"#,
+    )
+    .unwrap();
+    assert!(defense.is_empty(), "it places nothing before the assault");
+    let log = vec![ScheduledCommand {
+        tick: START_TICK,
+        command: sim::Command::new(sim::Order::StartAssault),
+    }];
+    let ticks: Vec<u32> = with_assault(log, &defense.assault)
+        .iter()
+        .map(|c| c.tick)
+        .collect();
+    assert_eq!(ticks, [START_TICK, START_TICK + 1, START_TICK + 2400]);
 }
 
 fn river_town() -> MapDef {

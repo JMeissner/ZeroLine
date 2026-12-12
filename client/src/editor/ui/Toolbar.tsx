@@ -83,6 +83,7 @@ function MissionToolbar({ tool, actions }: { tool: MissionToolChoice; actions: E
       {button({ kind: 'keep' }, 'Keep', 'Click a defender’s sector the objective keeps')}
       {button({ kind: 'demolish' }, 'Bridges', 'Click a bridge to make it a demolish target')}
       {button({ kind: 'home', side: 'defender' }, 'Defender home', 'Click or drag where the defender’s shaken squads go')}
+      {button({ kind: 'commandPost' }, 'Command post', 'Click or drag where the player’s command post stands')}
       {button({ kind: 'home', side: 'attacker' }, 'Attacker home', 'Click or drag where the attacker’s shaken squads go')}
     </nav>
   );

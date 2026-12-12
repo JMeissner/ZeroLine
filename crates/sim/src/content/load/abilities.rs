@@ -10,7 +10,6 @@ use crate::core::clock::Duration;
 use crate::core::ids::StructureDefId;
 use crate::core::math::Scalar;
 
-const COST: (u32, u32) = (0, 99);
 const COOLDOWN: (Scalar, Scalar) = (0.0, 600.0);
 const AREA_RADIUS: (Scalar, Scalar) = (1.0, 600.0);
 const LINE_LENGTH: (Scalar, Scalar) = (10.0, 400.0);
@@ -95,7 +94,6 @@ pub(super) fn abilities(
         .map(|(a, carrier)| Ability {
             id: a.id.clone(),
             name: a.name.clone(),
-            cost: a.cost,
             cooldown: Duration::from_seconds(a.cooldown),
             target: a.target,
             look: a.look,
@@ -177,7 +175,6 @@ fn stationed(a: &AbilityDef, air: &AirDef, r: &mut Report<'_>) {
 
 fn check(a: &AbilityDef, units: &[UnitDef], r: &mut Report<'_>) {
     r.name(&a.name);
-    r.between_u32("cost", a.cost, COST);
     r.between("cooldown", a.cooldown, COOLDOWN);
     let line = match a.target {
         TargetDef::Area { radius } => {

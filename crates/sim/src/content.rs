@@ -20,20 +20,19 @@ pub use abilities::{Ability, Action, Assets, Beat, TargetShape, compile};
 pub use air::{AirFire, AirRules, Aircraft, Carrier, Cue, Targets};
 pub use catalog::{
     Catalog, CatalogAbility, CatalogAirEntry, CatalogAircraft, CatalogAssets, CatalogCarrier,
-    CatalogClass, CatalogCommandPoints, CatalogMission, CatalogObjective, CatalogScore,
-    CatalogSideAbilities, CatalogStructure, CatalogStructureEffect, CatalogUnit, CatalogWeapon,
-    SightGridInfo,
+    CatalogClass, CatalogMission, CatalogObjective, CatalogScore, CatalogSideAbilities,
+    CatalogStructure, CatalogStructureEffect, CatalogUnit, CatalogWeapon, SightGridInfo,
 };
 pub use defs::{
     AbilityDef, AbilityLook, AmmoDef, ApproachDef, AssetsDef, ImpactPlace, Quarry, ReachDef,
     StepDef, TargetDef,
 };
 pub use defs::{
-    Accuracy, BehaviorDef, BlastDef, BreakDef, BuildDef, Calibre, CascadeDef, ChannelDef,
+    Accuracy, BaseDef, BehaviorDef, BlastDef, BreakDef, BuildDef, Calibre, CascadeDef, ChannelDef,
     CombatDef, ContactDef, ContentDef, Cost, CoverSearchDef, CrewDef, DemolitionDef, FallBackDef,
     GroundCosts, HillDef, Impassable, LineLength, Look, MobilityDef, MoraleDef, MovementClassDef,
-    MovementDef, OrdersDef, PerCalibre, PerGround, Picks, Prefers, RoutDef, SalvoDef, Sight,
-    StandDef, SteeringDef, StructureDef, StructureEffectDef, StructureShapeDef, SupportDef,
+    MovementDef, OrdersDef, PerCalibre, PerGround, Picks, Prefers, RecruitDef, RoutDef, SalvoDef,
+    Sight, StandDef, SteeringDef, StructureDef, StructureEffectDef, StructureShapeDef, SupportDef,
     SuppressionDef, TrajectoryDef, UnitDef, WeaponBlastDef, WeaponDef, WireDef, ZoneDef,
 };
 pub use defs::{
@@ -111,6 +110,8 @@ pub struct Unit {
     /// Who fires its weapon.
     pub crew: Crew,
     pub cost: u32,
+    /// From one squad of it bought in the assault to the next (plan M24).
+    pub recruit_cooldown: Duration,
     /// The prep card's words: what it's for, good against, beaten by.
     pub role: String,
     pub strong: Vec<String>,

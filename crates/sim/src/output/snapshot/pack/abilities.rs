@@ -1,5 +1,4 @@
-//! The ability sections of a snapshot (plan M9, Decision 13): the viewer's command points
-//! and abilities (in the mission's order), every strike in flight (in every view: the
+//! The ability sections of a snapshot (plan M9, Decision 13): the viewer's abilities (in the mission's order), every strike in flight (in every view: the
 //! telegraph), the viewer's effects (every one for `View::All`), and every impact landing
 //! within `INCOMING_TICKS` (in every view, as the telegraph is).
 
@@ -7,7 +6,7 @@ use crate::abilities::{Availability, Delivery, Impact, Origin, Sighting, assets,
 use crate::core::clock::Tick;
 use crate::core::ids::{AbilityDefId, StructureId};
 use crate::forces::Side;
-use crate::output::snapshot::pack::{Sources, float, unit_byte, word};
+use crate::output::snapshot::pack::{Sources, float, word};
 use crate::output::snapshot::{INCOMING_TICKS, View};
 
 /// The header's ability, strike and effect counts.
@@ -49,17 +48,6 @@ fn uses<'a>(src: &Sources<'a>, view: View) -> &'a [AbilityDefId] {
         View::Side { side } => &src.mission.abilities.of(side).uses,
         View::All => &[],
     }
-}
-
-/// The viewer's command points: points, max and progress × 255 (0 for `All`).
-pub(super) fn command_word(src: &Sources<'_>, view: View) -> u32 {
-    let View::Side { side } = view else {
-        return 0;
-    };
-    let max = src.mission.abilities.of(side).points.max;
-    src.economy.points(side).min(255)
-        | (max.min(255) << 8)
-        | (unit_byte(src.economy.progress(side, src.mission)) << 16)
 }
 
 /// Every impact landing in the next `INCOMING_TICKS`, with its strike's index in the strike

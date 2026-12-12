@@ -3,13 +3,13 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeSimClient } from '../bridge/FakeSimClient';
 import type { Catalog, MapDef, PresentationEvent, SquadRef } from '../bridge/protocol';
-import { QUIET, type Snapshot } from '../bridge/snapshot';
+import { NO_SUPPLIES, QUIET, type Snapshot } from '../bridge/snapshot';
 import { Side } from '../bridge/snapshot';
 import { testMap } from '../bridge/testMaps';
-import { type TestSquad, type TestWorld, testSnapshot } from '../bridge/testSnapshots';
+import { type TestSquad, type TestStructure, type TestWorld, testSnapshot } from '../bridge/testSnapshots';
 import type { Marks } from '../render/Layer';
 import { DEFAULT_VIEW, type TickEvents } from '../bridge/protocol';
-import { NO_BATTLE, NO_COMMAND_POINTS, NO_FRAME_VIEW, NO_SQUADS, useViewModel } from '../state/store';
+import { NO_BATTLE, NO_FRAME_VIEW, NO_SQUADS, useViewModel } from '../state/store';
 import { App, type UiActions } from '../ui/App';
 import { type Battlefield, connectSim, eventText } from './connectSim';
 import { ToolHost } from './ToolHost';
@@ -29,18 +29,20 @@ const MAP: MapDef = {
 };
 const CATALOG: Catalog = {
   units: [
-    { id: 'apc', name: 'APC', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false, wires: false, builds: false, mobility: { kind: 'mobile' }, crew: { kind: 'all' }, cost: 250, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
-    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, builds: false, mobility: { kind: 'mobile' }, crew: { kind: 'all' }, cost: 100, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'apc', name: 'APC', squadSize: 2, radius: 1.5, movement: 1, health: 400, armor: 1, sight: 150, weapon: 0, garrison: false, wires: false, builds: false, mobility: { kind: 'mobile' }, crew: { kind: 'all' }, cost: 250, recruitCooldown: 10, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
+    { id: 'rifle_squad', name: 'Rifle squad', squadSize: 10, radius: 0.4, movement: 0, health: 100, armor: 0, sight: 140, weapon: 0, garrison: true, wires: false, builds: false, mobility: { kind: 'mobile' }, crew: { kind: 'all' }, cost: 100, recruitCooldown: 10, speed: 1.4, nerve: 1, role: '', strong: [], weak: [] },
   ],
   weapons: [{ id: 'autocannon', name: 'Autocannon', range: 140, look: 'shell', damage: 60, interval: 1, penetration: 1, calibre: 'explosive', suppression: 0.15, picks: 'nearest', trajectory: { kind: 'direct' }, setUp: 0 }],
   movementClasses: [
     { id: 'foot', name: 'On foot' },
     { id: 'vehicle', name: 'Vehicle' },
   ],
-  structures: [{ id: 'sandbags', name: 'Sandbag position', cost: 5, shape: { kind: 'line', length: { min: 2, default: 4, max: 30 } }, effect: { kind: 'ground', hp: 100 }, on: ['open'], role: '' }],
+  structures: [{ id: 'sandbags', name: 'Sandbag position', cost: 5, shape: { kind: 'line', length: { min: 2, default: 4, max: 30 } }, effect: { kind: 'ground', hp: 100 }, on: ['open'], role: '' },
+    { id: 'command_post', name: 'Command post', cost: 0, shape: { kind: 'fixed', width: 1, height: 1 }, effect: { kind: 'ground', hp: 3000 }, on: ['open'], role: '', base: 'command' },
+  ],
   abilities: [
-    { id: 'artillery_barrage', name: 'Artillery barrage', cost: 3, cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0, stationSeconds: 0, approach: { kind: 'none' } },
-    { id: 'air_strike', name: 'Air strike', cost: 5, cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6, impacts: 16, revealSeconds: 0, stationSeconds: 0, approach: { kind: 'none' } },
+    { id: 'artillery_barrage', name: 'Artillery barrage', cooldown: 45, target: { kind: 'area', radius: 25 }, look: 'shells', warning: 8, impacts: 16, revealSeconds: 0, stationSeconds: 0, approach: { kind: 'none' } },
+    { id: 'air_strike', name: 'Air strike', cooldown: 90, target: { kind: 'line', length: 100, width: 10 }, look: 'bombs', warning: 6, impacts: 16, revealSeconds: 0, stationSeconds: 0, approach: { kind: 'none' } },
   ],
   aircraft: [],
   sightGrid: { width: 4, height: 1, cellSize: 4 },
@@ -51,11 +53,13 @@ const CATALOG: Catalog = {
     units: [1, 0],
     structures: [0],
     limits: [],
+    unitLimits: [],
+    maxSquads: 60,
     waves: 4,
     waveInterval: 90,
     abilities: {
-      defender: { use: [0, 1], commandPoints: { start: 3, every: 15, max: 10 }, airEntries: [] },
-      attacker: { use: [0], commandPoints: { start: 0, every: 20, max: 6 }, airEntries: [] },
+      defender: { use: [0, 1], airEntries: [] },
+      attacker: { use: [0], airEntries: [] },
     },
   },
 };
@@ -117,7 +121,9 @@ describe('the client wiring', () => {
       notice: undefined,
       intel: QUIET,
       radio: [],
-      command: NO_COMMAND_POINTS,
+      supplies: NO_SUPPLIES,
+      recruits: [],
+      recruitPanel: 'hidden',
       abilities: [],
       picture: undefined,
       debugPanel: 'shown',
@@ -148,6 +154,7 @@ describe('the client wiring', () => {
       onBlow: (bridge) => sim.send([{ player: 0, order: { kind: 'blow', bridge } }]),
       onHold: () => tools.hold(),
       onArm: (order) => tools.arm(order),
+      onRecruit: () => useViewModel.getState().setRecruitPanel(useViewModel.getState().recruitPanel === 'shown' ? 'hidden' : 'shown'),
     });
     render(<App actions={actions} />);
     fireEvent.click(screen.getByRole('button', { name: 'Debug' }));
@@ -433,7 +440,7 @@ describe('the client wiring', () => {
 
   it('shows the build panel in prep: the budget, the palette (dimmed when too dear), keys, and the start button', () => {
     ready();
-    snapshot(1, [], [], { phase: 'prep', budget: 200, viewer: Side.Defender });
+    snapshot(1, [], [], { phase: 'prep', supplies: { left: 200 }, viewer: Side.Defender });
     const budget = screen.getByTestId('budget');
     expect(budget).toHaveAttribute('data-budget', '200');
     expect(budget).toHaveTextContent('200 of 2,000 left');
@@ -450,9 +457,9 @@ describe('the client wiring', () => {
     expect(screen.queryByTestId('assault-clock')).toBeNull();
 
     // The sim says the assault started: the panel goes, the clock counts from the start.
-    snapshot(21, [{ kind: 'assaultStarted' }], [], { phase: 'assault', budget: 200, viewer: Side.Defender });
+    snapshot(21, [{ kind: 'assaultStarted' }], [], { phase: 'assault', supplies: { left: 200 }, viewer: Side.Defender });
     expect(screen.queryByTestId('prep-panel')).toBeNull();
-    snapshot(20 + 20 * 151, [], [], { phase: 'assault', budget: 200, viewer: Side.Defender });
+    snapshot(20 + 20 * 151, [], [], { phase: 'assault', supplies: { left: 200 }, viewer: Side.Defender });
     expect(screen.getByTestId('assault-clock')).toHaveTextContent('Assault 02:31');
   });
 
@@ -466,7 +473,7 @@ describe('the client wiring', () => {
     });
     snapshot(1, [refused('Outside your deployment area'), refused('Not enough budget: needs 100, 30 left')], [], {
       phase: 'prep',
-      budget: 30,
+      supplies: { left: 30 },
     });
     expect(screen.getByTestId('notice')).toHaveTextContent('Not enough budget: needs 100, 30 left');
     expect(screen.getByTestId('notice')).toHaveClass('refused');
@@ -563,7 +570,7 @@ describe('the client wiring', () => {
 
   const assault = (tick: number, world: TestWorld = {}) =>
     snapshot(tick, [], [], {
-      command: { points: 4, max: 10, progress: 0.5 },
+      supplies: { left: 340, earned: 12, spent: 85 },
       abilities: [
         { def: 0, readyInTicks: 0 },
         { def: 1, readyInTicks: 245 },
@@ -571,21 +578,60 @@ describe('the client wiring', () => {
       ...world,
     });
 
-  it('shows the command points in the top bar and the abilities in the bar: cost, cooldown, dimmed when too dear', () => {
+  it('shows the Supplies, and the abilities in the bar with their cooldowns', () => {
     ready();
     snapshot(1, [], [], { phase: 'prep' });
     expect(screen.queryByTestId('ability-bar')).toBeNull();
     assault(2);
     const bar = screen.getByTestId('ability-bar');
-    expect(bar).toHaveAttribute('data-points', '4');
-    expect(screen.getByTestId('top-bar')).toHaveTextContent('4/10 CP+1 in 0:08');
+    expect(bar).toBeVisible();
+    expect(screen.getByTestId('supplies')).toHaveAttribute('data-left', '340');
+    expect(screen.getByTestId('supplies')).toHaveAttribute('title', 'Earned 12, spent 85');
     const barrage = screen.getByRole('button', { name: /Artillery barrage/ });
     const air = screen.getByRole('button', { name: /Air strike/ });
-    expect(barrage).toHaveTextContent('Artillery barrageReady · 3 CP1');
-    expect(barrage).not.toHaveClass('unaffordable');
-    expect(air).toHaveClass('unaffordable');
+    expect(barrage).toHaveTextContent('Artillery barrageReady1');
+    expect(barrage).not.toHaveClass('blocked');
     expect(air).toHaveClass('cooling');
-    expect(air).toHaveTextContent('Ready in 0:13 · 5 CP');
+    expect(air).toHaveTextContent('Ready in 0:13');
+  });
+
+  const POST: TestStructure = { ref: { index: 9, version: 1 }, def: 1, side: Side.Defender, area: { x: 0, y: 0, width: 1, height: 1 }, charges: 0, shape: { kind: 'piece' }, built: 1, progress: 0 };
+
+  it('recruits: a click on the command post unfolds the panel, a unit arms the tool, and a click buys a squad', () => {
+    ready();
+    assault(2, { viewer: Side.Defender, structures: [POST], recruits: [{ unit: 1, readyInTicks: 0, standing: 0 }, { unit: 0, readyInTicks: 45, standing: 0 }] });
+    // Folded at first, with the Supplies shown; its head unfolds it, and folds it again.
+    const head = screen.getByRole('button', { name: /^Recruit/ });
+    expect(screen.getByTestId('supplies')).toHaveAttribute('data-left', '340');
+    expect(screen.queryByRole('button', { name: /^Rifle squad/ })).toBeNull();
+    fireEvent.click(head);
+    expect(screen.getByRole('button', { name: /^Rifle squad/ })).toBeVisible();
+    fireEvent.click(head);
+    expect(screen.queryByRole('button', { name: /^Rifle squad/ })).toBeNull();
+    act(() => tools.pointerDown({ x: 1, y: 1 }));
+    act(() => tools.pointerUp({ x: 1, y: 1 }));
+    expect(screen.getByRole('button', { name: /^APC/ })).toHaveTextContent('0:03250');
+    fireEvent.click(screen.getByRole('button', { name: /^Rifle squad/ }));
+    expect(useViewModel.getState().tool).toEqual({ kind: 'recruit', unit: 1 });
+    expect(screen.getByTestId('palette-card')).toHaveTextContent('Rifle squad');
+    expect(screen.getByTestId('notice')).toHaveTextContent('Rifle squad · click where it goes, or drag a zone');
+    act(() => tools.pointerDown({ x: 9, y: 2 }));
+    act(() => tools.pointerUp({ x: 9, y: 2 }));
+    expect(sim.sent).toEqual([{ player: 0, order: { kind: 'recruit', unit: 1, to: { kind: 'point', at: { x: 9, y: 2 } } } }]);
+    // It stays armed for the next one; Escape puts it away.
+    expect(useViewModel.getState().tool).toEqual({ kind: 'recruit', unit: 1 });
+    act(() => tools.key('Escape'));
+    expect(useViewModel.getState().tool).toEqual({ kind: 'select' });
+  });
+
+  it('says why a unit can’t be bought', () => {
+    ready();
+    const recruits = [{ unit: 1, readyInTicks: 0, standing: 0 }];
+    assault(2, { viewer: Side.Defender, recruits });
+    fireEvent.click(screen.getByRole('button', { name: /^Recruit/ }));
+    expect(screen.getByRole('button', { name: /^Rifle squad/ })).toHaveAttribute('title', 'No command post');
+    assault(3, { viewer: Side.Defender, structures: [POST], recruits, supplies: { left: 60 } });
+    expect(screen.getByRole('button', { name: /^Rifle squad/ })).toHaveAttribute('title', 'Not enough Supplies: needs 100, 60 left');
   });
 
   it('aims an ability: the hotkey picks it, a click casts it, and the tool goes back to selecting', () => {
@@ -617,7 +663,7 @@ describe('the client wiring', () => {
 
   it('ignores the ability hotkeys in prep, and a right click puts a palette tool away', () => {
     ready();
-    snapshot(1, [], [], { phase: 'prep', budget: 2000 });
+    snapshot(1, [], [], { phase: 'prep', supplies: { left: 2000 } });
     act(() => tools.key('1'));
     expect(useViewModel.getState().tool).toEqual({ kind: 'select' });
     fireEvent.click(screen.getByRole('button', { name: /Rifle squad/ }));

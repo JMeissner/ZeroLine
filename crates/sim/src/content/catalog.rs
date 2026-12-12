@@ -63,6 +63,10 @@ pub struct CatalogStructure {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub radar: Option<crate::content::RadarDef>,
+    /// What kind of base it is (plan M24): squads bought in the assault come from it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub base: Option<crate::content::BaseDef>,
 }
 
 /// What a structure does, for the prep card.
@@ -92,8 +96,6 @@ pub enum CatalogStructureEffect {
 pub struct CatalogAbility {
     pub id: String,
     pub name: String,
-    /// Command points.
-    pub cost: u32,
     /// s.
     pub cooldown: Scalar,
     pub target: TargetDef,
@@ -138,7 +140,7 @@ pub struct CatalogAirEntry {
     pub at: Vec2,
 }
 
-/// One side's abilities and income in the mission.
+/// One side's abilities in the mission.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
@@ -146,20 +148,8 @@ pub struct CatalogSideAbilities {
     /// Indices into `abilities`, in the bar's order (hotkeys 1–9).
     #[serde(rename = "use")]
     pub uses: Vec<u16>,
-    /// `max` 0: the side has no command points.
-    pub command_points: CatalogCommandPoints,
     /// Where its planes fly in from.
     pub air_entries: Vec<CatalogAirEntry>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
-pub struct CatalogCommandPoints {
-    pub start: u32,
-    /// s per point (0: no income).
-    pub every: Scalar,
-    pub max: u32,
 }
 
 /// What the player may do in prep, and the attack that comes.
@@ -180,6 +170,11 @@ pub struct CatalogMission {
     /// The most of a structure for sale the player may have at once: `[index into
     /// structures, most]`, for those that have a limit.
     pub limits: Vec<(u16, u32)>,
+    /// The most squads of a unit for sale the player may have standing: `[index into units,
+    /// most]`, for those that have a limit.
+    pub unit_limits: Vec<(u16, u32)>,
+    /// The most squads of any unit the player may have standing to buy another in the assault.
+    pub max_squads: u32,
     /// How many waves the attack has.
     pub waves: u32,
     /// Seconds between waves at momentum 0.
@@ -330,6 +325,8 @@ pub struct CatalogUnit {
     /// Who fires its weapon.
     pub crew: CrewDef,
     pub cost: u32,
+    /// Seconds from one squad of it bought in the assault to the next (0: none).
+    pub recruit_cooldown: Scalar,
     /// m/s on open ground.
     pub speed: Scalar,
     /// Morale losses are divided by it.
@@ -374,6 +371,7 @@ impl Catalog {
                     mobility: u.mobility.def(),
                     crew: u.crew.def(),
                     cost: u.cost,
+                    recruit_cooldown: u.recruit_cooldown.seconds(),
                     speed: u.speed,
                     nerve: u.nerve,
                     role: u.role.clone(),
@@ -421,6 +419,12 @@ impl Catalog {
                     .iter()
                     .map(|&(s, most)| (s.0, most))
                     .collect(),
+                unit_limits: mission
+                    .unit_limits
+                    .iter()
+                    .map(|&(u, most)| (u.0, most))
+                    .collect(),
+                max_squads: mission.supplies.max_squads.get(mission.player),
                 waves: u32::try_from(mission.waves.len()).unwrap_or(u32::MAX),
                 wave_interval: mission.interval.seconds(),
                 doctrine: doctrine_names(content, &mission.commander),
@@ -480,7 +484,6 @@ fn catalog_ability(a: &crate::content::Ability) -> CatalogAbility {
     CatalogAbility {
         id: a.id.clone(),
         name: a.name.clone(),
-        cost: a.cost,
         cooldown: a.cooldown.seconds(),
         target: a.target,
         look: a.look,
@@ -532,6 +535,7 @@ fn catalog_structure(s: &StructureKind) -> CatalogStructure {
         work: s.work.map(Duration::seconds),
         sight: s.sight,
         radar: s.radar.map(|range| crate::content::RadarDef { range }),
+        base: s.base,
     }
 }
 
@@ -555,11 +559,6 @@ fn side_abilities(mission: &Mission, map: &Map, side: Side) -> CatalogSideAbilit
     let a = mission.abilities.of(side);
     CatalogSideAbilities {
         uses: a.uses.iter().map(|u| u.0).collect(),
-        command_points: CatalogCommandPoints {
-            start: a.points.start,
-            every: a.points.every.seconds(),
-            max: a.points.max,
-        },
         air_entries: a
             .air_entries
             .iter()
@@ -647,18 +646,12 @@ mod tests {
             serde_json::json!([])
         );
         let w = crate::testing::TestWorld::shipped()
-            .abilities(
-                Side::Defender,
-                &["air_strike", "recon_drone"],
-                (3, 15.0, 10),
-            )
+            .abilities(Side::Defender, &["air_strike", "recon_drone"])
             .build();
         let json = serde_json::to_value(Catalog::new(&shipped_content(), grid, &w.mission, &w.map))
             .unwrap();
         let d = &json["mission"]["abilities"]["defender"];
         assert_eq!(d["use"], serde_json::json!([2, 1]));
-        assert_eq!(d["commandPoints"]["every"], 15.0);
-        assert_eq!(d["commandPoints"]["max"], 10);
         let w = crate::testing::TestWorld::shipped()
             .doctrine("steamroller")
             .build();

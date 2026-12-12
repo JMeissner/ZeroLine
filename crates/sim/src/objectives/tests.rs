@@ -40,12 +40,39 @@ fn judged(w: &World, clock: Tick) -> Option<Outcome> {
             territory: &w.territory,
             squads: &w.forces.squads,
             map: &w.map,
+            content: &w.content,
             waves: w.waves,
             clock,
         },
         &mut verdicts,
     );
     verdicts.iter().next().map(|v| v.outcome)
+}
+
+#[test]
+fn losing_the_command_post_loses_the_mission_whatever_else_stands() {
+    let world = || {
+        TestWorld::new()
+            .map(TestMap::open(25, 25))
+            .objective(ObjectiveKind::HoldTheLine, &['A'], 100.0)
+            .squad("soldier", Side::Defender, SquadOrder::Hold, &[at(4.0, 4.0)])
+            .squad(
+                "soldier",
+                Side::Attacker,
+                SquadOrder::Hold,
+                &[at(46.0, 4.0)],
+            )
+    };
+    let mut w = world().command_post(10, 10).build();
+    assert_eq!(judged(&w, Tick(10)), None);
+    crate::testing::clear(&mut w, at(24.0, 24.0));
+    let lost = |reason| Some(Outcome::Lost { reason });
+    assert_eq!(judged(&w, Tick(10)), lost(LossReason::CommandPost));
+    // It's the reason even when the line falls in the same tick.
+    take(&mut w, A);
+    assert_eq!(judged(&w, Tick(10)), lost(LossReason::CommandPost));
+    // A mission without one has none to lose.
+    assert_eq!(judged(&world().build(), Tick(10)), None);
 }
 
 fn take(w: &mut World, sector: SectorId) {

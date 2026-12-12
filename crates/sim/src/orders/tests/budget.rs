@@ -122,7 +122,7 @@ fn worth(w: &World) -> u32 {
         .filter(|(_, s)| s.side == Side::Defender)
         .map(|(_, s)| w.content.structure(s.def).cost_of(&s.footprint))
         .sum();
-    w.economy.budget() + squads + structures
+    w.supplies.stock(Side::Defender) + squads + structures
 }
 
 proptest! {
@@ -130,7 +130,10 @@ proptest! {
     #[test]
     fn the_budget_and_what_it_bought_add_up(plan in prop::collection::vec(prop::collection::vec(steps(), 0..4), 1..12)) {
         let mut w = prep_world();
-        w.economy = crate::economy::Economy::new(600, &w.mission);
+        w.supplies = crate::supplies::Supplies::new(crate::forces::PerSide {
+        defender: 600,
+        attacker: 0,
+    });
         // The defender squad the test world starts with counts as bought.
         let start = worth(&w);
         for tick in &plan {

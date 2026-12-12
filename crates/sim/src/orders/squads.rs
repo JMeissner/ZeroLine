@@ -14,6 +14,7 @@ use crate::zones::{Zone, ZoneRef, Zones};
 pub(super) enum Target {
     Zone(ZoneId),
     NewZone(CellArea),
+    Point(Vec2),
     Building(DestructibleId),
     Emplacement { at: Vec2, toward: Vec2 },
 }
@@ -118,6 +119,10 @@ pub(super) fn check(
             ground(area, unit, r)?;
             Ok(Target::NewZone(area))
         }
+        Place::Point { at } => {
+            check_point(at, unit, prep, r)?;
+            Ok(Target::Point(at))
+        }
         Place::Building { building } => {
             can_garrison(r.content.unit(unit), building, r.map)?;
             let area = r.map.destructible(building).area;
@@ -136,6 +141,23 @@ pub(super) fn check(
     }
 }
 
+impl Target {
+    /// Where it is, m: a zone's or a building's middle.
+    pub(super) fn point(self, r: &Reads<'_>, zones: &Zones) -> Option<Vec2> {
+        let middle = |area: CellRect| {
+            r.map
+                .cell_center(area.min)
+                .lerp(r.map.cell_center(area.max), 0.5)
+        };
+        match self {
+            Target::Zone(id) => zones.get(id).map(|z| middle(z.rect())),
+            Target::NewZone(area) => Some(middle(cell_rect(area))),
+            Target::Point(at) | Target::Emplacement { at, .. } => Some(at),
+            Target::Building(b) => Some(middle(r.map.destructible(b).area)),
+        }
+    }
+}
+
 /// The order a checked place gives, drawing the zone if it's new.
 pub(super) fn settle(target: Target, side: Side, zones: &mut Zones) -> SquadOrder {
     match target {
@@ -143,6 +165,7 @@ pub(super) fn settle(target: Target, side: Side, zones: &mut Zones) -> SquadOrde
         Target::NewZone(area) => {
             SquadOrder::hold_zone(ZoneRef::of(zones.insert(Zone { side, area })))
         }
+        Target::Point(to) => SquadOrder::MoveTo { to },
         Target::Building(building) => SquadOrder::Garrison { building },
         Target::Emplacement { at, toward } => SquadOrder::Emplaced { at, toward },
     }

@@ -11,7 +11,7 @@ export const TUTORIAL_ANCHORS = [
   // The assault
   'clock',
   'sectors',
-  'points',
+  'supplies',
   'abilities',
   'speed',
   'radio',

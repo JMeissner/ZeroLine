@@ -22,7 +22,6 @@ fn world() -> World {
             "guided_bomb",
             "cruise_missile",
         ],
-        (10, 5.0, 10),
     ))
     .squad(
         "rifle_squad",
@@ -129,11 +128,11 @@ fn the_guided_bomb_follows_a_vehicle_and_the_dumb_bomb_does_not() {
 fn rockets_fall_on_the_group_the_side_sees() {
     // A rifle squad of the enemy's bunched at (100, 60), none of its vehicles in the zone.
     let group = vec2(100.0, 60.0);
-    let mut w = with_buildings(TestWorld::shipped().map(road()).abilities(
-        Side::Defender,
-        &["rocket_strike"],
-        (10, 5.0, 10),
-    ))
+    let mut w = with_buildings(
+        TestWorld::shipped()
+            .map(road())
+            .abilities(Side::Defender, &["rocket_strike"]),
+    )
     .squad(
         "rifle_squad",
         Side::Defender,

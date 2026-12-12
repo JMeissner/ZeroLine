@@ -19,6 +19,7 @@ use crate::content::defs::{CrewDef, MobilityDef};
 use crate::content::{
     BehaviorRules, CombatRules, Content, Crew, Mobility, MovementClass, TerritoryRules, Unit,
 };
+use crate::core::clock::Duration;
 use crate::core::ids::{MovementClassId, WeaponDefId};
 use crate::core::math::Scalar;
 use crate::map::GroundKind;
@@ -37,6 +38,8 @@ const ARC: (Scalar, Scalar) = (1.0, 360.0);
 const SHIELD: (Scalar, Scalar) = (0.0, 0.9);
 /// What a unit or a structure may cost.
 const PRICE: (u32, u32) = (0, 100_000);
+/// Seconds between two squads of a unit bought in the assault.
+const RECRUIT_COOLDOWN: (Scalar, Scalar) = (0.0, 600.0);
 
 /// One thing wrong with the content, and what it's about.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -285,6 +288,7 @@ fn units(def: &ContentDef, problems: &mut Vec<ContentProblem>) -> Vec<Unit> {
         r.between("nerve", unit.nerve, NERVE);
         r.between("cover", unit.cover, COVER_SEARCH);
         r.between_u32("cost", unit.cost, PRICE);
+        r.between("recruit cooldown", unit.recruit.cooldown, RECRUIT_COOLDOWN);
         let movement = def
             .movement
             .classes
@@ -329,6 +333,7 @@ fn units(def: &ContentDef, problems: &mut Vec<ContentProblem>) -> Vec<Unit> {
             mobility: Mobility::new(unit.mobility),
             crew: Crew::new(unit.crew),
             cost: unit.cost,
+            recruit_cooldown: Duration::from_seconds(unit.recruit.cooldown),
             role: unit.role.clone(),
             strong: unit.strong.clone(),
             weak: unit.weak.clone(),

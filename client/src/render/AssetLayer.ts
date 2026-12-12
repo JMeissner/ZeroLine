@@ -58,7 +58,8 @@ type GunState = { bearing: number; shotMs: number };
  * parked on the landing ring while it's home; an air control post's command vehicle, with
  * its dish and mast, in its ring of sandbags; an air search radar's trailer with its wide bar
  * antenna sweeping slowly round (plan M19); a helipad's square pad with its circle and H, its
- * side's color round the rim, and a camouflage-net tent beside it (plan M22). A site engineers are building shows faint,
+ * side's color round the rim, and a camouflage-net tent beside it (plan M22); the command post's sandbagged bunker with a
+ * dish, a radio mast and its side's flag (plan M24). A site engineers are building shows faint,
  * firmer as it's built, inside its outline. The viewer's own show their reload as a ring
  * that empties and a pip per round left; one with no rounds left is drawn faded. Before it
  * fires, each faces the middle of the map.
@@ -149,7 +150,7 @@ export class AssetLayer implements Layer {
     d.root.alpha = alpha;
     d.turret.visible = false;
     d.drone.visible = false;
-    d.body.visible = building !== 'tower' && building !== 'helipad';
+    d.body.visible = building !== 'tower' && building !== 'helipad' && building !== 'command';
     if (site) {
       const cs = this.map.cellSize;
       ground.rect(s.area.x * cs, s.area.y * cs, s.area.width * cs, s.area.height * cs).stroke({ width: 0.3, color: SITE, alpha: 0.7 });
@@ -215,6 +216,9 @@ export class AssetLayer implements Layer {
         d.turret.visible = true;
         break;
       }
+      case 'command':
+        this.commandPost(ground, s, at, tint, groundAlpha);
+        break;
       case 'helipad':
         this.helipad(ground, s, at, facing, tint, groundAlpha);
         break;
@@ -237,6 +241,42 @@ export class AssetLayer implements Layer {
         break;
       }
     }
+  }
+
+  /** The command post, seen from above: trodden ground, the bunker's roof in its side's color
+   * inside a wall of sandbags, the dish and the stayed mast on it, and the flag at its corner.
+   * It doesn't turn: its flag always flies to the right. */
+  private commandPost(g: Graphics, s: StructureView, at: Vec2, tint: number, alpha: number): void {
+    const { bunker, dish, mast, flag } = BUILDING_M.command;
+    const cs = this.map.cellSize;
+    const [x, y, w, h] = [s.area.x * cs, s.area.y * cs, s.area.width * cs, s.area.height * cs];
+    g.roundRect(x + 0.2, y + 0.2, w - 0.4, h - 0.4, 0.8).fill({ color: GUN_PIT, alpha: 0.35 * alpha });
+    const roof = { x: at.x - bunker.x, y: at.y + 0.5 - bunker.y, width: 2 * bunker.x, height: 2 * bunker.y };
+    const out = bunker.wall;
+    g.roundRect(roof.x - out, roof.y - out, roof.width + 2 * out, roof.height + 2 * out, out).fill({ color: SANDBAGS, alpha }).stroke({ width: 0.2, color: SANDBAGS_EDGE, alpha });
+    // The joints between the bags, all round.
+    for (let i = 1; i * 1.1 < roof.width + out; i++) {
+      const bx = roof.x - out + i * 1.1;
+      g.moveTo(bx, roof.y - out).lineTo(bx, roof.y).moveTo(bx, roof.y + roof.height).lineTo(bx, roof.y + roof.height + out);
+    }
+    for (let i = 1; i * 1.1 < roof.height + out; i++) {
+      const by = roof.y - out + i * 1.1;
+      g.moveTo(roof.x - out, by).lineTo(roof.x, by).moveTo(roof.x + roof.width, by).lineTo(roof.x + roof.width + out, by);
+    }
+    g.stroke({ width: 0.12, color: SANDBAGS_EDGE, alpha });
+    g.rect(roof.x, roof.y, roof.width, roof.height).fill({ color: tint, alpha }).stroke({ width: 0.22, color: EDGE, alpha });
+    const middle = { x: at.x, y: at.y + 0.5 };
+    const d = { x: middle.x + dish.x, y: middle.y + dish.y };
+    g.circle(d.x, d.y, dish.r).fill({ color: FRONT_BAND, alpha }).stroke({ width: 0.2, color: EDGE, alpha });
+    g.moveTo(d.x, d.y).lineTo(d.x + dish.r * 0.9, d.y - dish.r * 0.5).stroke({ width: 0.15, color: BARREL, alpha });
+    const m = { x: middle.x + mast.x, y: middle.y + mast.y };
+    for (const [dx, dy] of [[-1, -0.8], [1, -0.8], [0, 1.2]] as const) g.moveTo(m.x, m.y).lineTo(m.x + dx * mast.stay, m.y + dy * mast.stay);
+    g.stroke({ width: 0.1, color: EDGE, alpha });
+    g.circle(m.x, m.y, 0.28).fill({ color: BARREL, alpha });
+    const f = { x: at.x + flag.x - flag.width, y: at.y + flag.y };
+    g.moveTo(f.x, f.y).lineTo(f.x, f.y + flag.pole).stroke({ width: 0.2, color: BARREL, alpha });
+    g.poly([f.x, f.y, f.x + flag.width, f.y + flag.height * 0.2, f.x + flag.width * 0.85, f.y + flag.height * 0.6, f.x + flag.width, f.y + flag.height, f.x, f.y + flag.height]);
+    g.fill({ color: tint, alpha }).stroke({ width: 0.12, color: EDGE, alpha });
   }
 
   /** A helipad: its square pad, the rim in its side's color, the circle and the H; and the net

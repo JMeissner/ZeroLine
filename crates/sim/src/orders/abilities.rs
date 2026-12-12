@@ -1,20 +1,20 @@
 //! `useAbility` (plan M9, Decision 6; plan M15, Decision 4): the same order for both sides.
 //! Checked in this order, so the reason is the one a player expects: phase, ownership,
 //! target shape, place, then the asset (is there one, does one reach, has one ammo, is one
-//! ready) or, for an ability without assets, readiness; then points. There's no sight
+//! ready) or, for an ability without assets, readiness. There's no sight
 //! check: firing into the fog is allowed. A lift (plan M22) checks its squad and its spot for
 //! the place (`lift::aim`), and orders the squad to hold where it's picked up.
 
 use crate::abilities::assets::{self, Refusal};
 use crate::abilities::{Aimed, Origin, Reload, cooldown};
 use crate::content::{ApproachDef, Assets, TargetDef};
-use crate::core::clock::{Duration, TICKS_PER_SECOND};
+use crate::core::clock::Duration;
 use crate::core::events::Cast;
 use crate::core::ids::AbilityDefId;
 use crate::core::math::Vec2;
 use crate::forces::{Side, SquadOrder};
 use crate::mission::Phase;
-use crate::orders::{Reads, Target, Writes, lift};
+use crate::orders::{Reads, Target, Writes, clock_text, lift};
 
 /// The shortest drag that gives a line a heading, m.
 const HEADING: f32 = 0.5;
@@ -90,7 +90,6 @@ pub(super) fn use_ability(
                 .ok_or_else(|| format!("No air entry for {}", def.name))?,
         },
     };
-    w.economy.spend_points(side, def.cost)?;
     if let Aimed::Lift { squad, .. } = aimed
         && let Some(s) = w.squads.get_mut(squad)
     {
@@ -155,10 +154,4 @@ fn article(word: &str) -> &'static str {
         Some('a' | 'e' | 'i' | 'o' | 'u') => "an",
         _ => "a",
     }
-}
-
-/// `m:ss`, rounded up to the second.
-fn clock_text(d: Duration) -> String {
-    let seconds = d.0.div_ceil(TICKS_PER_SECOND);
-    format!("{}:{:02}", seconds / 60, seconds % 60)
 }

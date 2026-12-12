@@ -135,7 +135,8 @@ pub fn next_state(state: SquadState, c: &SquadContext, rules: &BehaviorRules) ->
 /// read like moving to a point; holding a zone approached by assault, like an assault.
 fn ordered(state: SquadState, c: &SquadContext, rules: &BehaviorRules) -> SquadState {
     match c.order {
-        SquadOrder::Hold | SquadOrder::Emplaced { .. } => SquadState::Holding,
+        SquadOrder::Hold => SquadState::Holding,
+        SquadOrder::Emplaced { .. } if c.arrived => SquadState::Holding,
         SquadOrder::MoveTo { .. }
         | SquadOrder::Assault { .. }
         | SquadOrder::HoldZone { .. }
@@ -170,7 +171,8 @@ fn ordered(state: SquadState, c: &SquadContext, rules: &BehaviorRules) -> SquadS
         SquadOrder::Garrison { .. } if c.seated >= c.soldiers || c.seats_left == 0 => {
             SquadState::Holding
         }
-        SquadOrder::Garrison { .. } => SquadState::Advancing,
+        // A gun off its point is being towed there.
+        SquadOrder::Garrison { .. } | SquadOrder::Emplaced { .. } => SquadState::Advancing,
     }
 }
 

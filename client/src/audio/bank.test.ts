@@ -31,6 +31,7 @@ const EVENT_KINDS: Record<PresentationEvent['kind'], true> = {
   squadRallied: true,
   garrisoned: true,
   squadLanded: true,
+  squadRecruited: true,
   liftMissed: true,
   jumped: true,
   assaultStarted: true,

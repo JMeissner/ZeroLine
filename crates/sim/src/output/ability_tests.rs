@@ -19,12 +19,8 @@ fn world() -> World {
         .map(map)
         .structure("drone_station", Side::Defender, 0, 3)
         .structure("artillery_gun", Side::Attacker, 21, 3)
-        .abilities(
-            Side::Defender,
-            &["recon_drone", "artillery_barrage"],
-            (5, 10.0, 10),
-        )
-        .abilities(Side::Attacker, &["artillery_barrage"], (6, 10.0, 6))
+        .abilities(Side::Defender, &["recon_drone", "artillery_barrage"])
+        .abilities(Side::Attacker, &["artillery_barrage"])
         .squad("soldier", Side::Defender, SquadOrder::Hold, &[at(3.0, 2.0)])
         .build()
 }
@@ -65,7 +61,7 @@ fn casts(ticks: u32) -> World {
         &mut crate::orders::Writes {
             squads: &mut w.forces.squads,
             zones: &mut w.zones,
-            economy: &mut w.economy,
+            supplies: &mut w.supplies,
             events: &mut w.events,
         },
     );
@@ -86,9 +82,6 @@ fn the_ability_sections_pack_the_documented_bytes() {
     let bytes = s.as_bytes();
     let l = SnapshotLayout::CURRENT;
     let word = |at: u32| u32::from_le_bytes(bytes[at as usize..at as usize + 4].try_into().unwrap());
-    // 5 points (abilities cast from assets cost none), max 10, 2 ticks of 200 toward the
-    // next (× 255 ≈ 3).
-    assert_eq!(word(l.header.command), 5 | (10 << 8) | (3 << 16));
     assert_eq!(word(l.header.ability_count), 2);
     assert_eq!(word(l.header.strike_count), 2);
     assert_eq!(word(l.header.effect_count), 0);
@@ -136,7 +129,8 @@ fn the_ability_sections_pack_the_documented_bytes() {
     assert_eq!(word(asset + l.asset.def), 1);
     assert_eq!(word(asset + l.asset.ready), 600 - 2);
     assert_eq!(word(asset + l.asset.ammo), u32::MAX);
-    assert_eq!(asset as usize + l.asset.stride as usize + s.fog().len() * 4, bytes.len());
+    let recruits = s.recruits().count() * l.recruit.stride as usize;
+    assert_eq!(asset as usize + l.asset.stride as usize + recruits + s.fog().len() * 4, bytes.len());
 }
 
 #[test]
@@ -216,21 +210,11 @@ fn the_abilities_follow_the_missions_order_and_count_down() {
 }
 
 #[test]
-fn all_has_no_points_and_no_abilities() {
+fn all_has_no_abilities() {
     let w = casts(0);
     let s = snapshot(&w, View::All);
-    assert_eq!(
-        s.command(),
-        CommandRecord {
-            points: 0,
-            max: 0,
-            progress: 0
-        }
-    );
     assert_eq!(s.abilities().count(), 0);
     assert_eq!(s.strikes().count(), 2);
-    let attacker = snapshot(&w, View::of(Side::Attacker)).command();
-    assert_eq!((attacker.points, attacker.max), (6, 6));
 }
 
 /// One tick's output after `events` were pushed, stamped with `w`'s fog.

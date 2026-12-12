@@ -10,6 +10,8 @@
       "y": 2.0
     }
   },
+  "commandPost": { "at": { "x": 456, "y": 698 } },
+  "supplies": { "bounty": 0.4, "maxSquads": { "defender": 120, "attacker": 250 } },
   "territory": {
     "defender": [
       "Marglen",
@@ -1328,7 +1330,7 @@
       "held": 400,
       "retaken": 200,
       "kept": 10,
-      "budget": 0,
+      "supplies": 0,
       "secondsLeft": 5
     },
     "tiers": {

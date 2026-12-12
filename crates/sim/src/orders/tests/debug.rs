@@ -186,7 +186,7 @@ fn rejections_carry_the_command() {
         &mut Writes {
             squads: &mut w.forces.squads,
             zones: &mut w.zones,
-            economy: &mut w.economy,
+            supplies: &mut w.supplies,
             events: &mut w.events,
         },
     );

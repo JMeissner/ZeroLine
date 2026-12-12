@@ -109,7 +109,7 @@ mod tests {
             );
         if grant {
             t = t
-                .abilities(Side::Attacker, &["artillery_barrage"], (0, 20.0, 0))
+                .abilities(Side::Attacker, &["artillery_barrage"])
                 .structure("artillery_gun", Side::Attacker, 57, 0);
         }
         t
@@ -146,7 +146,7 @@ mod tests {
     fn not_without_the_ability_or_a_gun() {
         assert_eq!(aim(&world(100.0, false)), None);
         let no_gun = builder(100.0, false)
-            .abilities(Side::Attacker, &["artillery_barrage"], (0, 20.0, 0))
+            .abilities(Side::Attacker, &["artillery_barrage"])
             .build();
         assert_eq!(aim(&no_gun), None);
     }
@@ -235,7 +235,7 @@ mod tests {
         );
         // With nothing to push with, it waits, and doesn't shell.
         let empty = TestWorld::shipped()
-            .abilities(Side::Attacker, &["artillery_barrage"], (0, 20.0, 0))
+            .abilities(Side::Attacker, &["artillery_barrage"])
             .structure("artillery_gun", Side::Attacker, 0, 0)
             .build();
         let reads = commander_reads(&empty);

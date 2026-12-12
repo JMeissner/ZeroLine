@@ -6,8 +6,8 @@ use crate::output::TickOutput;
 use crate::profile;
 use crate::world::World;
 use crate::{
-    abilities, ai, air, behavior, combat, construction, demolition, economy, forces, map, mission,
-    morale, movement, objectives, orders, output, record, territory, vision,
+    abilities, ai, air, behavior, combat, construction, demolition, forces, map, mission, morale,
+    movement, objectives, orders, output, record, supplies, territory, vision,
 };
 
 #[allow(clippy::too_many_lines)] // one call per system, in order: the table of contents
@@ -32,7 +32,6 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
                 map: &w.map,
                 mission: &w.mission,
                 content: &w.content,
-                economy: &w.economy,
                 abilities: &w.abilities,
                 phase: w.phase,
                 waves: w.waves,
@@ -64,7 +63,6 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &mut w.events.out,
         );
     });
-    economy::accrue(&mut w.economy, &w.mission, w.phase);
     // A strike cast this tick does its beats due at 0 now. Impacts are blasts for
     // `combat::explode`; reveals are effects for `vision`. A beat's carrier is as last
     // tick's flight and fire left it; a `largest` impact aims at what its side saw last tick.
@@ -164,12 +162,15 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
     profile::span!("forces::deploy", {
         forces::deploy(
             &w.events.deploy,
-            &w.zones,
-            &w.content,
-            &w.map,
-            &w.mission.home,
+            &forces::DeployReads {
+                zones: &w.zones,
+                content: &w.content,
+                map: &w.map,
+                home: &w.mission.home,
+            },
             &mut w.rng,
             &mut w.forces,
+            &mut w.events.out,
         );
     });
     // Mines read the positions from the start of the tick, like fire and blasts.
@@ -400,6 +401,10 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &mut w.events.out,
         );
     });
+    // The bounties of everyone who died this tick, on the ground or aboard a helicopter.
+    profile::span!("supplies::earn", {
+        supplies::earn(&mut w.supplies, &w.events.out, &w.content, &w.mission);
+    });
     // With the dead gone, and after this tick's fire at their helicopter: a lifted squad's
     // soldiers leave the map and are aboard.
     profile::span!("forces::embark", {
@@ -473,6 +478,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
                 territory: &w.territory,
                 squads: &w.forces.squads,
                 map: &w.map,
+                content: &w.content,
                 waves: w.waves,
                 clock: w.clock,
             },
@@ -489,7 +495,7 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
                 territory: &w.territory,
                 forces: &w.forces,
                 map: &w.map,
-                economy: &w.economy,
+                supplies: &w.supplies,
                 clock: w.clock,
             },
             &mut w.events.out,
@@ -535,7 +541,7 @@ fn apply_orders(w: &mut World, commands: &[Command], decided: &[Command]) {
     let mut writes = orders::Writes {
         squads: &mut w.forces.squads,
         zones: &mut w.zones,
-        economy: &mut w.economy,
+        supplies: &mut w.supplies,
         events: &mut w.events,
     };
     orders::apply(commands, w.mission.player, &reads, &mut writes);

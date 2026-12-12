@@ -2,17 +2,19 @@
 //! map editor's Test play, a new mission in the editor and `harness mission new`. The
 //! attacker holds the sectors its entries lie in (unless that's every sector), the defender
 //! the rest and deploys there; every wave comes in at every entry. The defender holds the
-//! sector of its home: the rally point farthest from the first entry.
+//! sector of its home: the rally point farthest from the first entry, with its command post
+//! on the nearest clear ground beside it.
 
 use serde::{Deserialize, Serialize};
 
+use crate::core::grid::Cell;
 use crate::core::ids::SectorId;
-use crate::core::math::{Scalar, vec2};
+use crate::core::math::{Scalar, Vec2, vec2};
 use crate::forces::{PerSide, Side, SquadOrder};
-use crate::map::Map;
+use crate::map::{GroundKind, Map};
 use crate::setup::{
-    AbilitiesDef, Attack, Briefing, MissionSetup, ObjectiveDef, Prep, ScoreDef, Start, WaveDef,
-    WaveGroupDef,
+    AbilitiesDef, Attack, Briefing, CommandPostDef, MissionSetup, ObjectiveDef, Prep, ScoreDef,
+    Start, SuppliesDef, WaveDef, WaveGroupDef,
 };
 
 /// What a starter mission is made from, besides the map.
@@ -40,6 +42,9 @@ pub struct StarterTemplate {
     pub waves: Vec<Vec<StarterGroup>>,
     #[serde(default)]
     pub abilities: AbilitiesDef,
+    /// What kills pay and how many squads may stand (`MissionSetup::supplies`).
+    #[serde(default)]
+    pub supplies: SuppliesDef,
     /// Seconds to hold the home sector.
     pub hold: Scalar,
     pub score: ScoreDef,
@@ -138,6 +143,10 @@ pub fn starter(map: &Map, t: &StarterTemplate) -> MissionSetup {
             waves,
         },
         abilities: t.abilities.clone(),
+        command_post: home_sector.map(|s| CommandPostDef {
+            at: post_near(map, s, defender_home),
+        }),
+        supplies: t.supplies,
         briefing: Some(t.briefing.clone()),
         objective: home_sector.map(|s| ObjectiveDef::HoldTheLine {
             keep: vec![map.sectors.get(s).name.clone()],
@@ -153,6 +162,43 @@ pub fn starter(map: &Map, t: &StarterTemplate) -> MissionSetup {
             defense: crate::setup::Defense::default(),
         }),
     }
+}
+
+/// How many clear cells a side the command post gets: its own and one all round.
+const POST_CELLS: u32 = 6;
+/// How far from the home it stands at least, m: squads gather at the home.
+const POST_CLEAR: Scalar = 16.0;
+
+/// The middle of the nearest square of clear ground (`POST_CELLS` a side) in `sector` to
+/// `home`, not closer than `POST_CLEAR`; the home itself if there's none (the mission's
+/// check then says so).
+#[allow(clippy::cast_precision_loss)] // a few cells
+fn post_near(map: &Map, sector: SectorId, home: Vec2) -> Vec2 {
+    let ground = map.ground();
+    let half = POST_CELLS as Scalar / 2.0 * map.cell_size();
+    let clear = |corner: Cell| {
+        (0..POST_CELLS).all(|dy| {
+            (0..POST_CELLS).all(|dx| {
+                let cell = Cell {
+                    x: corner.x + dx,
+                    y: corner.y + dy,
+                };
+                matches!(ground.get(cell).kind(), GroundKind::Open | GroundKind::Hill)
+                    && map.sectors.sector_at(map.cell_center(cell)) == sector
+            })
+        })
+    };
+    let mut best: Option<(Scalar, Vec2)> = None;
+    for y in 0..(ground.height() + 1).saturating_sub(POST_CELLS) {
+        for x in 0..(ground.width() + 1).saturating_sub(POST_CELLS) {
+            let middle = vec2(x as Scalar, y as Scalar) * map.cell_size() + vec2(half, half);
+            let d = (middle - home).length();
+            if d >= POST_CLEAR && best.is_none_or(|(b, _)| d < b) && clear(Cell { x, y }) {
+                best = Some((d, middle));
+            }
+        }
+    }
+    best.map_or(home, |(_, p)| p)
 }
 
 #[cfg(test)]

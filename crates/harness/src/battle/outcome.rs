@@ -27,8 +27,8 @@ fn tier(t: sim::score::Tier) -> &'static str {
     }
 }
 
-/// Why a battle was lost, for the summary: the sector's name, `force gone` or `bridges
-/// standing`.
+/// Why a battle was lost, for the summary: the sector's name, `force gone`, `bridges
+/// standing` or `command post`.
 fn loss(map: &MapDef, reason: sim::objectives::LossReason) -> String {
     use sim::objectives::LossReason;
     match reason {
@@ -38,6 +38,7 @@ fn loss(map: &MapDef, reason: sim::objectives::LossReason) -> String {
             .map_or_else(|| format!("sector {}", sector.0), |s| s.name.clone()),
         LossReason::ForceGone => "force gone".into(),
         LossReason::BridgesStanding => "bridges standing".into(),
+        LossReason::CommandPost => "command post".into(),
     }
 }
 

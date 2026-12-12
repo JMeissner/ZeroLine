@@ -241,11 +241,6 @@ ol {
   border-radius: 2px;
 }
 
-.pips-cp .pip {
-  width: 7px;
-  height: 12px;
-}
-
 .pips-soldiers {
   flex: 1;
 }

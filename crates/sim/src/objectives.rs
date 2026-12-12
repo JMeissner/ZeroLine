@@ -5,6 +5,7 @@
 //! | Objective | Lost when | Won when |
 //! |---|---|---|
 //! | both | the attacker holds a `keep` sector | every wave has arrived and the attacker has no squad standing |
+//! | both | the player's command post is destroyed | |
 //! | both | the player has no squad standing | |
 //! | `holdTheLine` | | `seconds` of the assault have passed |
 //! | `demolish` | `seconds` have passed and a target stands | every target is destroyed |
@@ -14,6 +15,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::bases;
+use crate::content::Content;
 use crate::core::clock::{Duration, Tick};
 use crate::core::events::EventQueue;
 use crate::core::ids::{DestructibleId, SectorId};
@@ -78,8 +81,8 @@ pub struct ScoreWeights {
     pub retaken: u32,
     /// Per own soldier alive in a held, supplied sector.
     pub kept: u32,
-    /// Per point of prep budget left.
-    pub budget: u32,
+    /// Per point of Supplies left.
+    pub supplies: u32,
     /// Per second left on the objective's clock.
     pub seconds_left: u32,
 }
@@ -127,6 +130,8 @@ pub enum LossReason {
     ForceGone,
     /// The deadline passed with a target bridge standing.
     BridgesStanding,
+    /// The command post was destroyed.
+    CommandPost,
 }
 
 impl WinReason {
@@ -143,6 +148,7 @@ impl LossReason {
             LossReason::SectorLost { .. } => 0,
             LossReason::ForceGone => 1,
             LossReason::BridgesStanding => 2,
+            LossReason::CommandPost => 3,
         }
     }
 }
@@ -160,6 +166,7 @@ pub struct Reads<'a> {
     pub territory: &'a Territory,
     pub squads: &'a Squads,
     pub map: &'a Map,
+    pub content: &'a Content,
     pub waves: Waves,
     pub clock: Tick,
 }
@@ -181,6 +188,9 @@ fn rule(o: &Objective, since: Tick, r: &Reads<'_>) -> Option<Outcome> {
     let won = |reason| Some(Outcome::Won { reason });
     // The time at the end of this tick.
     let passed = r.clock.next().since(since) >= o.seconds;
+    if r.mission.command_post.is_some() && bases::command_post(r.map, r.content, player).is_none() {
+        return lost(LossReason::CommandPost);
+    }
     if let Some(&sector) = o
         .keep
         .iter()

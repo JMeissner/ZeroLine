@@ -1,6 +1,6 @@
 // Pure edits of a mission: each takes a `MissionSetup` and returns a new one. The mission
 // tools (clicks on the map) and the mission form build on these.
-import type { MissionSetup, ObjectiveDef, Prep, Vec2, WaveDef, WaveGroupDef } from '../../bridge/protocol';
+import type { MissionSetup, ObjectiveDef, Prep, SuppliesDef, Vec2, WaveDef, WaveGroupDef } from '../../bridge/protocol';
 
 export type Side = 'defender' | 'attacker';
 
@@ -54,8 +54,24 @@ export function toggleDemolish(m: MissionSetup, bridge: string): MissionSetup {
   return { ...m, objective: { ...m.objective, bridges: toggled(m.objective.bridges, bridge) } };
 }
 
+/** Half meters: as fine as anyone clicks. */
+const snapped = (at: Vec2): Vec2 => ({ x: Math.round(at.x * 2) / 2, y: Math.round(at.y * 2) / 2 });
+
 export function setHome(m: MissionSetup, side: Side, at: Vec2): MissionSetup {
-  return { ...m, home: { ...m.home, [side]: { x: Math.round(at.x * 2) / 2, y: Math.round(at.y * 2) / 2 } } };
+  return { ...m, home: { ...m.home, [side]: snapped(at) } };
+}
+
+/** Where the player's command post stands (its middle). */
+export function setCommandPost(m: MissionSetup, at: Vec2): MissionSetup {
+  return { ...m, commandPost: { at: snapped(at) } };
+}
+
+/** The rules a mission without `supplies` plays by (the sim's defaults). */
+export const DEFAULT_SUPPLIES = { bounty: 0, maxSquads: { defender: 60, attacker: 120 } } as const;
+
+/** What kills pay, and how many squads may stand. */
+export function setSupplies(m: MissionSetup, fields: Partial<SuppliesDef>): MissionSetup {
+  return { ...m, supplies: { ...DEFAULT_SUPPLIES, ...m.supplies, ...fields } };
 }
 
 /** The objective as another kind, keeping what the kinds share. */
@@ -69,7 +85,7 @@ export function setObjectiveKind(m: MissionSetup, kind: ObjectiveDef['kind'] | '
   const keep = m.objective?.keep ?? [];
   const seconds = m.objective?.seconds ?? 600;
   const objective: ObjectiveDef = kind === 'holdTheLine' ? { kind, keep, seconds } : { kind, keep, seconds, bridges: m.objective?.kind === 'demolish' ? m.objective.bridges : [] };
-  const score = m.score ?? { per: { held: 400, retaken: 200, kept: 10, budget: 1, secondsLeft: 5 }, tiers: { silver: 1000, gold: 1500, platinum: 2000, diamond: 2500 } };
+  const score = m.score ?? { per: { held: 400, retaken: 200, kept: 10, supplies: 1, secondsLeft: 5 }, tiers: { silver: 1000, gold: 1500, platinum: 2000, diamond: 2500 } };
   return { ...m, objective, score };
 }
 
@@ -109,13 +125,13 @@ export function setAttack(m: MissionSetup, fields: { doctrine: string | 'none' }
   return { ...m, attack: { ...rest, ...(fields.doctrine === 'none' ? {} : { doctrine: fields.doctrine }) } };
 }
 
-/** A structure taken off sale loses its limit too. */
+/** A unit or structure taken off sale loses its limit too. */
 export function setPrep(m: MissionSetup, fields: Partial<Pick<Prep, 'budget' | 'units' | 'structures'>>): MissionSetup {
   return withPrep(m, (p) => {
     const next = { ...p, ...fields };
     const { limits, ...rest } = next;
     if (!limits) return next;
-    const kept = Object.fromEntries(Object.entries(limits).filter(([id]) => next.structures.includes(id)));
+    const kept = Object.fromEntries(Object.entries(limits).filter(([id]) => next.structures.includes(id) || next.units.includes(id)));
     return Object.keys(kept).length === 0 ? rest : { ...rest, limits: kept };
   });
 }

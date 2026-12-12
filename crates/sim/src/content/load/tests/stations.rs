@@ -30,7 +30,6 @@ fn with(carrier: Option<&str>, steps: Vec<StepDef>) -> ContentDef {
     def.abilities.push(AbilityDef {
         id: "test".into(),
         name: "Test".into(),
-        cost: 0,
         cooldown: 30.0,
         target: TargetDef::Area { radius: 50.0 },
         look: AbilityLook::Loiter,

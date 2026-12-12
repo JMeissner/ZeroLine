@@ -15,6 +15,7 @@ mod demolition;
 mod emplaced;
 mod limits;
 mod lines;
+mod recruit;
 mod relocate;
 
 /// 80 × 20 cells of 2 m: a pond at cells 30–32 × 10–12, the river at columns 65–66; a shed
@@ -87,7 +88,7 @@ fn rejections_as(w: &mut World, side: Side, commands: &[Command]) -> Vec<String>
         &mut Writes {
             squads: &mut w.forces.squads,
             zones: &mut w.zones,
-            economy: &mut w.economy,
+            supplies: &mut w.supplies,
             events: &mut w.events,
         },
     );
@@ -107,7 +108,7 @@ fn rejections_as(w: &mut World, side: Side, commands: &[Command]) -> Vec<String>
 /// The one reason `command` is rejected for, checking it changed and spent nothing.
 fn reason(w: &mut World, command: Order) -> String {
     let (budget, zones, deploys, builds) = (
-        w.economy.budget(),
+        w.supplies.stock(Side::Defender),
         w.zones.len(),
         w.events.deploy.len(),
         w.events.build.len(),
@@ -115,7 +116,11 @@ fn reason(w: &mut World, command: Order) -> String {
     let orders: Vec<SquadOrder> = w.forces.squads.iter().map(|(_, s)| s.order).collect();
     let mut r = rejections(w, &[Command::new(command)]);
     assert_eq!(r.len(), 1, "{r:?}");
-    assert_eq!(w.economy.budget(), budget, "spent on a rejected command");
+    assert_eq!(
+        w.supplies.stock(Side::Defender),
+        budget,
+        "spent on a rejected command"
+    );
     assert_eq!(w.zones.len(), zones);
     assert_eq!(w.events.deploy.len(), deploys);
     assert_eq!(w.events.build.len(), builds);
@@ -270,7 +275,10 @@ fn each_prep_rejection_has_a_short_reason_and_spends_nothing() {
 #[test]
 fn the_area_is_checked_before_the_budget() {
     let mut w = prep_world();
-    w.economy = crate::economy::Economy::new(0, &w.mission);
+    w.supplies = crate::supplies::Supplies::new(crate::forces::PerSide {
+        defender: 0,
+        attacker: 0,
+    });
     let east = deploy(&w, "rifle_squad", new_zone(rect(70, 10, 5, 2)));
     assert_eq!(reason(&mut w, east), "Outside your deployment area");
     let west = deploy(&w, "rifle_squad", new_zone(rect(10, 10, 5, 2)));
@@ -280,7 +288,10 @@ fn the_area_is_checked_before_the_budget() {
 #[test]
 fn deploying_into_a_new_zone_an_existing_one_and_a_building() {
     let mut w = prep_world();
-    w.economy = crate::economy::Economy::new(1000, &w.mission);
+    w.supplies = crate::supplies::Supplies::new(crate::forces::PerSide {
+        defender: 1000,
+        attacker: 0,
+    });
     let start = w.forces.squads.len();
     let first = deploy(&w, "rifle_squad", new_zone(rect(10, 4, 10, 2)));
     assert_eq!(
@@ -288,7 +299,7 @@ fn deploying_into_a_new_zone_an_existing_one_and_a_building() {
         [] as [String; 0]
     );
     assert_eq!(w.zones.len(), 1);
-    assert_eq!(w.economy.budget(), 915);
+    assert_eq!(w.supplies.stock(Side::Defender), 915);
     let (zone, _) = w.zones.iter().next().unwrap();
     let held = SquadOrder::hold_zone(ZoneRef::of(zone));
     assert_eq!(
@@ -314,7 +325,7 @@ fn deploying_into_a_new_zone_an_existing_one_and_a_building() {
     let out = step(&mut w, &[Command::new(join), Command::new(shed)]);
     assert!(out.events.is_empty(), "{:?}", out.events);
     assert_eq!(w.zones.len(), 1);
-    assert_eq!(w.economy.budget(), 915 - 120 - 110);
+    assert_eq!(w.supplies.stock(Side::Defender), 915 - 120 - 110);
     let orders: Vec<SquadOrder> = w.forces.squads.iter().map(|(_, s)| s.order).collect();
     assert_eq!(orders.iter().filter(|o| **o == held).count(), 2);
     assert!(orders.contains(&SquadOrder::Garrison {
@@ -362,7 +373,7 @@ fn send_works_in_both_phases_and_selling_back_only_in_prep() {
         .unwrap()
         .order;
     assert_eq!(own_order, SquadOrder::Hold);
-    assert_eq!(w.economy.budget(), 300);
+    assert_eq!(w.supplies.stock(Side::Defender), 300);
 }
 
 #[test]
@@ -371,7 +382,7 @@ fn selling_back_refunds_in_full() {
     let zone = deploy(&w, "rifle_squad", new_zone(rect(10, 4, 10, 2)));
     let sandbags = build(&w, "sandbags", 10, 10);
     step(&mut w, &[Command::new(zone), Command::new(sandbags)]);
-    assert_eq!(w.economy.budget(), 195);
+    assert_eq!(w.supplies.stock(Side::Defender), 195);
     let squad = refs(&w)[2];
     let (sid, _) = w.map.structures().iter().next().unwrap();
     let out = step(
@@ -384,7 +395,7 @@ fn selling_back_refunds_in_full() {
         ],
     );
     assert_eq!(out.events, [PresentationEvent::SquadWithdrawn { squad }]);
-    assert_eq!(w.economy.budget(), 300);
+    assert_eq!(w.supplies.stock(Side::Defender), 300);
     assert!(w.map.structures().is_empty());
     assert_eq!(w.forces.squads.len(), 2);
     // Erasing a zone in prep sells its squads back.
@@ -397,7 +408,7 @@ fn selling_back_refunds_in_full() {
             zone: ZoneRef::of(zone),
         })],
     );
-    assert_eq!(w.economy.budget(), 300);
+    assert_eq!(w.supplies.stock(Side::Defender), 300);
     assert_eq!(w.forces.squads.len(), 2);
 }
 

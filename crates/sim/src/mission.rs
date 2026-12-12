@@ -7,7 +7,7 @@
 //! ones as the clock comes due, and those of a listed front once it opens.
 //!
 //! The phase changes only a few things: which commands `orders` accepts, whether the waves
-//! come and points accrue, and (once resolved) whether the world runs at all. Every other
+//! come, and (once resolved) whether the world runs at all. Every other
 //! system runs the same in prep and in the assault, so deployed squads walk to their zones
 //! and take their posts before the enemy comes.
 
@@ -26,9 +26,9 @@ use crate::core::clock::{Duration, Tick};
 use crate::core::events::{EventQueue, StartAssault};
 use crate::core::grid::{Cell, CellRect, Grid};
 use crate::core::ids::{AbilityDefId, FrontId, SectorId, StructureDefId, UnitDefId};
-use crate::core::math::Vec2;
+use crate::core::math::{Scalar, Vec2};
 use crate::forces::{PerSide, Side, SquadOrder};
-use crate::map::Map;
+use crate::map::{Footprint, Map};
 use crate::objectives::{Objective, Outcome};
 use crate::output::PresentationEvent;
 use crate::setup::Briefing;
@@ -135,6 +135,12 @@ pub struct Mission {
     /// The most of a structure for sale the player may have at once (built or a site), in
     /// `structures`' order; one not listed has no limit but the budget.
     pub limits: Vec<(StructureDefId, u32)>,
+    /// The most squads of a unit for sale the player may have standing, in `units`' order.
+    pub unit_limits: Vec<(UnitDefId, u32)>,
+    /// The player's command post, if the mission has one (plan M24).
+    pub command_post: Option<CommandPost>,
+    /// What each side starts with, what kills pay, and how many squads may stand.
+    pub supplies: SuppliesRules,
     /// Each side's rear: where its shaken squads go when it holds no safe sector.
     pub home: PerSide<Vec2>,
     /// The sectors each side holds at the start: supply's sources.
@@ -148,12 +154,31 @@ pub struct Mission {
     pub fronts: Vec<FrontRule>,
     /// Who commands the attacker.
     pub commander: CommanderKind,
-    /// What each side may call in during the assault, and its command point income.
+    /// What each side may call in during the assault.
     pub abilities: PerSide<SideAbilities>,
     /// The mission's name and text.
     pub briefing: Option<Briefing>,
     /// What wins and loses the battle; a mission without one never ends on its own.
     pub objective: Option<Objective>,
+}
+
+/// A command post the mission places at the start: losing it loses the mission.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CommandPost {
+    pub def: StructureDefId,
+    pub side: Side,
+    pub footprint: Footprint,
+}
+
+/// The mission's rules for Supplies (plan M24).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SuppliesRules {
+    /// What each side has at the start: the player its prep budget.
+    pub start: PerSide<u32>,
+    /// The share of a soldier's worth (`Unit::value`) killing him pays.
+    pub bounty: Scalar,
+    /// The most squads a side may have standing for it to buy another in the assault.
+    pub max_squads: PerSide<u32>,
 }
 
 /// A front of the attack after the main one: its waves are held until the attacker takes
@@ -163,26 +188,14 @@ pub struct FrontRule {
     pub opens: SectorId,
 }
 
-/// One side's abilities, in the mission's order, its income, and the air entries its planes
-/// fly from. A side without abilities has none and earns nothing (`max` 0); so does a side
-/// without an income.
+/// One side's abilities, in the mission's order, and the air entries its planes fly from.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SideAbilities {
     pub uses: Vec<AbilityDefId>,
-    pub points: CommandPointRules,
     /// Indices into the map's air entries (plan M15, Decision 7).
     pub air_entries: Vec<usize>,
     /// What its paratroopers are (plan M22); none: what the ability drops.
     pub paratroopers: Option<UnitDefId>,
-}
-
-/// A side has `start` points from the beginning and earns one more every `every` of the
-/// assault, up to `max`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct CommandPointRules {
-    pub start: u32,
-    pub every: Duration,
-    pub max: u32,
 }
 
 impl Mission {
@@ -223,6 +236,14 @@ impl Mission {
         self.limits
             .iter()
             .find(|(s, _)| *s == structure)
+            .map(|&(_, most)| most)
+    }
+
+    /// The most squads of `unit` the player may have standing; `None` without a limit.
+    pub fn unit_limit(&self, unit: UnitDefId) -> Option<u32> {
+        self.unit_limits
+            .iter()
+            .find(|(u, _)| *u == unit)
             .map(|&(_, most)| most)
     }
 

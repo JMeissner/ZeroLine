@@ -32,8 +32,8 @@ pub struct Counts {
     pub lost: u32,
     /// The player's starting sectors it took back (each time).
     pub retaken: u32,
-    /// Command points spent per side.
-    pub spent: PerSide<u32>,
+    /// Squads bought during the assault, per side.
+    pub bought: PerSide<u32>,
     /// Strikes called per side.
     pub strikes: PerSide<u32>,
     /// Bridges blown.
@@ -222,9 +222,11 @@ pub fn note(record: &mut Record, events: &EventQueue<PresentationEvent>, r: &Rea
             },
             PresentationEvent::StrikeCalled { side, ability, at } => {
                 let ability = AbilityDefId(ability);
-                *record.counts.spent.of_mut(side) += r.content.ability(ability).cost;
                 *record.counts.strikes.of_mut(side) += 1;
                 moment(record, Moment::Strike { side, ability, at });
+            }
+            PresentationEvent::SquadRecruited { side, .. } => {
+                *record.counts.bought.of_mut(side) += 1;
             }
             PresentationEvent::Wired { bridge, side } => {
                 moment(record, Moment::Wired { bridge, side });

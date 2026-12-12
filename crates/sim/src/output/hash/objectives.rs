@@ -10,7 +10,7 @@ pub(super) fn hash_record(h: &mut Fnv1a, record: &crate::record::Record) {
     let c = record.counts();
     for side in Side::BOTH {
         h.u32(c.start.get(side))
-            .u32(c.spent.get(side))
+            .u32(c.bought.get(side))
             .u32(c.strikes.get(side));
     }
     h.u32(c.arrived)
@@ -64,7 +64,7 @@ pub(super) fn hash_objective(h: &mut Fnv1a, mission: &Mission) {
     h.u32(per.held)
         .u32(per.retaken)
         .u32(per.kept)
-        .u32(per.budget)
+        .u32(per.supplies)
         .u32(per.seconds_left)
         .u32(tiers.silver)
         .u32(tiers.gold)

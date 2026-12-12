@@ -108,7 +108,7 @@ export class BuildTool implements Tool {
     const pressed = cellOf(this.press ?? this.hover, context.cellSize);
     const start = lineEndNear(context.structures, this.structure, context.player, pressed) ?? pressed;
     if (!this.press || !isDrag(this.press, this.hover, context.cellSize)) return { kind: 'start', at: start, cost: cheapest(def) };
-    const budget = this.by.kind === 'engineers' ? Number.POSITIVE_INFINITY : context.budget;
+    const budget = this.by.kind === 'engineers' ? Number.POSITIVE_INFINITY : context.supplies;
     const line = lineAlong(def, this.press, this.hover, context.cellSize, budget, start, this.snap);
     return line && { kind: 'line', ...line };
   }
@@ -123,7 +123,7 @@ export class BuildTool implements Tool {
     }
     // Engineers pay nothing, and build outside the deployment area too.
     const free = this.by.kind === 'engineers';
-    const affordable = free || plan.cost <= context.budget;
+    const affordable = free || plan.cost <= context.supplies;
     if (plan.kind === 'piece') {
       const ok = affordable && (free || everyCell(plan.area, context.deployable));
       this.shape = { kind: 'footprint', area: plan.area, hint: ok ? 'ok' : 'blocked' };

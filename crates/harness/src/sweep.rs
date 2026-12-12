@@ -55,7 +55,7 @@ pub fn run(
 }
 
 /// One value's row: `150: won 14 (Gold 2, Silver 5, Bronze 7) · lost 6 (West road 4, …) ·
-/// median 600 s · AT team D: 40 squads, lost 31, kills 12 (1.1/100cp), hits 9 of 61`.
+/// median 600 s · AT team D: 40 squads, lost 31, kills 12 (1.1/100), hits 9 of 61`.
 pub fn row(
     value: &str,
     map: &sim::MapDef,
@@ -92,13 +92,13 @@ fn median(results: &[Result]) -> u32 {
     seconds.get(seconds.len() / 2).copied().unwrap_or(0)
 }
 
-/// `AT team D: 40 squads, lost 31 of 120, broke 3, kills 12 (armor 5, 1.1/100cp), hits 9 of 61`.
+/// `AT team D: 40 squads, lost 31 of 120, broke 3, kills 12 (armor 5, 1.1/100), hits 9 of 61`.
 fn watched(content: &sim::content::Content, all: &Ledger, side: Side, id: &str) -> Option<String> {
     let line = all.unit_line(content, side, id).filter(|l| l.squads > 0)?;
     let unit = content.units().find(|(_, u)| u.id == id)?.1;
     let letter = if side == Side::Defender { "D" } else { "A" };
     Some(format!(
-        "{} {letter}: {} squads, lost {} of {}, broke {}, kills {} (armor {}, {}/100cp), hits {} of {}",
+        "{} {letter}: {} squads, lost {} of {}, broke {}, kills {} (armor {}, {}/100), hits {} of {}",
         unit.name,
         line.squads,
         line.lost,

@@ -38,6 +38,7 @@ import { type Layer, type Marks, NO_MARKS } from './Layer';
 import { alphaAt } from './interpolate';
 import { OverlayLayer } from './OverlayLayer';
 import { ReachLayer } from './ReachLayer';
+import { RecruitLayer } from './RecruitLayer';
 import { StrikeLayer } from './StrikeLayer';
 import { StructureLayer } from './StructureLayer';
 import { SymbolLayer } from './SymbolLayer';
@@ -88,6 +89,7 @@ type Shown = {
   intel: IntelLayer;
   wrecks: WreckLayer;
   strikes: StrikeLayer;
+  recruits: RecruitLayer;
   flights: FlightLayer;
   zones: ZoneLayer;
   symbols: SymbolLayer;
@@ -241,6 +243,7 @@ export class Renderer {
     const intel = new IntelLayer(map, sectors);
     const wrecks = new WreckLayer(this.app.renderer, catalog);
     const strikes = new StrikeLayer(catalog);
+    const recruits = new RecruitLayer();
     const debrief = new DebriefLayer(map);
     const approaches = new ApproachLayer(this.approaches, map.width * map.cellSize);
     const zones = new ZoneLayer(map);
@@ -264,6 +267,8 @@ export class Renderer {
       // Over the fog, as the units are: the sim sends only the ones the viewer knows of.
       ['assets', new AssetLayer(this.app.renderer, map, catalog)],
       ['mounts', new MountLayer(this.picture)],
+      // Under the units: the way a bought squad still has to go.
+      ['recruits', recruits],
       ['agents', this.agents],
       ['markers', this.markers],
       ['vehicles', this.vehicles],
@@ -284,7 +289,7 @@ export class Renderer {
     this.clip.clear().rect(0, 0, bounds.width, bounds.height).fill(0xffffff);
     this.world.addChild(this.clip);
     const camera = same?.camera ?? fit(this.viewport, bounds);
-    this.shown = { map, bounds, camera, terrain, layers, names, debrief, effects, territory, intel, wrecks, strikes, flights, zones, symbols, approaches };
+    this.shown = { map, bounds, camera, terrain, layers, names, debrief, effects, territory, intel, wrecks, strikes, recruits, flights, zones, symbols, approaches };
     this.world.visible = true;
     this.applyCamera();
   }
@@ -307,6 +312,7 @@ export class Renderer {
     this.shown?.territory.addEvents(events);
     this.shown?.intel.addEvents(events);
     this.shown?.wrecks.addEvents(events);
+    this.shown?.recruits.addEvents(events);
     this.shown?.flights.addEvents(events, tick, tickMs);
     for (const { events: list } of events) this.blasts += list.filter((e) => e.kind === 'explosion').length;
     this.app.canvas.dataset.blasts = String(this.blasts);

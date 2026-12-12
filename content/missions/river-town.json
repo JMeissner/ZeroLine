@@ -6,10 +6,12 @@
   },
   "objective": { "kind": "holdTheLine", "keep": ["West road", "Church hill"], "seconds": 600 },
   "score": {
-    "per": { "held": 400, "retaken": 200, "kept": 10, "budget": 1, "secondsLeft": 5 },
+    "per": { "held": 400, "retaken": 200, "kept": 10, "supplies": 1, "secondsLeft": 5 },
     "tiers": { "silver": 1740, "gold": 1850, "platinum": 2450, "diamond": 2750 }
   },
   "home": { "defender": { "x": 150, "y": 201 }, "attacker": { "x": 600, "y": 201 } },
+  "commandPost": { "at": { "x": 72, "y": 190 } },
+  "supplies": { "bounty": 0.4, "maxSquads": { "defender": 60, "attacker": 120 } },
   "territory": {
     "defender": ["West road", "North crossing", "Old town", "Church hill", "Mill quarter"],
     "attacker": ["East fields", "East suburb", "South woods"]

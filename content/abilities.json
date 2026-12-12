@@ -1,5 +1,5 @@
 [
-  { "id": "artillery_barrage", "name": "Artillery barrage", "cost": 0, "cooldown": 65,
+  { "id": "artillery_barrage", "name": "Artillery barrage", "cooldown": 65,
     "target": { "kind": "area", "radius": 25 },
     "look": "shells",
     "assets": { "structures": ["artillery_gun"],
@@ -12,7 +12,7 @@
         "step": { "kind": "impact", "place": "scatter", "radius": 8, "damage": 50, "suppression": 0.8,
                   "structureDamage": 50 } }
     ] },
-  { "id": "recon_drone", "name": "Recon drone", "cost": 0, "cooldown": 30,
+  { "id": "recon_drone", "name": "Recon drone", "cooldown": 30,
     "target": { "kind": "area", "radius": 100 },
     "look": "drone",
     "assets": { "structures": ["drone_station"] },
@@ -22,7 +22,7 @@
       { "kind": "delay", "seconds": 4 },
       { "kind": "reveal", "radius": 100, "seconds": 20 }
     ] },
-  { "id": "air_strike", "name": "Air strike", "cost": 0, "cooldown": 90,
+  { "id": "air_strike", "name": "Air strike", "cooldown": 90,
     "target": { "kind": "line", "length": 100, "width": 10 },
     "look": "bombs",
     "assets": { "structures": ["air_control_post"] },
@@ -34,7 +34,7 @@
         "step": { "kind": "impact", "place": "along", "radius": 8, "damage": 250, "suppression": 1.0,
                   "structureDamage": 300 } }
     ] },
-  { "id": "rocket_strike", "name": "Rocket strike", "cost": 0, "cooldown": 60,
+  { "id": "rocket_strike", "name": "Rocket strike", "cooldown": 60,
     "target": { "kind": "area", "radius": 40 },
     "look": "rockets",
     "assets": { "structures": ["air_control_post"] },
@@ -46,7 +46,7 @@
         "step": { "kind": "impact", "place": "largest", "spread": 8, "radius": 6, "damage": 160,
                   "suppression": 0.9, "structureDamage": 120 } }
     ] },
-  { "id": "dumb_bomb", "name": "Dumb bomb", "cost": 0, "cooldown": 75,
+  { "id": "dumb_bomb", "name": "Dumb bomb", "cooldown": 75,
     "target": { "kind": "area", "radius": 14 },
     "look": "bombs",
     "assets": { "structures": ["air_control_post"] },
@@ -57,7 +57,7 @@
       { "kind": "impact", "place": "center", "radius": 14, "damage": 1000, "suppression": 1.0,
         "structureDamage": 800 }
     ] },
-  { "id": "guided_bomb", "name": "Guided bomb", "cost": 0, "cooldown": 90,
+  { "id": "guided_bomb", "name": "Guided bomb", "cooldown": 90,
     "target": { "kind": "area", "radius": 60 },
     "look": "bombs",
     "assets": { "structures": ["air_control_post"] },
@@ -68,7 +68,7 @@
       { "kind": "impact", "place": "largest", "only": "vehicles", "radius": 5, "damage": 1400,
         "suppression": 1.0, "structureDamage": 400 }
     ] },
-  { "id": "cruise_missile", "name": "Cruise missile", "cost": 0, "cooldown": 45,
+  { "id": "cruise_missile", "name": "Cruise missile", "cooldown": 45,
     "target": { "kind": "area", "radius": 10 },
     "look": "missile",
     "assets": { "structures": ["air_control_post"] },
@@ -78,7 +78,7 @@
       { "kind": "impact", "place": "center", "radius": 10, "damage": 500, "suppression": 1.0,
         "structureDamage": 400 }
     ] },
-  { "id": "awacs", "name": "AWACS", "cost": 0, "cooldown": 180,
+  { "id": "awacs", "name": "AWACS", "cooldown": 180,
     "target": { "kind": "area", "radius": 350 },
     "look": "awacs",
     "assets": { "structures": ["air_control_post"] },
@@ -87,7 +87,7 @@
     "steps": [
       { "kind": "reveal", "radius": 350, "seconds": 75 }
     ] },
-  { "id": "armor_radar_sweep", "name": "Armor radar sweep", "cost": 0, "cooldown": 45,
+  { "id": "armor_radar_sweep", "name": "Armor radar sweep", "cooldown": 45,
     "target": { "kind": "area", "radius": 500 },
     "look": "sweep",
     "assets": { "structures": ["air_control_post"] },
@@ -95,7 +95,7 @@
       { "kind": "delay", "seconds": 1 },
       { "kind": "reveal", "radius": 500, "seconds": 8, "only": "vehicles" }
     ] },
-  { "id": "loitering_munition", "name": "Loitering munition", "cost": 0, "cooldown": 60,
+  { "id": "loitering_munition", "name": "Loitering munition", "cooldown": 60,
     "target": { "kind": "area", "radius": 80 },
     "look": "loiter",
     "assets": { "structures": ["drone_station"] },
@@ -107,7 +107,7 @@
       { "kind": "impact", "place": "dive", "radius": 3, "damage": 1300, "suppression": 0.6,
         "structureDamage": 200 }
     ] },
-  { "id": "fighter_cover", "name": "Fighter cover", "cost": 0, "cooldown": 120,
+  { "id": "fighter_cover", "name": "Fighter cover", "cooldown": 120,
     "target": { "kind": "area", "radius": 300 },
     "look": "fighters",
     "assets": { "structures": ["air_control_post"] },
@@ -116,7 +116,7 @@
     "steps": [
       { "kind": "patrol", "seconds": 60 }
     ] },
-  { "id": "gunship", "name": "Gunship", "cost": 0, "cooldown": 120,
+  { "id": "gunship", "name": "Gunship", "cooldown": 120,
     "target": { "kind": "area", "radius": 120 },
     "look": "gunship",
     "assets": { "structures": ["helipad"] },
@@ -125,7 +125,7 @@
     "steps": [
       { "kind": "patrol", "seconds": 30 }
     ] },
-  { "id": "airlift", "name": "Airlift", "cost": 0, "cooldown": 60,
+  { "id": "airlift", "name": "Airlift", "cooldown": 60,
     "target": { "kind": "lift", "radius": 30 },
     "look": "airlift",
     "assets": { "structures": ["helipad"] },
@@ -135,7 +135,7 @@
       { "kind": "pickup", "seconds": 4 },
       { "kind": "setDown", "seconds": 3 }
     ] },
-  { "id": "paratroopers", "name": "Paratroopers", "cost": 0, "cooldown": 180,
+  { "id": "paratroopers", "name": "Paratroopers", "cooldown": 180,
     "target": { "kind": "area", "radius": 35 },
     "look": "paratroopers",
     "assets": { "structures": ["air_control_post"] },

@@ -1,6 +1,6 @@
 //! The shipped content, read, and `TestContent`, a builder for small content defs.
 
-use crate::content::{AbilityDef, CrewDef, DoctrineDef, MobilityDef};
+use crate::content::{AbilityDef, CrewDef, DoctrineDef, MobilityDef, RecruitDef};
 use crate::content::{
     BehaviorDef, CombatDef, Content, ContentDef, MovementDef, OrdersDef, StepDef, StructureDef,
     TerritoryDef, UnitDef, WeaponDef,
@@ -142,6 +142,7 @@ impl TestContent {
             mobility: MobilityDef::Mobile,
             crew: CrewDef::All,
             cost: 100,
+            recruit: RecruitDef::default(),
             role: String::new(),
             strong: Vec::new(),
             weak: Vec::new(),

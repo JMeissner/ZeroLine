@@ -2,14 +2,14 @@ import { landedText, liftMissedText, spottedText } from './airText';
 import { decodeSectors } from '../bridge/mapGrid';
 import type { Catalog, Defense, MapDef, MissionResult, PresentationEvent, SquadRef, TickEvents } from '../bridge/protocol';
 import type { SimClient, SimEvent, Unsubscribe } from '../bridge/SimClient';
-import { type IntelView, Side, type Snapshot, type Viewer } from '../bridge/snapshot';
+import { type IntelView, NO_SUPPLIES, Side, type Snapshot, type SuppliesView, type Viewer } from '../bridge/snapshot';
 import {
   type AbilityItem,
-  type CommandInfo,
   NO_BATTLE,
-  NO_COMMAND_POINTS,
   NO_SQUADS,
+  type PaletteItem,
   type RadioLine,
+  type RecruitItem,
   type SectorState,
   type SimView,
   type ViewModel,
@@ -17,7 +17,6 @@ import {
 import {
   abilityItems,
   BattleTally,
-  commandInfo,
   countSquads,
   MissionTracker,
   sectorStates,
@@ -28,6 +27,7 @@ import { debriefView } from './debriefText';
 import { intelText } from './intelText';
 import { MomentumHistory } from './momentumHistory';
 import { ObjectiveTracker } from './objectiveTracker';
+import { recruitItems } from './recruitViews';
 import { strikeText } from './strikeText';
 import { newsText } from './territoryText';
 
@@ -56,7 +56,9 @@ export type SimSink = Pick<
   | 'setNotice'
   | 'setIntel'
   | 'setRadio'
-  | 'setCommand'
+  | 'setSupplies'
+  | 'setRecruits'
+  | 'setRecruitPanel'
   | 'setAbilities'
   | 'setBriefing'
   | 'setObjective'
@@ -89,7 +91,10 @@ class BattleRecord {
   starting: Side[] | undefined;
   radio: RadioLine[] = [];
   intel: IntelView | undefined;
-  command: CommandInfo | undefined;
+  supplies: SuppliesView = NO_SUPPLIES;
+  /** The mission's units as the palette has them: what can be recruited. */
+  forSale: PaletteItem[] = [];
+  recruits: RecruitItem[] = [];
   abilities: AbilityItem[] = [];
   sectors: SectorState[] = [];
   momentum = new MomentumHistory();
@@ -145,7 +150,9 @@ export function connectSim(
     view.setRadio([]);
     view.setSectors([]);
     view.setNotice(undefined);
-    view.setCommand(NO_COMMAND_POINTS);
+    view.setSupplies(NO_SUPPLIES);
+    view.setRecruits([]);
+    view.setRecruitPanel('hidden');
     view.setAbilities([]);
     view.setObjective(undefined);
     view.setBriefing(briefingView(next, map));
@@ -163,7 +170,10 @@ export function connectSim(
     const battle = r.tally.add(snapshot, event.events);
     view.setBattle(battle);
     const next = r.mission.add(snapshot, event.events);
-    if (next) view.setMission(next);
+    if (next) {
+      r.forSale = next.units;
+      view.setMission(next);
+    }
     if (snapshot.phase === 'assault') r.momentum.add(r.mission.secondsAt(snapshot.tick), snapshot.momentum);
     const refused = all.filter((e) => e.kind === 'commandRejected').at(-1);
     if (refused?.kind === 'commandRejected') notice(refused.reason);
@@ -192,10 +202,14 @@ export function connectSim(
       view.setSectors(strip);
     }
     if (catalog) {
-      const points = commandInfo(snapshot, catalog);
-      if (JSON.stringify(points) !== JSON.stringify(r.command)) {
-        r.command = points;
-        view.setCommand(points);
+      if (JSON.stringify(snapshot.supplies) !== JSON.stringify(r.supplies)) {
+        r.supplies = snapshot.supplies;
+        view.setSupplies(snapshot.supplies);
+      }
+      const recruits = snapshot.phase === 'assault' ? recruitItems(r.forSale, snapshot, catalog) : [];
+      if (JSON.stringify(recruits) !== JSON.stringify(r.recruits)) {
+        r.recruits = recruits;
+        view.setRecruits(recruits);
       }
       const items = abilityItems(snapshot, catalog);
       if (JSON.stringify(items) !== JSON.stringify(r.abilities)) {
@@ -318,6 +332,7 @@ export function eventText(
     case 'squadLanded': // on the radio
     case 'liftMissed': // on the radio
     case 'jumped': // on the map
+    case 'squadRecruited': // on the map
     case 'defense':
     case 'missionResolved': // the debrief
       return undefined;

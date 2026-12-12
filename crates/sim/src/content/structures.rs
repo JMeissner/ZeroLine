@@ -1,7 +1,7 @@
 //! A validated structure: its footprint (a fixed size, or a line drawn between two cells),
 //! its price, the ground it may stand on and what it does.
 
-use super::{BlastDef, LineLength};
+use super::{BaseDef, BlastDef, LineLength};
 use crate::core::clock::Duration;
 use crate::core::grid::{Cell, CellRect};
 use crate::core::ids::MovementClassId;
@@ -31,6 +31,8 @@ pub struct StructureKind {
     /// How far its air search radar tracks enemy aircraft and cues its side's AA, m (plan
     /// M19); none if it has none.
     pub radar: Option<Scalar>,
+    /// What kind of base it is, if its side's reinforcements come from it (plan M24).
+    pub base: Option<BaseDef>,
 }
 
 /// A structure's footprint in cells, unturned, validated.
@@ -298,6 +300,11 @@ impl StructureKind {
             StructureEffect::Ground { crushed_by, .. } => crushed_by.contains(class),
             StructureEffect::Mines(_) => false,
         }
+    }
+
+    /// Whether it's a command post.
+    pub fn command_post(&self) -> bool {
+        self.base == Some(BaseDef::Command)
     }
 
     /// Its mines, if it's a minefield.

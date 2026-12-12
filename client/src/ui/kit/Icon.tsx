@@ -25,6 +25,10 @@ const PATHS = {
   // A parachute and its man.
   paratroopers: 'M3 11a9 8 0 0 1 18 0zM3 11l8 7M21 11l-8 7M9 11l2.2 7M15 11l-2.2 7M12 20m-1.8 0a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0',
   generic: 'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 8v8M8 12h8',
+  // A crate, its lid and the two boards across its side.
+  supplies: 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9M8 6l8 4',
+  // A chevron to the left: folds a panel to the window's edge.
+  fold: 'M15 5l-7 7 7 7',
   clock: 'M12 13m-8 0a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 9v4l2.5 1.5M9.5 2.5h5',
 } as const;
 

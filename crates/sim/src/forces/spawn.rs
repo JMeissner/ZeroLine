@@ -78,7 +78,7 @@ pub fn spawn_groups(
 /// How many cells around its own a body claims: none for a soldier, one ring for a body
 /// wider than a cell.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn claim_radius(radius: Scalar, cell_size: Scalar) -> u32 {
+pub(super) fn claim_radius(radius: Scalar, cell_size: Scalar) -> u32 {
     ((2.0 * radius / cell_size).ceil() as u32).saturating_sub(1)
 }
 

@@ -74,7 +74,7 @@ export function actionFor(screen: Screen, phase: Phase | undefined, key: string,
           if (label === KEYS.cancel && toolArmed) return { kind: 'cancel' };
           if (phase === 'prep') return slot(label, PREP_SLOTS) ?? match(label, ['turn', 'sell', 'startAssault', 'menu', 'frameMeter', 'debug']);
           if (phase === 'assault') {
-            return slot(label, ABILITY_SLOTS) ?? match(label, ['hold', 'slower', 'faster', 'radioLog', 'menu', 'frameMeter', 'debug']);
+            return slot(label, ABILITY_SLOTS) ?? match(label, ['hold', 'recruit', 'slower', 'faster', 'radioLog', 'menu', 'frameMeter', 'debug']);
           }
           return match(label, ['menu', 'frameMeter', 'debug']);
       }

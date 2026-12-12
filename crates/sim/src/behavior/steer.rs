@@ -32,7 +32,7 @@ use crate::core::clock::TICK_SECONDS;
 use crate::core::grid::Cell;
 use crate::core::ids::SquadId;
 use crate::core::math::{Scalar, Vec2, angle_diff, vec2, wrap_angle};
-use crate::forces::{Agent, Agents, PerSide, Squads};
+use crate::forces::{Agent, Agents, PerSide, Squad, SquadOrder, Squads};
 use crate::map::Map;
 use crate::movement::Goal;
 use crate::movement::escape::Escape;
@@ -47,6 +47,8 @@ const POST_EASE: Scalar = 1.0;
 const SEAT_EASE: Scalar = 0.5;
 /// How near its share a soldier walks straight to his slot (with a clear line), m.
 const SHARE_REACH: Scalar = 10.0;
+/// A gun turned this close to the way it faces stays as it is, rad.
+const FACED: Scalar = 1e-4;
 
 /// What a squad's agents steer by this tick.
 struct Plan<'a> {
@@ -54,6 +56,7 @@ struct Plan<'a> {
     class: &'a MovementClass,
     escape: &'a Escape,
     routed: bool,
+    gun: Gun,
     aim: Aim<'a>,
 }
 
@@ -127,6 +130,7 @@ pub fn steer(
             class: content.class(unit.movement),
             escape: fields.escape(unit.movement),
             routed: squad.state.routed(),
+            gun: gun(squad, unit),
             aim,
         };
         plans.insert(id, plan);
@@ -145,17 +149,47 @@ pub fn steer(
             continue;
         }
         let plan = &plans[agent.squad];
+        if let Gun::Planted { faces } = plan.gun {
+            swing(agent, faces, plan.class, cadence.ticks(agent.squad));
+            continue;
+        }
         let want = wanted(agent, k, stances.get(id), plan, &g);
         turn(agent, want, plan.class, cadence.ticks(agent.squad));
     }
 }
 
-/// The velocity an agent (the `k`-th of his squad) wants, before turning. An emplaced gun
-/// wants none, so it never turns from the way it was placed.
-fn wanted(agent: &Agent, k: usize, stance: Stance, plan: &Plan<'_>, g: &Ground<'_>) -> Vec2 {
-    if plan.unit.mobility.emplaced() {
-        return Vec2::ZERO;
+/// Whether a squad is a gun standing on its point.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Gun {
+    /// It walks or drives, or is a gun still being towed.
+    No,
+    /// It stands there for good, facing `faces` (rad).
+    Planted { faces: Scalar },
+}
+
+fn gun(squad: &Squad, unit: &Unit) -> Gun {
+    match squad.order {
+        SquadOrder::Emplaced { at, toward } if squad.planted(unit) => Gun::Planted {
+            faces: (toward - at).angle(),
+        },
+        _ => Gun::No,
     }
+}
+
+/// A planted gun stands still and turns to the way it faces (it already does, unless it was
+/// just towed in).
+#[allow(clippy::cast_precision_loss)] // a few ticks
+fn swing(agent: &mut Agent, faces: Scalar, class: &MovementClass, ticks: u32) {
+    agent.desired = Vec2::ZERO;
+    let off = angle_diff(agent.heading, faces);
+    if off.abs() > FACED {
+        let most = class.turn_rate * TICK_SECONDS * ticks as Scalar;
+        agent.heading = wrap_angle(agent.heading + off.clamp(-most, most));
+    }
+}
+
+/// The velocity an agent (the `k`-th of his squad) wants, before turning.
+fn wanted(agent: &Agent, k: usize, stance: Stance, plan: &Plan<'_>, g: &Ground<'_>) -> Vec2 {
     let (map, pos) = (g.map, agent.pos);
     let Some(cell) = map.cell_at(pos) else {
         return Vec2::ZERO;

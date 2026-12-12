@@ -23,13 +23,22 @@ use crate::map::Footprint;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StartAssault;
 
-/// A squad was bought: `forces::deploy` spawns it where its order sends it (on its slots
-/// in a zone, or at a building's door).
+/// A squad was bought: `forces::deploy` spawns it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Deploy {
     pub unit: UnitDefId,
     pub side: Side,
     pub order: SquadOrder,
+    pub from: Spawn,
+}
+
+/// Where a bought squad appears.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Spawn {
+    /// Where its order sends it (prep): on its slots in a zone, or at a building's door.
+    OnTarget,
+    /// Around `at`, its side's base, facing `faces`: it walks to its order's target.
+    At { at: Vec2, faces: Vec2 },
 }
 
 /// A soldier of `side` fired from `at` (`combat::fire`). `vision::flash` shows his spot to

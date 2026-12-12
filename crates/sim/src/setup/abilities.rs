@@ -1,6 +1,6 @@
 //! The mission's abilities (plan M9, Decision 1; plan M15): what each side may call in
-//! during the assault, the assets the mission gives it, the air entries its planes fly
-//! from, and, if it has one, its income of command points.
+//! during the assault, the assets the mission gives it, and the air entries its planes fly
+//! from.
 //!
 //! An ability cast from assets needs a way to get one: the mission places one for the side,
 //! or sells one to the player. A plane's ability needs an air entry.
@@ -9,20 +9,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::abilities::largest::vehicle;
 use crate::content::{ApproachDef, Content};
-use crate::core::clock::Duration;
 use crate::core::ids::{AbilityDefId, StructureDefId, UnitDefId};
-use crate::core::math::Scalar;
 use crate::forces::{PerSide, Side};
 use crate::map::Map;
-use crate::mission::{CommandPointRules, SideAbilities};
+use crate::mission::SideAbilities;
 use crate::setup::{DefenseStructure, FieldError};
 
 /// At most this many abilities per side (hotkeys 1–9).
 pub const MAX_ABILITIES: usize = 9;
-const EVERY: (Scalar, Scalar) = (1.0, 600.0);
-const MAX_POINTS: (u32, u32) = (1, 99);
 
-/// Each side's abilities; a side left out has none, and no command points.
+/// Each side's abilities; a side left out has none.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
@@ -42,9 +38,6 @@ pub struct SideAbilitiesDef {
     /// Ability ids, in the order the ability bar shows them.
     #[serde(rename = "use")]
     pub uses: Vec<String>,
-    /// The side's income; none: it earns nothing (abilities cast from assets cost nothing).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub command_points: Option<CommandPointsDef>,
     /// The map's air entries (by name) the side's planes fly from.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub air_entries: Vec<String>,
@@ -56,18 +49,6 @@ pub struct SideAbilitiesDef {
     /// checks as the defense's (but anywhere on the map): its guns, stations and posts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub assets: Vec<DefenseStructure>,
-}
-
-/// A side's income of command points: `start` from the beginning, one more every `every`
-/// seconds of the assault, up to `max`.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub struct CommandPointsDef {
-    pub start: u32,
-    pub every: Scalar,
-    pub max: u32,
 }
 
 impl AbilitiesDef {
@@ -158,7 +139,7 @@ pub struct Context<'a> {
     pub sells: Option<&'a [StructureDefId]>,
 }
 
-/// Checks each side's abilities, income, air entries and assets against the content and
+/// Checks each side's abilities, air entries and assets against the content and
 /// the map.
 pub fn abilities(
     def: &AbilitiesDef,
@@ -234,42 +215,8 @@ fn side(
             ));
         }
     }
-    let Some(points) = def.command_points else {
-        return Ok(SideAbilities {
-            uses,
-            points: CommandPointRules::default(),
-            air_entries,
-            paratroopers,
-        });
-    };
-    let field = format!("{path}.commandPoints");
-    let (lo, hi) = EVERY;
-    if !(points.every.is_finite() && (lo..=hi).contains(&points.every)) {
-        return Err(FieldError::new(
-            field,
-            format!("every must be between {lo} and {hi}, got {}", points.every),
-        ));
-    }
-    let (lo, hi) = MAX_POINTS;
-    if !(lo..=hi).contains(&points.max) {
-        return Err(FieldError::new(
-            field,
-            format!("max must be between {lo} and {hi}, got {}", points.max),
-        ));
-    }
-    if points.start > points.max {
-        return Err(FieldError::new(
-            field,
-            format!("start ({}) is more than max ({})", points.start, points.max),
-        ));
-    }
     Ok(SideAbilities {
         uses,
-        points: CommandPointRules {
-            start: points.start,
-            every: Duration(Duration::from_seconds(points.every).0.max(1)),
-            max: points.max,
-        },
         air_entries,
         paratroopers,
     })

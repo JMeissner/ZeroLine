@@ -209,7 +209,7 @@ fn rules(def: &ScoreDef) -> Result<ScoreRules, FieldError> {
         ("held", p.held),
         ("retaken", p.retaken),
         ("kept", p.kept),
-        ("budget", p.budget),
+        ("supplies", p.supplies),
         ("secondsLeft", p.seconds_left),
     ] {
         if v > MAX_WEIGHT {

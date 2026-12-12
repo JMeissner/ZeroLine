@@ -32,8 +32,8 @@ pub use doctrines::{
 };
 pub use guns::{CrewDef, MobilityDef, TrajectoryDef};
 pub use structures::{
-    BlastDef, ChannelDef, LineLength, OrdersDef, StandDef, StructureDef, StructureEffectDef,
-    StructureShapeDef, ZoneDef,
+    BaseDef, BlastDef, ChannelDef, LineLength, OrdersDef, StandDef, StructureDef,
+    StructureEffectDef, StructureShapeDef, ZoneDef,
 };
 pub use territory::{CaptureDef, MomentumDef, SupplyDef, TerritoryDef};
 
@@ -106,8 +106,11 @@ pub struct UnitDef {
     /// Who fires its weapon: every soldier, or a few guns that the rest serve (a mortar).
     #[serde(default, skip_serializing_if = "CrewDef::is_all")]
     pub crew: CrewDef,
-    /// What one squad costs in prep (and, later, to the enemy and as reinforcements).
+    /// What one squad costs: from the budget in prep, in Supplies during the assault.
     pub cost: u32,
+    /// How it's bought during the assault (plan M24).
+    #[serde(default, skip_serializing_if = "RecruitDef::is_default")]
+    pub recruit: RecruitDef,
     /// What it's for, in one short sentence (the prep card). The simulation doesn't read it.
     #[serde(default)]
     pub role: String,
@@ -117,6 +120,22 @@ pub struct UnitDef {
     /// What beats it, a few words each (the prep card).
     #[serde(default)]
     pub weak: Vec<String>,
+}
+
+/// How a unit is bought during the assault.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg_attr(feature = "ts", derive(tsify::Tsify))]
+pub struct RecruitDef {
+    /// Seconds from one squad bought to the next of the same unit (0: none).
+    pub cooldown: Scalar,
+}
+
+impl RecruitDef {
+    #[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if takes a reference
+    fn is_default(&self) -> bool {
+        *self == RecruitDef::default()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

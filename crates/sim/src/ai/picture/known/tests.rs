@@ -123,7 +123,7 @@ fn a_building_is_known_until_it_is_seen_gone_or_struck_enough() {
         .structure("artillery_gun", Side::Defender, 48, 8)
         .structure("artillery_gun", Side::Defender, 4, 8)
         .structure("sandbags", Side::Defender, 52, 14)
-        .abilities(Side::Attacker, &["cruise_missile"], (0, 20.0, 0))
+        .abilities(Side::Attacker, &["cruise_missile"])
         .build();
     let mut known = Known::default();
     look(&mut known, &w);

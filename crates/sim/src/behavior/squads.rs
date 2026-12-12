@@ -58,6 +58,10 @@ pub fn update_squads(
         let holding = squad.state == SquadState::Holding;
         let slack = r.content.spacing_of(squad.unit) + r.content.unit(squad.unit).cover_search;
         let arrived = match (squad.order, arrivals.slot(id), arrivals.share(id)) {
+            // On its point, as near as its own body: whatever its state, it's planted.
+            (SquadOrder::Emplaced { at, .. }, _, _) => {
+                (roster.centroid - at).length() <= r.content.unit(squad.unit).radius
+            }
             _ if squad.state.shaken() => false,
             (SquadOrder::HoldZone { .. }, _, Some(share)) => {
                 let margin = if holding {

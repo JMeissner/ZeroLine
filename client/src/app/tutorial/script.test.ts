@@ -46,7 +46,6 @@ describe('parseTutorial', () => {
     ['a step id used twice', (s) => (s.steps.assault![0]!.id = 'hello'), 'step "hello": the id is used twice'],
     ['an end before the last step', (s) => (s.steps.prep![0]!.act = 'end'), 'step "hello".act: only the last step ends'],
     ['too long a text', (s) => (s.steps.prep![0]!.text = 'x'.repeat(241)), 'step "hello".text: is 241 characters'],
-    ['casts the points don’t cover', (s) => s.steps.assault!.push({ id: 'again', text: 'Again.', act: { kind: 'do', order: { kind: 'useAbility', ability: 'artillery_barrage' }, hint: 'h' } }), 'starts with 3 command points; the steps\' casts cost 6'],
   ])('names %s', (_, change, message) => {
     expect(() => parseTutorial(broken(change), context())).toThrow(message);
   });

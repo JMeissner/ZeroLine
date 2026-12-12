@@ -105,7 +105,7 @@ impl Knobs {
         let t = builder(seed, &wave, self.waves, &self.defenders(reads));
         if reads {
             // A gun in the defender's rear, the north-west corner.
-            t.abilities(Side::Defender, &["artillery_barrage"], (0, 15.0, 0))
+            t.abilities(Side::Defender, &["artillery_barrage"])
                 .structure("artillery_gun", Side::Defender, 0, 0)
         } else {
             t

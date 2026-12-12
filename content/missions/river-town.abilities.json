@@ -35,5 +35,7 @@
   {"tick": 600, "command": {"player": 0, "order": {"kind": "startAssault"}}},
   {"tick": 700, "command": {"player": 0, "order": {"kind": "useAbility", "ability": 0, "target": {"kind": "point", "at": {"x": 505, "y": 196}}}}},
   {"tick": 1250, "command": {"player": 0, "order": {"kind": "useAbility", "ability": 1, "target": {"kind": "point", "at": {"x": 470, "y": 300}}}}},
-  {"tick": 2800, "command": {"player": 0, "order": {"kind": "useAbility", "ability": 2, "target": {"kind": "line", "from": {"x": 560, "y": 200}, "toward": {"x": 450, "y": 200}}}}}
+  {"tick": 2800, "command": {"player": 0, "order": {"kind": "useAbility", "ability": 2, "target": {"kind": "line", "from": {"x": 560, "y": 200}, "toward": {"x": 450, "y": 200}}}}},
+  { "tick": 3000, "command": { "player": 0, "order": { "kind": "recruit", "unit": 0, "to": { "kind": "newZone", "area": { "x": 170, "y": 96, "width": 10, "height": 2 } } } } },
+  { "tick": 3600, "command": { "player": 0, "order": { "kind": "recruit", "unit": 9, "to": { "kind": "emplacement", "at": { "x": 120, "y": 190 }, "toward": { "x": 200, "y": 190 } } } } }
 ]

@@ -48,6 +48,8 @@ const ATTACKER = 0xc8231d;
 const KEEP = 0xe0a000;
 const ROUTE = 0x6a1b9a;
 const HATCH_PX = 9;
+/** The command post's side, m (4 cells of 2 m). */
+const COMMAND_POST_M = 8;
 const PROBLEM = 0xd0021b;
 const WARNING = 0xe08a00;
 const GRID = 0x000000;
@@ -151,7 +153,7 @@ export class EditOverlay {
   }
 
   /** Sectors washed in their holder's color, the deployment area hatched, the kept sectors
-   * outlined in amber, bridges to blow crossed out, and each side's home. */
+   * outlined in amber, bridges to blow crossed out, each side's home, and the command post on its ground. */
   private mission(input: OverlayInput, m: MissionPicture, px: number): void {
     const g = this.lines;
     for (const s of input.doc.sectors) {
@@ -176,6 +178,12 @@ export class EditOverlay {
     ] as const) {
       g.circle(at[0], at[1], 7 * px).fill({ color, alpha: 0.9 }).stroke({ width: 2 * px, color: 0xffffff });
       this.text(side, [at[0], at[1] + 14 * px], color, px, LABEL_PX - 1);
+    }
+    if (m.commandPost) {
+      const [x, y] = m.commandPost;
+      const half = COMMAND_POST_M / 2;
+      g.rect(x - half, y - half, COMMAND_POST_M, COMMAND_POST_M).fill({ color: DEFENDER, alpha: 0.5 }).stroke({ width: 2 * px, color: DEFENDER });
+      this.text('command post', [x, y + half + 10 * px], DEFENDER, px, LABEL_PX - 1);
     }
   }
 

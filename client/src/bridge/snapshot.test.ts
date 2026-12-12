@@ -199,7 +199,7 @@ describe('decodeSnapshot', () => {
     const buffer = packSnapshot(9, {
       viewer: Side.Defender,
       phase: 'prep',
-      budget: 1240,
+      supplies: { left: 1240 },
       zones: [zone],
       structures: [sandbags, minefield, gun, station],
       destroyed: [false],
@@ -207,7 +207,7 @@ describe('decodeSnapshot', () => {
     });
     const s = decodeSnapshot(buffer, TEST_LAYOUT);
     expect(s.phase).toBe('prep');
-    expect(s.budget).toBe(1240);
+    expect(s.supplies).toEqual({ left: 1240, earned: 0, spent: 0 });
     expect(s.zones).toEqual([zone]);
     expect(s.structures).toEqual([sandbags, minefield, gun, station]);
     expect(Array.from(s.fog)).toEqual([1]);
@@ -258,13 +258,13 @@ describe('decodeSnapshot', () => {
   });
 
   it('rejects a snapshot from a different layout version', () => {
-    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 17 };
-    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 16.*version 17/);
+    const layout: SnapshotLayout = { ...TEST_LAYOUT, version: 18 };
+    expect(() => decodeSnapshot(packSnapshot(0, {}), layout)).toThrow(/version 17.*version 18/);
   });
 
   it('rejects a truncated snapshot', () => {
-    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 120);
-    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 144/);
+    const buffer = packSnapshot(0, { agents: [{ prev: [0, 0], pos: [0, 0], side: Side.Defender }], destroyed: [false] }).slice(0, 128);
+    expect(() => decodeSnapshot(buffer, TEST_LAYOUT)).toThrow(/expected 152/);
   });
 
   it('reads the aircraft the viewer knows of (v15)', () => {
@@ -293,11 +293,16 @@ describe('decodeSnapshot', () => {
     expect(snapshot.fog).toEqual(new Uint32Array([1]));
   });
 
-  it('reads the command points, the abilities, the strikes and the effects (v12)', () => {
+  it('reads the Supplies, the units to recruit, the abilities, the strikes and the effects (v17)', () => {
+    const recruits = [
+      { unit: 3, readyInTicks: 120, standing: 2 },
+      { unit: 0, readyInTicks: 0, standing: 0 },
+    ];
     const buffer = packSnapshot(9, {
       viewer: Side.Defender,
       fog: [0b101],
-      command: { points: 4, max: 10, progress: 0.5 },
+      supplies: { left: 340, earned: 820, spent: 760 },
+      recruits,
       abilities: [
         { def: 2, readyInTicks: 0 },
         { def: 0, readyInTicks: 123, availability: 'reloading', assetsReady: 1, assets: 2, ammo: 7 },
@@ -315,7 +320,8 @@ describe('decodeSnapshot', () => {
 
     const s = decodeSnapshot(buffer, TEST_LAYOUT);
 
-    expect(s.command).toEqual({ points: 4, max: 10, progress: 128 / 255 });
+    expect(s.supplies).toEqual({ left: 340, earned: 820, spent: 760 });
+    expect(s.recruits).toEqual(recruits);
     expect(s.abilities).toEqual([
       { def: 2, readyInTicks: 0, availability: 'ready', assetsReady: 0, assets: 0, ammo: undefined },
       { def: 0, readyInTicks: 123, availability: 'reloading', assetsReady: 1, assets: 2, ammo: 7 },
@@ -328,7 +334,7 @@ describe('decodeSnapshot', () => {
       { kind: 'reveal', side: Side.Defender, at: { x: 5, y: 6 }, radius: 60, endInTicks: 400 },
       { kind: 'sweep', side: Side.Defender, at: { x: 50, y: 60 }, radius: 500, endInTicks: 160 },
     ]);
-    // The fog comes after the effects.
+    // The fog comes last.
     expect([...s.fog]).toEqual([0b101]);
   });
 

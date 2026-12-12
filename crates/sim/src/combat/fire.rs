@@ -88,8 +88,9 @@ pub(super) fn soldier(
         return Aim::Searching { next_scan: f.clock };
     };
     let unit = f.content.unit(squad.unit);
-    // Only the gunners of a served crew fire.
+    // Only the gunners of a served crew fire, and no gun that's being towed.
     if squad.state.routed()
+        || squad.towed(unit)
         || f.content.combat().pinned(me.suppression)
         || !set_up
         || !mans_gun(f, id, me, unit)

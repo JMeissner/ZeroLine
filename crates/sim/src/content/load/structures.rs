@@ -1,7 +1,7 @@
 //! Checks of the structures (`structures.json`) and the order limits (`orders.json`).
 
 use crate::content::defs::{
-    ChannelDef, LineLength, MovementClassDef, OrdersDef, StandDef, StructureDef,
+    BaseDef, ChannelDef, LineLength, MovementClassDef, OrdersDef, StandDef, StructureDef,
     StructureEffectDef, StructureShapeDef,
 };
 use crate::content::load::{ContentProblem, ContentSubject, Report};
@@ -152,9 +152,21 @@ pub(super) fn structures(
                 r.between("radar range", d.range, RADAR);
                 d.range
             }),
+            base: base(s, &mut r),
         });
     }
     out
+}
+
+/// What kind of base it is, checked: one piece with hit points, so it can be lost.
+fn base(s: &StructureDef, r: &mut Report<'_>) -> Option<BaseDef> {
+    let base = s.base?;
+    if !matches!(s.shape, StructureShapeDef::Fixed { .. })
+        || !matches!(s.effect, StructureEffectDef::Ground { .. })
+    {
+        r.push("a base is one piece with hit points (a fixed shape, a ground effect)".into());
+    }
+    Some(base)
 }
 
 /// The movement classes named in `field`, each one known.

@@ -4,6 +4,7 @@
 use super::{prep_world, reason, structure};
 use crate::core::grid::{Cell, CellRect};
 use crate::core::line::line_cells;
+use crate::forces::Side;
 use crate::map::{Footprint, StructureRef};
 use crate::orders::{Command, Layout, Order};
 use crate::testing::step;
@@ -55,7 +56,7 @@ fn a_line_is_paid_per_cell_and_stands_as_pieces() {
     // Sandbags: 5 per cell, pieces of 4.
     let order = line(&w, "sandbags", c(10, 10), c(19, 10));
     step(&mut w, &[Command::new(order)]);
-    assert_eq!(w.economy.budget(), 300 - 50);
+    assert_eq!(w.supplies.stock(Side::Defender), 300 - 50);
     assert_eq!(
         pieces(&w),
         [
@@ -66,7 +67,7 @@ fn a_line_is_paid_per_cell_and_stands_as_pieces() {
     );
     // Selling every piece gives it all back.
     sell_all(&mut w);
-    assert_eq!(w.economy.budget(), 300);
+    assert_eq!(w.supplies.stock(Side::Defender), 300);
     assert!(w.map.structures().is_empty());
 }
 
@@ -76,7 +77,7 @@ fn a_line_down_a_column_and_a_short_rest_joins_the_piece_before_it() {
     // 9 cells: 4 + 5, as a rest of 1 is under the shortest line (2).
     let order = line(&w, "sandbags", c(40, 2), c(40, 10));
     step(&mut w, &[Command::new(order)]);
-    assert_eq!(w.economy.budget(), 300 - 45);
+    assert_eq!(w.supplies.stock(Side::Defender), 300 - 45);
     assert_eq!(pieces(&w), [rect(40, 2, 40, 5), rect(40, 6, 40, 10)]);
 }
 
@@ -86,7 +87,7 @@ fn a_slanted_line_is_paid_for_its_length_and_its_pieces_leave_no_gap() {
     // 6 across, 8 down: 10 cells apart, 11 long; 15 cells of line.
     let order = line(&w, "sandbags", c(10, 2), c(16, 10));
     step(&mut w, &[Command::new(order)]);
-    assert_eq!(w.economy.budget(), 300 - 55);
+    assert_eq!(w.supplies.stock(Side::Defender), 300 - 55);
     let footprints: Vec<Footprint> = w
         .map
         .structures()
@@ -98,7 +99,7 @@ fn a_slanted_line_is_paid_for_its_length_and_its_pieces_leave_no_gap() {
     let cells: Vec<Cell> = footprints.iter().flat_map(Footprint::cells).collect();
     assert_eq!(cells, line_cells(c(10, 2), c(16, 10)));
     sell_all(&mut w);
-    assert_eq!(w.economy.budget(), 300);
+    assert_eq!(w.supplies.stock(Side::Defender), 300);
 }
 
 #[test]
@@ -126,7 +127,10 @@ fn a_length_out_of_bounds_or_the_wrong_shape_is_refused() {
 #[test]
 fn a_line_too_dear_is_refused_whole() {
     let mut w = prep_world();
-    w.economy = crate::economy::Economy::new(100, &w.mission);
+    w.supplies = crate::supplies::Supplies::new(crate::forces::PerSide {
+        defender: 100,
+        attacker: 0,
+    });
     let dear = line(&w, "sandbags", c(10, 1), c(39, 1));
     assert_eq!(
         reason(&mut w, dear),
@@ -142,7 +146,7 @@ fn a_line_may_go_on_from_the_end_of_one_of_its_kind_and_not_across_it() {
     // On from its end, turning down.
     let on = line(&w, "sandbags", c(15, 10), c(18, 14));
     step(&mut w, &[Command::new(on)]);
-    assert_eq!(w.economy.budget(), 300 - 30 - 30);
+    assert_eq!(w.supplies.stock(Side::Defender), 300 - 30 - 30);
     // Not across its middle, and not another kind from its end.
     let across = line(&w, "sandbags", c(12, 8), c(12, 12));
     assert_eq!(reason(&mut w, across), "Overlaps Sandbag position");

@@ -92,7 +92,7 @@ fn two_casts_in_one_tick_take_two_guns() {
 fn a_gun_reaches_only_its_range() {
     let mut w = TestWorld::shipped()
         .map(road())
-        .abilities(Side::Defender, &["artillery_barrage"], (0, 10.0, 0))
+        .abilities(Side::Defender, &["artillery_barrage"])
         .build();
     let barrage = cast(&w, "artillery_barrage", point(vec2(190.0, 40.0)));
     assert_eq!(
@@ -101,7 +101,7 @@ fn a_gun_reaches_only_its_range() {
     );
     let mut w = TestWorld::shipped()
         .map(road())
-        .abilities(Side::Defender, &["artillery_barrage"], (0, 10.0, 0))
+        .abilities(Side::Defender, &["artillery_barrage"])
         .structure("artillery_gun", Side::Defender, 0, 0)
         .tune(|def| {
             let gun = def

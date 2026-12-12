@@ -1,18 +1,8 @@
-//! Reading a snapshot's ability sections back: the viewer's command points and abilities,
-//! the strikes and the viewer's effects.
+//! Reading a snapshot's ability sections back: the viewer's abilities, the strikes and the viewer's effects.
 
 use crate::core::math::{Vec2, vec2};
 use crate::forces::Side;
 use crate::output::snapshot::{LAYOUT, Snapshot, side_of};
-
-/// The viewer's command points, read back.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CommandRecord {
-    pub points: u8,
-    pub max: u8,
-    /// Toward the next point, × 255.
-    pub progress: u8,
-}
 
 /// One of the viewer's abilities, read back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,17 +91,6 @@ impl Snapshot {
                 ticks: self.word(at + r.ticks as usize),
             }
         })
-    }
-
-    /// The viewer's command points (all 0 for `View::All`).
-    #[allow(clippy::cast_possible_truncation)] // packed fields
-    pub fn command(&self) -> CommandRecord {
-        let v = self.word(LAYOUT.header.command as usize);
-        CommandRecord {
-            points: v as u8,
-            max: (v >> 8) as u8,
-            progress: (v >> 16) as u8,
-        }
     }
 
     /// The viewer's abilities, in the mission's order.

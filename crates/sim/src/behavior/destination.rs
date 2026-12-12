@@ -7,12 +7,14 @@
 //! - Holding a zone: the zone (a multi-cell goal: its cells), headed for its middle.
 //! - Moving or assaulting: its order's target.
 //! - Wiring: the bridge's end nearer its side's home.
-//! - Holding, or an emplaced gun (whatever its state: it never moves): nowhere.
+//! - Holding: nowhere. An emplaced gun: its point while it's towed there, else nowhere,
+//!   whatever its state (it never moves).
 //!
 //! `objective` is where it's headed even while it's stopped (holding at its target, or in
 //! contact on the way): flow fields and slots stay put through a pause. `destination` is
 //! where it's moving now.
 
+use crate::behavior::SquadState;
 use crate::content::Content;
 use crate::core::math::{Scalar, Vec2, vec2};
 use crate::forces::{PerSide, Squad, SquadOrder};
@@ -36,7 +38,12 @@ pub fn objective(
     content: &Content,
 ) -> Option<Destination> {
     if content.unit(squad.unit).mobility.emplaced() {
-        return None;
+        return match squad.order {
+            SquadOrder::Emplaced { at, .. } if squad.state == SquadState::Advancing => {
+                to_point(at, map)
+            }
+            _ => None,
+        };
     }
     if let Some(to) = squad.state.rally() {
         let point = match to {
@@ -100,7 +107,6 @@ fn to_point(point: Vec2, map: &Map) -> Option<Destination> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::behavior::SquadState;
     use crate::core::clock::Tick;
     use crate::core::grid::Cell;
     use crate::core::ids::{DestructibleId, UnitDefId};

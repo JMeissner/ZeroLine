@@ -7,8 +7,7 @@
 }
 
 .hud > .panel,
-.hud > .hint-bar,
-.hud > .toast {
+.hud > .hint-bar {
   position: absolute;
 }
 
@@ -131,8 +130,7 @@
   color: var(--ink);
 }
 
-.budget,
-.command-points {
+.budget {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -240,6 +238,7 @@
 .palette-item {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) auto 20px;
+  position: relative;
   align-items: center;
   gap: 8px;
   height: 26px;
@@ -392,10 +391,13 @@
   background: var(--sunk);
 }
 
-/* ---- prep: the picked item's card (right of the build panel) ---- */
-.palette-card {
+/* ---- the picked item's card (right of the build panel) ---- */
+.hud > .palette-card {
   left: calc(var(--edge) + 256px + 8px);
   top: var(--below-bar);
+}
+
+.palette-card {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -469,20 +471,22 @@
   color: var(--att-ink);
 }
 
-/* ---- top right: the minimap, and Intel under it in prep ---- */
+/* ---- the right side: the minimap, and under it Intel in prep, or the mission and the radio (at the bottom) ---- */
 /* The column itself lets clicks through to the map; its panels take them. */
 #ui .hud > .hud-right {
   position: absolute;
   right: var(--edge);
   top: var(--below-bar);
+  bottom: var(--edge);
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: flex-end;
   gap: 8px;
   pointer-events: none;
 }
 
 .hud-right > .panel {
+  flex: none;
   pointer-events: auto;
 }
 
@@ -551,11 +555,14 @@
   font-weight: 600;
 }
 
-/* ---- prep: hint bar (bottom center) ---- */
-.hint-bar {
+/* ---- hint bar (bottom center; in the assault, over the abilities) ---- */
+.hud > .hint-bar {
   left: 50%;
   bottom: var(--edge);
   transform: translateX(-50%);
+}
+
+.hint-bar {
   display: flex;
   gap: 14px;
   max-width: calc(100vw - 256px - 240px - 6 * var(--edge));
@@ -584,26 +591,37 @@
   color: var(--ink-2);
 }
 
-/* ---- assault: sectors and momentum (right, under the minimap) ---- */
-.sectors-panel,
-.momentum-panel {
+/* ---- assault: the mission (right, under the minimap) ---- */
+/* It gets the room between the minimap and the radio, and scrolls past that. */
+.hud-right > .mission-panel {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.mission-panel {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
   box-sizing: border-box;
   width: 282px;
   padding: 8px 10px;
 }
 
-.sectors-head,
-.momentum-head {
+.mission-section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mission-head {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.sectors-head .divider,
-.momentum-head .divider {
+.mission-head .divider {
   flex: 1;
 }
 
@@ -687,6 +705,6 @@
   font-weight: 600;
 }
 
-.momentum-panel .meter {
+.mission-panel .meter {
   height: 6px;
 }

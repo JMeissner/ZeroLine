@@ -79,6 +79,8 @@ fn mission(prep: Prep) -> MissionSetup {
         territory: territory(),
         attack: attack(),
         abilities: crate::setup::AbilitiesDef::default(),
+        command_post: None,
+        supplies: SuppliesDef::default(),
         briefing: None,
         objective: None,
         score: None,
@@ -366,7 +368,7 @@ fn a_prep_mission_is_checked() {
     let gun = shipped_content().structure_id("artillery_gun").unwrap();
     assert_eq!(m.limits, [(gun, 3)]);
     assert_eq!(m.limit(gun), Some(3));
-    assert_eq!(m.limit(StructureDefId(0)), None);
+    assert_eq!(m.limit(crate::core::ids::StructureDefId(0)), None);
 
     let mut p = prep();
     p.deploy = vec!["Sector W".into(), "Old Town".into()];
@@ -400,7 +402,15 @@ fn a_prep_mission_is_checked() {
     };
     assert_eq!(
         limited("wall", 2),
-        "setup.start.limits.wall: unknown structure \"wall\""
+        "setup.start.limits.wall: unknown unit or structure \"wall\""
+    );
+    assert_eq!(
+        limited("tank", 2),
+        "setup.start.limits.tank: tank isn't for sale: add it to start.units"
+    );
+    assert_eq!(
+        limited("mg_team", 0),
+        "setup.start.limits.mg_team: must be at least 1 (to sell none, leave it out of start.units)"
     );
     assert_eq!(
         limited("drone_station", 2),

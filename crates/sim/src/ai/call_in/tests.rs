@@ -49,7 +49,7 @@ fn the_drone_looks_at_a_crossing_it_has_never_seen() {
         });
     };
     let mut w = world("steamroller", &[&[("rifle_squad", 2)]], 600.0, drone)
-        .abilities(Side::Attacker, &["recon_drone"], (10, 5.0, 10))
+        .abilities(Side::Attacker, &["recon_drone"])
         .structure("drone_station", Side::Attacker, 170, 100)
         .build();
     let cast = strikes(&mut w, 3 * SECOND);
@@ -83,7 +83,7 @@ fn the_air_strike_runs_along_what_it_sees_in_its_target_from_its_own_side() {
     let map = crate::testing::two_axis('=').air_entry("East air", at(359.0, 200.0));
     let mut w = world("steamroller", &[&[("rifle_squad", 3)]], 600.0, air)
         .map(map)
-        .abilities(Side::Attacker, &["air_strike"], (10, 5.0, 10))
+        .abilities(Side::Attacker, &["air_strike"])
         .structure("air_control_post", Side::Attacker, 170, 100)
         .squad("rifle_squad", Side::Defender, SquadOrder::Hold, &line(50.0))
         .squad(
@@ -123,7 +123,7 @@ fn without_an_air_entry_it_never_asks_for_an_air_strike() {
     };
     let line = |y: f32| [180.0, 184.0, 188.0, 192.0].map(|x| at(x, y)).to_vec();
     let mut w = world("steamroller", &[&[("rifle_squad", 3)]], 600.0, air)
-        .abilities(Side::Attacker, &["air_strike"], (10, 5.0, 10))
+        .abilities(Side::Attacker, &["air_strike"])
         .structure("air_control_post", Side::Attacker, 170, 100)
         .squad("rifle_squad", Side::Defender, SquadOrder::Hold, &line(50.0))
         .squad(

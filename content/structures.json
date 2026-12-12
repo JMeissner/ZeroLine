@@ -82,5 +82,11 @@
     "on": ["open", "road", "hill"],
     "effect": { "kind": "ground", "ground": "post", "hp": 300 },
     "work": 40,
-    "role": "Home of the gunship and the transport helicopter. They fly low: machine guns can bring them down, and AA will." }
+    "role": "Home of the gunship and the transport helicopter. They fly low: machine guns can bring them down, and AA will." },
+  { "id": "command_post", "name": "Command post", "cost": 0,
+    "shape": { "kind": "fixed", "width": 4, "height": 4 },
+    "on": ["open", "road", "hill"],
+    "effect": { "kind": "ground", "ground": "post", "hp": 3000 },
+    "base": "command",
+    "role": "Your headquarters. The squads you recruit come from here. Lose it and the mission is lost." }
 ]

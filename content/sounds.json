@@ -42,6 +42,7 @@
     "rallied":           { "category": "radio", "files": "radio/rallied-*.ogg", "gain": 0.3 },
     "lost":              { "category": "radio", "files": "radio/lost-*.ogg", "gain": 0.2 },
     "wired":             { "category": "radio", "files": "radio/wired.ogg", "gain": 0.25 },
+    "recruited":         { "category": "radio", "files": "radio/recruited.ogg", "gain": 0.25 },
     "confirm":           { "category": "radio", "files": "radio/confirm-*.ogg", "gain": 0.25 },
     "intel-probing":     { "category": "radio", "files": "radio/intel-probing.ogg", "gain": 0.22 },
     "intel-massing":     { "category": "radio", "files": "radio/intel-massing.ogg", "gain": 0.25 },
@@ -59,6 +60,7 @@
     "place-structure":   { "category": "ui", "files": "ui/place-structure-*.ogg", "pitch": 0.05 },
     "invalid":           { "category": "ui", "files": "ui/invalid.ogg", "gain": 0.7 },
     "refund":            { "category": "ui", "files": "ui/refund.ogg", "gain": 0.7 },
+    "supplies":          { "category": "ui", "files": "ui/supplies.ogg", "gain": 0.25 },
     "arm":               { "category": "ui", "files": "ui/arm.ogg" },
     "cast":              { "category": "ui", "files": "ui/cast.ogg" },
     "speed":             { "category": "ui", "files": "ui/speed.ogg", "gain": 0.6 },
@@ -135,6 +137,8 @@
     "squadRallied:own": "rallied",
     "squadRallied:enemy": null,
     "squadLanded": "rallied",
+    "squadRecruited:own": "recruited",
+    "squadRecruited:enemy": null,
     "liftMissed": "broke",
     "jumped": null,
     "squadDestroyed:own": "lost",
@@ -191,6 +195,7 @@
     "defense": null,
 
     "command:deploy": "place-squad",
+    "command:recruit": "place-squad",
     "command:build": "place-structure",
     "command:useAbility": "cast",
     "command:wire": "arm",
@@ -204,6 +209,7 @@
     "ui:arm": "arm",
     "ui:speed": "speed",
     "ui:pause": "pause",
+    "ui:supplies": "supplies",
     "ui:resume": "resume"
   },
 

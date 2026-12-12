@@ -53,7 +53,7 @@ pub fn move_agents(
             .get(agent.squad)
             .expect("agents belong to live squads");
         let unit = content.unit(squad.unit);
-        if unit.mobility.emplaced() {
+        if squad.planted(unit) {
             agent.prev_pos = agent.pos;
             continue;
         }

@@ -8,7 +8,7 @@ import { commandCue, type CueContext, uiCue } from '../audio/cues';
 import { Mixer, type LoopSource, type MusicSlot, type Scene } from '../audio/mixer';
 import { loopSources } from '../audio/sources';
 import type { Catalog, Clock, Command, MapDef, TickEvents } from '../bridge/protocol';
-import type { Phase } from '../bridge/snapshot';
+import type { Phase, SuppliesView } from '../bridge/snapshot';
 import type { SimClient } from '../bridge/SimClient';
 import { type Screen, type Settings, type SimView, type ToolState, useViewModel } from '../state/store';
 import { TICKS_PER_SECOND } from './battleViews';
@@ -126,16 +126,18 @@ export function musicSlot(screen: Screen, phase: Phase | undefined): MusicSlot {
   }
 }
 
-type CueState = { screen: Screen; tool: ToolState; sim: SimView };
+type CueState = { screen: Screen; tool: ToolState; sim: SimView; supplies: SuppliesView };
 
 /** The interface's own sounds, from what changed in the store: an ability armed, the
- * pause menu opened or closed, the speed changed. */
+ * pause menu opened or closed, the speed changed, Supplies earned (the sound's cooldown
+ * makes a barrage's bounties one tick). */
 export function storeCues(previous: CueState, next: CueState): string[] {
   const out: string[] = [];
   if (next.tool.kind === 'ability' && (previous.tool.kind !== 'ability' || previous.tool.ability !== next.tool.ability)) out.push('arm');
   const overlay = (s: Screen) => (s.kind === 'battle' ? s.overlay : undefined);
   if (overlay(next.screen) === 'pause' && overlay(previous.screen) !== 'pause') out.push('pause');
   if (overlay(previous.screen) === 'pause' && overlay(next.screen) === 'none') out.push('resume');
+  if (next.supplies.earned > previous.supplies.earned) out.push('supplies');
   const speed = (s: SimView) => (s.kind === 'running' ? s.clock.speed : undefined);
   const before = speed(previous.sim);
   const after = speed(next.sim);

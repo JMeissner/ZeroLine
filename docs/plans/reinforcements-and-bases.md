@@ -150,8 +150,8 @@ A base is a place a side's reinforcements come from. Bases are derived, not stor
 | FOB | A 3×3 cluster: two tents, crates under a camouflage net and a short mast. Zoomed out, APP-6's supply point symbol. Inactive: greyed, with a crossed mark |
 | Spawn | A short ring pulse at the base when a squad appears there |
 | On the way | A dashed line from the base to the destination while a bought squad walks there. A thin line from a joining group to its squad |
-| Supplies | A crate icon and a number in the top bar. "+N" rises briefly on each bounty, batched per second so a barrage doesn't flicker |
-| Recruit panel | The prep cards in a strip, each with its cost, a cooldown ring, "1/2" for limited units, and greyed out with a reason when it can't be bought |
+| Supplies | A crate icon and a number in the Recruit panel's head. "+N" rises briefly on each bounty, batched per second so a barrage doesn't flicker |
+| Recruit panel | Prep's Build panel with only the units, on the left: each with its cost, its cooldown, "1/2" for limited units, and greyed out with a reason when it can't be bought. Folds to its head, as the assault starts |
 
 Sounds: a radio blip on spawn, and a "supplies" tick batched with the "+N". In `content/sounds.json` and `tools/sounds/generate.py`.
 

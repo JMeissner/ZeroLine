@@ -1,24 +1,16 @@
 import { FAST_FORWARD, SPEEDS, type Speed } from '../../bridge/protocol';
 import { KEYS } from '../../state/keys';
-import { type CommandInfo, type MissionView, useViewModel } from '../../state/store';
-import { clockText, count, countdownText, wavesText } from '../format';
+import { type MissionView, useViewModel } from '../../state/store';
+import { clockText, count, wavesText } from '../format';
 import { Button } from '../kit/Button';
 import { Icon } from '../kit/Icon';
 import { Crumbs } from '../kit/Crumbs';
 import { Meter } from '../kit/Meter';
-import { Pips } from '../kit/Pips';
 
 const SPEED_LABELS: Record<Speed, string> = { 0.5: '½×', 1: '1×', 2: '2×', 4: '4×' };
 
 /** The step the bar's middle chevron names. */
 type Step = 'Briefing' | 'Prep' | 'Assault';
-
-/** `+1 in 0:09`: game seconds to the next command point; none at the maximum or without
- * income. */
-export function nextPointText(command: CommandInfo): string | undefined {
-  if (command.every <= 0 || command.points >= command.max) return undefined;
-  return `+1 in ${countdownText((1 - command.progress) * command.every)}`;
-}
 
 /** `08:42 left`, or `Assault 04:12` without an objective clock. */
 export function timeText(mission: MissionView, secondsLeft: number | undefined): string {
@@ -80,21 +72,6 @@ function ClockTab({ mission }: { mission: MissionView }) {
   );
 }
 
-function CommandPoints() {
-  const command = useViewModel((vm) => vm.command);
-  if (command.max === 0) return null;
-  const next = nextPointText(command);
-  return (
-    <span className="command-points" data-tutorial="points">
-      <span className="wide-only">
-        <Pips label={`${command.points} of ${command.max} command points`} count={command.max} filled={command.points} tone="cp" shape="cp" />
-      </span>
-      <b className="tabular">{command.points}/{command.max} CP</b>
-      {next && <span className="muted tabular">{next}</span>}
-    </span>
-  );
-}
-
 /** The speeds; while the tutorial runs the clock (a card is up, or it fast-forwards) they
  * do nothing, and fast-forward says so. */
 function SpeedControl({ onSpeed }: { onSpeed: (speed: Speed) => void }) {
@@ -123,7 +100,7 @@ export type TopBarProps = {
 
 /** The bar across the top: chevrons for the game, the step and the map on the left; a tab
  * hanging from the middle with the budget (prep) or the clock and the waves (assault); the
- * command points and the speed (assault) and Menu on the right. Start the assault is the
+ * speed (assault) and Menu on the right. Start the assault is the
  * prep screen's own button, bottom right. */
 export function TopBar({ step, onSpeed, onMenu }: TopBarProps) {
   const mission = useViewModel((vm) => vm.mission);
@@ -135,12 +112,7 @@ export function TopBar({ step, onSpeed, onMenu }: TopBarProps) {
       {phase === 'prep' && mission && <BudgetTab mission={mission} />}
       {phase === 'assault' && mission && <ClockTab mission={mission} />}
       <div className="top-right">
-        {phase === 'assault' && (
-          <>
-            <CommandPoints />
-            {onSpeed && <SpeedControl onSpeed={onSpeed} />}
-          </>
-        )}
+        {phase === 'assault' && onSpeed && <SpeedControl onSpeed={onSpeed} />}
         {onMenu && (
           <Button keyHint={KEYS.menu} onClick={onMenu} className="menu-button">
             Menu

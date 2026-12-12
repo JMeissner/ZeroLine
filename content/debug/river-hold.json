@@ -16,7 +16,7 @@
       "held": 400,
       "retaken": 200,
       "kept": 10,
-      "budget": 1,
+      "supplies": 1,
       "secondsLeft": 5
     },
     "tiers": {
@@ -36,6 +36,8 @@
       "y": 201
     }
   },
+  "commandPost": { "at": { "x": 450, "y": 110 } },
+  "supplies": { "bounty": 0.4, "maxSquads": { "defender": 60, "attacker": 120 } },
   "territory": {
     "defender": [
       "West road",

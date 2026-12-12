@@ -156,7 +156,7 @@ fn no_defender_unit_is_useless_or_dominant() {
     let (battle, results) = fight(&example(TOWN, true));
     let content = sim::content::Content::load(&battle.content).unwrap();
     let ledger = total(&results);
-    // Kills per 100 command points of each unit the defense buys.
+    // Kills per 100 of its cost, of each unit the defense buys.
     let mut rates: Vec<(String, f64)> = ledger.units[Side::Defender as usize]
         .iter()
         .enumerate()

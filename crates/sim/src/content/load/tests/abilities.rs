@@ -26,7 +26,6 @@ fn with(steps: Vec<StepDef>) -> ContentDef {
     def.abilities = vec![AbilityDef {
         id: "test".into(),
         name: "Test".into(),
-        cost: 2,
         cooldown: 30.0,
         target: TargetDef::Area { radius: 20.0 },
         look: AbilityLook::Shells,
@@ -94,9 +93,8 @@ fn ability_ids_are_unique_and_names_not_empty() {
 }
 
 #[test]
-fn costs_cooldowns_and_targets_are_checked() {
+fn cooldowns_and_targets_are_checked() {
     let mut def = TestContent::new().build();
-    def.abilities[2].cost = 120;
     def.abilities[0].cooldown = 601.0;
     def.abilities[1].target = TargetDef::Area { radius: 0.0 };
     assert_eq!(
@@ -104,7 +102,6 @@ fn costs_cooldowns_and_targets_are_checked() {
         [
             "ability \"artillery_barrage\": cooldown must be between 0 and 600, got 601",
             "ability \"recon_drone\": radius must be between 1 and 600, got 0",
-            "ability \"air_strike\": cost must be between 0 and 99, got 120",
         ]
     );
     let mut def = TestContent::new().build();
@@ -133,17 +130,17 @@ fn the_shipped_abilities_come_from_their_buildings() {
             .iter()
             .map(|&k| content.structure(k).id.as_str())
             .collect();
-        (names, s.reach, s.ammo, a.approach, a.cost)
+        (names, s.reach, s.ammo, a.approach)
     };
-    let (gun, reach, ammo, approach, cost) = assets("artillery_barrage");
+    let (gun, reach, ammo, approach) = assets("artillery_barrage");
     assert_eq!(gun, ["artillery_gun"]);
     assert!(matches!(reach, ReachDef::Within { .. }));
     assert_eq!(ammo, AmmoDef::Rounds { count: 5 });
-    assert_eq!((approach, cost), (ApproachDef::Asset, 0));
+    assert_eq!(approach, ApproachDef::Asset);
     let (station, reach, ammo, ..) = assets("recon_drone");
     assert_eq!(station, ["drone_station"]);
     assert_eq!((reach, ammo), (ReachDef::Anywhere, AmmoDef::Unlimited));
-    let (post, .., approach, _) = assets("air_strike");
+    let (post, .., approach) = assets("air_strike");
     assert_eq!(post, ["air_control_post"]);
     assert!(matches!(approach, ApproachDef::AirEntry { .. }));
 }

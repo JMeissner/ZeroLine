@@ -56,7 +56,10 @@ fn the_only_holders_zone_moves_and_keeps_its_ref() {
 #[test]
 fn a_squad_sharing_a_zone_gets_its_own_the_size_of_its_share() {
     let (mut w, own, zone) = holding(rect(10, 10, 3, 2));
-    w.economy = crate::economy::Economy::new(1000, &w.mission);
+    w.supplies = crate::supplies::Supplies::new(crate::forces::PerSide {
+        defender: 1000,
+        attacker: 0,
+    });
     let mg = deploy(&w, "mg_team", Place::Zone { zone });
     let out = step(&mut w, &[Command::new(mg)]);
     assert!(out.events.is_empty(), "{:?}", out.events);

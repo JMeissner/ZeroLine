@@ -19,11 +19,7 @@ fn field(seed: u64) -> TestWorld {
     TestWorld::shipped()
         .seed(seed)
         .map(road())
-        .abilities(
-            Side::Defender,
-            &["gunship", "airlift", "paratroopers"],
-            (0, 60.0, 10),
-        )
+        .abilities(Side::Defender, &["gunship", "airlift", "paratroopers"])
         .structure("helipad", Side::Defender, 0, 0)
         .structure("air_control_post", Side::Defender, 8, 0)
 }
@@ -217,7 +213,7 @@ mod slow {
         let mut t = TestWorld::shipped()
             .seed(seed)
             .map(TestMap::open(400, 60))
-            .abilities(Side::Defender, &["gunship"], (0, 60.0, 10))
+            .abilities(Side::Defender, &["gunship"])
             .structure("helipad", Side::Defender, 18, 28)
             .squad(
                 "forward_observer",

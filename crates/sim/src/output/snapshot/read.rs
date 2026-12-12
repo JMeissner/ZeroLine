@@ -13,7 +13,7 @@ use crate::zones::ZoneRef;
 mod abilities;
 mod forces;
 
-pub use abilities::{AbilityRecord, CommandRecord, EffectRecord, IncomingRecord, StrikeRecord};
+pub use abilities::{AbilityRecord, EffectRecord, IncomingRecord, StrikeRecord};
 pub use forces::{AgentRecord, SquadPost, SquadRecord};
 
 /// One destructible record, read back.
@@ -45,6 +45,17 @@ pub struct AssetRecord {
     pub def: u16,
     pub ready: u32,
     pub ammo: u32,
+}
+
+/// One unit the player may buy in the assault (plan M24), read back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RecruitRecord {
+    /// Index into the catalog's units.
+    pub unit: u16,
+    /// Ticks until it may be bought again (0: now).
+    pub ready: u32,
+    /// Squads of it standing.
+    pub standing: u32,
 }
 
 /// One sector record, read back. The same for every view.
@@ -150,8 +161,28 @@ impl Snapshot {
             + self.count(LAYOUT.header.aircraft_count) * LAYOUT.aircraft.stride as usize
     }
 
-    fn fog_start(&self) -> usize {
+    fn recruits_start(&self) -> usize {
         self.assets_start() + self.count(LAYOUT.header.asset_count) * LAYOUT.asset.stride as usize
+    }
+
+    fn fog_start(&self) -> usize {
+        self.recruits_start()
+            + self.count(LAYOUT.header.recruit_count) * LAYOUT.recruit.stride as usize
+    }
+
+    /// The units the player may buy in the assault, in the mission's order (its own view).
+    #[allow(clippy::cast_possible_truncation)] // packed fields
+    pub fn recruits(&self) -> impl Iterator<Item = RecruitRecord> + '_ {
+        let r = LAYOUT.recruit;
+        let start = self.recruits_start();
+        (0..self.count(LAYOUT.header.recruit_count)).map(move |i| {
+            let at = start + i * r.stride as usize;
+            RecruitRecord {
+                unit: self.word(at + r.unit as usize) as u16,
+                ready: self.word(at + r.ready as usize),
+                standing: self.word(at + r.standing as usize),
+            }
+        })
     }
 
     /// The viewer's own standing assets, per ability of its cast from them (plan M20): the
@@ -301,6 +332,7 @@ impl Snapshot {
                     LossReason::SectorLost { sector },
                     LossReason::ForceGone,
                     LossReason::BridgesStanding,
+                    LossReason::CommandPost,
                 ]
                 .into_iter()
                 .find(|r| r.code() == reason)
@@ -315,9 +347,17 @@ impl Snapshot {
         self.word(LAYOUT.header.ticks_left as usize)
     }
 
-    /// The viewer's budget left.
-    pub fn budget(&self) -> u32 {
-        self.word(LAYOUT.header.budget as usize)
+    /// What the viewer has left to buy with: its budget in prep, then its Supplies.
+    pub fn supplies(&self) -> u32 {
+        self.word(LAYOUT.header.supplies as usize)
+    }
+
+    /// What the viewer earned and spent in the assault.
+    pub fn earned_and_spent(&self) -> (u32, u32) {
+        (
+            self.word(LAYOUT.header.supplies_earned as usize),
+            self.word(LAYOUT.header.supplies_spent as usize),
+        )
     }
 
     fn area(&self, origin: usize, size: usize) -> CellArea {

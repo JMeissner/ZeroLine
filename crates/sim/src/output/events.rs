@@ -117,6 +117,14 @@ pub enum PresentationEvent {
         unit: u16,
         at: Vec2,
     },
+    /// A squad bought during the assault appeared at `at` (plan M24), and is on its way. Sent
+    /// to its side, and the other if it sees `at`.
+    SquadRecruited {
+        squad: SquadRef,
+        side: Side,
+        unit: u16,
+        at: Vec2,
+    },
     /// `side`'s helicopter found no squad at its pickup, `at`, and turned back (plan M22).
     /// Sent to that side.
     LiftMissed { side: Side, at: Vec2 },

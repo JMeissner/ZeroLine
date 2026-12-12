@@ -49,7 +49,6 @@ use crate::core::events::EventQueue;
 use crate::core::ids::{DoctrineId, SectorId};
 use crate::core::math::Vec2;
 use crate::core::rng::Rng;
-use crate::economy::Economy;
 use crate::forces::{Forces, Rosters};
 use crate::map::Map;
 use crate::mission::{CommanderKind, Mission, Phase, Waves};
@@ -259,7 +258,6 @@ pub struct Reads<'a> {
     pub map: &'a Map,
     pub mission: &'a Mission,
     pub content: &'a Content,
-    pub economy: &'a Economy,
     pub abilities: &'a Abilities,
     pub phase: Phase,
     pub waves: Waves,
@@ -280,7 +278,6 @@ impl<'a> Reads<'a> {
             map: self.map,
             mission: self.mission,
             content: self.content,
-            economy: self.economy,
             abilities: self.abilities,
             phase: self.phase,
             waves: self.waves,

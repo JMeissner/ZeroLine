@@ -4,7 +4,7 @@
 //! | Event | Goes to |
 //! |---|---|
 //! | `shot`, `explosion`, `demolished`, `sectorTaken`, `waveArrived`, `intel`, `assaultStarted`, `strikeCalled`, `commanderRejected` | everyone |
-//! | `killed`, `squadBroke`, `jumped`, `garrisoned` | the soldier's (squad's) side, and the other side if it sees `at` (the building) |
+//! | `killed`, `squadBroke`, `jumped`, `squadRecruited`, `garrisoned` | the soldier's (squad's) side, and the other side if it sees `at` (the building) |
 //! | `squadRallied`, `squadDestroyed`, `squadLanded`, `liftMissed`, `wired` | the squad's (wiring) side |
 //! | `aircraftSpotted` | the side that spotted it |
 //! | `commandRejected`, `squadWithdrawn`, `defense` | the player's side |
@@ -70,6 +70,7 @@ pub fn of(event: &PresentationEvent, vision: &Vision, map: &Map, player: Side) -
         | PresentationEvent::MissionResolved { .. } => Audience::EVERYONE,
         PresentationEvent::Killed { at, side, .. }
         | PresentationEvent::Jumped { at, side, .. }
+        | PresentationEvent::SquadRecruited { at, side, .. }
         | PresentationEvent::SquadBroke { at, side, .. } => seen(*side, *at),
         PresentationEvent::Garrisoned { side, building, .. } => {
             let area = map.destructible(*building).area;

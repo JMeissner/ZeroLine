@@ -31,7 +31,7 @@ fn builder(abilities: &[&str]) -> TestWorld {
             SquadOrder::Hold,
             &[at(410.0, 60.0), at(410.0, 100.0), at(410.0, 140.0)],
         )
-        .abilities(Side::Attacker, abilities, (0, 20.0, 0))
+        .abilities(Side::Attacker, abilities)
         .structure("artillery_gun", Side::Attacker, 280, 10)
         .structure("air_control_post", Side::Attacker, 280, 40)
         .structure("drone_station", Side::Attacker, 280, 60)
@@ -213,7 +213,7 @@ fn a_drone_looks_elsewhere_than_over_known_anti_air() {
             });
         }
     })
-    .abilities(Side::Attacker, &["recon_drone"], (10, 5.0, 10))
+    .abilities(Side::Attacker, &["recon_drone"])
     .structure("drone_station", Side::Attacker, 170, 100)
     .build();
     let reads = commander_reads(&w);
@@ -244,7 +244,7 @@ fn a_drone_looks_elsewhere_than_over_known_anti_air() {
 fn the_infiltrator_drops_paratroopers_behind_the_line_and_they_take_the_sector() {
     let mut w = scenario("infiltrator", &[&[("rifle_squad", 4)]], 600.0, |_| {})
         .map(crate::testing::two_axis('=').air_entry("East air", at(359.0, 200.0)))
-        .abilities(Side::Attacker, &["paratroopers"], (0, 20.0, 0))
+        .abilities(Side::Attacker, &["paratroopers"])
         .structure("air_control_post", Side::Attacker, 170, 100)
         .build();
     let mut log = Log::default();
@@ -291,7 +291,7 @@ mod slow {
                     .air_entry("East air", at(1999.0, 100.0)),
             )
             .attacker_holds(&['E'])
-            .abilities(Side::Attacker, &["dumb_bomb"], (0, 20.0, 0))
+            .abilities(Side::Attacker, &["dumb_bomb"])
             .structure("air_control_post", Side::Attacker, 900, 40)
             .structure("observation_post", Side::Attacker, 530, 50)
             .squad(

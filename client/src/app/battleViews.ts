@@ -1,5 +1,5 @@
 // What the HUD shows of a battle, from the catalog and the snapshots: the mission (phase,
-// budget, palette, waves, what's placed), the command points and abilities, the sectors,
+// budget, palette, waves, what's placed), the abilities, the sectors,
 // the squad counts and the tally of the fighting. Each returns a new view only when what's
 // shown changed, so the store (and React) sees few writes.
 import type { Catalog, MapDef, TickEvents } from '../bridge/protocol';
@@ -7,7 +7,6 @@ import { type AbilityView, Side, type Snapshot, type SquadView, sideOf } from '.
 import {
   type AbilityItem,
   type BattleView,
-  type CommandInfo,
   type MissionView,
   NO_SQUADS,
   type PaletteItem,
@@ -39,11 +38,14 @@ export class MissionTracker {
     this.catalog = catalog;
     this.total = catalog.mission.budget;
     this.keep = catalog.mission.objective?.keep ?? [];
+    const unitLimits = new Map(catalog.mission.unitLimits);
     this.units = catalog.mission.units.flatMap((i) => {
       const unit = catalog.units[i];
       if (!unit) return [];
       const card = unitCard(unit, catalog.weapons[unit.weapon]);
-      return [{ index: i, id: unit.id, name: unit.name, cost: unit.cost, price: String(unit.cost), soldiers: unit.squadSize, shape: unit.mobility.kind === 'emplaced' ? ('gun' as const) : ('squad' as const), card }];
+      const most = unitLimits.get(i);
+      const limit = most === undefined ? {} : { limit: { most, have: 0 } };
+      return [{ index: i, id: unit.id, name: unit.name, cost: unit.cost, price: String(unit.cost), soldiers: unit.squadSize, shape: unit.mobility.kind === 'emplaced' ? ('gun' as const) : ('squad' as const), card, ...limit }];
     });
     const limits = new Map(catalog.mission.limits);
     this.structures = catalog.mission.structures.flatMap((i) => {
@@ -55,13 +57,12 @@ export class MissionTracker {
     });
   }
 
-  /** The structures for sale, each limited one with how many the viewer has now. */
-  private limited(snapshot: Snapshot): PaletteItem[] {
-    const viewer = snapshot.viewer === 'all' ? Side.Defender : snapshot.viewer;
-    return this.structures.map((item) => {
+  /** Each limited item of `items` with how many the viewer has now. */
+  private limited(items: PaletteItem[], have: (index: number) => number): PaletteItem[] {
+    return items.map((item) => {
       if (!item.limit) return item;
-      const have = snapshot.structures.filter((s) => s.side === viewer && s.def === item.index).length;
-      return have === item.limit.have ? item : { ...item, limit: { most: item.limit.most, have } };
+      const now = have(item.index);
+      return now === item.limit.have ? item : { ...item, limit: { most: item.limit.most, have: now } };
     });
   }
 
@@ -79,12 +80,13 @@ export class MissionTracker {
     if (snapshot.phase === 'assault' && this.since === undefined) this.since = 0;
     const seconds = this.since === undefined ? 0 : Math.floor((snapshot.tick - this.since) / TICKS_PER_SECOND);
     const { arrived, total, nextInTicks } = snapshot.waves;
+    const viewer = snapshot.viewer === 'all' ? Side.Defender : snapshot.viewer;
     const next: MissionView = {
       phase: snapshot.phase,
-      budget: snapshot.budget,
+      budget: snapshot.supplies.left,
       total: this.total,
-      units: this.units,
-      structures: this.limited(snapshot),
+      units: this.limited(this.units, (unit) => snapshot.squads.filter((s) => s.side === viewer && s.unit === unit).length),
+      structures: this.limited(this.structures, (def) => snapshot.structures.filter((s) => s.side === viewer && s.def === def).length),
       assaultSeconds: seconds,
       zones: snapshot.zones.length,
       momentum: snapshot.momentum,
@@ -101,6 +103,7 @@ export class MissionTracker {
       shown.zones === next.zones &&
       shown.momentum === next.momentum &&
       JSON.stringify(shown.waves) === JSON.stringify(next.waves) &&
+      shown.units.every((u, i) => u.limit?.have === next.units[i]?.limit?.have) &&
       shown.structures.every((s, i) => s.limit?.have === next.structures[i]?.limit?.have) &&
       JSON.stringify(shown.placed) === JSON.stringify(next.placed);
     if (same) return undefined;
@@ -108,11 +111,12 @@ export class MissionTracker {
     return next;
   }
 
-  /** The viewer's squads and structures, priced from the catalog. */
+  /** The viewer's squads and the structures it bought (not what the mission placed, like its
+   * command post), priced from the catalog. */
   private placed(snapshot: Snapshot): PlacedView {
     const viewer = snapshot.viewer === 'all' ? Side.Defender : snapshot.viewer;
     const squads = snapshot.squads.filter((s) => s.side === viewer);
-    const structures = snapshot.structures.filter((s) => s.side === viewer);
+    const structures = snapshot.structures.filter((s) => s.side === viewer && this.structures.some((item) => item.index === s.def));
     return {
       squads: squads.length,
       squadCost: squads.reduce((sum, s) => sum + (this.catalog?.units[s.unit]?.cost ?? 0), 0),
@@ -125,15 +129,6 @@ export class MissionTracker {
   }
 }
 
-/** The viewer's command points, as the top bar shows them. */
-export function commandInfo(snapshot: Snapshot, catalog?: Catalog): CommandInfo {
-  const { points, max, progress } = snapshot.command;
-  const mission = catalog?.mission;
-  const every = mission ? mission.abilities[mission.player].commandPoints.every : 0;
-  // Hundredths: the bar changes only when they do.
-  return { points, max, progress: Math.round(progress * 100) / 100, every };
-}
-
 /** The viewer's abilities, named from the catalog, ready in whole game seconds, with their
  * buildings and why one can't be cast. */
 export function abilityItems(snapshot: Snapshot, catalog: Catalog): AbilityItem[] {
@@ -143,7 +138,6 @@ export function abilityItems(snapshot: Snapshot, catalog: Catalog): AbilityItem[
       index: a.def,
       id: def?.id ?? '',
       name: def?.name ?? `ability ${a.def}`,
-      cost: def?.cost ?? 0,
       readySeconds: Math.ceil(a.readyInTicks / TICKS_PER_SECOND),
       cooldown: def?.cooldown ?? 0,
       assets: def?.assets ? { ready: a.assetsReady, standing: a.assets, ammo: a.ammo } : undefined,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Clock } from '../bridge/protocol';
+import { NO_SUPPLIES } from '../bridge/snapshot';
 import type { Screen, SimView } from '../state/store';
 import { musicSlot, sceneOf, storeCues } from './sound';
 
@@ -19,13 +20,14 @@ describe('the sound scene', () => {
 });
 
 describe('the interface sounds', () => {
-  const base = { screen: battle('none'), tool: { kind: 'select' } as const, sim: sim(1) };
+  const base = { screen: battle('none'), tool: { kind: 'select' } as const, sim: sim(1), supplies: NO_SUPPLIES };
 
   it('arm an ability, open and close the pause menu, and change the speed', () => {
     expect(storeCues(base, { ...base, tool: { kind: 'ability', ability: 0 } })).toEqual(['arm']);
     expect(storeCues(base, { ...base, screen: battle('pause') })).toEqual(['pause']);
     expect(storeCues({ ...base, screen: battle('pause') }, base)).toEqual(['resume']);
     expect(storeCues(base, { ...base, sim: sim(2) })).toEqual(['speed']);
+    expect(storeCues(base, { ...base, supplies: { left: 12, earned: 12, spent: 0 } })).toEqual(['supplies']);
     expect(storeCues(base, base)).toEqual([]);
   });
 });

@@ -20,6 +20,7 @@ export const KEYS = {
   turn: 'R',
   sell: 'Delete',
   hold: 'H',
+  recruit: 'R',
   slower: '[',
   faster: ']',
   radioLog: 'Tab',

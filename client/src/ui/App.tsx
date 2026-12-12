@@ -13,11 +13,11 @@ import { FrameMeter } from './hud/FrameMeter';
 import { HintBar } from './hud/HintBar';
 import { IntelPanel } from './hud/IntelPanel';
 import { Minimap } from './hud/Minimap';
-import { ObjectivePanel } from './hud/ObjectivePanel';
+import { MissionPanel } from './hud/MissionPanel';
 import { PaletteCard } from './hud/PaletteCard';
 import { RadioHandset } from './hud/RadioHandset';
 import { RadioLog } from './hud/RadioLog';
-import { MomentumPanel, SectorsPanel } from './hud/SectorsPanel';
+import { RecruitPanel } from './hud/RecruitPanel';
 import { SquadPanel } from './hud/SquadPanel';
 import { Toast } from './hud/Toast';
 import { TopBar } from './hud/TopBar';
@@ -61,6 +61,8 @@ export type UiActions = {
   onLook: (point: { x: number; y: number }) => void;
   onHold: () => void;
   onArm: (order: 'advance' | 'assault') => void;
+  /** Folds or unfolds the Recruit panel. */
+  onRecruit: () => void;
   onLoadExample: () => void;
   onClear: () => void;
   onRadioLog: () => void;
@@ -76,10 +78,10 @@ export type UiActions = {
 };
 
 /** The battle's HUD (plan M11.1, Decision 7): the top bar; in prep the build panel, the
- * picked item's card, the hint bar and Start the assault; in the assault Blow at each wired
- * bridge, the objective, the selected squad, the abilities, the radio and refusals; the
- * minimap in both, with Intel under it in prep and the sectors and the momentum in the
- * assault. */
+ * hint bar and Start the assault; in the assault Blow at each wired bridge, the Recruit
+ * panel and the selected squad down the left, and refusals and hints over the abilities; in
+ * both the picked item's card and the minimap, with Intel under it in prep and the mission
+ * and the radio in the assault. */
 function BattleHud({ actions }: { actions: UiActions }) {
   const phase = useViewModel((vm) => vm.mission?.phase);
   return (
@@ -88,7 +90,6 @@ function BattleHud({ actions }: { actions: UiActions }) {
       {phase === 'prep' && (
         <>
           <BuildPanel onTool={actions.onTool} onLoadExample={actions.onLoadExample} onClear={actions.onClear} />
-          <PaletteCard />
           <HintBar />
           <Button variant="primary" className="btn-chevron start-assault" keyHint={KEYS.startAssault} onClick={actions.onStart} data-tutorial="start">
             Start the assault
@@ -98,21 +99,26 @@ function BattleHud({ actions }: { actions: UiActions }) {
       {phase === 'assault' && (
         <>
           <BridgeButtons onBlow={actions.onBlow} />
-          <ObjectivePanel onLook={actions.onLook} />
-          <SquadPanel onHold={actions.onHold} onArm={actions.onArm} onTool={actions.onTool} />
-          <AbilityBar onTool={actions.onTool} />
-          <RadioHandset onLog={actions.onRadioLog} />
-          <Toast />
+          <div className="hud-left">
+            <RecruitPanel onTool={actions.onTool} onToggle={actions.onRecruit} />
+            <SquadPanel onHold={actions.onHold} onArm={actions.onArm} onTool={actions.onTool} />
+          </div>
+          <div className="hud-bottom">
+            <Toast />
+            <HintBar />
+            <AbilityBar onTool={actions.onTool} />
+          </div>
         </>
       )}
+      <PaletteCard />
       {(phase === 'prep' || phase === 'assault') && (
         <div className="hud-right">
           <Minimap onLook={actions.onLook} />
           {phase === 'prep' && <IntelPanel />}
           {phase === 'assault' && (
             <>
-              <SectorsPanel />
-              <MomentumPanel />
+              <MissionPanel onLook={actions.onLook} />
+              <RadioHandset onLog={actions.onRadioLog} />
             </>
           )}
         </div>

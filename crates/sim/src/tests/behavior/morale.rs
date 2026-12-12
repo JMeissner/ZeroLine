@@ -213,7 +213,7 @@ mod slow {
             .seed(seed)
             .map(TestMap::open(250, 40))
             .home(Side::Attacker, vec2(498.0, MID))
-            .abilities(Side::Defender, &["artillery_barrage"], (10, 5.0, 10))
+            .abilities(Side::Defender, &["artillery_barrage"])
             .structure("artillery_gun", Side::Defender, 0, 0);
         for i in 0..8u8 {
             let x0 = 150.0 + Scalar::from(i) * 25.0;

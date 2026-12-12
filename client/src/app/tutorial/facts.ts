@@ -157,6 +157,9 @@ function aimedAt(target: Target): Vec2 {
 /** The middle of where a deploy goes: a new zone, a zone the player drew, or a building. */
 function placeCenter(to: Extract<Order, { kind: 'deploy' }>['to'], facts: TutorialFacts | undefined, map: MapDef): Vec2 | undefined {
   switch (to.kind) {
+    case 'point':
+    case 'emplacement':
+      return to.at;
     case 'newZone':
       return cellCenter(to.area.x, to.area.y, to.area.width, to.area.height, map);
     case 'zone': {

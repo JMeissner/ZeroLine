@@ -598,10 +598,8 @@ fn barrage(c: &mut Criterion) {
     let id = |s: &str| content.ability_id(s).unwrap();
     let contact = contact_tick();
     let mut setup = setup();
-    setup.abilities = serde_json::from_str(
-        r#"{ "defender": { "use": ["artillery_barrage"], "commandPoints": { "start": 3, "every": 15, "max": 10 } } }"#,
-    )
-    .unwrap();
+    setup.abilities =
+        serde_json::from_str(r#"{ "defender": { "use": ["artillery_barrage"] } }"#).unwrap();
     let log = log();
     let mut sim = Sim::new(&def, &river_town(), &setup, 42).expect("valid setup");
     let cast_at = contact.saturating_sub(170);

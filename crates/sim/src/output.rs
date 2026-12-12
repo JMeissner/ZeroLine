@@ -10,12 +10,12 @@ pub use audience::Audience;
 pub use events::PresentationEvent;
 pub use hash::state_hash;
 pub use snapshot::{
-    AbilityLayout, AbilityRecord, AgentLayout, AgentRecord, AircraftLayout, CommandRecord,
-    DestructibleLayout, DestructibleRecord, EffectLayout, EffectRecord, FogLayout, HeaderLayout,
-    INCOMING_TICKS, IncomingLayout, IncomingRecord, MarkLayout, Mount, NO_CLOCK, NO_WAVE,
-    SectorLayout, SectorRecord, Snapshot, SnapshotLayout, Sources, SquadLayout, SquadPost,
-    SquadRecord, StrikeLayout, StrikeRecord, StructureLayout, StructureRecord, View, Visual,
-    ZoneLayout, ZoneRecord, pack, side_of,
+    AbilityLayout, AbilityRecord, AgentLayout, AgentRecord, AircraftLayout, DestructibleLayout,
+    DestructibleRecord, EffectLayout, EffectRecord, FogLayout, HeaderLayout, INCOMING_TICKS,
+    IncomingLayout, IncomingRecord, MarkLayout, Mount, NO_CLOCK, NO_WAVE, RecruitLayout,
+    RecruitRecord, SectorLayout, SectorRecord, Snapshot, SnapshotLayout, Sources, SquadLayout,
+    SquadPost, SquadRecord, StrikeLayout, StrikeRecord, StructureLayout, StructureRecord, View,
+    Visual, ZoneLayout, ZoneRecord, pack, side_of,
 };
 
 use serde::Serialize;
@@ -77,13 +77,12 @@ pub fn snapshot(w: &World, view: View) -> Snapshot {
         zones: &w.zones,
         phase: w.phase,
         player: w.mission.player,
-        budget: w.economy.budget(),
         mission: &w.mission,
         territory: &w.territory,
         waves: w.waves,
         intel: w.commander.intel(),
         marks: w.commander.marks(),
-        economy: &w.economy,
+        supplies: &w.supplies,
         abilities: &w.abilities,
         effects: &w.effects,
         charges: &w.charges,

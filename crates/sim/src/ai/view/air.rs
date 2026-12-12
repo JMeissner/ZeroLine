@@ -76,14 +76,10 @@ impl CommanderView<'_> {
     }
 
     /// Its ability `ability`, if it can be cast somewhere now: the mission gives it to the
-    /// side, it's ready, its side can pay, and a plane has an air entry to come from.
+    /// side, it's ready, and a plane has an air entry to come from.
     pub fn castable(&self, ability: AbilityDefId) -> Option<OwnAbility> {
-        self.abilities().find(|a| {
-            a.ability == ability
-                && a.ready
-                && self.command_points() >= a.cost
-                && self.can_fly(ability)
-        })
+        self.abilities()
+            .find(|a| a.ability == ability && a.ready && self.can_fly(ability))
     }
 
     /// Whether a structure stands at `at`, as far as it knows: one of its own side's, or one

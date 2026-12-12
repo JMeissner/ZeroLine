@@ -17,7 +17,7 @@ const RESULT: MissionResult = {
     arrived: 0,
     lost: 1,
     retaken: 0,
-    spent: { defender: 0, attacker: 0 },
+    bought: { defender: 0, attacker: 0 },
     strikes: { defender: 0, attacker: 0 },
     blown: 0,
   },

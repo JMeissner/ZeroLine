@@ -27,6 +27,17 @@
         }
       ]
     },
+    "commandPost": {
+      "description": "The player's command post; a mission with an objective needs one.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CommandPostDef"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "home": {
       "description": "Each side's rear, m: where its shaken squads go when it holds no sector that's safe.\nOn ground every movement class can enter.",
       "$ref": "#/$defs/PerSide"
@@ -60,6 +71,20 @@
     "start": {
       "$ref": "#/$defs/Start"
     },
+    "supplies": {
+      "description": "What kills pay, and how many squads may stand; by default they pay nothing.",
+      "$ref": "#/$defs/SuppliesDef",
+      "default": {
+        "attacker": {
+          "start": 0
+        },
+        "bounty": 0.0,
+        "maxSquads": {
+          "attacker": 120,
+          "defender": 60
+        }
+      }
+    },
     "territory": {
       "description": "Sector names: who holds what at the start (each side's starting sectors). Every\nsector is named exactly once.",
       "$ref": "#/$defs/PerSide2"
@@ -74,7 +99,7 @@
   ],
   "$defs": {
     "AbilitiesDef": {
-      "description": "Each side's abilities; a side left out has none, and no command points.",
+      "description": "Each side's abilities; a side left out has none.",
       "type": "object",
       "properties": {
         "attacker": {
@@ -99,6 +124,29 @@
         }
       },
       "additionalProperties": false
+    },
+    "AssaultOrder": {
+      "description": "A command `at` seconds after the assault starts, as a command log has it.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "number",
+          "format": "float"
+        },
+        "command": {
+          "description": "`{ \"player\": 0, \"order\": { \"kind\": \"recruit\", … } }`.",
+          "type": "object",
+          "required": [
+            "player",
+            "order"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "command"
+      ]
     },
     "Attack": {
       "description": "The attacker's waves, and who commands them.",
@@ -225,35 +273,30 @@
         "height"
       ]
     },
-    "CommandPointsDef": {
-      "description": "A side's income of command points: `start` from the beginning, one more every `every`\nseconds of the assault, up to `max`.",
+    "CommandPostDef": {
+      "description": "Where the player's command post stands. Losing it loses the mission, and the squads\nbought during the assault come from it.",
       "type": "object",
       "properties": {
-        "every": {
-          "type": "number",
-          "format": "float"
-        },
-        "max": {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
-        "start": {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
+        "at": {
+          "description": "Its middle, m: inside a sector the objective keeps.",
+          "$ref": "#/$defs/Vec2"
         }
       },
       "additionalProperties": false,
       "required": [
-        "start",
-        "every",
-        "max"
+        "at"
       ]
     },
     "Defense": {
       "type": "object",
       "properties": {
+        "assault": {
+          "description": "What a played defense does during the assault. The simulation ignores it: the harness\nplays it (`--defense`), so a battle it runs is one somebody fought.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AssaultOrder"
+          }
+        },
         "squads": {
           "type": "array",
           "default": [],
@@ -723,6 +766,27 @@
         "attacker"
       ]
     },
+    "PerSide3": {
+      "description": "One value per side. A struct, not an array, so the JSON says which is which.",
+      "type": "object",
+      "properties": {
+        "attacker": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "defender": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "defender",
+        "attacker"
+      ]
+    },
     "PhaseDef": {
       "description": "One phase of the commander's plan.",
       "type": "object",
@@ -781,12 +845,6 @@
       "description": "Points per unit of each score term.",
       "type": "object",
       "properties": {
-        "budget": {
-          "description": "Per point of prep budget left.",
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
         "held": {
           "description": "Per starting sector held at the end.",
           "type": "integer",
@@ -810,6 +868,12 @@
           "type": "integer",
           "format": "uint32",
           "minimum": 0
+        },
+        "supplies": {
+          "description": "Per point of Supplies left.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
         }
       },
       "additionalProperties": false,
@@ -817,7 +881,7 @@
         "held",
         "retaken",
         "kept",
-        "budget",
+        "supplies",
         "secondsLeft"
       ]
     },
@@ -844,17 +908,6 @@
           "items": {
             "$ref": "#/$defs/DefenseStructure"
           }
-        },
-        "commandPoints": {
-          "description": "The side's income; none: it earns nothing (abilities cast from assets cost nothing).",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/CommandPointsDef"
-            },
-            {
-              "type": "null"
-            }
-          ]
         },
         "paratroopers": {
           "description": "The unit its paratroopers are (plan M22): soldiers on foot. Left out: the unit the\nability drops.",
@@ -1044,7 +1097,7 @@
           ]
         },
         {
-          "description": "Stand at `at` (m) facing `toward`, for good: an emplaced gun, placed in prep.",
+          "description": "Stand at `at` (m) facing `toward`, for good: an emplaced gun, placed in prep, or bought\nin the assault and towed there.",
           "type": "object",
           "properties": {
             "at": {
@@ -1115,7 +1168,7 @@
               "const": "prep"
             },
             "limits": {
-              "description": "The most of a structure for sale the player may have at once, by id (`{\n\"artillery_gun\": 4 }`); one not named is limited only by the budget.",
+              "description": "The most of a unit or structure for sale the player may have standing at once, in prep\nand in the assault, by id (`{ \"artillery_gun\": 4, \"tank\": 2 }`); one not named is\nlimited only by what it costs.",
               "type": "object",
               "additionalProperties": {
                 "type": "integer",
@@ -1148,6 +1201,48 @@
           ]
         }
       ]
+    },
+    "StockDef": {
+      "description": "What a side has at the start.",
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "start"
+      ]
+    },
+    "SuppliesDef": {
+      "description": "What a kill pays, how many squads a side may have, and what the attacker starts with. The\nplayer starts with its prep budget.",
+      "type": "object",
+      "properties": {
+        "attacker": {
+          "$ref": "#/$defs/StockDef",
+          "default": {
+            "start": 0
+          }
+        },
+        "bounty": {
+          "description": "The share of a killed soldier's cost (his unit's cost ÷ its squad size) it pays the\nother side (0, the default: nothing).",
+          "type": "number",
+          "format": "float",
+          "default": 0.0
+        },
+        "maxSquads": {
+          "description": "The most squads a side may have standing for it to buy another in the assault.",
+          "$ref": "#/$defs/PerSide3",
+          "default": {
+            "attacker": 120,
+            "defender": 60
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "TierThresholds": {
       "description": "The least score for each tier above Bronze (any win), rising.",

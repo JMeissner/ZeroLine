@@ -10,18 +10,19 @@ import { DeployTool } from '../tools/DeployTool';
 import { SelectTool } from '../tools/SelectTool';
 import { TargetAbilityTool } from '../tools/TargetAbilityTool';
 import type { Modifiers, Shape, Tool, ToolContext, ToolPreview } from '../tools/Tool';
+import { isBase } from './recruitViews';
 import { sectorAt } from './strikeText';
 import { SquadNames } from './squadNames';
 
 /** The store setters the tools' state goes to. */
-export type ToolSink = Pick<ViewModel, 'setTool' | 'setSelection'>;
+export type ToolSink = Pick<ViewModel, 'setTool' | 'setSelection' | 'setRecruitPanel'>;
 
 /** Where the selection and the tool's shape are drawn (the renderer, or a fake in tests),
  * and its zoom (px per m; the map symbols depend on it). */
 export type MarksTarget = { setMarks(marks: Marks): void; zoom(): number | undefined };
 
 /** The tools Escape and a right click put away (a right click orders with the select tool). */
-const PUT_AWAY = new Set(['deploy', 'build', 'construct', 'ability']);
+const PUT_AWAY = new Set(['deploy', 'recruit', 'build', 'construct', 'ability']);
 /** The tools only prep has. */
 const PREP_TOOLS = new Set(['deploy', 'build']);
 
@@ -36,7 +37,8 @@ const PREP_TOOLS = new Set(['deploy', 'build']);
  * palette or ability tool, or with Assault armed, a right click cancels that instead and
  * the squads stay selected. An airlift flies the squad that was selected; Escape goes back to
  * picking another first. The squad panel's orders come here too: Hold, and arming the
- * next left click to assault. The player's squads are numbered per unit (`squadNames.ts`)
+ * next left click to assault. A click on the command post in the assault unfolds the Recruit
+ * panel (plan M24). The player's squads are numbered per unit (`squadNames.ts`)
  * for the panel.
  */
 export class ToolHost {
@@ -138,7 +140,17 @@ export class ToolHost {
 
   pointerUp(at: Vec2): void {
     const context = this.context();
-    if (context) this.send(this.active.onPointerUp(at, context));
+    if (!context) return;
+    this.send(this.active.onPointerUp(at, context));
+    if (this.active instanceof SelectTool && context.phase === 'assault' && this.baseSelected(context)) this.view.setRecruitPanel('shown');
+  }
+
+  /** Whether what's selected is a base squads come from. */
+  private baseSelected(context: ToolContext): boolean {
+    const selection = this.active.preview().selection;
+    if (selection?.kind !== 'structure') return false;
+    const s = context.structures.find((x) => sameRef(x.ref, selection.ref));
+    return s !== undefined && isBase(s.def, context.catalog);
   }
 
   key(key: string): void {
@@ -208,7 +220,8 @@ export class ToolHost {
     if (!this.deployable) this.deployable = deployMask(this.map, catalog);
     this.latest = { snapshot, catalog };
     this.names.update(snapshot.squads, catalog.mission.player === 'attacker' ? Side.Attacker : Side.Defender);
-    if (snapshot.phase !== 'prep' && PREP_TOOLS.has(this.active.kind)) this.active = new SelectTool();
+    const over = (snapshot.phase !== 'prep' && PREP_TOOLS.has(this.active.kind)) || (snapshot.phase !== 'assault' && this.active.kind === 'recruit');
+    if (over) this.active = new SelectTool();
     const context = this.context();
     if (context) this.active.update(context);
     this.refresh();
@@ -244,9 +257,8 @@ export class ToolHost {
       catalog,
       player,
       phase: snapshot.phase,
-      budget: snapshot.budget,
+      supplies: snapshot.supplies.left,
       deployable: (x, y) => x >= 0 && x < width && y >= 0 && y < this.map.height && mask?.[y * width + x] === 1,
-      command: snapshot.command,
       abilities: snapshot.abilities,
       symbols: this.symbols(snapshot, player),
     };
@@ -348,7 +360,8 @@ function buildOptions(catalog: Catalog, alive: number): BuildOption[] {
 function makeTool(choice: ToolChoice, squad: SquadRef | undefined): Tool {
   switch (choice.kind) {
     case 'deploy':
-      return new DeployTool(choice.unit);
+    case 'recruit':
+      return new DeployTool(choice.unit, choice.kind);
     case 'build':
       return new BuildTool(choice.structure);
     case 'construct':
@@ -361,7 +374,7 @@ function makeTool(choice: ToolChoice, squad: SquadRef | undefined): Tool {
 }
 
 function sameChoice(tool: Tool, choice: ToolChoice): boolean {
-  if (tool instanceof DeployTool) return choice.kind === 'deploy' && choice.unit === tool.unit;
+  if (tool instanceof DeployTool) return choice.kind === tool.kind && choice.unit === tool.unit;
   if (tool instanceof BuildTool) return (choice.kind === 'build' || choice.kind === 'construct') && choice.kind === tool.kind && choice.structure === tool.structure;
   if (tool instanceof TargetAbilityTool) return choice.kind === 'ability' && choice.ability === tool.ability;
   return tool.kind === choice.kind;
@@ -369,7 +382,7 @@ function sameChoice(tool: Tool, choice: ToolChoice): boolean {
 
 /** The active tool for the store; a line being dragged measured in meters (`cellSize`). */
 function toolState(tool: Tool, cellSize: number, context: ToolContext | undefined): ToolState {
-  if (tool instanceof DeployTool) return { kind: 'deploy', unit: tool.unit };
+  if (tool instanceof DeployTool) return { kind: tool.kind, unit: tool.unit };
   if (tool instanceof BuildTool && tool.by.kind === 'engineers') return { kind: 'construct', structure: tool.structure };
   if (tool instanceof BuildTool) {
     const line = tool.line();
@@ -422,6 +435,8 @@ function sameTool(a: ToolState, b: ToolState | undefined): boolean {
   switch (a.kind) {
     case 'deploy':
       return b.kind === 'deploy' && a.unit === b.unit;
+    case 'recruit':
+      return b.kind === 'recruit' && a.unit === b.unit;
     case 'build':
       return b.kind === 'build' && a.structure === b.structure && a.turned === b.turned && a.line?.meters === b.line?.meters && a.line?.cost === b.line?.cost;
     case 'construct':

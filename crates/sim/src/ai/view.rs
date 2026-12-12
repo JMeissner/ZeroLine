@@ -6,8 +6,8 @@
 //! minefield), the territory as the snapshot shows it (holder, capture, contested,
 //! supplied, forward: never presence counts), the map's public facts (sectors, borders and
 //! which each movement class can cross, rally and staging points, entries, destructibles),
-//! the mission's clock (phase, momentum, waves, both homes), and its own side's command
-//! points, abilities and assets (plan M9, Decision 10; plan M15, Decision 9: its own guns
+//! the mission's clock (phase, momentum, waves, both homes), and its own side's
+//! abilities and assets (plan M9, Decision 10; plan M15, Decision 9: its own guns
 //! aren't fog-filtered). Nothing of the enemy's abilities.
 
 use crate::abilities::{Abilities, Asset, assets};
@@ -19,7 +19,6 @@ use crate::core::ids::{
     AbilityDefId, DestructibleId, FrontId, MovementClassId, SectorId, UnitDefId,
 };
 use crate::core::math::{Bounds, Scalar, Vec2};
-use crate::economy::Economy;
 use crate::forces::{Forces, PerSide, Rosters, Side, SquadOrder, SquadRef};
 use crate::map::{Border, CellArea, DestructibleKind, DestructibleState, Map};
 use crate::mission::{Mission, Phase, Waves};
@@ -46,7 +45,6 @@ pub struct Sources<'a> {
     pub map: &'a Map,
     pub mission: &'a Mission,
     pub content: &'a Content,
-    pub economy: &'a Economy,
     pub abilities: &'a Abilities,
     pub phase: Phase,
     pub waves: Waves,
@@ -84,8 +82,6 @@ impl OwnSquad {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OwnAbility {
     pub ability: AbilityDefId,
-    /// Command points per use.
-    pub cost: u32,
     /// How far its target reaches from the aim point, m (an area's radius).
     pub radius: Scalar,
     /// Ready to cast somewhere: off cooldown, or with an asset ready and loaded.
@@ -228,11 +224,6 @@ impl<'a> CommanderView<'a> {
         })
     }
 
-    /// Its side's command points.
-    pub fn command_points(&self) -> u32 {
-        self.src.economy.points(self.src.side)
-    }
-
     /// Its side's abilities, in the mission's order.
     pub fn abilities(&self) -> impl Iterator<Item = OwnAbility> + '_ {
         let side = self.src.side;
@@ -253,7 +244,6 @@ impl<'a> CommanderView<'a> {
                 };
                 OwnAbility {
                     ability,
-                    cost: def.cost,
                     radius: def.reach(),
                     ready,
                 }

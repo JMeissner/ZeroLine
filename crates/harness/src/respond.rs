@@ -75,7 +75,7 @@ impl Respond {
 }
 
 impl Respond {
-    /// The barrage at `at` if the defender can cast it now (ready, and the points to pay);
+    /// The barrage at `at` if the defender can cast it now;
     /// a line runs from `at` toward `sector`'s rally point.
     pub fn shell(&self, sim: &Sim, at: Vec2, sector: sim::core::ids::SectorId) -> Option<Command> {
         let id = self.barrage.as_deref()?;
@@ -85,7 +85,6 @@ impl Respond {
         let ready = snapshot
             .abilities()
             .any(|a| a.def == ability.0 && a.ready == 0);
-        let affordable = sim.command_points(Side::Defender) >= content.ability(ability).cost;
         let target = match content.ability(ability).target {
             sim::content::TargetDef::Area { .. } => Target::Point { at },
             sim::content::TargetDef::Line { .. } => Target::Line {
@@ -95,7 +94,7 @@ impl Respond {
             // A helicopter moving a squad shells nothing.
             sim::content::TargetDef::Lift { .. } => return None,
         };
-        (ready && affordable).then(|| Command::new(Order::UseAbility { ability, target }))
+        ready.then(|| Command::new(Order::UseAbility { ability, target }))
     }
 }
 

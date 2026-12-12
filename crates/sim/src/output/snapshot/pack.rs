@@ -21,11 +21,11 @@ use crate::core::clock::Tick;
 use crate::core::grid::Cell;
 use crate::core::ids::{SquadId, StructureId};
 use crate::core::math::{Scalar, Vec2};
-use crate::economy::Economy;
 use crate::forces::{Forces, PerSide, Side, SquadOrder, SquadRef};
 use crate::map::{CellArea, Footprint, Map, StructureRef};
 use crate::mission::{Mission, Phase, Waves};
 use crate::output::snapshot::{LAYOUT, NO_WAVE, Snapshot, View};
+use crate::supplies::Supplies;
 use crate::territory::{self, Territory};
 use crate::vision::Vision;
 use crate::zones::{self, ZoneRef, Zones};
@@ -43,16 +43,15 @@ pub struct Sources<'a> {
     pub home: &'a PerSide<Vec2>,
     pub zones: &'a Zones,
     pub phase: Phase,
-    /// The player's side, and its budget left.
+    /// The player's side.
     pub player: Side,
-    pub budget: u32,
     pub mission: &'a Mission,
     pub territory: &'a Territory,
     pub waves: Waves,
     /// The enemy commander's plan, as the defender knows it: its main mark, and every mark.
     pub intel: Intel,
     pub marks: Vec<Mark>,
-    pub economy: &'a Economy,
+    pub supplies: &'a Supplies,
     pub abilities: &'a Abilities,
     pub effects: &'a Effects,
     /// Each side's work on each bridge.
@@ -77,10 +76,8 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
             + destructibles * LAYOUT.destructible.stride as usize
             + fog.len() * LAYOUT.fog.stride as usize,
     );
-    let budget = match view {
-        View::Side { side } if side == src.player => src.budget,
-        View::Side { .. } | View::All => 0,
-    };
+    let [stock, earned, spent] = supplies(src, view);
+    let recruits = recruits(src, view);
     let waves = &src.mission.waves;
     let next_wave = src
         .waves
@@ -101,7 +98,7 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
         view.code(),
         fog.len() as u32,
         src.phase.code(),
-        budget,
+        stock,
         0,
         0,
         src.map.sectors.len() as u32,
@@ -118,7 +115,7 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     float(&mut bytes, at.y);
     let counts = abilities::Counts::of(src, view);
     for v in [
-        abilities::command_word(src, view),
+        earned,
         counts.abilities,
         counts.strikes,
         counts.effects,
@@ -128,6 +125,8 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
         src.marks.len() as u32,
         0,
         0,
+        spent,
+        recruits.len() as u32,
     ] {
         word(&mut bytes, v);
     }
@@ -141,6 +140,9 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     marks(src, &mut bytes);
     let aircraft_count = aircraft(src, view, &mut bytes);
     let asset_count = abilities::asset_records(src, view, &structures, &mut bytes);
+    for w in recruits.into_iter().flatten() {
+        word(&mut bytes, w);
+    }
     for &w in fog {
         word(&mut bytes, w);
     }
@@ -159,6 +161,36 @@ pub fn pack(src: &Sources<'_>, view: View) -> Snapshot {
     patch(&mut bytes, LAYOUT.header.aircraft_count, aircraft_count);
     patch(&mut bytes, LAYOUT.header.asset_count, asset_count);
     Snapshot { bytes }
+}
+
+/// What the viewer has, earned and spent (0 for `All`).
+fn supplies(src: &Sources<'_>, view: View) -> [u32; 3] {
+    let View::Side { side } = view else {
+        return [0; 3];
+    };
+    let s = src.supplies;
+    [s.stock(side), s.earned(side), s.spent(side)]
+}
+
+/// Per unit the player may buy in the assault, in the mission's order, for its own view: the
+/// unit, the ticks until it may buy another, and its squads of it standing.
+fn recruits(src: &Sources<'_>, view: View) -> Vec<[u32; 3]> {
+    let side = src.player;
+    if view != View::of(side) {
+        return Vec::new();
+    }
+    let standing = |unit| {
+        let own = src.forces.squads.iter().filter(|(_, s)| s.side == side);
+        u32::try_from(own.filter(|(_, s)| s.unit == unit).count()).unwrap_or(u32::MAX)
+    };
+    src.mission
+        .units
+        .iter()
+        .map(|&unit| {
+            let wait = src.supplies.cooling(side, unit, src.content, src.clock);
+            [u32::from(unit.0), wait.0, standing(unit)]
+        })
+        .collect()
 }
 
 /// Every mark of the enemy commander's plan (plan M17), in every view.

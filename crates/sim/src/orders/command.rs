@@ -51,6 +51,9 @@ pub enum Order {
     Assault { squad: SquadRef, to: Vec2 },
     /// Buy a squad of `unit` and send it to `to`. Prep only.
     Deploy { unit: UnitDefId, to: Place },
+    /// Buy a squad of `unit` with Supplies and send it to `to`: it appears at the side's base
+    /// and goes there. In the assault only.
+    Recruit { unit: UnitDefId, to: Place },
     /// Send an own squad to hold a zone or into a building.
     Send { squad: SquadRef, to: Place },
     /// Send an own squad that holds a zone to a point (m), and its zone with it: the only
@@ -85,7 +88,7 @@ pub enum Order {
     Work { squad: SquadRef, site: StructureRef },
     /// End prep: the attack comes.
     StartAssault,
-    /// Call in an ability at `target`, for its command points. In the assault only.
+    /// Call in an ability at `target`. In the assault only.
     UseAbility {
         ability: AbilityDefId,
         target: Target,
@@ -131,6 +134,8 @@ pub enum Place {
     Zone { zone: ZoneRef },
     /// Draws a new zone and sends the squad into it (one drag, one command).
     NewZone { area: CellArea },
+    /// To a point (m), to hold there.
+    Point { at: Vec2 },
     /// Into a building.
     Building { building: DestructibleId },
     /// At the point `at` (m), facing `toward`: an emplaced gun, which stays there.

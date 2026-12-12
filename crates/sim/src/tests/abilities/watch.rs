@@ -22,11 +22,11 @@ fn the_munition_waits_for_a_vehicle_and_kills_it_unseen() {
     // An enemy Humvee 50 m west of the zone's edge drives east through it; the defender has
     // no soldiers to see it with.
     let zone = vec2(150.0, 40.0);
-    let mut w = with_buildings(TestWorld::shipped().map(road()).abilities(
-        Side::Defender,
-        &["loitering_munition"],
-        (10, 5.0, 10),
-    ))
+    let mut w = with_buildings(
+        TestWorld::shipped()
+            .map(road())
+            .abilities(Side::Defender, &["loitering_munition"]),
+    )
     .squad(
         "humvee",
         Side::Attacker,
@@ -100,11 +100,11 @@ fn wooded() -> TestMap {
 #[test]
 fn the_sweep_shows_a_tank_in_a_wood_but_not_the_riflemen_beside_it() {
     let tank_at = vec2(150.0, 40.0);
-    let mut w = with_buildings(TestWorld::shipped().map(wooded()).abilities(
-        Side::Defender,
-        &["armor_radar_sweep"],
-        (10, 5.0, 10),
-    ))
+    let mut w = with_buildings(
+        TestWorld::shipped()
+            .map(wooded())
+            .abilities(Side::Defender, &["armor_radar_sweep"]),
+    )
     .squad("tank", Side::Attacker, SquadOrder::Hold, &[tank_at])
     .squad(
         "rifle_squad",

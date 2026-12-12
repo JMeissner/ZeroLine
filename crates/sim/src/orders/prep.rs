@@ -1,12 +1,12 @@
 //! Prep orders: buying and selling back squads and structures. Prep only; everything sold
 //! back is refunded in full.
 
-use crate::content::StructureKind;
-use crate::core::events::{Build, Clear, Deploy, Withdraw};
+use crate::content::{StructureKind, Unit};
+use crate::core::events::{Build, Clear, Deploy, Spawn, Withdraw};
 use crate::core::grid::{Cell, CellRect};
 use crate::core::ids::{StructureDefId, UnitDefId};
 use crate::forces::{Side, SquadOrder, SquadRef};
-use crate::map::{Footprint, Ground, StructureRef, StructureState};
+use crate::map::{Footprint, Ground, Map, StructureRef, StructureState};
 use crate::orders::squads::{check, check_point, settle};
 use crate::orders::{Layout, Place, Reads, Writes, in_prep, own};
 
@@ -19,17 +19,17 @@ pub(super) fn deploy(
     w: &mut Writes<'_>,
 ) -> Result<(), String> {
     in_prep(r, w)?;
-    if unit.index() >= r.content.units().count() {
-        return Err(format!("no such unit: {}", unit.0));
-    }
-    let def = r.content.unit(unit);
-    if !r.mission.sells_unit(unit) {
-        return Err(format!("{} isn't available here", def.name));
-    }
+    let def = sold(unit, r)?;
     let target = check(to, unit, side, true, r, w.zones)?;
-    w.economy.spend(def.cost)?;
+    unit_within_limit(unit, side, r, w)?;
+    w.supplies.pay(side, def.cost)?;
     let order = settle(target, side, w.zones);
-    w.events.deploy.push(Deploy { unit, side, order });
+    w.events.deploy.push(Deploy {
+        unit,
+        side,
+        order,
+        from: Spawn::OnTarget,
+    });
     Ok(())
 }
 
@@ -43,13 +43,7 @@ pub(super) fn deploy_to(
     w: &mut Writes<'_>,
 ) -> Result<(), String> {
     in_prep(r, w)?;
-    if unit.index() >= r.content.units().count() {
-        return Err(format!("no such unit: {}", unit.0));
-    }
-    let def = r.content.unit(unit);
-    if !r.mission.sells_unit(unit) {
-        return Err(format!("{} isn't available here", def.name));
-    }
+    let def = sold(unit, r)?;
     if def.mobility.emplaced() {
         return Err(format!("Place the {} facing a way", def.name));
     }
@@ -60,8 +54,14 @@ pub(super) fn deploy_to(
         .point(side, &r.mission.home, r.map)
         .ok_or("Nowhere to go")?;
     check_point(point, unit, true, r)?;
-    w.economy.spend(def.cost)?;
-    w.events.deploy.push(Deploy { unit, side, order });
+    unit_within_limit(unit, side, r, w)?;
+    w.supplies.pay(side, def.cost)?;
+    w.events.deploy.push(Deploy {
+        unit,
+        side,
+        order,
+        from: Spawn::OnTarget,
+    });
     Ok(())
 }
 
@@ -79,7 +79,7 @@ pub(super) fn withdraw(
     }
     let s = w.squads.get(id).expect("found above");
     own(s.side, side, "squad")?;
-    w.economy.refund(r.content.unit(s.unit).cost);
+    w.supplies.refund(side, r.content.unit(s.unit).cost);
     w.events.withdraw.push(Withdraw { squad: id });
     Ok(())
 }
@@ -104,7 +104,7 @@ pub(super) fn build(
     }
     clear_of(structure, &footprint, r, w)?;
     within_limit(structure, side, r, w)?;
-    w.economy.spend(kind.cost_of(&footprint))?;
+    w.supplies.pay(side, kind.cost_of(&footprint))?;
     for (piece, _) in kind.pieces(footprint) {
         w.events.build.push(Build {
             def: structure,
@@ -130,35 +130,31 @@ pub(super) fn site<'a>(
     if !r.mission.sells_structure(structure) {
         return Err(format!("{} isn't available here", kind.name));
     }
-    Ok((kind, ground_site(kind, layout, r)?))
+    Ok((kind, ground_site(kind, layout, r.map)?))
 }
 
 /// Where `kind` would stand, if every cell is on the map, clear of buildings and on ground
 /// it may stand on (whether the mission sells it aside: a mission's assets).
-pub(super) fn ground_site(
-    kind: &StructureKind,
-    layout: Layout,
-    r: &Reads<'_>,
-) -> Result<Footprint, String> {
+pub fn ground_site(kind: &StructureKind, layout: Layout, map: &Map) -> Result<Footprint, String> {
     let footprint = match layout {
         Layout::Piece { at, turned } => kind.piece_at(at, turned)?,
         Layout::Line { from, to } => kind.line(from, to)?,
     };
-    let (mw, mh) = (r.map.terrain.width(), r.map.terrain.height());
+    let (mw, mh) = (map.terrain.width(), map.terrain.height());
     let bounds = footprint.bounds();
     if bounds.max.x >= mw || bounds.max.y >= mh {
         return Err("Outside the map".into());
     }
-    let ground = r.map.ground();
+    let ground = map.ground();
     let cells = footprint.cells();
     for &cell in &cells {
         if let Ground::Building(b) = *ground.get(cell) {
-            return Err(format!("Overlaps {}", r.map.destructible(b).name));
+            return Err(format!("Overlaps {}", map.destructible(b).name));
         }
     }
     for &cell in &cells {
         // A structure there is the overlap check's to judge (`clear_of`).
-        let under = r.map.bare_ground(cell);
+        let under = map.bare_ground(cell);
         if !kind.allows(under) {
             return Err(format!("{} can't go on {}", kind.name, under.name()));
         }
@@ -229,6 +225,56 @@ pub(super) fn within_limit(
     Ok(())
 }
 
+/// The unit a request names, if the mission sells it.
+pub(super) fn sold<'a>(unit: UnitDefId, r: &Reads<'a>) -> Result<&'a Unit, String> {
+    if unit.index() >= r.content.units().count() {
+        return Err(format!("no such unit: {}", unit.0));
+    }
+    let def = r.content.unit(unit);
+    if !r.mission.sells_unit(unit) {
+        return Err(format!("{} isn't available here", def.name));
+    }
+    Ok(def)
+}
+
+/// How many squads of `side` stand, or appear this tick (one sold back this tick doesn't
+/// count), of those `of` picks by their unit.
+pub(super) fn squads_standing(side: Side, w: &Writes<'_>, of: impl Fn(UnitDefId) -> bool) -> usize {
+    let standing = w
+        .squads
+        .iter()
+        .filter(|(id, s)| {
+            s.side == side && of(s.unit) && !w.events.withdraw.iter().any(|q| q.squad == *id)
+        })
+        .count();
+    let bought = w
+        .events
+        .deploy
+        .iter()
+        .filter(|d| d.side == side && of(d.unit))
+        .count();
+    standing + bought
+}
+
+/// Fails if the player already has as many squads of `unit` as the mission allows.
+pub(super) fn unit_within_limit(
+    unit: UnitDefId,
+    side: Side,
+    r: &Reads<'_>,
+    w: &Writes<'_>,
+) -> Result<(), String> {
+    match r.mission.unit_limit(unit) {
+        Some(most)
+            if side == r.mission.player
+                && squads_standing(side, w, |u| u == unit) >= most as usize =>
+        {
+            let name = &r.content.unit(unit).name;
+            Err(format!("{name} limit reached ({most})"))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Whether two lines that share `shared` only meet at a joint: an end of each on or next to
 /// the other's, the cells they share all there (two lines leaving one cell at a slant may
 /// both cross the cell beside it, and a drag may start a cell off the end it goes on from).
@@ -271,6 +317,10 @@ pub(super) fn remove_structure(
         return Err("no such structure".into());
     }
     let s = r.map.structure(id).expect("found above");
+    if r.content.structure(s.def).command_post() {
+        own(s.side, side, "structure")?;
+        return Err("The command post stays".into());
+    }
     // In the assault, a site not built yet may be given up, for nothing back.
     if !crate::orders::prep_now(r, w) && matches!(s.state, StructureState::Site { .. }) {
         own(s.side, side, "structure")?;
@@ -279,8 +329,8 @@ pub(super) fn remove_structure(
     }
     in_prep(r, w)?;
     own(s.side, side, "structure")?;
-    w.economy
-        .refund(r.content.structure(s.def).cost_of(&s.footprint));
+    w.supplies
+        .refund(side, r.content.structure(s.def).cost_of(&s.footprint));
     w.events.clear.push(Clear { structure: id });
     Ok(())
 }

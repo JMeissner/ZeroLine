@@ -1,24 +1,28 @@
 //! `MissionSetup`: what a simulation starts from, besides content, map and seed. It names
 //! the player's side, each side's home (where its shaken squads go when it holds no safe
 //! sector), who holds which sector at the start, the attack's waves and its doctrine, each
-//! side's abilities and command points; and it starts
+//! side's abilities, the command post and the rules for Supplies; and it starts
 //! either straight in the assault (both sides placed: the debug and test battles,
 //! `content/debug/*.json`) or in prep (a budget, a deployment area and what's for sale:
 //! `content/missions/*.json`). `validate` turns it into the `Mission` the world keeps.
 
 mod abilities;
 mod attack;
+mod bases;
 mod defense;
 mod doctrines;
 mod generate;
 mod objective;
+mod prep;
 mod starter;
 mod territory;
 
-pub use abilities::{AbilitiesDef, CommandPointsDef, MAX_ABILITIES, SideAbilitiesDef};
+pub use abilities::{AbilitiesDef, MAX_ABILITIES, SideAbilitiesDef};
 pub use attack::{Attack, FrontDef, MAX_WAVES, OpensDef, WAVE_SIDE, WaveDef, WaveGroupDef};
+pub use bases::{CommandPostDef, StockDef, SuppliesDef};
 pub use defense::{
-    Defense, DefenseLine, DefensePiece, DefensePlace, DefenseSquad, DefenseStructure, DefenseZone,
+    AssaultOrder, Defense, DefenseLine, DefensePiece, DefensePlace, DefenseSquad, DefenseStructure,
+    DefenseZone,
 };
 pub use doctrines::{PhaseDef, UntilDef};
 pub use generate::{GenerateDef, MixDef, expand as generated_waves};
@@ -35,7 +39,7 @@ use serde::{Deserialize, Serialize};
 use crate::content::{Content, ContentProblem};
 use crate::core::clock::Duration;
 use crate::core::grid::Grid;
-use crate::core::ids::{FrontId, SectorId, StructureDefId, UnitDefId};
+use crate::core::ids::{FrontId, SectorId};
 use crate::core::math::Vec2;
 use crate::forces::{PerSide, Side, SquadOrder};
 use crate::map::{Map, MapProblem};
@@ -65,6 +69,12 @@ pub struct MissionSetup {
     /// What each side may call in during the assault; none by default.
     #[serde(default)]
     pub abilities: AbilitiesDef,
+    /// The player's command post; a mission with an objective needs one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command_post: Option<CommandPostDef>,
+    /// What kills pay, and how many squads may stand; by default they pay nothing.
+    #[serde(default)]
+    pub supplies: SuppliesDef,
     /// The mission's name and text, for the briefing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub briefing: Option<Briefing>,
@@ -101,8 +111,9 @@ pub struct Prep {
     pub units: Vec<String>,
     /// Structure ids for sale.
     pub structures: Vec<String>,
-    /// The most of a structure for sale the player may have at once, by id (`{
-    /// "artillery_gun": 4 }`); one not named is limited only by the budget.
+    /// The most of a unit or structure for sale the player may have standing at once, in prep
+    /// and in the assault, by id (`{ "artillery_gun": 4, "tank": 2 }`); one not named is
+    /// limited only by what it costs.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[cfg_attr(feature = "ts", tsify(optional, type = "Record<string, number>"))]
     pub limits: BTreeMap<String, u32>,
@@ -188,6 +199,8 @@ impl MissionSetup {
             territory,
             attack: Attack::default(),
             abilities: AbilitiesDef::default(),
+            command_post: None,
+            supplies: SuppliesDef::default(),
             briefing: None,
             objective: None,
             score: None,
@@ -217,7 +230,8 @@ impl MissionSetup {
     }
 
     /// Every problem with the setup, in the order `validate` meets them: one per part
-    /// (homes, territory, start, attack, abilities, briefing, objective), skipping a check
+    /// (homes, territory, start, attack, abilities, briefing, objective, command post,
+    /// Supplies), skipping a check
     /// whose inputs already failed. Empty when it's valid.
     pub fn check(&self, content: &Content, map: &Map) -> Vec<FieldError> {
         self.resolve(content, map).err().unwrap_or_default()
@@ -236,7 +250,7 @@ impl MissionSetup {
             match &self.start {
                 Start::Assault { squads } => groups(squads, "start.squads", content, map)
                     .map(|groups| (assault_mission(self.player, self.home, map), groups)),
-                Start::Prep(prep) => prep_mission(self.player, self.home, prep, content, map)
+                Start::Prep(prep) => prep::mission(self.player, self.home, prep, content, map)
                     .map(|mission| (mission, Vec::new())),
             },
         );
@@ -250,14 +264,8 @@ impl MissionSetup {
             &mut problems,
             attack::waves(&self.attack, placed, content, map),
         );
-        if let (Some(attack), Some(starting)) = (&attack, &starting)
-            && matches!(attack.commander, CommanderKind::Commanded(_))
-            && starting.attacker.is_empty()
-        {
-            problems.push(FieldError::new(
-                "territory.attacker",
-                "a doctrine needs ground to stage on",
-            ));
+        if let (Some(attack), Some(starting)) = (&attack, &starting) {
+            keep(&mut problems, staging(attack, starting));
         }
         let abilities = keep(
             &mut problems,
@@ -291,13 +299,29 @@ impl MissionSetup {
             ),
             _ => None,
         };
+        let post = match (&starting, &objective) {
+            (Some(starting), Some(objective)) => keep(
+                &mut problems,
+                self.command_post(objective.as_ref(), starting, content, map),
+            ),
+            _ => None,
+        };
+        let budget = start.as_ref().map_or(0, |(m, _)| m.budget);
+        let supplies = keep(
+            &mut problems,
+            bases::supplies(&self.supplies, self.player, budget),
+        );
         let (
             Some(starting),
             Some((mut mission, groups)),
             Some(attack),
             Some(abilities),
             Some(objective),
-        ) = (starting, start, attack, abilities, objective)
+            Some(post),
+            Some(supplies),
+        ) = (
+            starting, start, attack, abilities, objective, post, supplies,
+        )
         else {
             return Err(problems);
         };
@@ -312,8 +336,53 @@ impl MissionSetup {
         mission.abilities = abilities;
         mission.briefing.clone_from(&self.briefing);
         mission.objective = objective;
+        mission.command_post = post;
+        mission.supplies = supplies;
         Ok((mission, groups))
     }
+
+    /// The command post, checked: in a sector the objective keeps (it needs one), or without
+    /// an objective, in one the player holds.
+    fn command_post(
+        &self,
+        objective: Option<&crate::objectives::Objective>,
+        starting: &PerSide<Vec<SectorId>>,
+        content: &Content,
+        map: &Map,
+    ) -> Result<Option<crate::mission::CommandPost>, FieldError> {
+        let Some(def) = self.command_post else {
+            return match objective {
+                Some(_) => Err(FieldError::new(
+                    "commandPost",
+                    "an objective needs a command post",
+                )),
+                None => Ok(None),
+            };
+        };
+        let sectors = objective.map_or(starting.of(self.player), |o| &o.keep);
+        let post = bases::command_post(
+            def,
+            &bases::Context {
+                player: self.player,
+                sectors,
+                home: &self.home,
+                content,
+                map,
+            },
+        )?;
+        Ok(Some(post))
+    }
+}
+
+/// A commanded attack gathers on ground it holds: it needs some.
+fn staging(attack: &attack::Checked, starting: &PerSide<Vec<SectorId>>) -> Result<(), FieldError> {
+    if matches!(attack.commander, CommanderKind::Commanded(_)) && starting.attacker.is_empty() {
+        return Err(FieldError::new(
+            "territory.attacker",
+            "a doctrine needs ground to stage on",
+        ));
+    }
+    Ok(())
 }
 
 /// The value of a check that passed; a failed one's problem joins `problems`.
@@ -339,6 +408,9 @@ fn assault_mission(player: Side, home: PerSide<Vec2>, map: &Map) -> Mission {
         units: Vec::new(),
         structures: Vec::new(),
         limits: Vec::new(),
+        unit_limits: Vec::new(),
+        command_post: None,
+        supplies: no_supplies(),
         home,
         starting: PerSide {
             defender: Vec::new(),
@@ -357,128 +429,13 @@ fn assault_mission(player: Side, home: PerSide<Vec2>, map: &Map) -> Mission {
     }
 }
 
-fn prep_mission(
-    player: Side,
-    home: PerSide<Vec2>,
-    prep: &Prep,
-    content: &Content,
-    map: &Map,
-) -> Result<Mission, FieldError> {
-    if prep.budget > MAX_BUDGET {
-        return Err(FieldError::new(
-            "start.budget",
-            format!("must be at most {MAX_BUDGET}, got {}", prep.budget),
-        ));
+/// No Supplies: before `bases::supplies` sets the mission's.
+fn no_supplies() -> crate::mission::SuppliesRules {
+    crate::mission::SuppliesRules {
+        start: PerSide::default(),
+        bounty: 0.0,
+        max_squads: PerSide::default(),
     }
-    if prep.deploy.is_empty() {
-        return Err(FieldError::new("start.deploy", "name at least one sector"));
-    }
-    let mut deploy_sectors: Vec<SectorId> = Vec::new();
-    for (i, name) in prep.deploy.iter().enumerate() {
-        let Some((id, _)) = map.sectors.iter().find(|(_, s)| s.name == *name) else {
-            return Err(FieldError::new(
-                format!("start.deploy[{i}]"),
-                format!("no sector named \"{name}\""),
-            ));
-        };
-        deploy_sectors.push(id);
-    }
-    let mut units: Vec<UnitDefId> = Vec::new();
-    for (i, id) in prep.units.iter().enumerate() {
-        let unit = content.unit_id(id).ok_or_else(|| {
-            FieldError::new(
-                format!("start.units[{i}]"),
-                format!("unknown unit \"{id}\""),
-            )
-        })?;
-        units.push(unit);
-    }
-    let mut structures: Vec<StructureDefId> = Vec::new();
-    for (i, id) in prep.structures.iter().enumerate() {
-        let s = content.structure_id(id).ok_or_else(|| {
-            FieldError::new(
-                format!("start.structures[{i}]"),
-                format!("unknown structure \"{id}\""),
-            )
-        })?;
-        structures.push(s);
-    }
-    let limits = limits(&prep.limits, &structures, content)?;
-    let grid = map.sectors.grid();
-    let cells = grid
-        .as_slice()
-        .iter()
-        .map(|s| deploy_sectors.contains(s))
-        .collect();
-    Ok(Mission {
-        player,
-        opens: Phase::Prep,
-        budget: prep.budget,
-        deploy: Grid::from_cells(grid.width(), grid.height(), grid.cell_size(), cells),
-        deploy_sectors,
-        units,
-        limits,
-        structures,
-        home,
-        starting: PerSide {
-            defender: Vec::new(),
-            attacker: Vec::new(),
-        },
-        waves: Vec::new(),
-        interval: Duration(0),
-        fronts: Vec::new(),
-        commander: CommanderKind::Scripted,
-        abilities: PerSide {
-            defender: crate::mission::SideAbilities::default(),
-            attacker: crate::mission::SideAbilities::default(),
-        },
-        briefing: None,
-        objective: None,
-    })
-}
-
-/// The prep's limits, resolved, in the order of `sold`: each names a structure for sale of
-/// one piece (a limit counts pieces), and at least one of it (a structure the player may
-/// not have isn't sold).
-fn limits(
-    limits: &BTreeMap<String, u32>,
-    sold: &[StructureDefId],
-    content: &Content,
-) -> Result<Vec<(StructureDefId, u32)>, FieldError> {
-    for (id, &most) in limits {
-        let field = format!("start.limits.{id}");
-        let Some(s) = content.structure_id(id) else {
-            return Err(FieldError::new(
-                field,
-                format!("unknown structure \"{id}\""),
-            ));
-        };
-        if !sold.contains(&s) {
-            return Err(FieldError::new(
-                field,
-                format!("{id} isn't for sale: add it to start.structures"),
-            ));
-        }
-        if matches!(
-            content.structure(s).shape,
-            crate::content::StructureShape::Line { .. }
-        ) {
-            return Err(FieldError::new(
-                field,
-                format!("{id} is a line: only a structure of one piece can have a limit"),
-            ));
-        }
-        if most == 0 {
-            return Err(FieldError::new(
-                field,
-                "must be at least 1 (to sell none, leave it out of start.structures)",
-            ));
-        }
-    }
-    Ok(sold
-        .iter()
-        .filter_map(|&s| limits.get(&content.structure(s).id).map(|&most| (s, most)))
-        .collect())
 }
 
 /// Checks each group and resolves its unit. `path` is where the list is (`start.squads`).
