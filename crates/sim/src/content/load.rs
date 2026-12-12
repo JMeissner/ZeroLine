@@ -8,6 +8,7 @@ mod air;
 mod behavior;
 mod combat;
 mod doctrines;
+mod helicopters;
 mod structures;
 mod territory;
 #[cfg(test)]
@@ -186,7 +187,15 @@ pub(super) fn load(def: &ContentDef) -> Result<Content, Vec<ContentProblem>> {
     let structures = structures::structures(&def.structures, &def.movement.classes, &mut problems);
     structures::orders(def.orders, &mut problems);
     territory::territory(&def.territory, &mut problems);
-    let abilities = abilities::abilities(&def.abilities, &def.structures, &def.air, &mut problems);
+    let abilities = abilities::abilities(
+        &def.abilities,
+        &abilities::Parts {
+            units: &def.units,
+            structures: &def.structures,
+            air: &def.air,
+        },
+        &mut problems,
+    );
     let doctrines = doctrines::doctrines(
         &def.doctrines,
         &def.abilities,

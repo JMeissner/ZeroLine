@@ -2,18 +2,19 @@
 //! Checked in this order, so the reason is the one a player expects: phase, ownership,
 //! target shape, place, then the asset (is there one, does one reach, has one ammo, is one
 //! ready) or, for an ability without assets, readiness; then points. There's no sight
-//! check: firing into the fog is allowed.
+//! check: firing into the fog is allowed. A lift (plan M22) checks its squad and its spot for
+//! the place (`lift::aim`), and orders the squad to hold where it's picked up.
 
 use crate::abilities::assets::{self, Refusal};
-use crate::abilities::{Origin, Reload, cooldown};
+use crate::abilities::{Aimed, Origin, Reload, cooldown};
 use crate::content::{ApproachDef, Assets, TargetDef};
 use crate::core::clock::{Duration, TICKS_PER_SECOND};
 use crate::core::events::Cast;
 use crate::core::ids::AbilityDefId;
 use crate::core::math::Vec2;
-use crate::forces::Side;
+use crate::forces::{Side, SquadOrder};
 use crate::mission::Phase;
-use crate::orders::{Reads, Target, Writes};
+use crate::orders::{Reads, Target, Writes, lift};
 
 /// The shortest drag that gives a line a heading, m.
 const HEADING: f32 = 0.5;
@@ -35,14 +36,18 @@ pub(super) fn use_ability(
     if !r.mission.grants(side, ability) {
         return Err(format!("You don't have {}", def.name));
     }
-    let at = match (def.target, target) {
-        (TargetDef::Area { .. }, Target::Point { at }) => at,
-        (TargetDef::Line { .. }, Target::Line { from, .. }) => from,
-        (TargetDef::Area { .. }, Target::Line { .. }) => {
-            return Err(format!("{} needs a point", def.name));
+    let (at, aimed) = match (def.target, target) {
+        (TargetDef::Area { .. }, Target::Point { at }) => (at, Aimed::Point { at }),
+        (TargetDef::Line { .. }, Target::Line { from, toward }) => {
+            (from, Aimed::Line { from, toward })
         }
-        (TargetDef::Line { .. }, Target::Point { .. }) => {
-            return Err(format!("{} needs a line", def.name));
+        (TargetDef::Lift { .. }, Target::Lift { squad, to }) => {
+            (to, lift::aim(def, squad, to, side, r, w)?)
+        }
+        (TargetDef::Area { .. }, _) => return Err(format!("{} needs a point", def.name)),
+        (TargetDef::Line { .. }, _) => return Err(format!("{} needs a line", def.name)),
+        (TargetDef::Lift { .. }, _) => {
+            return Err(format!("{} needs a squad and a spot", def.name));
         }
     };
     if !at.is_finite() || r.map.cell_at(at).is_none() {
@@ -75,16 +80,23 @@ pub(super) fn use_ability(
     };
     let origin = match def.approach {
         ApproachDef::None => Origin::Overhead,
-        ApproachDef::Asset => asset_at.map_or(Origin::Overhead, |at| Origin::From { at }),
+        ApproachDef::Asset | ApproachDef::Takeoff { .. } => {
+            asset_at.map_or(Origin::Overhead, |at| Origin::From { at })
+        }
         ApproachDef::AirEntry { .. } => Origin::From {
             at: air_entry(side, at, r).ok_or_else(|| format!("No air entry for {}", def.name))?,
         },
     };
     w.economy.spend_points(side, def.cost)?;
+    if let Aimed::Lift { squad, .. } = aimed
+        && let Some(s) = w.squads.get_mut(squad)
+    {
+        s.order = SquadOrder::Hold;
+    }
     w.events.cast.push(Cast {
         side,
         ability,
-        target,
+        target: aimed,
         reload: reload_to,
         origin,
     });

@@ -30,9 +30,11 @@ pub struct Aircraft {
     pub health: Scalar,
     pub airframe: AirframeDef,
     pub crash: Option<CrashDef>,
-    /// What it fires at other aircraft, if it's armed (plan M21): a weapon that targets the
-    /// air.
+    /// What it fires on patrol, if it's armed: at other aircraft (plan M21) or at the ground
+    /// (plan M22), as the weapon targets.
     pub weapon: Option<WeaponDefId>,
+    /// How many soldiers it carries (plan M22).
+    pub seats: u32,
 }
 
 /// What a weapon fires at, and how it fires at aircraft.

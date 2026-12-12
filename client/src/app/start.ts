@@ -15,6 +15,7 @@ import riverCrossing from '../../../content/debug/river-crossing.json';
 import riverTownAir from '../../../content/debug/river-town-air.json';
 import riverTownAirDefense from '../../../content/debug/river-town-air.defense.json';
 import riverTownEndless from '../../../content/debug/river-town-endless.json';
+import riverHelicopters from '../../../content/debug/river-helicopters.json';
 import riverHold from '../../../content/debug/river-hold.json';
 import riverHoldQuiet from '../../../content/debug/river-hold-quiet.json';
 import riverWire from '../../../content/debug/river-wire.json';
@@ -68,6 +69,8 @@ const CONTENT = { units, weapons, movement, combat, behavior, structures, orders
  * `river-hold`, `river-hold-quiet` and `river-wire` are short missions for the e2e tests;
  * `river-town-endless` tries the enemy commander's pool over generated waves (plan M17);
  * `river-air` puts AA on both sides and gives the player the air strike (plan M18);
+ * `river-helicopters` gives the player a helipad, the gunship, the airlift and the
+ * paratroopers (plan M22);
  * `river-town-air` is *Hold the line* with air and AA for both sides, the radar and the SAM
  * battery for sale, and its defense as the example (plans M18, M19).
  * Casts, like the content. */
@@ -78,6 +81,7 @@ const MISSIONS = {
   'river-crossing': riverCrossing,
   'river-battle': riverBattle,
   'river-air': riverAir,
+  'river-helicopters': riverHelicopters,
   'river-breach': riverBreach,
   'river-hold': riverHold,
   'river-hold-quiet': riverHoldQuiet,

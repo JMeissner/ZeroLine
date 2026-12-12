@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { CRASH_VARIANTS, crashLookOf, crashShape, crashVariant } from './crashArt';
+import { CRASH_VARIANTS, type CrashLook, crashLookOf, crashShape, crashVariant } from './crashArt';
 
 /** Every point of a wreck's pieces. */
-function points(look: 'bomber' | 'drone', variant: number): [number, number][] {
+function points(look: CrashLook, variant: number): [number, number][] {
   return crashShape(look, variant).pieces.flatMap((p) => p.poly.flatMap((v, i) => (i % 2 === 0 ? [[v, p.poly[i + 1]!] as [number, number]] : [])));
 }
 
 describe('a broken crash wreck', () => {
   it('lies inside its texture’s frame (its box and a tenth round it) in every variant', () => {
-    for (const look of ['bomber', 'drone'] as const) {
+    for (const look of ['bomber', 'drone', 'helicopter'] as const) {
       const { box } = crashShape(look, 0);
       for (let v = 0; v < CRASH_VARIANTS; v++) {
         for (const [x, y] of points(look, v)) {
@@ -29,7 +29,7 @@ describe('a broken crash wreck', () => {
   });
 
   it('lies differently in each variant, the second the first mirrored', () => {
-    for (const look of ['bomber', 'drone'] as const) {
+    for (const look of ['bomber', 'drone', 'helicopter'] as const) {
       const { box } = crashShape(look, 0);
       const [a, b, c] = [points(look, 0), points(look, 1), points(look, 2)];
       expect(b).toEqual(a.map(([x, y]) => [x, box - y]));
@@ -54,5 +54,8 @@ describe('which wreck a crash leaves', () => {
     expect(crashLookOf('missile')).toBeUndefined();
     expect(crashLookOf('fighter')).toBe('bomber');
     expect(crashLookOf('loiter')).toBeUndefined();
+    expect(crashLookOf('gunship')).toBe('helicopter');
+    expect(crashLookOf('transport')).toBe('helicopter');
+    expect(crashLookOf('cargo')).toBe('bomber');
   });
 });

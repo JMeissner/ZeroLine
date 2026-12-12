@@ -492,14 +492,13 @@ fn ai(c: &mut Criterion) {
 
 /// The abilities in flight, and the contact tick under a barrage.
 fn abilities(c: &mut Criterion) {
-    use sim::abilities::{Abilities, Effects};
+    use sim::abilities::{Abilities, Aimed, Effects, RunOut};
     use sim::core::events::Cast;
     use sim::core::math::vec2;
-    use sim::orders::Target;
     let def = content();
     let content = Content::load(&def).unwrap();
     let id = |s: &str| content.ability_id(s).unwrap();
-    let cast = |ability: &str, target: Target| {
+    let cast = |ability: &str, target: Aimed| {
         let mut casts = EventQueue::default();
         casts.push(Cast {
             side: Side::Defender,
@@ -512,19 +511,19 @@ fn abilities(c: &mut Criterion) {
     };
     let barrage = cast(
         "artillery_barrage",
-        Target::Point {
+        Aimed::Point {
             at: vec2(300.0, 200.0),
         },
     );
     let drone = cast(
         "recon_drone",
-        Target::Point {
+        Aimed::Point {
             at: vec2(470.0, 300.0),
         },
     );
     let air = cast(
         "air_strike",
-        Target::Line {
+        Aimed::Line {
             from: vec2(560.0, 200.0),
             toward: vec2(450.0, 200.0),
         },
@@ -556,9 +555,14 @@ fn abilities(c: &mut Criterion) {
             Tick(t),
             casts,
             rng,
-            &mut EventQueue::default(),
-            &mut explosions,
-            &mut EventQueue::default(),
+            &mut RunOut {
+                launches: &mut EventQueue::default(),
+                handling: &mut EventQueue::default(),
+                explosions: &mut explosions,
+                embarks: &mut EventQueue::default(),
+                landings: &mut EventQueue::default(),
+                out: &mut EventQueue::default(),
+            },
         );
         explosions.len()
     };

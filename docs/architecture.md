@@ -326,6 +326,24 @@ An aircraft *follows* its strike's timeline (a plane reaches its run when the fi
 
 **As built (M19): the air search radar.** No new system (docs/plans/m19-radar-sam.md). A structure's `radar { range }` makes it an air search radar. `vision::track` also tracks every enemy aircraft within a standing own radar's range, and keeps `Vision.warned`: per side, the strikes it has been told of while any of their aircraft flies. The first carrier of a strike it tracks pushes `AircraftSpotted` (to that side only: the radio's *Bomber inbound from the east*). `combat::fire` lists the standing radars once a tick while anything flies (`vision::radars`); a weapon with an `air.cued` range reaches that far when one of its side's radars covers the shooter (`vision::cue` → `Cue::Radar | Cue::Alone`, derived per shot, never stored). The tick's order is unchanged; `Vision.warned` and the content's radar and cued ranges are hashed.
 
+**As built (M22): riders and paratroopers.** Two lines for soldiers who leave the map and come back (docs/plans/m22-helicopters-drops.md), each store still with one writer:
+
+```
+abilities::run                + a lift's pickup pushes Embark (or, with nobody there, recalls its
+                              helicopter: Handling), its set-down Handling::SetDown; a drop
+                              pushes Landing::Jump
+air::fly                      + a helicopter flies its Stops; a set-down hands its Cargo over
+                              (Landing::SetDown), a crash with riders loses them
+                              (Landing::Lost); a gunship on patrol fires at the ground (Hit)
+forces::land                  riders back on the map, the lost squads removed; a jump becomes a
+                              Stick, and a stick that's down a squad
+… forces::despawn_dead
+forces::embark, air::load     a boarding squad's soldiers off the map, into the Cargo: last, so
+                              nothing this tick reads a soldier who's gone
+```
+
+While it flies, a lifted squad stays in `Forces::squads` with its ref, order and morale, and has no soldiers and so no roster: every system already skips such a squad. A soldier's shot moved out of `combat/fire.rs` into `combat/shot.rs`, which the gunship uses too.
+
 **As built (M10).** An early return at the top, and four lines at the end:
 
 ```
@@ -424,7 +442,8 @@ Each module exposes **data types** and **system functions** through its module f
 | Command points | `economy::accrue` (the income) | `orders` spends through `Economy::spend_points` |
 | Strikes in flight, cooldowns | `abilities::run` | `Cast` requests from `orders` (checked and paid for there) |
 | Effects (reveals) | `abilities::run` (created from beats, removed at `ends_at`, or when the drone that carries one falls) | — (`vision` reads them) |
-| Aircraft (place, health, flight) | `air::fly` (launch, move, crash), `air::apply_hits` (health, shot down) | `Launch` from `abilities::run`; `AirHit` from `combat::fire` |
+| Aircraft (place, health, flight, cargo) | `air::fly` (launch, move, crash, set down), `air::load` (cargo), `air::apply_hits` (health, shot down) | `Launch` and `Handling` from `abilities::run`; `Boarded` from `forces::embark`; `AirHit` from `combat::fire` and `air::fly` |
+| Paratroopers on their way down (`Forces::sticks`) | `forces::land` | `Landing::Jump` from `abilities::run` |
 | Tracked aircraft per side, and the strikes it was warned of | `vision::track` (tracked: rebuilt every tick; warned: while the strike flies) | — (reads `Air`, squads, rosters, the radars that stand) |
 | Map destructibles, ground grid | `map::demolish` | `Demolish` events (the debug command, and a `blow` of a wired bridge); emits `MapChanged` |
 | Phase | `mission::start_assault` (prep → assault), `mission::resolve` (→ resolved) | `StartAssault` request (from `orders`, accepted only in prep); `Verdict` from `objectives::judge` |
@@ -559,6 +578,7 @@ Both sides use the same ability system. An ability is **data**: a cost, a cooldo
 - **As built (M11.3d):** each strike draws its own `seed` (one `u32` from `World.rng` at the cast, hashed), and an impact's scatter comes from `Rng::new(seed, beat)`, so where each impact lands is a pure function of the strike and its beat (`Strike::impact_point`, `impacts_between`). The snapshot lists the impacts of the next `INCOMING_TICKS` (1.5 s) without storing anything. This changed the rng stream: seeds move, the counts held (bridges over seeds 1–100: 62 won before, 61 after). The catalog's abilities gain `impacts` (how many) and `revealSeconds`.
 - **As built (M20):** `impact` gains `place: largest` (area targets only), `only: vehicles` and `spread` (m). A `largest` impact is aimed when it lands, from what its side saw last tick (`abilities/largest.rs`, `Sighting { forces, vision, content }`, passed to `abilities::run`): the heaviest seen enemy vehicle, else the densest seen group, else the center; derived, never stored. `Strike::impact_point(ability, beat, seen)` reads the place from the beat, and the snapshot's `incoming` asks the same. An aircraft's `airframe: missile` flies `Flight::Missile` (straight onto the strike's middle, spent at its impact). An asset's use is kept per asset and ability (`BTreeMap<(StructureId, AbilityDefId), AssetUse>`), so one building's abilities reload apart; the snapshot (v16) carries it in an asset section, one record per own building and ability. Docs: docs/plans/m20-strike-family.md.
 - **As built (M21):** new steps `patrol { seconds }` and `loiter { seconds }`, `impact` at `place: dive`, and a reveal's `only: vehicles` (`EffectKind::Sweep`: `vision/reveal.rs` sets the cells under each enemy vehicle in it, not the ground between). An ability's first reveal, patrol or loiter beat is its carrier's **station** (`Ability::station`): `Flight::Orbit` round the target. A loiter holds its strike at that beat until `abilities/loiter.rs`'s seeker finds the enemy vehicle nearest the carrier in the zone (no fog: its own camera); the strike's `dive: Dive` records it, and the beats after the loiter count from the dive's end (`Strike::beat_at`, none while pending). `air::fly` turns that carrier into `Flight::Dive`, its end following the vehicle. An aircraft kind may carry a `weapon` (air only); an aircraft's `duty: Duty` is `Carry` or `Patrol { center, radius, from, until, next_shot }`, and `air::fly` ends with `air/patrol.rs`: each patrolling aircraft fires at the nearest enemy aircraft over its zone in its weapon's reach (AA's hit rules over the altitude between them; one rng draw a shot), pushing `AirHit`s for `air::apply_hits`. No snapshot layout change: the effect record's kind 2 is a sweep. Docs: docs/plans/m21-loiter-sensing.md.
+- **As built (M22):** a target `lift { radius }` (command: `Target::Lift { squad, to }`), an approach `takeoff { speed }`, steps `pickup`, `setDown` and `drop`, and an aircraft's `airframe: helicopter` and `seats`. A strike's target is an `Aimed`, what `orders` resolved the command's `Target` to (a lift's pickup is the squad's middle at the cast; the squad is ordered to hold). `Strike::start` counts the flight from the pad as it does a plane's from its air entry, and `beat_at` adds the ride to every beat after a pickup, so a lift has no state of its own. `Flight::Stops` (`air/stops.rs`) flies from stop to stop, the stops taken from those beats. Docs: docs/plans/m22-helicopters-drops.md.
 
 ### 4.7 AI: commanders issue the same commands as the player
 

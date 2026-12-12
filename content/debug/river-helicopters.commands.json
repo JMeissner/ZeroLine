@@ -1,0 +1,8 @@
+[
+  {"tick": 20, "command": {"player": 0, "order": {"kind": "useAbility", "ability": 11, "target": {"kind": "point", "at": {"x": 470, "y": 200}}}}},
+  {"tick": 40, "command": {"player": 0, "order": {"kind": "useAbility", "ability": 12, "target": {"kind": "lift", "squad": {"index": 4, "version": 1}, "to": {"x": 300, "y": 130}}}}},
+  {"tick": 60, "command": {"player": 0, "order": {"kind": "useAbility", "ability": 13, "target": {"kind": "point", "at": {"x": 440, "y": 110}}}}},
+  {"tick": 200, "command": {"player": 0, "order": {"kind": "advance", "squad": {"index": 4, "version": 1}, "to": {"x": 330, "y": 130}}}},
+  {"tick": 1300, "command": {"player": 0, "order": {"kind": "useAbility", "ability": 12, "target": {"kind": "lift", "squad": {"index": 5, "version": 1}, "to": {"x": 300, "y": 230}}}}},
+  {"tick": 1302, "command": {"player": 0, "order": {"kind": "assault", "squad": {"index": 5, "version": 1}, "to": {"x": 300, "y": 206}}}}
+]

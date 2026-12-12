@@ -26,7 +26,10 @@ export function abilityStatus(item: AbilityItem): string {
   return [when, assets, item.cost > 0 ? `${item.cost} CP` : undefined].filter(Boolean).join(' · ');
 }
 
-function Ability({ item, hotkey, points, armed, onPick }: { item: AbilityItem; hotkey: string; points: number; armed: boolean; onPick: () => void }) {
+/** What an armed airlift waits for (plan M22). */
+const STEP = { squad: 'Pick a squad', spot: 'Pick the spot' } as const;
+
+function Ability({ item, hotkey, points, armed, step, onPick }: { item: AbilityItem; hotkey: string; points: number; armed: boolean; step: 'squad' | 'spot' | undefined; onPick: () => void }) {
   const affordable = item.cost <= points && item.blocked === undefined;
   const ready = item.readySeconds === 0 && item.blocked === undefined;
   const className = ['ability', affordable ? '' : 'unaffordable', ready ? '' : 'cooling'].filter(Boolean).join(' ');
@@ -51,7 +54,7 @@ function Ability({ item, hotkey, points, armed, onPick }: { item: AbilityItem; h
       </span>
       <span className="ability-text">
         <span className="ability-name">{item.name}</span>
-        <span className="ability-status tabular">{abilityStatus(item)}</span>
+        <span className="ability-status tabular">{step ? STEP[step] : abilityStatus(item)}</span>
       </span>
       <span className="ability-key">
         <Kbd>{hotkey}</Kbd>
@@ -67,7 +70,7 @@ function Ability({ item, hotkey, points, armed, onPick }: { item: AbilityItem; h
 
 /** In the assault, bottom center: one tile per ability with its icon, its name, a line with
  * ready or the countdown, its buildings ready of standing, the ammo left and its cost (if it
- * has one), and its key; a bar filling while it reloads; amber while it's aimed; dimmed, with the reason as its title,
+ * has one), and its key; while an airlift is aimed, what to click next; a bar filling while it reloads; amber while it's aimed; dimmed, with the reason as its title,
  * when there's no building or every gun is empty, or the points don't cover it. The points
  * themselves are in the top bar. */
 export function AbilityBar({ onTool }: AbilityBarProps) {
@@ -85,6 +88,7 @@ export function AbilityBar({ onTool }: AbilityBarProps) {
           hotkey={slotKey(i)}
           points={command.points}
           armed={tool.kind === 'ability' && tool.ability === item.index}
+          step={tool.kind === 'ability' && tool.ability === item.index ? tool.step : undefined}
           onPick={() => onTool({ kind: 'ability', ability: item.index })}
         />
       ))}

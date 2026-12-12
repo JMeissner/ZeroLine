@@ -21,6 +21,7 @@ mod command;
 mod construct;
 mod defense;
 mod demolition;
+mod lift;
 mod prep;
 mod squads;
 #[cfg(test)]
@@ -39,7 +40,7 @@ use crate::core::math::Scalar;
 use crate::core::math::Vec2;
 use crate::demolition::Charges;
 use crate::economy::Economy;
-use crate::forces::{Side, SquadOrder, SquadRef, Squads};
+use crate::forces::{Rosters, Side, SquadOrder, SquadRef, Squads};
 use crate::map::{DestructibleKind, DestructibleState, Map};
 use crate::mission::{Mission, Phase};
 use crate::output::PresentationEvent;
@@ -63,6 +64,8 @@ pub struct Reads<'a> {
     /// The work on each bridge (read-only: `demolition::wire` counts it).
     pub charges: &'a Charges,
     pub clock: Tick,
+    /// Where each squad's soldiers are, as of last tick: a lift picks them up there.
+    pub rosters: &'a Rosters,
     /// Who holds each sector: engineers don't build on the enemy's.
     pub territory: &'a Territory,
 }

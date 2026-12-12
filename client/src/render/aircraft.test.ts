@@ -15,6 +15,9 @@ describe('aircraft', () => {
     expect(aircraftLook('awacs')).toBe('awacs');
     expect(aircraftLook('fighter')).toBe('fighter');
     expect(aircraftLook('loitering_munition')).toBe('loiter');
+    expect(aircraftLook('gunship')).toBe('gunship');
+    expect(aircraftLook('transport_helicopter')).toBe('transport');
+    expect(aircraftLook('transport_plane')).toBe('cargo');
     expect(aircraftLook(undefined)).toBe('bomber');
   });
 

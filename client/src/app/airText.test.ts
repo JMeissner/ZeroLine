@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalog } from '../bridge/protocol';
-import { comesFrom, spottedText } from './airText';
+import type { Catalog, MapDef } from '../bridge/protocol';
+import { comesFrom, landedText, liftMissedText, spottedText } from './airText';
 
 const CATALOG = { aircraft: [{ id: 'bomber_jet', name: 'Bomber' }, { id: 'recon_drone', name: 'Recon drone' }] } as unknown as Catalog;
 const MIDDLE = { x: 320, y: 200 };
@@ -24,5 +24,16 @@ describe('the warning of an aircraft inbound', () => {
     expect(spottedText(0, { x: 639, y: 220 }, 0, size, CATALOG)).toBe('Bomber inbound from the east');
     expect(spottedText(1, { x: 330, y: 5 }, 0, size, CATALOG)).toBe('Recon drone inbound from the north');
     expect(spottedText(7, { x: 2, y: 200 }, 0, size, CATALOG)).toBe('Aircraft inbound from the west');
+  });
+});
+
+describe('the radio on what comes out of the air', () => {
+  const map = { cellSize: 2, sectors: [{ name: 'Old town' }] } as unknown as MapDef;
+  const sectors = { width: 4, height: 4, cells: Array.from({ length: 16 }, () => 0) };
+  const catalog = { units: [{ name: 'Assault squad' }] } as unknown as Catalog;
+
+  it('names the squad that landed and where, and a pickup nobody was at', () => {
+    expect(landedText(0, { x: 3, y: 3 }, catalog, map, sectors)).toBe('Assault squad landed at Old town');
+    expect(liftMissedText({ x: 3, y: 3 }, map, sectors)).toBe('Nobody to pick up at Old town: the helicopter turns back');
   });
 });

@@ -18,6 +18,12 @@ const PATHS = {
   loiter: 'M12 4.5a7.5 7.5 0 0 1 7.5 7.5M12 19.5A7.5 7.5 0 0 1 4.5 12M9 9l6 6M15 9l-6 6M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22',
   // Two fighters, one behind the other.
   fighters: 'M8 3l1.2 4.5 4 2v1.5l-4-1-.6 3 1.6 1.2v1.2L8 14.8l-2.2.6v-1.2l1.6-1.2-.6-3-4 1V9.5l4-2zM16 9l1.2 4.5 4 2V17l-4-1-.6 3 1.6 1.2v1.2L16 20.8l-2.2.6v-1.2l1.6-1.2-.6-3-4 1v-1.5l4-2z',
+  // A helicopter from above: its body and tail, the rotor's two blades over it.
+  gunship: 'M12 5.5c1.8 0 2.8 1.8 2.8 4.2S13.6 14 12 14s-2.8-1.9-2.8-4.3S10.2 5.5 12 5.5zM12 14v7M9.8 21h4.4M4.5 4.5l15 10.5M19.5 4.5L4.5 15',
+  // Two rotors on one body, and the way it goes.
+  airlift: 'M7 6.5m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M17 6.5m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M5.5 6.5h13M4 17h15M15.5 13.5L19 17l-3.5 3.5',
+  // A parachute and its man.
+  paratroopers: 'M3 11a9 8 0 0 1 18 0zM3 11l8 7M21 11l-8 7M9 11l2.2 7M15 11l-2.2 7M12 20m-1.8 0a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0',
   generic: 'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 8v8M8 12h8',
   clock: 'M12 13m-8 0a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 9v4l2.5 1.5M9.5 2.5h5',
 } as const;
@@ -49,6 +55,12 @@ export function abilityIcon(id: string): IconName {
       return 'loiter';
     case 'fighter_cover':
       return 'fighters';
+    case 'gunship':
+      return 'gunship';
+    case 'airlift':
+      return 'airlift';
+    case 'paratroopers':
+      return 'paratroopers';
     default:
       return 'generic';
   }

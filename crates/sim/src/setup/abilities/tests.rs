@@ -27,6 +27,7 @@ fn side(uses: &[&str], start: u32, every: Scalar, max: u32) -> SideAbilitiesDef 
         uses: uses.iter().map(|s| (*s).to_owned()).collect(),
         command_points: Some(CommandPointsDef { start, every, max }),
         air_entries: vec!["West air".into()],
+        paratroopers: None,
         assets: Vec::new(),
     }
 }
@@ -160,6 +161,29 @@ fn without_command_points_a_side_earns_nothing() {
     let ok = check(&defender(s), &shipped_content()).unwrap();
     assert_eq!(ok.defender.points, CommandPointRules::default());
     assert_eq!(ok.defender.air_entries, [0]);
+}
+
+#[test]
+fn a_mission_may_name_its_paratroopers() {
+    let content = shipped_content();
+    let named = |unit: &str| {
+        let mut s = side(&["recon_drone"], 0, 10.0, 5);
+        s.paratroopers = Some(unit.into());
+        defender(s)
+    };
+    let ok = check(&named("engineers"), &content).unwrap();
+    assert_eq!(
+        ok.defender.paratroopers,
+        Some(content.unit_id("engineers").unwrap())
+    );
+    assert_eq!(
+        error(&named("marines")),
+        "setup.abilities.defender.paratroopers: unknown unit \"marines\""
+    );
+    assert_eq!(
+        error(&named("tank")),
+        "setup.abilities.defender.paratroopers: Tank can't jump: only soldiers on foot can"
+    );
 }
 
 #[test]

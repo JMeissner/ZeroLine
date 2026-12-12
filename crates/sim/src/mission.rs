@@ -171,6 +171,8 @@ pub struct SideAbilities {
     pub points: CommandPointRules,
     /// Indices into the map's air entries (plan M15, Decision 7).
     pub air_entries: Vec<usize>,
+    /// What its paratroopers are (plan M22); none: what the ability drops.
+    pub paratroopers: Option<UnitDefId>,
 }
 
 /// A side has `start` points from the beginning and earns one more every `every` of the

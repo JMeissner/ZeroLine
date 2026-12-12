@@ -155,7 +155,7 @@ fn a_carrier_needs_a_known_aircraft_and_a_way_in() {
     });
     assert_eq!(
         messages(&def),
-        ["ability \"artillery_barrage\": a carrier needs an airEntry or asset approach"]
+        ["ability \"artillery_barrage\": a carrier needs an airEntry, asset or takeoff approach"]
     );
 }
 

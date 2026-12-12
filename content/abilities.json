@@ -115,5 +115,34 @@
     "carrier": { "aircraft": "fighter", "count": 2 },
     "steps": [
       { "kind": "patrol", "seconds": 60 }
+    ] },
+  { "id": "gunship", "name": "Gunship", "cost": 0, "cooldown": 120,
+    "target": { "kind": "area", "radius": 120 },
+    "look": "gunship",
+    "assets": { "structures": ["helipad"] },
+    "approach": { "kind": "takeoff", "speed": 70 },
+    "carrier": { "aircraft": "gunship" },
+    "steps": [
+      { "kind": "patrol", "seconds": 30 }
+    ] },
+  { "id": "airlift", "name": "Airlift", "cost": 0, "cooldown": 60,
+    "target": { "kind": "lift", "radius": 30 },
+    "look": "airlift",
+    "assets": { "structures": ["helipad"] },
+    "approach": { "kind": "takeoff", "speed": 60 },
+    "carrier": { "aircraft": "transport_helicopter" },
+    "steps": [
+      { "kind": "pickup", "seconds": 4 },
+      { "kind": "setDown", "seconds": 3 }
+    ] },
+  { "id": "paratroopers", "name": "Paratroopers", "cost": 0, "cooldown": 180,
+    "target": { "kind": "area", "radius": 35 },
+    "look": "paratroopers",
+    "assets": { "structures": ["air_control_post"] },
+    "approach": { "kind": "airEntry", "speed": 100 },
+    "carrier": { "aircraft": "transport_plane" },
+    "steps": [
+      { "kind": "delay", "seconds": 1 },
+      { "kind": "drop", "unit": "assault_squad", "seconds": 7 }
     ] }
 ]

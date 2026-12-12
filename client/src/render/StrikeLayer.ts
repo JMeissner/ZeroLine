@@ -45,7 +45,9 @@ const TIMER_PX = 12;
  * Abilities in flight (plan M9, Decision 9), from the snapshot: an area's warning circle in
  * the caster's side color, dashed while it waits, with a ring closing from the circle to
  * its center until the first impact, then a faint fill until the strike ends; a line's
- * corridor the same way, its closing ring a narrowing band, with an arrow at its end. The
+ * corridor the same way, its closing ring a narrowing band, with an arrow at its end; a
+ * lift's pickup (until the squad is aboard) and its spot, with the way between dashed (plan
+ * M22). The
  * viewer's reveals as a thin circle while they last; its radar sweeps (plan M21) as a dashed
  * ring with a beam turning round it. And an ability tool's circle or
  * corridor under the pointer, with its aim (plan M15, Decision 11): each of the player's
@@ -183,6 +185,10 @@ export class StrikeLayer implements Layer {
       }
       return;
     }
+    if (ability.target.kind === 'lift') {
+      this.lift(g, s, ability.target.radius / 2, px, waiting);
+      return;
+    }
     const { width } = ability.target;
     const polygon = corridorPolygon(s.from, s.to, width);
     if (polygon.length === 0) return;
@@ -198,6 +204,19 @@ export class StrikeLayer implements Layer {
     const t = Math.max(0, (length - ARROW_HEAD) / length);
     const neck = { x: s.from.x + (s.to.x - s.from.x) * t, y: s.from.y + (s.to.y - s.from.y) * t };
     g.poly(arrowPolygon(neck, s.to, width / 2, ARROW_HEAD)).fill({ color, alpha: 0.8 });
+  }
+
+  /** A lift: its spot ringed, dashed while the squad waits; its pickup too until then; the way
+   * between them. */
+  private lift(g: Graphics, s: StrikeView, radius: number, px: number, waiting: boolean): void {
+    const color = STRIKE_TINT[s.side];
+    for (const at of waiting ? [s.from, s.to] : [s.to]) {
+      for (const [a, b] of dashedArcs(CIRCLE_DASHES)) {
+        g.moveTo(at.x + Math.cos(a) * radius, at.y + Math.sin(a) * radius).arc(at.x, at.y, radius, a, b);
+      }
+    }
+    for (const [a, b] of dashedPath([s.from, s.to], DASH_M, GAP_M, false)) g.moveTo(a.x, a.y).lineTo(b.x, b.y);
+    g.stroke({ width: LINE_PX * px, color, alpha: waiting ? 1 : 0.6 });
   }
 
   /** A radar sweep (plan M21): its ring dashed, and a beam turning round it. */

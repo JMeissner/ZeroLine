@@ -34,7 +34,8 @@ const PREP_TOOLS = new Set(['deploy', 'build']);
  * mission's order; after a cast the ability tool goes back to selecting, so a second
  * barrage is a deliberate choice. The right button orders the selected squads; with a
  * palette or ability tool, or with Assault armed, a right click cancels that instead and
- * the squads stay selected. The squad panel's orders come here too: Hold, and arming the
+ * the squads stay selected. An airlift flies the squad that was selected; Escape goes back to
+ * picking another first. The squad panel's orders come here too: Hold, and arming the
  * next left click to assault. The player's squads are numbered per unit (`squadNames.ts`)
  * for the panel.
  */
@@ -63,8 +64,14 @@ export class ToolHost {
       this.construct(choice.structure);
       return;
     }
-    this.active = sameChoice(this.active, choice) ? new SelectTool() : makeTool(choice);
+    this.active = sameChoice(this.active, choice) ? new SelectTool() : makeTool(choice, this.selectedSquad());
     this.refresh();
+  }
+
+  /** The one squad selected, if there is one: an airlift takes it. */
+  private selectedSquad(): SquadRef | undefined {
+    const squads = this.active instanceof SelectTool ? this.active.selectedSquads() : [];
+    return squads.length === 1 ? squads[0] : undefined;
   }
 
   /** Lays a line of `structure` out for the selected engineers; again puts it away, with
@@ -141,6 +148,10 @@ export class ToolHost {
     if (hotkey !== undefined) {
       const ability = this.abilityUses()[hotkey - 1];
       if (context.phase === 'assault' && ability !== undefined) this.choose({ kind: 'ability', ability });
+      return;
+    }
+    if (key === 'Escape' && this.active instanceof TargetAbilityTool && this.active.back(context)) {
+      this.refresh();
       return;
     }
     this.send(this.active.onKey(key, context));
@@ -258,7 +269,7 @@ export class ToolHost {
   }
 
   private refresh(): void {
-    const state = toolState(this.active, this.map.cellSize);
+    const state = toolState(this.active, this.map.cellSize, this.latest && this.context());
     if (!sameTool(state, this.shownTool)) {
       this.shownTool = state;
       this.view.setTool(state);
@@ -333,7 +344,8 @@ function buildOptions(catalog: Catalog, alive: number): BuildOption[] {
   });
 }
 
-function makeTool(choice: ToolChoice): Tool {
+/** The tool for `choice`; an airlift starts with `squad` picked. */
+function makeTool(choice: ToolChoice, squad: SquadRef | undefined): Tool {
   switch (choice.kind) {
     case 'deploy':
       return new DeployTool(choice.unit);
@@ -344,7 +356,7 @@ function makeTool(choice: ToolChoice): Tool {
     case 'demolish':
       return new DemolishTool();
     case 'ability':
-      return new TargetAbilityTool(choice.ability);
+      return new TargetAbilityTool(choice.ability, squad);
   }
 }
 
@@ -356,14 +368,14 @@ function sameChoice(tool: Tool, choice: ToolChoice): boolean {
 }
 
 /** The active tool for the store; a line being dragged measured in meters (`cellSize`). */
-function toolState(tool: Tool, cellSize: number): ToolState {
+function toolState(tool: Tool, cellSize: number, context: ToolContext | undefined): ToolState {
   if (tool instanceof DeployTool) return { kind: 'deploy', unit: tool.unit };
   if (tool instanceof BuildTool && tool.by.kind === 'engineers') return { kind: 'construct', structure: tool.structure };
   if (tool instanceof BuildTool) {
     const line = tool.line();
     return { kind: 'build', structure: tool.structure, turned: tool.isTurned(), line: line && { meters: line.cells * cellSize, cost: line.cost } };
   }
-  if (tool instanceof TargetAbilityTool) return { kind: 'ability', ability: tool.ability };
+  if (tool instanceof TargetAbilityTool) return { kind: 'ability', ability: tool.ability, step: context && tool.step(context) };
   return tool instanceof DemolishTool ? { kind: 'demolish' } : { kind: 'select' };
 }
 
@@ -415,7 +427,7 @@ function sameTool(a: ToolState, b: ToolState | undefined): boolean {
     case 'construct':
       return b.kind === 'construct' && a.structure === b.structure;
     case 'ability':
-      return b.kind === 'ability' && a.ability === b.ability;
+      return b.kind === 'ability' && a.ability === b.ability && a.step === b.step;
     case 'select':
     case 'demolish':
       return a.kind === b.kind;

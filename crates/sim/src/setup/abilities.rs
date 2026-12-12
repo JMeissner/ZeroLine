@@ -7,9 +7,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::abilities::largest::vehicle;
 use crate::content::{ApproachDef, Content};
 use crate::core::clock::Duration;
-use crate::core::ids::{AbilityDefId, StructureDefId};
+use crate::core::ids::{AbilityDefId, StructureDefId, UnitDefId};
 use crate::core::math::Scalar;
 use crate::forces::{PerSide, Side};
 use crate::map::Map;
@@ -47,6 +48,10 @@ pub struct SideAbilitiesDef {
     /// The map's air entries (by name) the side's planes fly from.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub air_entries: Vec<String>,
+    /// The unit its paratroopers are (plan M22): soldiers on foot. Left out: the unit the
+    /// ability drops.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paratroopers: Option<String>,
     /// Structures placed for the side before the first tick, for free, through the same
     /// checks as the defense's (but anywhere on the map): its guns, stations and posts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -121,6 +126,29 @@ fn air_entries(
     Ok(out)
 }
 
+/// The unit the side's paratroopers are, if the mission names one: soldiers on foot.
+fn paratroopers(
+    def: &SideAbilitiesDef,
+    path: &str,
+    content: &Content,
+) -> Result<Option<UnitDefId>, FieldError> {
+    let Some(id) = &def.paratroopers else {
+        return Ok(None);
+    };
+    let fail = |problem: String| FieldError::new(format!("{path}.paratroopers"), problem);
+    let unit = content
+        .unit_id(id)
+        .ok_or_else(|| fail(format!("unknown unit \"{id}\"")))?;
+    let u = content.unit(unit);
+    if vehicle(u) || u.mobility.emplaced() {
+        return Err(fail(format!(
+            "{} can't jump: only soldiers on foot can",
+            u.name
+        )));
+    }
+    Ok(Some(unit))
+}
+
 /// What the abilities are checked against besides the content.
 pub struct Context<'a> {
     pub map: &'a Map,
@@ -172,6 +200,7 @@ fn side(
     }
     let placed = placed(def, &path, content)?;
     let air_entries = air_entries(def, &path, cx)?;
+    let paratroopers = paratroopers(def, &path, content)?;
     for (i, &ability) in uses.iter().enumerate() {
         let field = format!("{path}.use[{i}]");
         let a = content.ability(ability);
@@ -210,6 +239,7 @@ fn side(
             uses,
             points: CommandPointRules::default(),
             air_entries,
+            paratroopers,
         });
     };
     let field = format!("{path}.commandPoints");
@@ -241,6 +271,7 @@ fn side(
             max: points.max,
         },
         air_entries,
+        paratroopers,
     })
 }
 

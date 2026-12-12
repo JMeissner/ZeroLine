@@ -329,6 +329,9 @@ The **Air search radar** structure: a side tracks enemy aircraft within its rang
 The **Helipad** structure; the **Gunship**, **Airlift** (an own squad flown to a spot, lost with its helicopter) and **Paratroopers** (a real squad on landing).
 **Done when:** each can be cast and shot down, airlifted and dropped squads take orders on landing, and `npm run check` passes.
 
+**Plan:** [plans/m22-helicopters-drops.md](plans/m22-helicopters-drops.md)
+**Status:** implemented, 2026-12-12 (see the plan's *As built*). The user's checks: `npm run check`, `test:slow`, `test:river`, `test:e2e`.
+
 ### M23: The commander's air war and missions
 The enemy commander remembers the defender's AA, scores the threat along a flight path, shells AA and radars before an air cast, escorts its pushes with its own AA, and casts the new abilities. The shipped missions that get air and AA are decided with the user and balanced.
 **Done when:** the commander loses fewer aircraft to AA it has seen than to AA it hasn't, the chosen missions hold their balance targets, and `npm run check` passes.

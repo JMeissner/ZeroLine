@@ -4,14 +4,13 @@
 
 use slotmap::Key;
 
-use crate::abilities::{Dive, EffectKind, EffectSource, Effects, Origin};
+use crate::abilities::{Aimed, Dive, EffectKind, EffectSource, Effects, Origin};
 use crate::content::{
     Action, AmmoDef, ApproachDef, Content, ImpactPlace, Quarry, ReachDef, TargetDef,
 };
 use crate::core::hash::Fnv1a;
 use crate::forces::Side;
 use crate::mission::Mission;
-use crate::orders::Target;
 use crate::world::World;
 
 pub(super) fn hash_defs(h: &mut Fnv1a, content: &Content) {
@@ -20,6 +19,7 @@ pub(super) fn hash_defs(h: &mut Fnv1a, content: &Content) {
         match a.target {
             TargetDef::Area { radius } => h.u8(0).f32(radius),
             TargetDef::Line { length, width } => h.u8(1).f32(length).f32(width),
+            TargetDef::Lift { radius } => h.u8(2).f32(radius),
         };
         for b in &a.timeline {
             h.u32(b.at.0);
@@ -64,6 +64,9 @@ pub(super) fn hash_defs(h: &mut Fnv1a, content: &Content) {
                 }),
                 Action::Patrol { lasts } => h.u8(2).u32(lasts.0),
                 Action::Loiter { lasts } => h.u8(3).u32(lasts.0),
+                Action::Pickup { waits } => h.u8(4).u32(waits.0),
+                Action::SetDown { waits } => h.u8(5).u32(waits.0),
+                Action::Drop { unit, falls } => h.u8(6).u16(unit.0).u32(falls.0),
             };
         }
         match &a.assets {
@@ -87,6 +90,7 @@ pub(super) fn hash_defs(h: &mut Fnv1a, content: &Content) {
             ApproachDef::None => h.u8(0),
             ApproachDef::Asset => h.u8(1),
             ApproachDef::AirEntry { speed } => h.u8(2).f32(speed),
+            ApproachDef::Takeoff { speed } => h.u8(3).f32(speed),
         };
         match a.carrier {
             Some(c) => h.u8(1).u16(c.aircraft.0).u8(c.count),
@@ -108,6 +112,9 @@ pub(super) fn hash_mission(h: &mut Fnv1a, m: &Mission) {
         for &e in &a.air_entries {
             h.u32(u32::try_from(e).unwrap_or(u32::MAX));
         }
+        if let Some(unit) = a.paratroopers {
+            h.u8(0xa1).u16(unit.0);
+        }
     }
 }
 
@@ -125,10 +132,17 @@ pub(super) fn hash_state(h: &mut Fnv1a, w: &World) {
             .u16(s.next)
             .u64(s.seed);
         match s.target {
-            Target::Point { at } => h.u8(0).f32(at.x).f32(at.y),
-            Target::Line { from, toward } => {
+            Aimed::Point { at } => h.u8(0).f32(at.x).f32(at.y),
+            Aimed::Line { from, toward } => {
                 h.u8(1).f32(from.x).f32(from.y).f32(toward.x).f32(toward.y)
             }
+            Aimed::Lift { squad, from, to } => h
+                .u8(2)
+                .u64(squad.data().as_ffi())
+                .f32(from.x)
+                .f32(from.y)
+                .f32(to.x)
+                .f32(to.y),
         };
         match s.origin {
             Origin::Overhead => h.u8(0),

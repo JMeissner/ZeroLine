@@ -9,12 +9,16 @@
 //! - `forces` spawns agents and squads (`spawn_groups` for a battle's groups and the
 //!   mission's attack, `deploy` for squads bought in prep); `forces::despawn_dead` removes
 //!   the dead and the withdrawn.
+//! - A lifted squad's soldiers leave the map with `forces::embark` and come back with
+//!   `forces::land`, which also lands the paratroopers (plan M22).
 //!
 //! `Rosters` (members, centroid, extent and eye per squad) is derived, rebuilt every tick.
 
 mod agents;
 mod damage;
 mod deploy;
+mod land;
+mod riders;
 mod rosters;
 mod spawn;
 mod squads;
@@ -22,6 +26,8 @@ mod squads;
 pub use agents::{Agent, Agents};
 pub use damage::{apply_hits, despawn_dead};
 pub use deploy::deploy;
+pub use land::{LandOut, LandReads, Stick, land};
+pub use riders::{Rider, embark};
 pub use rosters::{Roster, Rosters};
 pub use spawn::spawn_groups;
 pub use squads::{Squad, SquadOrder, SquadRef, Squads, ZoneApproach};
@@ -102,6 +108,8 @@ impl<T: Copy> PerSide<T> {
 pub struct Forces {
     pub agents: Agents,
     pub squads: Squads,
+    /// Paratroopers on their way down, in the order they jumped (plan M22).
+    pub sticks: Vec<Stick>,
 }
 
 impl Forces {

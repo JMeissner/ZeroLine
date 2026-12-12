@@ -9,7 +9,7 @@ import { Meter } from './Meter';
 
 describe('the kit', () => {
   it('gives every shipped ability an icon of its own', () => {
-    const ids = ['artillery_barrage', 'recon_drone', 'air_strike', 'rocket_strike', 'dumb_bomb', 'guided_bomb', 'cruise_missile', 'awacs', 'armor_radar_sweep', 'loitering_munition', 'fighter_cover'];
+    const ids = ['artillery_barrage', 'recon_drone', 'air_strike', 'rocket_strike', 'dumb_bomb', 'guided_bomb', 'cruise_missile', 'awacs', 'armor_radar_sweep', 'loitering_munition', 'fighter_cover', 'gunship', 'airlift', 'paratroopers'];
     const icons = ids.map(abilityIcon);
     expect(icons).not.toContain('generic');
     expect(new Set(icons).size).toBe(ids.length);

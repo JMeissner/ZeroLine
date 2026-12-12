@@ -1,9 +1,11 @@
 //! Test helpers: `TestMap`, `TestContent` and `TestWorld` builders, grown by each milestone.
 
+mod air;
 mod content;
 mod map;
 mod parallel;
 
+pub use air::{AirTick, board, fly_and_land, run_abilities};
 pub use content::{TestContent, shipped_content, shipped_content_def, shipped_territory};
 pub use map::{TestMap, two_axis};
 pub use parallel::{in_parallel, seeds};
@@ -311,6 +313,7 @@ impl TestWorld {
                 },
                 // Every air entry the map has.
                 air_entries: (0..map.air_entries.len()).collect(),
+                paratroopers: None,
             };
         }
         if let Some((kind, keep, seconds)) = self.objective {

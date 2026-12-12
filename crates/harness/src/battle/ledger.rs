@@ -2,7 +2,7 @@
 //! soldiers, lost, broke, kills, kills per 100 command points, shots, hits), one per ability
 //! (casts, kills, soldiers pinned by its impacts), one per structure (built, lost, and for
 //! an ability's asset the shots it fired and how many ran out of ammo; mine kills), one per
-//! aircraft kind (sorties, shot down, soldiers its crashes killed) and one per unit that fired
+//! aircraft kind (sorties, shot down, soldiers its crashes and its own fire killed) and one per unit that fired
 //! at aircraft (shots, hits, aircraft it shot down), summed over every seed.
 //!
 //! A kill is credited by its `Killed { by }`: a shot to the unit of the killer's side that
@@ -47,6 +47,8 @@ pub struct AircraftLine {
     pub air_shots: u32,
     pub air_hits: u32,
     pub kills: u32,
+    /// Soldiers its own fire killed on the ground (plan M22: gunships).
+    pub ground_kills: u32,
 }
 
 /// One ability on one side.
@@ -115,7 +117,6 @@ impl Ledger {
         grow(&mut self.aircraft[side as usize], usize::from(aircraft))
     }
 
-    /// The unit of `side` that fires `weapon`.
     /// The aircraft kind armed with `weapon` (plan M21), if one is.
     fn flyer(sim: &Sim, weapon: u16) -> Option<u16> {
         sim.content()
@@ -124,6 +125,7 @@ impl Ledger {
             .map(|(id, _)| id.0)
     }
 
+    /// The unit that fires `weapon`.
     fn shooter(sim: &Sim, weapon: u16) -> Option<u16> {
         sim.content()
             .units()
@@ -194,17 +196,7 @@ impl Ledger {
                 PresentationEvent::Killed { unit, side, by, .. } => {
                     self.unit(side, unit).lost += 1;
                     match by {
-                        Cause::Weapon { weapon } => {
-                            let armored = sim
-                                .content()
-                                .unit(sim::core::ids::UnitDefId(unit))
-                                .armored();
-                            if let Some(u) = Self::shooter(sim, weapon) {
-                                let line = self.unit(other(side), u);
-                                line.kills += 1;
-                                line.armor += u32::from(armored);
-                            }
-                        }
+                        Cause::Weapon { weapon } => self.credit(sim, other(side), weapon, unit),
                         Cause::Blast {
                             from: Blast::Ability { ability, side: by },
                         } => self.ability(by, ability).kills += 1,
@@ -221,18 +213,8 @@ impl Ledger {
                         }
                         Cause::Blast {
                             from: Blast::Weapon { weapon, side: by },
-                        } => {
-                            let armored = sim
-                                .content()
-                                .unit(sim::core::ids::UnitDefId(unit))
-                                .armored();
                             // Credited like an ability's: friends it hit count too.
-                            if let Some(u) = Self::shooter(sim, weapon) {
-                                let line = self.unit(by, u);
-                                line.kills += 1;
-                                line.armor += u32::from(armored);
-                            }
-                        }
+                        } => self.credit(sim, by, weapon, unit),
                         Cause::Blast {
                             from: Blast::Demolition,
                         } => self.demolition_kills[side as usize] += 1,
@@ -279,6 +261,21 @@ impl Ledger {
                 PresentationEvent::WaveArrived { .. } => self.muster(sim),
                 _ => {}
             }
+        }
+    }
+
+    /// A soldier of `unit` killed by `by`'s `weapon`: its unit's kill, or its aircraft's.
+    fn credit(&mut self, sim: &Sim, by: Side, weapon: u16, unit: u16) {
+        if let Some(u) = Self::shooter(sim, weapon) {
+            let armored = sim
+                .content()
+                .unit(sim::core::ids::UnitDefId(unit))
+                .armored();
+            let line = self.unit(by, u);
+            line.kills += 1;
+            line.armor += u32::from(armored);
+        } else if let Some(k) = Self::flyer(sim, weapon) {
+            self.aircraft(by, k).ground_kills += 1;
         }
     }
 
@@ -348,6 +345,7 @@ impl Ledger {
                 mine.air_shots += l.air_shots;
                 mine.air_hits += l.air_hits;
                 mine.kills += l.kills;
+                mine.ground_kills += l.ground_kills;
             }
             for (i, l) in other.abilities[side].iter().enumerate() {
                 let mine = grow(&mut self.abilities[side], i);
@@ -483,7 +481,7 @@ pub fn table(content: &sim::content::Content, ledger: &Ledger) -> String {
     s
 }
 
-/// The aircraft rows (sorties, shot down, crash kills) and the AA rows (air shots, hits,
+/// The aircraft rows (sorties, shot down, crash and ground kills) and the AA rows (air shots, hits,
 /// aircraft shot down, by unit and then by armed aircraft), only for what flew or fired.
 fn air_rows(s: &mut String, content: &sim::content::Content, ledger: &Ledger) {
     let flew = ledger.aircraft.iter().flatten().any(|l| l.sorties > 0);
@@ -493,8 +491,8 @@ fn air_rows(s: &mut String, content: &sim::content::Content, ledger: &Ledger) {
     }
     let _ = writeln!(
         *s,
-        "{:<20} {:<4} {:>7} {:>6} {:>12}",
-        "aircraft", "side", "sorties", "downed", "crash kills"
+        "{:<20} {:<4} {:>7} {:>6} {:>12} {:>13}",
+        "aircraft", "side", "sorties", "downed", "crash kills", "ground kills"
     );
     for side in [Side::Defender, Side::Attacker] {
         for (i, l) in ledger.aircraft[side as usize].iter().enumerate() {
@@ -505,12 +503,13 @@ fn air_rows(s: &mut String, content: &sim::content::Content, ledger: &Ledger) {
                 content.aircraft(sim::core::ids::AircraftDefId(u16::try_from(i).unwrap_or(0)));
             let _ = writeln!(
                 *s,
-                "{:<20} {:<4} {:>7} {:>6} {:>12}",
+                "{:<20} {:<4} {:>7} {:>6} {:>12} {:>13}",
                 kind.name,
                 side_letter(side),
                 l.sorties,
                 l.downed,
-                l.crash_kills
+                l.crash_kills,
+                l.ground_kills
             );
         }
     }

@@ -1,0 +1,186 @@
+{
+  "player": "defender",
+  "home": {
+    "defender": {
+      "x": 150,
+      "y": 201
+    },
+    "attacker": {
+      "x": 600,
+      "y": 201
+    }
+  },
+  "territory": {
+    "defender": [
+      "West road",
+      "North crossing",
+      "Old town",
+      "Church hill",
+      "Mill quarter"
+    ],
+    "attacker": [
+      "East fields",
+      "East suburb",
+      "South woods"
+    ]
+  },
+  "abilities": {
+    "defender": {
+      "use": [
+        "gunship",
+        "airlift",
+        "paratroopers",
+        "recon_drone",
+        "air_strike"
+      ],
+      "airEntries": [
+        "West air",
+        "Southwest air"
+      ],
+      "assets": [
+        {
+          "structure": "helipad",
+          "at": {
+            "x": 28,
+            "y": 112
+          }
+        },
+        {
+          "structure": "air_control_post",
+          "at": {
+            "x": 20,
+            "y": 96
+          }
+        },
+        {
+          "structure": "drone_station",
+          "at": {
+            "x": 30,
+            "y": 104
+          }
+        }
+      ]
+    },
+    "attacker": {
+      "use": []
+    }
+  },
+  "start": {
+    "kind": "assault",
+    "squads": [
+      {
+        "unit": "rifle_squad",
+        "side": "defender",
+        "at": {
+          "x": 326,
+          "y": 194
+        },
+        "count": 2,
+        "order": {
+          "kind": "garrison",
+          "building": 5
+        }
+      },
+      {
+        "unit": "mg_team",
+        "side": "defender",
+        "at": {
+          "x": 362,
+          "y": 190
+        },
+        "count": 1
+      },
+      {
+        "unit": "rifle_squad",
+        "side": "defender",
+        "at": {
+          "x": 180,
+          "y": 200
+        },
+        "count": 1
+      },
+      {
+        "unit": "at_team",
+        "side": "defender",
+        "at": {
+          "x": 190,
+          "y": 206
+        },
+        "count": 1
+      },
+      {
+        "unit": "forward_observer",
+        "side": "defender",
+        "at": {
+          "x": 350,
+          "y": 215
+        },
+        "count": 1
+      },
+      {
+        "unit": "rifle_squad",
+        "side": "attacker",
+        "at": {
+          "x": 520,
+          "y": 200
+        },
+        "count": 4,
+        "order": {
+          "kind": "assault",
+          "to": {
+            "x": 330,
+            "y": 200
+          }
+        }
+      },
+      {
+        "unit": "assault_squad",
+        "side": "attacker",
+        "at": {
+          "x": 540,
+          "y": 190
+        },
+        "count": 2,
+        "order": {
+          "kind": "assault",
+          "to": {
+            "x": 330,
+            "y": 200
+          }
+        }
+      },
+      {
+        "unit": "humvee",
+        "side": "attacker",
+        "at": {
+          "x": 560,
+          "y": 205
+        },
+        "count": 1,
+        "order": {
+          "kind": "assault",
+          "to": {
+            "x": 400,
+            "y": 200
+          }
+        }
+      },
+      {
+        "unit": "mg_team",
+        "side": "attacker",
+        "at": {
+          "x": 560,
+          "y": 215
+        },
+        "count": 1,
+        "order": {
+          "kind": "moveTo",
+          "to": {
+            "x": 430,
+            "y": 210
+          }
+        }
+      }
+    ]
+  }
+}

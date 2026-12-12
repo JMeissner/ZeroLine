@@ -324,6 +324,7 @@ fn place_assets(w: &mut World, abilities: &setup::AbilitiesDef) -> Result<(), se
             momentum: w.territory.momentum(),
             charges: &w.charges,
             clock: w.clock,
+            rosters: &w.rosters,
             territory: &w.territory,
         };
         let mut writes = orders::Writes {
@@ -363,6 +364,7 @@ fn place_defense(w: &mut World, defense: &setup::Defense) -> Result<(), setup::F
         momentum: w.territory.momentum(),
         charges: &w.charges,
         clock: w.clock,
+        rosters: &w.rosters,
         territory: &w.territory,
     };
     let mut writes = orders::Writes {

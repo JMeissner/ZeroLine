@@ -80,26 +80,8 @@ fn reason_as(w: &mut World, side: Side, command: Command) -> String {
 /// Starts this tick's casts (`abilities::run`) and clears them, then moves the clock to
 /// `t`.
 fn fire_and_wait(w: &mut World, t: u32) {
-    crate::abilities::run(
-        &mut w.abilities,
-        &mut w.effects,
-        &w.content,
-        w.map.structures(),
-        &w.air,
-        &crate::abilities::Sighting {
-            forces: &w.forces,
-            vision: &w.vision,
-            content: &w.content,
-        },
-        0.0,
-        w.clock,
-        &w.events.cast,
-        &mut w.rng,
-        &mut crate::core::events::EventQueue::default(),
-        &mut crate::core::events::EventQueue::default(),
-        &mut crate::core::events::EventQueue::default(),
-    );
-    w.events.cast.clear();
+    let casts = std::mem::take(&mut w.events.cast);
+    crate::testing::run_abilities(w, w.clock, 0.0, &casts);
     w.clock = crate::core::clock::Tick(t);
 }
 

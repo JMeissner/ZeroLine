@@ -1,4 +1,4 @@
-import { spottedText } from './airText';
+import { landedText, liftMissedText, spottedText } from './airText';
 import { decodeSectors } from '../bridge/mapGrid';
 import type { Catalog, Defense, MapDef, MissionResult, PresentationEvent, SquadRef, TickEvents } from '../bridge/protocol';
 import type { SimClient, SimEvent, Unsubscribe } from '../bridge/SimClient';
@@ -213,6 +213,10 @@ export function connectSim(
           heard.push({ id: ++lines, at, text: strikeText(e.ability, e.at, catalog, map, sectors), kind: 'enemy' });
         } else if (e.kind === 'aircraftSpotted' && e.by === player && catalog) {
           heard.push({ id: ++lines, at, text: spottedText(e.aircraft, e.at, e.heading, { width: map.width * map.cellSize, height: map.height * map.cellSize }, catalog), kind: 'enemy' });
+        } else if (e.kind === 'squadLanded' && e.side === player && catalog) {
+          heard.push({ id: ++lines, at, text: landedText(e.unit, e.at, catalog, map, sectors), kind: 'news' });
+        } else if (e.kind === 'liftMissed' && e.side === player) {
+          heard.push({ id: ++lines, at, text: liftMissedText(e.at, map, sectors), kind: 'news' });
         } else if (e.kind === 'intel') {
           heard.push({ id: ++lines, at, text: intelText(e.report, map, tick), kind: 'enemy' });
         } else if (e.kind === 'wired' && e.side === player) {
@@ -311,6 +315,9 @@ export function eventText(
     case 'commanderRejected': // a bug in the doctrine, logged in dev
     case 'wired': // on the radio
     case 'aircraftSpotted': // on the radio
+    case 'squadLanded': // on the radio
+    case 'liftMissed': // on the radio
+    case 'jumped': // on the map
     case 'defense':
     case 'missionResolved': // the debrief
       return undefined;

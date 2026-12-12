@@ -174,7 +174,7 @@ fn a_patrol_and_a_loiter_need_an_area() {
 }
 
 #[test]
-fn an_aircrafts_weapon_must_exist_and_reach_the_air() {
+fn an_aircrafts_weapon_must_exist_and_fire_straight() {
     let mut def = TestContent::new().build();
     let kind = def
         .air
@@ -182,7 +182,7 @@ fn an_aircrafts_weapon_must_exist_and_reach_the_air() {
         .iter_mut()
         .find(|k| k.id == "bomber_jet")
         .unwrap();
-    kind.weapon = Some("rifle".into());
+    kind.weapon = Some("mortar".into());
     let kind = def
         .air
         .aircraft
@@ -191,7 +191,7 @@ fn an_aircrafts_weapon_must_exist_and_reach_the_air() {
         .unwrap();
     kind.weapon = Some("death_ray".into());
     let expected = [
-        "aircraft \"bomber_jet\": weapon: \"rifle\" must target the air (an air block and targets \"air\")",
+        "aircraft \"bomber_jet\": weapon: \"mortar\" lobs or fires in salvos: an aircraft's must fire straight",
         "aircraft \"attack_jet\": weapon: unknown weapon \"death_ray\"",
     ];
     assert_eq!(messages(&def), expected);

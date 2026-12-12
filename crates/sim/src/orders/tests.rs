@@ -81,6 +81,7 @@ fn rejections_as(w: &mut World, side: Side, commands: &[Command]) -> Vec<String>
             momentum: w.territory.momentum(),
             charges: &w.charges,
             clock: w.clock,
+            rosters: &w.rosters,
             territory: &w.territory,
         },
         &mut Writes {

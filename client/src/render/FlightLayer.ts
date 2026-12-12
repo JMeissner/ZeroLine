@@ -3,6 +3,7 @@ import type { Catalog, TickEvents, Vec2 } from '../bridge/protocol';
 import type { Snapshot, StrikeView } from '../bridge/snapshot';
 import { type AircraftLook, aircraftLook, AircraftTracks, fallShare, fallSpin, type Pose, puffLook, Trails } from './aircraft';
 import { AirFire, airShotPhase, missileAt } from './airFire';
+import { chutePose, Chutes } from './chutes';
 import {
   arcApex,
   type Bounds,
@@ -20,7 +21,9 @@ import {
 } from './flights';
 import { direction, gunShells, type MuzzleBlast, muzzleFlash, muzzleOf, muzzleSmoke, MUZZLE_SMOKE_MS } from './guns';
 import type { Frame, FrameTime, Layer } from './Layer';
-import { attackJetArt, awacsArt, bomberArt, droneArt, fighterArt, loiterArt, missileArt } from './unitArt';
+import { bladesAt, Heights, rotorsOf } from './rotors';
+import { aircraftArt, SIZE_PX } from './aircraftArt';
+import { EDGE } from './unitArt';
 import {
   AIRCRAFT_SHADOW,
   AIRCRAFT_SHADOW_ALPHA,
@@ -28,10 +31,8 @@ import {
   BLAST,
   BLAST_SMOKE,
   BULLET_FLASH,
-  DRONE_PX,
   GUN_SMOKE,
   HIT_FLASH,
-  PLANE_PX,
   SHELL,
   SHELL_PX,
   SHELL_STREAK,
@@ -56,10 +57,19 @@ const TRACER_SHARE = 0.18;
 /** Line widths, screen px. */
 const TRACER_PX = 1.4;
 const TRAIL_PX = 2.2;
+/** A bullet's spark on an aircraft it hit, screen px. */
+const SPARK_PX = 2;
 /** A burst's size, m: a flak burst, a missile's, a downed aircraft's. */
 const FLAK_M = 4;
 const MISSILE_BURST_M = 6;
 const DOWNED_M = 12;
+/** A parachute's canopy and its man, screen px across; its cloth. */
+const CANOPY_PX = 11;
+const TROOPER_PX = 3;
+const CANOPY = 0xe9e4d2;
+/** A rotor's blades, screen px wide, and its disc's opacity. */
+const BLADE_PX = 1.3;
+const ROTOR_DISC_ALPHA = 0.14;
 /** A missile's white smoke. */
 const MISSILE_SMOKE = 0xf2f2ee;
 /** A rocket comes down from its plane in this share of a bomb's time. */
@@ -75,7 +85,8 @@ const ROCKET_SHARE = 0.5;
  * viewer's own and the enemy's it tracks), drawn between its last two places with its shadow;
  * one damaged trailing black smoke; one shot down spinning, burning and sinking onto its
  * shadow; and the fire at them, tracers and flak bursts from guns, white trails from
- * missiles. Each shell leaving a gun flashes at its muzzle and leaves smoke (an enemy's only
+ * missiles; helicopters' rotors turning, a transport down on the ground sunk onto its shadow;
+ * and paratroopers drifting down under their parachutes (plan M22). Each shell leaving a gun flashes at its muzzle and leaves smoke (an enemy's only
  * where the viewer sees the gun). The same size on screen at every zoom. `drawn` counts
  * what's in the air (the canvas's `data-flights`).
  */
@@ -88,11 +99,16 @@ export class FlightLayer implements Layer {
   private readonly shellLines = new Graphics();
   /** Under the aircraft: their smoke, the fire at them, their flames. */
   private readonly airLines = new Graphics();
+  private readonly bodies = new Container();
+  /** Over the aircraft: rotors and parachutes. */
+  private readonly over = new Graphics();
   private readonly sprites: Sprite[] = [];
   private readonly textures = new Map<string, Texture>();
   private readonly tracks = new AircraftTracks();
   private readonly trails = new Trails();
   private readonly fire: AirFire;
+  private readonly heights = new Heights();
+  private readonly chutes = new Chutes();
   /** The shells that have left their guns (by `GunShell.key`), and their muzzles' blasts. */
   private readonly launched = new Map<string, { sinceMs: number; blast: MuzzleBlast | undefined }>();
   constructor(
@@ -103,14 +119,16 @@ export class FlightLayer implements Layer {
     const shells = new Container();
     shells.addChild(this.shellLines);
     this.shells = { container: shells, update: () => {}, destroy: () => {} };
-    this.container.addChild(this.airLines);
+    this.container.addChild(this.airLines, this.bodies, this.over);
     this.fire = new AirFire(catalog.weapons.map((w) => w.look));
   }
 
   /** The events of the steps behind the snapshot at `tick`: the fire at aircraft, and the
    * aircraft shot down. */
   addEvents(events: readonly TickEvents[], tick: number, tickMs: number): void {
-    this.fire.add(events, tick, tickMs, performance.now());
+    const now = performance.now();
+    this.fire.add(events, tick, tickMs, now);
+    this.chutes.add(events, tick, tickMs, now);
   }
 
   update({ snapshot, camera, time, alpha }: Frame): void {
@@ -123,20 +141,27 @@ export class FlightLayer implements Layer {
     const now = performance.now();
     this.fire.expire(now);
     this.trails.expire(now);
+    this.chutes.expire(now);
+    const over = this.over.clear();
     const g = this.airLines.clear();
     const poses = [...this.tracks.poses(alpha)];
     for (const { key, view, pose } of poses) this.trails.drop(key, aircraftLook(this.catalog.aircraft[view.def]?.id), view, pose.at, now);
     this.drawSmoke(g, now);
     this.drawFire(g, now, px);
+    const dt = this.heights.frame(now, new Set(poses.map((p) => p.key)));
     let n = 0;
-    for (const { view, pose } of poses) {
+    for (const { key, view, pose, moved } of poses) {
       const kind = this.catalog.aircraft[view.def];
       const fallTicks = (kind?.fall ?? 4) * TICKS_PER_SECOND;
       const down = fallShare(view, alpha, fallTicks);
-      n = this.aircraft(n, pose, `${aircraftLook(kind?.id)}:${view.side}`, px, down);
+      const look = aircraftLook(kind?.id);
+      const height = this.heights.of(key, look, moved, dt);
+      n = this.aircraft(n, pose, `${look}:${view.side}`, px, height, down);
+      if (down === undefined) drawRotors(over, look, pose, px, now);
       if (down !== undefined) this.drawFlames(g, pose, px, down, now);
     }
     this.sprites.forEach((s, i) => (s.visible = i < n));
+    this.drawChutes(g, over, now, px);
     this.drawn = shells + n / 2;
   }
 
@@ -168,13 +193,14 @@ export class FlightLayer implements Layer {
     }
   }
 
-  /** The fire at aircraft: a gun's tracers climbing to their burst and the flak puff there;
+  /** The fire at aircraft: a gun's tracers climbing, and a flak gun's puff where they burst (a
+   * bullet only sparks on a hit);
    * a missile's trail and its burst; a downed aircraft's burst. */
   private drawFire(g: Graphics, now: number, px: number): void {
     for (const shot of this.fire.shots) {
       const phase = airShotPhase(shot, now);
       if (!phase) continue;
-      if (shot.missile) {
+      if (shot.round === 'missile') {
         const t = 'flying' in phase ? phase.flying : 1;
         const fade = 'bursting' in phase ? 1 - phase.bursting : 1;
         const steps = 14;
@@ -198,6 +224,8 @@ export class FlightLayer implements Layer {
         const a = lerpPoint(shot.from, shot.burst, tail);
         const b = lerpPoint(shot.from, shot.burst, head);
         g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: TRACER_PX * px, color: TRACER, alpha: 0.9, cap: 'round' });
+      } else if (shot.round === 'bullet') {
+        g.circle(shot.burst.x, shot.burst.y, SPARK_PX * px).fill({ color: HIT_FLASH, alpha: 0.9 * (1 - phase.bursting) });
       } else {
         const k = phase.bursting;
         if (shot.hit && k < 0.25) g.circle(shot.burst.x, shot.burst.y, FLAK_M * 0.8).fill({ color: HIT_FLASH, alpha: 0.9 * (1 - k * 4) });
@@ -307,11 +335,27 @@ export class FlightLayer implements Layer {
     return { x: at.x + AIRCRAFT_SHADOW_PX.x * px, y: at.y + AIRCRAFT_SHADOW_PX.y * px };
   }
 
-  /** An aircraft and its shadow, as sprites `n` and `n + 1`; the next free one. One that's
-   * falling (`down`, 0–1) sinks onto its shadow, shrinks and spins, darkened. */
-  private aircraft(n: number, pose: Pose, key: string, px: number, down: number | undefined): number {
+  /** The paratroopers on their way down: each one's shadow on the ground, and over it his
+   * canopy opening, in his side's color at its middle. */
+  private drawChutes(ground: Graphics, over: Graphics, now: number, px: number): void {
+    for (const c of this.chutes.chutes) {
+      const p = chutePose(c, now);
+      if (!p) continue;
+      const r = (0.5 * (TROOPER_PX + (CANOPY_PX - TROOPER_PX) * p.open) * (0.85 + 0.3 * p.height)) * px;
+      ground
+        .circle(p.at.x + AIRCRAFT_SHADOW_PX.x * px * p.height, p.at.y + AIRCRAFT_SHADOW_PX.y * px * p.height, r)
+        .fill({ color: AIRCRAFT_SHADOW, alpha: AIRCRAFT_SHADOW_ALPHA });
+      over.circle(p.at.x, p.at.y, r).fill({ color: CANOPY }).stroke({ width: 0.8 * px, color: EDGE });
+      over.circle(p.at.x, p.at.y, Math.max(0.35 * r, 0.5 * TROOPER_PX * px)).fill(SIDE_TINT[c.side]);
+    }
+  }
+
+  /** An aircraft and its shadow, as sprites `n` and `n + 1`; the next free one. `height` is
+   * how high it's drawn over its shadow (1: flying). One that's falling (`down`, 0–1) sinks
+   * onto its shadow, shrinks and spins, darkened. */
+  private aircraft(n: number, pose: Pose, key: string, px: number, height: number, down: number | undefined): number {
     const texture = this.texture(key);
-    const lift = 1 - (down ?? 0);
+    const lift = (1 - (down ?? 0)) * height;
     const shadow = this.sprite(n);
     shadow.texture = texture;
     shadow.tint = AIRCRAFT_SHADOW;
@@ -335,7 +379,7 @@ export class FlightLayer implements Layer {
     if (!sprite) {
       sprite = new Sprite({ anchor: 0.5 });
       this.sprites.push(sprite);
-      this.container.addChild(sprite);
+      this.bodies.addChild(sprite);
     }
     return sprite;
   }
@@ -346,7 +390,7 @@ export class FlightLayer implements Layer {
     if (cached) return cached;
     const [kind, sideText] = key.split(':');
     const mark = SIDE_TINT[sideText === '1' ? 1 : 0];
-    const { g, frame } = art(kind as AircraftLook, mark);
+    const { g, frame } = aircraftArt(kind as AircraftLook, mark);
     const texture = this.renderer.generateTexture({ target: g, frame, resolution: RESOLUTION, antialias: true });
     g.destroy();
     this.textures.set(key, texture);
@@ -354,23 +398,14 @@ export class FlightLayer implements Layer {
   }
 }
 
-/** An aircraft look's silhouette, with its side's `mark`. */
-function art(look: AircraftLook, mark: number) {
-  switch (look) {
-    case 'drone':
-      return droneArt(DRONE_PX, mark);
-    case 'missile':
-      return missileArt(DRONE_PX * 0.8, mark);
-    case 'attack':
-      return attackJetArt(PLANE_PX, mark);
-    case 'bomber':
-      return bomberArt(PLANE_PX * 1.15, mark);
-    case 'awacs':
-      return awacsArt(PLANE_PX * 1.4, mark);
-    case 'fighter':
-      return fighterArt(PLANE_PX * 0.9, mark);
-    case 'loiter':
-      return loiterArt(DRONE_PX * 0.7, mark);
+/** A helicopter's rotors, turning over their discs. */
+function drawRotors(g: Graphics, look: AircraftLook, pose: Pose, px: number, now: number): void {
+  for (const rotor of rotorsOf(look)) {
+    const { hub, tips, radius } = bladesAt(rotor, pose.at, pose.heading, SIZE_PX[look] * px, now);
+    g.circle(hub.x, hub.y, radius).fill({ color: AIRCRAFT_SHADOW, alpha: ROTOR_DISC_ALPHA });
+    for (const tip of tips) g.moveTo(hub.x, hub.y).lineTo(tip.x, tip.y);
+    g.stroke({ width: BLADE_PX * px, color: EDGE, alpha: 0.85 });
+    g.circle(hub.x, hub.y, 1.3 * px).fill(EDGE);
   }
 }
 

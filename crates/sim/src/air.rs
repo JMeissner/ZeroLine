@@ -2,7 +2,7 @@
 //! them: `fly` launches each strike's carriers, moves them along their flights (a loitering
 //! munition into its dive once its strike has found a vehicle), crashes the downed and lets
 //! the patrolling fire (plan M21); `apply_hits` takes AA's and fighters' hits off their
-//! health.
+//! health; `load` takes a lifted squad aboard (plan M22).
 //!
 //! An aircraft follows its strike's timeline, never the other way round: a plane reaches its
 //! run when the strike's first bomb is due, a drone its circle when its reveal starts. So a
@@ -12,25 +12,29 @@
 
 mod flight;
 mod fly;
+#[cfg(test)]
+mod helicopter_tests;
 mod hits;
 pub mod path;
 mod patrol;
+mod run;
 #[cfg(test)]
 mod station_tests;
+pub mod stops;
 #[cfg(test)]
 mod tests;
 
 pub use flight::Flight;
-pub use fly::{FlyOut, fly};
+pub use fly::{FlyOut, FlyReads, fly, load};
 pub use hits::apply_hits;
 
 use slotmap::SlotMap;
 
 use crate::content::Content;
 use crate::core::clock::Tick;
-use crate::core::ids::{AircraftDefId, AircraftId, StrikeId};
+use crate::core::ids::{AircraftDefId, AircraftId, SquadId, StrikeId};
 use crate::core::math::{Scalar, Vec2};
-use crate::forces::Side;
+use crate::forces::{Rider, Side};
 
 /// The aircraft in flight, in the order they took off.
 #[derive(Clone, Debug, Default)]
@@ -54,6 +58,18 @@ pub struct Aircraft {
     pub flight: Flight,
     /// What it does besides carrying its strike's beats (plan M21).
     pub duty: Duty,
+    /// Who rides in it (plan M22).
+    pub cargo: Cargo,
+}
+
+/// What an aircraft carries besides its strike's beats (plan M22).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Cargo {
+    #[default]
+    Empty,
+    /// The soldiers of `squad`, which stays in the squad store without any on the map. If the
+    /// aircraft crashes they're lost.
+    Squad { squad: SquadId, riders: Vec<Rider> },
 }
 
 /// What an aircraft does on its own (plan M21).
@@ -62,7 +78,8 @@ pub enum Duty {
     /// Only what its strike's beats do.
     Carry,
     /// From `from` to `until` it fires its weapon at the enemy aircraft over the disc of
-    /// `radius` m round `center`, its next shot no sooner than `next_shot`.
+    /// `radius` m round `center`, or at the enemy its side sees on the ground there (plan
+    /// M22), its next shot no sooner than `next_shot`.
     Patrol {
         center: Vec2,
         radius: Scalar,

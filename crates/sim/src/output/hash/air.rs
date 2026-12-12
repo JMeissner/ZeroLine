@@ -1,10 +1,11 @@
 //! The state hash of what flies (plan M18): the air rules and aircraft kinds, each weapon's
 //! reach into the air, and every aircraft in flight.
 
-use crate::air::{Duty, Flight};
+use crate::air::stops::Hover;
+use crate::air::{Cargo, Duty, Flight};
 use crate::content::{AirFire, AirframeDef, Content, Targets};
 use crate::core::hash::Fnv1a;
-use crate::forces::Side;
+use crate::forces::{Side, Stick};
 
 pub(super) fn hash_targets(h: &mut Fnv1a, targets: Targets) {
     match targets {
@@ -37,7 +38,9 @@ pub(super) fn hash_content(h: &mut Fnv1a, content: &Content) {
             .u8(match k.airframe {
                 AirframeDef::Plane => 0,
                 AirframeDef::Missile => 1,
-            });
+                AirframeDef::Helicopter => 2,
+            })
+            .u32(k.seats);
         match k.crash {
             Some(c) => h.u8(1).f32(c.radius).f32(c.damage).f32(c.suppression),
             None => h.u8(0),
@@ -81,7 +84,9 @@ pub(super) fn hash_state(h: &mut Fnv1a, w: &crate::world::World) {
                 .u32(until.0)
                 .u32(next_shot.0),
         };
+        hash_cargo(h, &a.cargo);
     }
+    hash_sticks(h, &w.forces.sticks);
     for side in Side::BOTH {
         let tracked = w.vision.tracked(side);
         h.u32(u32::try_from(tracked.len()).unwrap_or(u32::MAX));
@@ -92,6 +97,37 @@ pub(super) fn hash_state(h: &mut Fnv1a, w: &crate::world::World) {
         h.u32(u32::try_from(warned.len()).unwrap_or(u32::MAX));
         for strike in warned {
             h.u64(strike.data().as_ffi());
+        }
+    }
+}
+
+/// Who rides in an aircraft.
+fn hash_cargo(h: &mut Fnv1a, cargo: &Cargo) {
+    use slotmap::Key;
+    match cargo {
+        Cargo::Empty => {
+            h.u8(0);
+        }
+        Cargo::Squad { squad, riders } => {
+            h.u8(1).u64(squad.data().as_ffi());
+            for r in riders {
+                h.f32(r.health).f32(r.suppression);
+            }
+        }
+    }
+}
+
+/// The paratroopers on their way down.
+fn hash_sticks(h: &mut Fnv1a, sticks: &[Stick]) {
+    h.u32(u32::try_from(sticks.len()).unwrap_or(u32::MAX));
+    for s in sticks {
+        h.u8(s.side as u8)
+            .u16(s.unit.0)
+            .f32(s.at.x)
+            .f32(s.at.y)
+            .u32(s.lands.0);
+        for p in &s.points {
+            h.f32(p.x).f32(p.y);
         }
     }
 }
@@ -162,6 +198,21 @@ fn hash_flight(h: &mut Fnv1a, flight: &Flight) {
                 .f32(to.y)
                 .u32(launched.0)
                 .u32(arrive.0);
+        }
+        Flight::Stops {
+            home,
+            stops,
+            launched,
+            speed,
+        } => {
+            h.u8(5).f32(home.x).f32(home.y).u32(launched.0).f32(*speed);
+            for s in stops {
+                h.f32(s.at.x).f32(s.at.y).u32(s.arrive.0).u32(s.leave.0);
+                match s.hover {
+                    Hover::Down => h.u8(0),
+                    Hover::Facing { round } => h.u8(1).f32(round.x).f32(round.y),
+                };
+            }
         }
         Flight::Falling {
             since,

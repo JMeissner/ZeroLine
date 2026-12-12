@@ -1,17 +1,16 @@
 //! Flight, carriers and hits, one rule each (plan M18), on hand-built stores: each tick runs
 //! the strikes, then the flight, then the hits, as the tick does.
 
-use crate::abilities::{EffectSource, Origin, Reload, run};
-use crate::air::{Air, apply_hits, fly};
+use crate::abilities::{Aimed, EffectSource, Origin, Reload};
+use crate::air::{Air, apply_hits};
 use crate::content::Content;
 use crate::core::clock::Tick;
-use crate::core::events::{AirHit, Blast, Cast, EventQueue, Explosion};
+use crate::core::events::{AirHit, Blast, Cast, EventQueue, Explosion, Hit};
 use crate::core::ids::{AircraftId, WeaponDefId};
 use crate::core::math::{Vec2, vec2};
 use crate::forces::Side;
-use crate::orders::Target;
 use crate::output::PresentationEvent;
-use crate::testing::{TestMap, TestWorld};
+use crate::testing::{TestMap, TestWorld, board, fly_and_land, run_abilities};
 use crate::world::World;
 
 pub(super) const SECOND: u32 = 20;
@@ -29,7 +28,7 @@ fn air_strike(w: &World) -> Cast {
     Cast {
         side: Side::Defender,
         ability: w.content.ability_id("air_strike").unwrap(),
-        target: Target::Line {
+        target: Aimed::Line {
             from: vec2(200.0, 100.0),
             toward: vec2(300.0, 100.0),
         },
@@ -45,7 +44,7 @@ fn drone(w: &World) -> Cast {
     Cast {
         side: Side::Attacker,
         ability: w.content.ability_id("recon_drone").unwrap(),
-        target: Target::Point {
+        target: Aimed::Point {
             at: vec2(200.0, 100.0),
         },
         reload: Reload::Side,
@@ -59,6 +58,7 @@ fn drone(w: &World) -> Cast {
 #[derive(Default)]
 pub(super) struct Tick1 {
     pub(super) blasts: Vec<Explosion>,
+    pub(super) hits: Vec<Hit>,
     pub(super) events: Vec<PresentationEvent>,
 }
 
@@ -68,53 +68,23 @@ pub(super) fn tick(w: &mut World, t: u32, casts: &[Cast], hits: &[AirHit]) -> Ti
     for &c in casts {
         queue.push(c);
     }
-    let (mut launches, mut explosions, mut out) = (
-        EventQueue::default(),
-        EventQueue::default(),
-        EventQueue::default(),
-    );
-    run(
-        &mut w.abilities,
-        &mut w.effects,
-        &w.content,
-        w.map.structures(),
-        &w.air,
-        &crate::abilities::Sighting {
-            forces: &w.forces,
-            vision: &w.vision,
-            content: &w.content,
-        },
-        0.0,
-        Tick(t),
-        &queue,
-        &mut w.rng,
-        &mut launches,
-        &mut explosions,
-        &mut out,
-    );
-    let mut air_hits = EventQueue::default();
-    fly(
-        &mut w.air,
-        &w.abilities,
-        &w.content,
-        &w.forces.agents,
-        w.map.bounds(),
-        Tick(t),
-        &launches,
-        &mut crate::air::FlyOut {
-            rng: &mut w.rng,
-            explosions: &mut explosions,
-            air_hits: &mut air_hits,
-            out: &mut out,
-        },
-    );
+    let mut done = run_abilities(w, Tick(t), 0.0, &queue);
+    fly_and_land(w, Tick(t), &mut done);
     for &h in hits {
-        air_hits.push(h);
+        done.air_hits.push(h);
     }
-    apply_hits(&mut w.air, &w.content, Tick(t), &air_hits, &mut out);
+    apply_hits(
+        &mut w.air,
+        &w.content,
+        Tick(t),
+        &done.air_hits,
+        &mut done.out,
+    );
+    board(w, &done);
     Tick1 {
-        blasts: explosions.drain().collect(),
-        events: out.drain().collect(),
+        blasts: done.explosions.drain().collect(),
+        hits: done.hits.drain().collect(),
+        events: done.out.drain().collect(),
     }
 }
 
@@ -323,7 +293,7 @@ fn a_miss_or_a_hit_on_a_falling_aircraft_does_nothing() {
 fn missile(w: &World) -> Cast {
     Cast {
         ability: w.content.ability_id("cruise_missile").unwrap(),
-        target: Target::Point {
+        target: Aimed::Point {
             at: vec2(200.0, 100.0),
         },
         ..air_strike(w)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PresentationEvent, TickEvents } from '../bridge/protocol';
-import { AirFire, airShotPhase, BURST_MS, FLAK_MS, MISS_M, MISSILE_MS, missileAt, TRAIL_MS } from './airFire';
+import { AirFire, airShotPhase, BURST_MS, FLAK_MS, MISS_M, MISSILE_MS, missileAt, SPARK_MS, TRAIL_MS } from './airFire';
 
 function shot(weapon: number, hit: boolean): PresentationEvent {
   return { kind: 'airShot', from: { x: 0, y: 0 }, to: { x: 100, y: 0 }, weapon, side: 'defender', hit };
@@ -29,8 +29,8 @@ describe('fire at aircraft', () => {
     f.add(events(shot(0, true), shot(1, true)), 10, 50, 1000);
     const [flak, missile] = f.shots;
     if (!flak || !missile) throw new Error('two shots');
-    expect(flak.missile).toBe(false);
-    expect(missile.missile).toBe(true);
+    expect(flak.round).toBe('flak');
+    expect(missile.round).toBe('missile');
     expect(airShotPhase(flak, 1000 + FLAK_MS / 2)).toEqual({ flying: 0.5 });
     expect(airShotPhase(flak, 1000 + FLAK_MS + BURST_MS / 2)).toEqual({ bursting: 0.5 });
     expect(airShotPhase(missile, 1000 + MISSILE_MS / 2)).toEqual({ flying: 0.5 });
@@ -38,6 +38,17 @@ describe('fire at aircraft', () => {
     expect(f.shots).toEqual([missile]);
     f.expire(1000 + MISSILE_MS + TRAIL_MS + 1);
     expect(f.shots).toHaveLength(0);
+  });
+
+  it('a bullet leaves no burst: a short spark where it hit, nothing on a miss', () => {
+    const f = new AirFire(['bullet'], () => 0.5);
+    const shot = (hit: boolean) => ({ kind: 'airShot', from: { x: 0, y: 0 }, to: { x: 100, y: 0 }, weapon: 0, side: 'defender', hit }) as const;
+    f.add([{ tick: 9, events: [shot(true), shot(false)] }], 10, 50, 1000);
+    const [hit, miss] = f.shots;
+    expect(airShotPhase(miss!, 1000 + FLAK_MS / 2)).toEqual({ flying: 0.5 });
+    expect(airShotPhase(miss!, 1000 + FLAK_MS)).toBeUndefined();
+    expect(airShotPhase(hit!, 1000 + FLAK_MS)).toEqual({ bursting: 0 });
+    expect(airShotPhase(hit!, 1000 + FLAK_MS + SPARK_MS + 1)).toBeUndefined();
   });
 
   it('flies a missile on a curve from its launcher to its burst', () => {

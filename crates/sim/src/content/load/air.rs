@@ -2,7 +2,9 @@
 //! carriers (plan M18).
 
 use crate::content::air::{AirRules, Aircraft, Carrier};
-use crate::content::defs::{AbilityDef, AirDef, ApproachDef, TargetsDef, WeaponDef};
+use crate::content::defs::{
+    AbilityDef, AirDef, AirframeDef, ApproachDef, TargetsDef, TrajectoryDef, WeaponDef,
+};
 use crate::content::load::{ContentProblem, ContentSubject, Report};
 use crate::core::clock::Duration;
 use crate::core::ids::{AircraftDefId, WeaponDefId};
@@ -22,6 +24,7 @@ const CEILING: (Scalar, Scalar) = (10.0, 30_000.0);
 const TRACKING: (Scalar, Scalar) = (1.0, 2_000.0);
 const AIR_DAMAGE: (Scalar, Scalar) = (0.0, 100_000.0);
 const CARRIERS: (u32, u32) = (1, 4);
+const SEATS: (u32, u32) = (0, 50);
 
 /// The rules and the aircraft kinds (an armed one's weapon among `weapons`).
 pub(super) fn air(
@@ -58,12 +61,19 @@ pub(super) fn air(
         if let Some(id) = &a.weapon {
             match weapons.iter().find(|w| w.id == *id) {
                 None => r.push(format!("weapon: unknown weapon \"{id}\"")),
-                Some(w) if w.targets == TargetsDef::Ground || w.air.is_none() => r.push(format!(
-                    "weapon: \"{id}\" must target the air (an air block and targets \"air\")"
-                )),
+                // One that fires at the ground fires straight, one shot at a time.
+                Some(w)
+                    if w.targets == TargetsDef::Ground
+                        && (w.salvo.is_some() || w.trajectory != TrajectoryDef::Direct) =>
+                {
+                    r.push(format!(
+                        "weapon: \"{id}\" lobs or fires in salvos: an aircraft's must fire straight"
+                    ));
+                }
                 Some(_) => {}
             }
         }
+        r.between_u32("seats", a.seats, SEATS);
         seen.push(&a.id);
     }
     let rules = AirRules {
@@ -88,6 +98,7 @@ pub(super) fn air(
                 .and_then(|id| weapons.iter().position(|w| w.id == *id))
                 .and_then(|i| u16::try_from(i).ok())
                 .map(WeaponDefId),
+            seats: a.seats,
         })
         .collect();
     (rules, kinds)
@@ -140,12 +151,22 @@ pub(super) fn carrier(a: &AbilityDef, air: &AirDef, r: &mut Report<'_>) -> Optio
     };
     let kind = &air.aircraft[i];
     match a.approach {
-        ApproachDef::None => r.push("a carrier needs an airEntry or asset approach".into()),
-        ApproachDef::AirEntry { speed } if (speed - kind.speed).abs() > 1e-3 => r.push(format!(
-            "approach speed ({speed}) must be the carrier's ({})",
-            kind.speed
-        )),
-        ApproachDef::AirEntry { .. } | ApproachDef::Asset => {}
+        ApproachDef::None => {
+            r.push("a carrier needs an airEntry, asset or takeoff approach".into());
+        }
+        ApproachDef::AirEntry { speed } | ApproachDef::Takeoff { speed }
+            if (speed - kind.speed).abs() > 1e-3 =>
+        {
+            r.push(format!(
+                "approach speed ({speed}) must be the carrier's ({})",
+                kind.speed
+            ));
+        }
+        ApproachDef::AirEntry { .. } | ApproachDef::Asset | ApproachDef::Takeoff { .. } => {}
+    }
+    let helicopter = kind.airframe == AirframeDef::Helicopter;
+    if helicopter != matches!(a.approach, ApproachDef::Takeoff { .. }) {
+        r.push("a helicopter takes off from its asset, and nothing else does".into());
     }
     Some(Carrier {
         aircraft: AircraftDefId(u16::try_from(i).unwrap_or(0)),

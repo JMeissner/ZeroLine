@@ -3,8 +3,7 @@
 use super::*;
 use crate::content::{AbilityDef, AbilityLook, ImpactPlace, StepDef, TargetDef};
 use crate::core::math::vec2;
-use crate::orders::Target;
-use crate::testing::TestWorld;
+use crate::testing::{TestWorld, fly_and_land, run_abilities};
 use crate::world::World;
 
 const SECOND: u32 = 20;
@@ -20,44 +19,9 @@ fn play(w: &mut World, casts: &[Cast], ticks: u32) -> Vec<(u32, Explosion)> {
                 queue.push(c);
             }
         }
-        let mut explosions = EventQueue::default();
-        let mut out = EventQueue::default();
-        let mut launches = EventQueue::default();
-        run(
-            &mut w.abilities,
-            &mut w.effects,
-            &w.content,
-            w.map.structures(),
-            &w.air,
-            &crate::abilities::Sighting {
-                forces: &w.forces,
-                vision: &w.vision,
-                content: &w.content,
-            },
-            w.territory.momentum(),
-            Tick(t),
-            &queue,
-            &mut w.rng,
-            &mut launches,
-            &mut explosions,
-            &mut out,
-        );
-        crate::air::fly(
-            &mut w.air,
-            &w.abilities,
-            &w.content,
-            &w.forces.agents,
-            w.map.bounds(),
-            Tick(t),
-            &launches,
-            &mut crate::air::FlyOut {
-                rng: &mut w.rng,
-                explosions: &mut explosions,
-                air_hits: &mut EventQueue::default(),
-                out: &mut out,
-            },
-        );
-        blasts.extend(explosions.drain().map(|e| (t, e)));
+        let mut done = run_abilities(w, Tick(t), w.territory.momentum(), &queue);
+        fly_and_land(w, Tick(t), &mut done);
+        blasts.extend(done.explosions.drain().map(|e| (t, e)));
     }
     blasts
 }
@@ -66,7 +30,7 @@ fn id(w: &World, ability: &str) -> AbilityDefId {
     w.content.ability_id(ability).unwrap()
 }
 
-fn cast(w: &World, ability: &str, side: Side, target: Target) -> Cast {
+fn cast(w: &World, ability: &str, side: Side, target: Aimed) -> Cast {
     Cast {
         side,
         ability: id(w, ability),
@@ -84,8 +48,8 @@ fn sighting(w: &World) -> Sighting<'_> {
     }
 }
 
-fn point(x: f32, y: f32) -> Target {
-    Target::Point { at: vec2(x, y) }
+fn point(x: f32, y: f32) -> Aimed {
+    Aimed::Point { at: vec2(x, y) }
 }
 
 #[test]
@@ -129,7 +93,7 @@ fn along_impacts_are_evenly_spaced_on_the_line() {
         &w,
         "air_strike",
         Side::Defender,
-        Target::Line {
+        Aimed::Line {
             from,
             toward: vec2(13.0, 14.0),
         },
@@ -167,25 +131,7 @@ fn a_reveal_creates_one_effect_that_ends_on_time() {
     // The strike is done with its one beat.
     assert_eq!(w.abilities.strikes().count(), 0);
     let mut later = |t: u32| {
-        run(
-            &mut w.abilities,
-            &mut w.effects,
-            &w.content,
-            w.map.structures(),
-            &w.air,
-            &crate::abilities::Sighting {
-                forces: &w.forces,
-                vision: &w.vision,
-                content: &w.content,
-            },
-            0.0,
-            Tick(t),
-            &EventQueue::default(),
-            &mut w.rng,
-            &mut EventQueue::default(),
-            &mut EventQueue::default(),
-            &mut EventQueue::default(),
-        );
+        run_abilities(&mut w, Tick(t), 0.0, &EventQueue::default());
         w.effects.len()
     };
     assert_eq!(later(24 * SECOND - 1), 1);
@@ -201,26 +147,7 @@ fn a_strike_is_removed_after_its_last_beat() {
     assert_eq!(w.abilities.strikes().count(), 1);
     let (_, s) = w.abilities.strikes().next().unwrap();
     assert_eq!(usize::from(s.next), 15);
-    let mut out = EventQueue::default();
-    run(
-        &mut w.abilities,
-        &mut w.effects,
-        &w.content,
-        w.map.structures(),
-        &w.air,
-        &crate::abilities::Sighting {
-            forces: &w.forces,
-            vision: &w.vision,
-            content: &w.content,
-        },
-        0.0,
-        Tick(last),
-        &EventQueue::default(),
-        &mut w.rng,
-        &mut EventQueue::default(),
-        &mut EventQueue::default(),
-        &mut out,
-    );
+    run_abilities(&mut w, Tick(last), 0.0, &EventQueue::default());
     assert_eq!(w.abilities.strikes().count(), 0);
 }
 
@@ -228,7 +155,6 @@ fn a_strike_is_removed_after_its_last_beat() {
 fn the_cooldown_is_set_at_the_cast_and_momentum_shortens_the_attackers() {
     let mut w = TestWorld::new().build();
     let barrage = id(&w, "artillery_barrage");
-    let mut out = EventQueue::default();
     let mut casts = EventQueue::default();
     casts.push(cast(
         &w,
@@ -242,25 +168,7 @@ fn the_cooldown_is_set_at_the_cast_and_momentum_shortens_the_attackers() {
         Side::Attacker,
         point(9.0, 5.0),
     ));
-    run(
-        &mut w.abilities,
-        &mut w.effects,
-        &w.content,
-        w.map.structures(),
-        &w.air,
-        &crate::abilities::Sighting {
-            forces: &w.forces,
-            vision: &w.vision,
-            content: &w.content,
-        },
-        1.0,
-        Tick(100),
-        &casts,
-        &mut w.rng,
-        &mut EventQueue::default(),
-        &mut EventQueue::default(),
-        &mut out,
-    );
+    let mut done = run_abilities(&mut w, Tick(100), 1.0, &casts);
     assert_eq!(
         w.abilities.ready_at(Side::Defender, barrage),
         Tick(100 + 65 * SECOND)
@@ -273,7 +181,7 @@ fn the_cooldown_is_set_at_the_cast_and_momentum_shortens_the_attackers() {
         w.abilities.ready_in(Side::Defender, barrage, Tick(110)),
         Duration(65 * SECOND - 10)
     );
-    let called: Vec<PresentationEvent> = out.drain().collect();
+    let called: Vec<PresentationEvent> = done.out.drain().collect();
     assert_eq!(
         called[0],
         PresentationEvent::StrikeCalled {
@@ -386,25 +294,7 @@ fn an_asset_reloads_and_counts_its_shots_and_is_forgotten_when_gone() {
     let mut casts = EventQueue::default();
     casts.push(barrage);
     let tick = |w: &mut World, t: u32, momentum: Scalar, casts: &EventQueue<Cast>| {
-        run(
-            &mut w.abilities,
-            &mut w.effects,
-            &w.content,
-            w.map.structures(),
-            &w.air,
-            &crate::abilities::Sighting {
-                forces: &w.forces,
-                vision: &w.vision,
-                content: &w.content,
-            },
-            momentum,
-            Tick(t),
-            casts,
-            &mut w.rng,
-            &mut EventQueue::default(),
-            &mut EventQueue::default(),
-            &mut EventQueue::default(),
-        );
+        run_abilities(w, Tick(t), momentum, casts);
     };
     tick(&mut w, 10, 0.0, &casts);
     assert_eq!(
@@ -455,7 +345,7 @@ fn a_planes_beats_count_from_its_arrival() {
     let strike = Strike {
         ability: air,
         side: Side::Defender,
-        target: Target::Line {
+        target: Aimed::Line {
             from: vec2(240.0, 0.0),
             toward: vec2(250.0, 0.0),
         },

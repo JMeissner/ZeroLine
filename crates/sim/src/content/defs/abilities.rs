@@ -84,6 +84,9 @@ pub enum ApproachDef {
     /// A plane from the side's air entry nearest the run's start, at `speed` m/s: its first
     /// beat comes when it's there.
     AirEntry { speed: Scalar },
+    /// A helicopter that takes off from the asset and flies at `speed` m/s (plan M22): its
+    /// beats count from when it's there.
+    Takeoff { speed: Scalar },
 }
 
 impl ApproachDef {
@@ -102,6 +105,9 @@ pub enum TargetDef {
     /// A start and a heading: a corridor `length` m long and `width` m wide. The length is
     /// the ability's, not the drag's.
     Line { length: Scalar, width: Scalar },
+    /// An own squad, and the spot to fly it to (plan M22). The squad must still be within
+    /// `radius` m of where it was picked when the helicopter is ready to go.
+    Lift { radius: Scalar },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,6 +129,12 @@ pub enum AbilityLook {
     Loiter,
     /// Fighters patrolling over an area (plan M21).
     Fighters,
+    /// A gunship hovering at an area's edge, firing into it (plan M22).
+    Gunship,
+    /// A transport helicopter flying a squad from one spot to another (plan M22).
+    Airlift,
+    /// Paratroopers dropped over an area (plan M22).
+    Paratroopers,
 }
 
 /// One step of an ability: a primitive.
@@ -167,13 +179,24 @@ pub enum StepDef {
         #[cfg_attr(feature = "ts", tsify(optional))]
         only: Quarry,
     },
-    /// The carriers circle over the target for `seconds`, each firing its own weapon at the
-    /// enemy aircraft over the target's area (plan M21). Needs an armed carrier.
+    /// The carriers keep station over the target for `seconds`, each firing its own weapon:
+    /// one that reaches the air at the enemy aircraft over the target's area (plan M21), one
+    /// that fires at the ground at the enemy its side sees there (plan M22). Needs an armed
+    /// carrier.
     Patrol { seconds: Scalar },
     /// The carrier circles over the target until it finds an enemy vehicle there, then dives
     /// on it (plan M21): the steps after it count from the dive's end. With none found in
     /// `seconds` it flies home and they don't happen. One per ability, not in a repeat.
     Loiter { seconds: Scalar },
+    /// The helicopter is on the ground at the squad of a `lift` for `seconds`, then leaves
+    /// with it (plan M22). The steps after it also wait for the flight to the spot.
+    Pickup { seconds: Scalar },
+    /// The helicopter is on the ground at the spot of a `lift` for `seconds`, then the squad
+    /// is out (plan M22).
+    SetDown { seconds: Scalar },
+    /// The carrier drops a squad of `unit` (or of the one the mission names for its side) over
+    /// the area (plan M22): `seconds` later it lands, scattered over it.
+    Drop { unit: String, seconds: Scalar },
 }
 
 /// Where an impact lands.

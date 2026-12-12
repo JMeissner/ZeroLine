@@ -21,11 +21,13 @@ mod hit_chance;
 mod mines;
 mod mounts;
 mod salvos;
+mod shot;
 mod targets;
 
 pub use hit_chance::{MAX_CHANCE, hit_chance};
 pub use mines::mines;
 pub use salvos::Launcher;
+pub use shot::{Shot, ShotOut, shoot};
 pub use targets::MAX_CANDIDATES;
 
 use slotmap::SecondaryMap;

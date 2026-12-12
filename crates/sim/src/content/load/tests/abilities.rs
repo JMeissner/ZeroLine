@@ -90,7 +90,7 @@ fn ability_ids_are_unique_and_names_not_empty() {
         messages(&def),
         [
             "ability \"recon_drone\": name is empty",
-            "abilities[11]: id \"air_strike\" is used twice",
+            "abilities[13]: id \"air_strike\" is used twice",
         ]
     );
 }
@@ -283,7 +283,7 @@ fn a_timeline_lasts_at_most_120_seconds() {
 
 #[test]
 fn steps_after_a_repeat_start_count_times_interval_after_it() {
-    let beats = crate::content::compile(&[
+    let steps = [
         StepDef::Repeat {
             count: 3,
             interval: 1.0,
@@ -294,7 +294,8 @@ fn steps_after_a_repeat_start_count_times_interval_after_it() {
             seconds: 5.0,
             only: crate::content::Quarry::Any,
         },
-    ]);
+    ];
+    let beats = crate::content::compile(&steps, &[]);
     let at: Vec<u32> = beats.iter().map(|b| b.at.0).collect();
     assert_eq!(at, [0, 20, 40, 60]);
 }

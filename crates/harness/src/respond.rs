@@ -92,6 +92,8 @@ impl Respond {
                 from: at,
                 toward: sim.map().rally_point(sector),
             },
+            // A helicopter moving a squad shells nothing.
+            sim::content::TargetDef::Lift { .. } => return None,
         };
         (ready && affordable).then(|| Command::new(Order::UseAbility { ability, target }))
     }

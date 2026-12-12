@@ -36,9 +36,9 @@ export function ammoPips(ammo: number | undefined, rounds: number | undefined): 
 
 /** An ability's building, by what it's drawn as: an artillery gun in its pit, a drone
  * station's truck and pad, an air control post's command vehicle in its ring of sandbags;
- * an observation post's tower, seen from above; or an air search radar's trailer with its
- * sweeping antenna (plan M19). */
-export type Building = 'gun' | 'station' | 'post' | 'tower' | 'radar';
+ * an observation post's tower, seen from above; an air search radar's trailer with its
+ * sweeping antenna (plan M19); or a helipad, its H and the net tent beside it (plan M22). */
+export type Building = 'gun' | 'station' | 'post' | 'tower' | 'radar' | 'helipad';
 
 /** Which building a structure is, by its catalog id; none for the rest. */
 export function buildingOf(id: string | undefined): Building | undefined {
@@ -53,6 +53,8 @@ export function buildingOf(id: string | undefined): Building | undefined {
       return 'tower';
     case 'air_search_radar':
       return 'radar';
+    case 'helipad':
+      return 'helipad';
     default:
       return undefined;
   }
@@ -63,7 +65,8 @@ export function buildingOf(id: string | undefined): Building | undefined {
  * length, its turret's pivot ahead of its middle, and how much of its width the shield
  * spans; the station's truck (across the back) and landing ring (ahead), and the drone parked
  * on it; the post's command vehicle; the radar's trailer, its antenna's span, and how fast it
- * sweeps (rad per s); the ring of sandbags round the gun and the post (radius,
+ * sweeps (rad per s); the helipad's circle, its H (half its width and height) and its tent,
+ * beside the pad; the ring of sandbags round the gun and the post (radius,
  * and the gap at the back, rad).
  */
 export const BUILDING_M = {
@@ -72,6 +75,7 @@ export const BUILDING_M = {
   post: { vehicle: { length: 4.2, width: 0.55 } },
   tower: { cabin: 1.1, leg: 0.25 },
   radar: { trailer: { length: 4.2, width: 0.5 }, antenna: 5.2, sweep: 0.7 },
+  helipad: { ring: 3.4, h: { x: 1.1, y: 1.7 }, tent: { gap: 0.6, length: 5.6, width: 3 } },
   pit: { gun: 2.9, post: 3.7, gap: 0.9 },
 } as const;
 

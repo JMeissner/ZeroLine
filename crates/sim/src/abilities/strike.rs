@@ -9,19 +9,36 @@
 
 use crate::abilities::Origin;
 use crate::abilities::largest::{self, Sighting};
-use crate::content::{Ability, Action, ApproachDef, Beat, ImpactPlace, TargetDef};
+use crate::content::{Ability, Action, Beat, ImpactPlace, TargetDef};
 use crate::core::clock::{Duration, Tick};
-use crate::core::ids::{AbilityDefId, AgentId};
+use crate::core::ids::{AbilityDefId, AgentId, SquadId};
 use crate::core::math::{Scalar, Vec2, vec2};
 use crate::core::rng::Rng;
 use crate::forces::Side;
-use crate::orders::Target;
+
+/// What a strike is aimed at: its command's `Target`, with what a lift fixed at the cast.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Aimed {
+    Point {
+        at: Vec2,
+    },
+    Line {
+        from: Vec2,
+        toward: Vec2,
+    },
+    /// Fly `squad` from its pickup, `from`, to `to` (plan M22).
+    Lift {
+        squad: SquadId,
+        from: Vec2,
+        to: Vec2,
+    },
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Strike {
     pub ability: AbilityDefId,
     pub side: Side,
-    pub target: Target,
+    pub target: Aimed,
     /// Where it comes from (plan M15, Decision 6).
     pub origin: Origin,
     pub cast: Tick,
@@ -58,36 +75,48 @@ pub struct Impact {
 
 impl Strike {
     /// Where its target starts and ends: a point's are the same; a line runs from `from`
-    /// toward its heading for the ability's length.
+    /// toward its heading for the ability's length; a lift from its pickup to its spot.
     pub fn span(&self, ability: &Ability) -> (Vec2, Vec2) {
         match (self.target, ability.target) {
-            (Target::Line { from, toward }, TargetDef::Line { length, .. }) => {
+            (Aimed::Line { from, toward }, TargetDef::Line { length, .. }) => {
                 (from, line_end(from, toward, length))
             }
-            (Target::Point { at }, _) => (at, at),
-            (Target::Line { from, .. }, TargetDef::Area { .. }) => (from, from),
+            (Aimed::Point { at }, _) => (at, at),
+            (Aimed::Line { from, .. }, TargetDef::Area { .. } | TargetDef::Lift { .. }) => {
+                (from, from)
+            }
+            (Aimed::Lift { from, to, .. }, _) => (from, to),
         }
     }
 
-    /// The point's center, or the line's middle.
+    /// The point's center, the line's middle, or the spot a lift flies to.
     pub fn center(&self, ability: &Ability) -> Vec2 {
+        if let Aimed::Lift { to, .. } = self.target {
+            return to;
+        }
         let (from, to) = self.span(ability);
         from.lerp(to, 0.5)
     }
 
-    /// The tick its beats count from: the cast, or, for a plane from an air entry, the cast
-    /// plus its flight from the entry to the run's start (rounded up to a tick).
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a flight of minutes
-    #[allow(clippy::cast_precision_loss)] // 20 ticks a second
+    /// The tick its beats count from: the cast, or, for a plane from an air entry or a
+    /// helicopter from its pad, the cast plus its flight to the run's start (rounded up to a
+    /// tick).
     pub fn start(&self, ability: &Ability) -> Tick {
-        match (ability.approach, self.origin) {
-            (ApproachDef::AirEntry { speed }, Origin::From { at }) => {
+        match (ability.flies_in(), self.origin) {
+            (Some(speed), Origin::From { at }) => {
                 let (from, _) = self.span(ability);
-                let seconds = (from - at).length() / speed.max(1.0);
-                let ticks = (seconds * crate::core::clock::TICKS_PER_SECOND as Scalar).ceil();
-                self.cast + Duration(ticks.max(0.0) as u32)
+                self.cast + flight(at, from, speed)
             }
             _ => self.cast,
+        }
+    }
+
+    /// How long a lift's helicopter flies from the pickup to the spot (plan M22); no time for
+    /// any other strike.
+    fn ride(&self, ability: &Ability) -> Duration {
+        match (self.target, ability.flies_in()) {
+            (Aimed::Lift { from, to, .. }, Some(speed)) => flight(from, to, speed),
+            _ => Duration(0),
         }
     }
 
@@ -110,8 +139,9 @@ impl Strike {
         )
     }
 
-    /// When its `beat`-th beat comes: its start plus the beat's time, or for a beat after a
-    /// loiter its dive's end plus the beat's time after the loiter's (none before it dives).
+    /// When its `beat`-th beat comes: its start plus the beat's time (and the ride, for one
+    /// after a lift's pickup), or for a beat after a loiter its dive's end plus the beat's time
+    /// after the loiter's (none before it dives).
     pub fn beat_at(&self, ability: &Ability, beat: usize) -> Option<Tick> {
         let b = ability.timeline.get(beat)?;
         let after = ability
@@ -119,7 +149,13 @@ impl Strike {
             .filter(|&l| beat > l)
             .map(|l| &ability.timeline[l]);
         match (after, self.dive) {
-            (None, _) => Some(self.start(ability) + b.at),
+            (None, _) => {
+                let ride = match ability.pickup() {
+                    Some(pickup) if beat > pickup => self.ride(ability),
+                    _ => Duration(0),
+                };
+                Some(self.start(ability) + b.at + ride)
+            }
             (Some(l), Dive::On { lands, .. }) => {
                 let Action::Loiter { lasts } = l.action else {
                     unreachable!("a loiter beat")
@@ -248,7 +284,7 @@ impl Strike {
                 let t = (Scalar::from(index) + 0.5) / Scalar::from(of.max(1));
                 from.lerp(to, t)
             }
-            (ImpactPlace::Scatter, TargetDef::Area { radius }) => {
+            (ImpactPlace::Scatter, TargetDef::Area { radius } | TargetDef::Lift { radius }) => {
                 let r = radius * rng.next_f32().sqrt();
                 let a = rng.angle();
                 from + Vec2::from_angle(a) * r
@@ -261,6 +297,15 @@ impl Strike {
             }
         }
     }
+}
+
+/// How long a flight from `a` to `b` takes at `speed` m/s, rounded up to a tick.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a flight of minutes
+#[allow(clippy::cast_precision_loss)] // 20 ticks a second
+fn flight(a: Vec2, b: Vec2, speed: Scalar) -> Duration {
+    let seconds = (b - a).length() / speed.max(1.0);
+    let ticks = (seconds * crate::core::clock::TICKS_PER_SECOND as Scalar).ceil();
+    Duration(ticks.max(0.0) as u32)
 }
 
 /// `at`, or up to `r` m off it, uniform over that disc (drawing nothing for none).

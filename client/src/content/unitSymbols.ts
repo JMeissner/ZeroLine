@@ -32,6 +32,8 @@
 // - air control post: fixed-wing aviation's bow tie (`GR.IC.AVIATION FIXED WING`).
 // - observation post: the observation post's triangle (`GR.IC.OBSERVATION POST`), filled.
 // - air search radar (plan M19): radar's dish with its zig-zag beam (`GR.IC.RADAR`), filled.
+// - helipad (plan M22): rotary-wing aviation's bow tie, its ends cut straight
+//   (`GR.IC.AVIATION ROTARY WING`), over a pad's line.
 // Above the frame, the echelon (`ECHELON_MARKS`): dots for a squad, section and platoon, bars
 // for a company and battalion, as APP-6 draws them.
 import type { CatalogClass, CatalogUnit } from '../bridge/protocol';
@@ -87,6 +89,7 @@ export const ASSET_MARKS: Readonly<Record<string, string>> = {
   air_control_post: 'M6.13 5.9L12 8L17.87 5.9V10.1L12 8L6.13 10.1Z',
   observation_post: 'M12 3.6L16.2 11.4H7.8Z',
   air_search_radar: 'M7 5.2A6.2 6.2 0 0 0 14.6 12.8L10.8 9Z M10.4 8.6L14.2 6.4L13.6 7.9L17.4 5.6L15.1 8.6L15.6 7.3Z',
+  helipad: 'M6.13 4.6L11 6.9H13L17.87 4.6V9.4L13 7.1H11L6.13 9.4Z M7.6 11H16.4V12.2H7.6Z',
 };
 
 /** APP-6's echelons (field B) that a map symbol can stand for: how many squads it groups. */

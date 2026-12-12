@@ -180,6 +180,7 @@ fn rejections_carry_the_command() {
             momentum: w.territory.momentum(),
             charges: &w.charges,
             clock: w.clock,
+            rosters: &w.rosters,
             territory: &w.territory,
         },
         &mut Writes {

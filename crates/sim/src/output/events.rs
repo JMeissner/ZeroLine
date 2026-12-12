@@ -109,6 +109,27 @@ pub enum PresentationEvent {
         side: Side,
         building: DestructibleId,
     },
+    /// A squad is on the ground at `at` out of the air and takes orders: let out of its
+    /// helicopter, or down by parachute (plan M22). Sent to its side.
+    SquadLanded {
+        squad: SquadRef,
+        side: Side,
+        unit: u16,
+        at: Vec2,
+    },
+    /// `side`'s helicopter found no squad at its pickup, `at`, and turned back (plan M22).
+    /// Sent to that side.
+    LiftMissed { side: Side, at: Vec2 },
+    /// Paratroopers of `side` jumped from a plane over `from` at the area round `at`: each
+    /// comes down on one of `points`, `seconds` from now (plan M22). Sent to its side, and the
+    /// other if it sees `at`.
+    Jumped {
+        side: Side,
+        from: Vec2,
+        at: Vec2,
+        points: Vec<Vec2>,
+        seconds: Scalar,
+    },
     /// The player started the assault: the attack is coming.
     AssaultStarted,
     /// A squad was sold back in prep.

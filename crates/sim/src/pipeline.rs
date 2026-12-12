@@ -84,27 +84,57 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             w.clock,
             &w.events.cast,
             &mut w.rng,
-            &mut w.events.launches,
-            &mut w.events.explosions,
-            &mut w.events.out,
+            &mut abilities::RunOut {
+                launches: &mut w.events.launches,
+                handling: &mut w.events.handling,
+                explosions: &mut w.events.explosions,
+                embarks: &mut w.events.embarks,
+                landings: &mut w.events.landings,
+                out: &mut w.events.out,
+            },
         );
     });
     // Right after the strikes: this tick's carriers take off, a munition whose strike found
     // its vehicle dives, the rest fly on, the downed whose fall is over crash (blasts for
-    // `combat::explode`), and fighters on patrol fire (hits for `air::apply_hits`).
+    // `combat::explode`), and those on patrol fire: fighters at aircraft (hits for
+    // `air::apply_hits`), gunships at the ground (hits for `forces::apply_hits`).
     profile::span!("air::fly", {
         air::fly(
             &mut w.air,
-            &w.abilities,
-            &w.content,
-            &w.forces.agents,
-            w.map.bounds(),
-            w.clock,
-            &w.events.launches,
+            &air::FlyReads {
+                abilities: &w.abilities,
+                content: &w.content,
+                forces: &w.forces,
+                vision: &w.vision,
+                map: &w.map,
+                clock: w.clock,
+                launches: &w.events.launches,
+                handling: &w.events.handling,
+            },
             &mut air::FlyOut {
                 rng: &mut w.rng,
                 explosions: &mut w.events.explosions,
+                hits: &mut w.events.hits,
                 air_hits: &mut w.events.air_hits,
+                landings: &mut w.events.landings,
+                out: &mut w.events.out,
+            },
+        );
+    });
+    // Right after the flight: the squads its helicopters let out (or lost), and the
+    // paratroopers, are where the aircraft were this tick.
+    profile::span!("forces::land", {
+        forces::land(
+            &mut w.forces,
+            &w.events.landings,
+            &forces::LandReads {
+                content: &w.content,
+                map: &w.map,
+                mission: &w.mission,
+                clock: w.clock,
+            },
+            &mut forces::LandOut {
+                rng: &mut w.rng,
                 out: &mut w.events.out,
             },
         );
@@ -370,6 +400,17 @@ pub fn step(w: &mut World, commands: &[Command]) -> TickOutput {
             &mut w.events.out,
         );
     });
+    // With the dead gone, and after this tick's fire at their helicopter: a lifted squad's
+    // soldiers leave the map and are aboard.
+    profile::span!("forces::embark", {
+        forces::embark(
+            &mut w.forces,
+            &w.air,
+            &w.events.embarks,
+            &mut w.events.boarded,
+        );
+        air::load(&mut w.air, &w.events.boarded);
+    });
     profile::span!("movement::move_agents", {
         movement::move_agents(
             &mut w.forces.agents,
@@ -488,6 +529,7 @@ fn apply_orders(w: &mut World, commands: &[Command], decided: &[Command]) {
         momentum: w.territory.momentum(),
         charges: &w.charges,
         clock: w.clock,
+        rosters: &w.rosters,
         territory: &w.territory,
     };
     let mut writes = orders::Writes {

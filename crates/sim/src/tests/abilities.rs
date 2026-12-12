@@ -17,6 +17,7 @@ mod buildings;
 mod commander;
 mod content;
 mod credit;
+mod lifts;
 mod strikes;
 mod watch;
 

@@ -179,12 +179,12 @@
         "artillery_barrage",
         "recon_drone",
         "air_strike",
-        "guided_bomb",
-        "cruise_missile",
         "awacs",
-        "armor_radar_sweep",
         "loitering_munition",
-        "fighter_cover"
+        "fighter_cover",
+        "gunship",
+        "airlift",
+        "paratroopers"
       ],
       "airEntries": [
         "West air",
@@ -238,7 +238,7 @@
   },
   "start": {
     "kind": "prep",
-    "budget": 3930,
+    "budget": 4080,
     "deploy": [
       "West road",
       "Church hill",
@@ -269,13 +269,15 @@
       "artillery_gun",
       "drone_station",
       "air_control_post",
-      "air_search_radar"
+      "air_search_radar",
+      "helipad"
     ],
     "limits": {
       "artillery_gun": 2,
       "drone_station": 2,
       "air_control_post": 2,
-      "air_search_radar": 1
+      "air_search_radar": 1,
+      "helipad": 1
     }
   }
 }

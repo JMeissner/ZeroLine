@@ -21,12 +21,18 @@
 //! dive on (`Strike::dive`); the beats after it then count from the dive's end. Found none
 //! by the loiter's end, or its carrier lost, the strike is over.
 //!
+//! A lift (plan M22) asks for its squad to board at its pickup (`Embark`) and to be let out
+//! at its spot (`Handling::SetDown`); a squad that isn't at the pickup ends the strike and
+//! sends the helicopter home. A drop asks for a jump (`Landing::Jump`). `forces` and `air` do
+//! both.
+//!
 //! The runner has no state per primitive: "what happens next" is one index into a list
 //! fixed at load, and a loiter's dive.
 
 pub mod assets;
 mod beat;
 pub mod largest;
+mod lift;
 pub mod loiter;
 mod strike;
 #[cfg(test)]
@@ -34,7 +40,7 @@ mod tests;
 
 pub use assets::{Asset, AssetUse, Availability};
 pub use largest::Sighting;
-pub use strike::{Dive, Impact, Strike, line_end};
+pub use strike::{Aimed, Dive, Impact, Strike, line_end};
 
 use std::collections::BTreeMap;
 
@@ -43,7 +49,7 @@ use slotmap::SlotMap;
 use crate::air::{Air, Carried};
 use crate::content::{Ability, Action, Content};
 use crate::core::clock::{Duration, Tick};
-use crate::core::events::{Cast, EventQueue, Explosion, Launch};
+use crate::core::events::{Cast, Embark, EventQueue, Explosion, Handling, Landing, Launch};
 use crate::core::ids::{AbilityDefId, AircraftId, EffectId, StrikeId, StructureId};
 use crate::core::math::{Scalar, Vec2};
 use crate::core::rng::Rng;
@@ -211,7 +217,12 @@ pub fn carrier_of(ability: &Ability, beat: usize) -> Option<u8> {
                 .count();
             carrier.of_impact(u16::try_from(before).unwrap_or(u16::MAX))
         }
-        Action::Reveal { .. } | Action::Patrol { .. } | Action::Loiter { .. } => 0,
+        Action::Reveal { .. }
+        | Action::Patrol { .. }
+        | Action::Loiter { .. }
+        | Action::Pickup { .. }
+        | Action::SetDown { .. }
+        | Action::Drop { .. } => 0,
     })
 }
 
@@ -282,6 +293,18 @@ pub fn cooldown(
     }
 }
 
+/// Where a tick of abilities puts what it starts.
+pub struct RunOut<'a> {
+    /// For `air::fly`: this tick's carriers, and what a lift asks of its helicopter.
+    pub launches: &'a mut EventQueue<Launch>,
+    pub handling: &'a mut EventQueue<Handling>,
+    pub explosions: &'a mut EventQueue<Explosion>,
+    /// For `forces`: squads that board, and jumps.
+    pub embarks: &'a mut EventQueue<Embark>,
+    pub landings: &'a mut EventQueue<Landing>,
+    pub out: &'a mut EventQueue<PresentationEvent>,
+}
+
 /// One tick of abilities: ends the effects past their time (and those whose carrier was
 /// shot down), forgets the assets that are gone, starts this tick's casts (the reload of
 /// their side or asset, the asset's shot, `StrikeCalled`, a seed from `rng` each, a `Launch`
@@ -300,9 +323,7 @@ pub fn run(
     clock: Tick,
     casts: &EventQueue<Cast>,
     rng: &mut Rng,
-    launches: &mut EventQueue<Launch>,
-    explosions: &mut EventQueue<Explosion>,
-    out: &mut EventQueue<PresentationEvent>,
+    w: &mut RunOut<'_>,
 ) {
     effects.effects.retain(|_, e| {
         e.ends_at > clock
@@ -334,14 +355,14 @@ pub fn run(
             seed: u64::from(rng.next_u32()),
             dive: Dive::Pending,
         };
-        out.push(PresentationEvent::StrikeCalled {
+        w.out.push(PresentationEvent::StrikeCalled {
             side: cast.side,
             ability: cast.ability.0,
             at: strike.center(content.ability(cast.ability)),
         });
         let id = abilities.strikes.insert(strike);
         if content.ability(cast.ability).carrier.is_some() {
-            launches.push(Launch { strike: id });
+            w.launches.push(Launch { strike: id });
         }
     }
     for (id, strike) in &mut abilities.strikes {
@@ -361,18 +382,13 @@ pub fn run(
                         break;
                     }
                 }
+            } else if matches!(b.action, Action::Pickup { .. }) {
+                if !lift::board(strike, ability, by, seen, w) {
+                    strike.next = over;
+                    break;
+                }
             } else {
-                beat::play(
-                    strike,
-                    ability,
-                    b.action,
-                    strike.next,
-                    by,
-                    seen,
-                    clock,
-                    explosions,
-                    effects,
-                );
+                beat::play(strike, ability, b.action, by, air, seen, clock, effects, w);
             }
             strike.next += 1;
         }

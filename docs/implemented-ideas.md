@@ -229,6 +229,19 @@ Status: done (December 2026, [M21](implementation-plan.md#m21-loiter-and-sensing
 - Details: [plans/m21-loiter-sensing.md](plans/m21-loiter-sensing.md). Tests: `air/station_tests.rs`, `tests/abilities/watch.rs`, the content checks in `content/load/tests/stations.rs`, and on the client the looks, the icons, the sweep's effect and the way in.
 **Not built yet:** jamming that stops the munition; the AWACS as a flying air search radar (it reveals the ground, it doesn't track aircraft); the commander casting them ([M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)); a sweep of the whole map without aiming.
 
+### Helipad, Gunship, Airlift, Paratroopers
+Status: done (December 2026, [M22](implementation-plan.md#m22-helipad-helicopters-and-drops)) · Source: own ideas (two entries), design-research §B.6, §F (helicopter), air and AA planning ([plans/air-and-anti-air.md](plans/air-and-anti-air.md))
+**Problem:** a reserve walked to where it was needed, or came too late. Nothing in the air stayed over a fight, and a side's force was what it had placed in prep.
+**Idea:** a helicopter that fires into an area for a while, one that moves one of your squads, and a plane that drops a new one, all of which AA can shoot down.
+**Built:**
+- The **Helipad** (a structure, 150): both helicopters take off from it and come home to it.
+- **Gunship:** hovers at the edge of a 120 m area for 30 s and fires at the enemy its side sees there, vehicles first. It wipes out a squad in the open; a Flak tank or an AA team brings it down about two times in three, an AA gun nearly always.
+- **Airlift:** pick a squad on foot, then the spot. The squad waits, boards after 4 s, and comes out as hurt as it went in, under the same name. Orders given while it flies are carried out on landing. Shot down with it aboard, the whole squad is lost; a squad that left before the pickup isn't taken, and the radio says so.
+- **Paratroopers** (from the air control post): a transport plane drops an assault squad (or the unit the mission names) over a 35 m area. It lands 7 s later, scattered, then gathers and takes orders. The plane can be shot down, the men on their parachutes can't.
+- Helicopters fly low: machine guns, autocannons and tanks fire at them too, poorly. Sold only in debug missions so far (`?mission=river-helicopters`).
+- Details: [plans/m22-helicopters-drops.md](plans/m22-helicopters-drops.md). Tests: `air/helicopter_tests.rs`, `tests/abilities/lifts.rs`, `content/load/tests/helicopters.rs`, and on the client `lift`, `chutes`, `rotors`.
+**Not built yet:** a helicopter the player steers; the commander casting them ([M23](implementation-plan.md#m23-the-commanders-air-war-and-missions)); lifting a gun or a vehicle.
+
 ---
 
 ## Enemy and AI

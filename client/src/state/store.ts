@@ -28,7 +28,8 @@ export type ToolState =
   /** Laying a line out for the selected engineers to build (the assault). */
   | { kind: 'construct'; structure: number }
   | { kind: 'demolish' }
-  | { kind: 'ability'; ability: number };
+  /** `step`: for a lift (plan M22), what the next click picks. */
+  | { kind: 'ability'; ability: number; step?: 'squad' | 'spot' | undefined };
 /** A line of sandbags or a roadblock being dragged: how long (m) and what it costs. */
 export type LineMeasure = { meters: number; cost: number };
 /** What the panels can pick: a palette item, or a debug tool. Picking the active one again

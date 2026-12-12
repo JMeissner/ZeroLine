@@ -90,6 +90,11 @@ export function eventCue(event: PresentationEvent, tick: number, ctx: CueContext
       return cue(ladder('squadDestroyed', ctx.units[event.unit], rel(event.side, ctx)), event.at);
     case 'squadRallied':
       return cue(ladder('squadRallied', undefined, rel(event.side, ctx)));
+    case 'squadLanded': // out of the air and on its feet
+    case 'liftMissed': // its helicopter turns back empty
+      return cue([event.kind], event.at);
+    case 'jumped':
+      return cue(['jumped'], event.at);
     case 'garrisoned':
       return cue(ladder('garrisoned', undefined, rel(event.side, ctx)), ctx.destructibles[event.building]?.at);
     case 'wired':

@@ -1,9 +1,11 @@
 import { nearestEntry, wayIn } from '../bridge/planePath';
-import { type Command, PLAYER, type Target, type Vec2 } from '../bridge/protocol';
+import { type Command, PLAYER, type SquadRef, type Target, type Vec2 } from '../bridge/protocol';
 import { Side } from '../bridge/snapshot';
 import { carrierAltitude, exposedSpans, knownThreats } from './airThreats';
 import { lineEnd } from './geometry';
-import { type Aim, type AimAsset, type Hint, NO_PREVIEW, type Shape, type Tool, type ToolContext, type ToolPreview } from './Tool';
+import { pickedSquad, squadToLift } from './lift';
+import { PICK_RADIUS_M } from './hitTest';
+import type { Aim, AimAsset, Hint, Shape, Tool, ToolContext, ToolPreview } from './Tool';
 
 /** The shortest drag that gives a line a heading, m (the sim's own limit). */
 const HEADING_M = 0.5;
@@ -15,7 +17,12 @@ const HEADING_M = 0.5;
  * picked it shows the player's buildings the ability comes from, each gun's reach, and an
  * aircraft's way in: a plane's from its air entry, a drone's from its station (plan M15,
  * Decision 11). For an ability that flies, the known enemy AA that reaches its aircraft is
- * ringed, and the stretches of the way in they cover are marked (plan M19). The hint is what the client
+ * ringed, and the stretches of the way in they cover are marked (plan M19).
+ *
+ * A lift (plan M22) takes two clicks: an own squad on foot (or the one that was selected),
+ * ringed under the pointer, then the spot; `back` goes from the second to the first.
+ *
+ * The hint is what the client
  * can tell (points, readiness, a building that reaches, the map's edge); the sim decides,
  * and says why when it refuses.
  */
@@ -27,7 +34,25 @@ export class TargetAbilityTool implements Tool {
   private shape: Shape | undefined;
   private aim: Aim | undefined;
 
-  constructor(readonly ability: number) {}
+  /** `squad`: for a lift, the one already picked. */
+  constructor(
+    readonly ability: number,
+    private squad?: SquadRef,
+  ) {}
+
+  /** What a lift's next click picks; none for any other ability. */
+  step(context: ToolContext): 'squad' | 'spot' | undefined {
+    if (context.catalog.abilities[this.ability]?.target.kind !== 'lift') return undefined;
+    return pickedSquad(this.squad, context) ? 'spot' : 'squad';
+  }
+
+  /** Back from a lift's spot to picking its squad; whether there was a step to go back. */
+  back(context: ToolContext): boolean {
+    if (this.step(context) !== 'spot') return false;
+    this.squad = undefined;
+    this.update(context);
+    return true;
+  }
 
   onPointerDown(at: Vec2, context: ToolContext): Command[] {
     const target = context.catalog.abilities[this.ability]?.target;
@@ -37,6 +62,13 @@ export class TargetAbilityTool implements Tool {
       this.shape = this.corridor(at, at, context);
       return [];
     }
+    if (target.kind === 'lift') {
+      const squad = pickedSquad(this.squad, context);
+      if (squad) return [this.cast({ kind: 'lift', squad: squad.ref, to: at })];
+      this.squad = squadToLift(at, context)?.ref;
+      this.onPointerMove(at, context);
+      return [];
+    }
     return [this.cast({ kind: 'point', at })];
   }
 
@@ -44,6 +76,10 @@ export class TargetAbilityTool implements Tool {
     this.pointer = at;
     const target = context.catalog.abilities[this.ability]?.target;
     if (!target) return;
+    if (target.kind === 'lift') {
+      this.aimLift(at, target.radius, context);
+      return;
+    }
     this.aim = this.aimAt(context, undefined, target.kind === 'area' ? at : undefined);
     if (target.kind === 'area') {
       this.shape = { kind: 'circle', center: at, radius: target.radius, hint: this.hint(at, context) };
@@ -78,7 +114,22 @@ export class TargetAbilityTool implements Tool {
   }
 
   preview(): ToolPreview {
-    return { ...NO_PREVIEW, shape: this.shape, aim: this.aim };
+    return { selection: this.squad && { kind: 'squads', refs: [this.squad] }, shape: this.shape, aim: this.aim };
+  }
+
+  /** A lift under the pointer: the squad it would pick, ringed, or with one picked the spot,
+   * and the way from the helipad to the squad and on. */
+  private aimLift(at: Vec2, radius: number, context: ToolContext): void {
+    const squad = pickedSquad(this.squad, context);
+    if (!squad) {
+      this.squad = undefined;
+      const under = squadToLift(at, context);
+      this.aim = this.aimAt(context, undefined, undefined);
+      this.shape = { kind: 'circle', center: under?.centroid ?? at, radius: under ? radius / 2 : PICK_RADIUS_M, hint: under ? 'ok' : 'blocked' };
+      return;
+    }
+    this.aim = this.aimAt(context, undefined, squad.centroid, at);
+    this.shape = { kind: 'circle', center: at, radius: radius / 2, hint: this.hint(at, context) };
   }
 
   private cast(target: Target): Command {
@@ -108,8 +159,9 @@ export class TargetAbilityTool implements Tool {
 
   /** The buildings; for a plane its way in onto `run` (once there's one) or over `point`,
    * a missile's (or a circling carrier's) straight onto `point`, and the air entries; for a drone its way from the
-   * nearest station that could send it to `point`; and the known enemy AA along it. */
-  private aimAt(context: ToolContext, run: { from: Vec2; to: Vec2 } | undefined, point: Vec2 | undefined): Aim {
+   * nearest station that could send it to `point` (a lift's on from there, to `then`); and
+   * the known enemy AA along it. */
+  private aimAt(context: ToolContext, run: { from: Vec2; to: Vec2 } | undefined, point: Vec2 | undefined, then?: Vec2): Aim {
     const def = context.catalog.abilities[this.ability];
     const entries = context.catalog.mission.abilities[context.player === Side.Attacker ? 'attacker' : 'defender'].airEntries.map((e) => e.at);
     const approach = def?.approach;
@@ -124,9 +176,9 @@ export class TargetAbilityTool implements Tool {
       // there, as a missile does.
       const straight = missile || (def?.stationSeconds ?? 0) > 0;
       path = entry ? wayIn(entry, onto, approach.speed * (def?.warning ?? 0), straight) : undefined;
-    } else if (def?.carrier && approach?.kind === 'asset' && point) {
-      const home = nearestAsset(assets, point);
-      path = home ? [home, point] : undefined;
+    } else if (def?.carrier && (approach?.kind === 'asset' || approach?.kind === 'takeoff') && point) {
+      const home = nearestAsset(assets, then ?? point);
+      path = home ? [home, point, ...(then ? [then] : [])] : undefined;
     }
     const altitude = carrierAltitude(context.catalog, this.ability);
     const threats =

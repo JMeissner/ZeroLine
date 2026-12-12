@@ -2,17 +2,16 @@
 //! AWACS's circle and reveal, a loitering munition's dive, and fighters' fire.
 
 use super::tests::{SECOND, Tick1, bombs, hit, only, tick};
-use crate::abilities::{Dive, EffectKind, Origin, Reload};
+use crate::abilities::{Aimed, Dive, EffectKind, Origin, Reload};
 use crate::air::flight::ORBIT_SHARE;
-use crate::air::{Aircraft, Duty, Flight, patrol};
+use crate::air::{Aircraft, Cargo, Duty, Flight};
 use crate::core::clock::Tick;
-use crate::core::events::{Blast, Cast, EventQueue};
+use crate::core::events::{Blast, Cast};
 use crate::core::ids::StrikeId;
 use crate::core::math::{Vec2, vec2};
 use crate::forces::{Side, SquadOrder};
-use crate::orders::Target;
 use crate::output::PresentationEvent;
-use crate::testing::{TestMap, TestWorld};
+use crate::testing::{AirTick, TestMap, TestWorld, fly_and_land};
 use crate::world::World;
 
 const CENTER: Vec2 = vec2(200.0, 100.0);
@@ -32,7 +31,7 @@ fn cast(w: &World, ability: &str, from: Vec2) -> Cast {
     Cast {
         side: Side::Defender,
         ability: w.content.ability_id(ability).unwrap(),
-        target: Target::Point { at: CENTER },
+        target: Aimed::Point { at: CENTER },
         reload: Reload::Side,
         origin: Origin::From { at: from },
     }
@@ -171,6 +170,7 @@ fn patrol_world(enemy_kind: &str, at: Vec2) -> World {
             until: Tick(1000),
             next_shot: Tick(0),
         },
+        cargo: Cargo::Empty,
     });
     let (enemy, health) = kind(&w, enemy_kind);
     w.air.insert_for_test(Aircraft {
@@ -183,22 +183,16 @@ fn patrol_world(enemy_kind: &str, at: Vec2) -> World {
         heading: 0.0,
         flight: orbit(at),
         duty: Duty::Carry,
+        cargo: Cargo::Empty,
     });
     w
 }
 
 /// One round of patrol fire at `t`: the hits and the shots.
 fn fire(w: &mut World, t: u32) -> (usize, Vec<PresentationEvent>) {
-    let (mut hits, mut out) = (EventQueue::default(), EventQueue::default());
-    patrol::fire(
-        &mut w.air,
-        &w.content,
-        Tick(t),
-        &mut w.rng,
-        &mut hits,
-        &mut out,
-    );
-    (hits.drain().count(), out.drain().collect())
+    let mut done = AirTick::default();
+    fly_and_land(w, Tick(t), &mut done);
+    (done.air_hits.drain().count(), done.out.drain().collect())
 }
 
 #[test]
@@ -249,7 +243,7 @@ fn fighter_cover_shoots_down_an_enemy_air_strike_through_its_area() {
         let strike = Cast {
             side: Side::Attacker,
             ability: w.content.ability_id("air_strike").unwrap(),
-            target: Target::Line {
+            target: Aimed::Line {
                 from: vec2(260.0, 100.0),
                 toward: vec2(160.0, 100.0),
             },

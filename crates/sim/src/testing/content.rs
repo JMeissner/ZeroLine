@@ -2,7 +2,7 @@
 
 use crate::content::{AbilityDef, CrewDef, DoctrineDef, MobilityDef};
 use crate::content::{
-    BehaviorDef, CombatDef, Content, ContentDef, MovementDef, OrdersDef, StructureDef,
+    BehaviorDef, CombatDef, Content, ContentDef, MovementDef, OrdersDef, StepDef, StructureDef,
     TerritoryDef, UnitDef, WeaponDef,
 };
 
@@ -40,6 +40,14 @@ pub fn shipped_doctrines() -> Vec<DoctrineDef> {
 pub fn shipped_abilities() -> Vec<AbilityDef> {
     serde_json::from_str(include_str!("../../../../content/abilities.json"))
         .expect("abilities.json parses")
+}
+
+/// `shipped_abilities` without those that drop a unit `units` doesn't have.
+fn abilities_for(units: &[UnitDef]) -> Vec<AbilityDef> {
+    let unknown = |s: &StepDef| matches!(s, StepDef::Drop { unit, .. } if !units.iter().any(|u| u.id == *unit));
+    let mut abilities = shipped_abilities();
+    abilities.retain(|a| !a.steps.iter().any(unknown));
+    abilities
 }
 
 /// `content/territory.json`, as read.
@@ -87,8 +95,8 @@ pub fn shipped_content() -> Content {
 /// combat rules, and the units given: `TestContent::new().unit("soldier", "foot").build()`.
 /// Units have 4 soldiers at 2 m/s with a 0.4 m radius, 100 health, no armor, 140 m sight,
 /// a rifle, nerve 1, an 8 m cover search, cost 100, and can garrison; tests change what they
-/// need on the built def. Without any `unit`, there's one, `soldier`. The structures and
-/// order limits are the shipped ones.
+/// need on the built def. Without any `unit`, there's one, `soldier`. The structures,
+/// abilities (but for a drop of a shipped unit) and order limits are the shipped ones.
 pub struct TestContent {
     units: Vec<UnitDef>,
 }
@@ -136,6 +144,7 @@ impl TestContent {
             self.units
         };
         ContentDef {
+            abilities: abilities_for(&units),
             units,
             weapons: shipped_weapons(),
             movement: shipped_movement(),
@@ -145,7 +154,6 @@ impl TestContent {
             orders: shipped_orders(),
             territory: shipped_territory(),
             doctrines: shipped_doctrines(),
-            abilities: shipped_abilities(),
             air: shipped_air(),
         }
     }

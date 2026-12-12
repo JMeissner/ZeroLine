@@ -106,6 +106,10 @@ pub fn collect(events: &mut Events, vision: &Vision, map: &Map, mission: &Missio
     events.demolish.clear();
     events.cast.clear();
     events.launches.clear();
+    events.handling.clear();
+    events.embarks.clear();
+    events.boarded.clear();
+    events.landings.clear();
     events.air_hits.clear();
     events.map_changed.clear();
     events.explosions.clear();

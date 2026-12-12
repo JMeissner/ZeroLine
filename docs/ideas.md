@@ -65,7 +65,7 @@ Status: new · Size: L · Source: own idea, design-research §B.2 (supply), §B.
 - Per-soldier ammo at 3,000 agents: a stock per squad, split when firing, may be cheaper than one per soldier. Check with `harness profile`.
 - Readability: routes as faint lines, trucks and helicopters on the map, stock pips on depots, FOBs and guns, a mark on squads low on ammo, and a radio line when a convoy is lost or a route is cut.
 - Open: does everything start full at the assault? Can trucks be captured, or only destroyed? Is a lost depot's stock destroyed or taken (a snowball for the attacker)? Does the base have a throughput limit, so the network, not the base, is the bottleneck?
-- Overlaps: the resupply drop in [More abilities](#more-abilities) becomes the airdrop carrier; [Airlift](#airlift) shares the helicopter; a supply drop off target is one of the [Dynamic secondary objectives](#dynamic-secondary-objectives).
+- Overlaps: the resupply drop in [More abilities](#more-abilities) becomes the airdrop carrier; [Airlift](implemented-ideas.md#helipad-gunship-airlift-paratroopers) shares the helicopter; a supply drop off target is one of the [Dynamic secondary objectives](#dynamic-secondary-objectives).
 
 ### Reinforcements in the assault
 Status: picked ([M24–M28](plans/reinforcements-and-bases.md)) · Size: M · Source: [implementation-plan.md, Dropped](implementation-plan.md#reinforcements-in-the-assault)
@@ -117,8 +117,8 @@ Status: parked · Size: S · Source: [implementation-plan.md, Dropped](implement
 
 ### More abilities
 Status: new · Size: M each · Source: design-research §F
-**Idea:** helicopter, resupply drop (now a carrier in [Logistics](#logistics)). Paratroopers and the APC reserve have their own entries: [Paratroopers](#paratroopers), [Fast reaction force](#fast-reaction-force).
-**Notes:** the helicopter is picked: a Gunship and a Transport helicopter (Airlift), cast from a Helipad, in [M22](implementation-plan.md#m22-helipad-helicopters-and-drops). A controllable attack helicopter (a squad that flies) comes after [M18–M23](plans/air-and-anti-air.md).
+**Idea:** helicopter, resupply drop (now a carrier in [Logistics](#logistics)). Paratroopers and the APC reserve have their own entries: [Paratroopers](implemented-ideas.md#helipad-gunship-airlift-paratroopers), [Fast reaction force](#fast-reaction-force).
+**Notes:** the helicopter is built: a [Gunship and an Airlift](implemented-ideas.md#helipad-gunship-airlift-paratroopers), cast from a Helipad. A controllable attack helicopter (a squad that flies) comes after [M18–M23](plans/air-and-anti-air.md).
 
 ### Cooldowns per unit type, then pick the weapon
 Status: new · Size: M · Source: own idea
@@ -131,11 +131,6 @@ Status: new · Size: M · Source: own idea
 - UI: a first row of unit types with a cooldown ring, a second row of weapons that opens on click. Needs to stay fast to use during the assault: could a hotkey per type open its weapons?
 - Open: does the enemy commander use the same types and cooldowns? Probably yes, since the AI issues the same `Command`s.
 - Ability upgrades per type are the hook for the [Tech tree](#tech-tree).
-
-### Paratroopers
-Status: picked ([M22](implementation-plan.md#m22-helipad-helicopters-and-drops)) · Size: M · Source: own idea, design-research §B.6
-**Idea:** an ability that drops a number of paratroopers at a chosen spot. Once they land they are a real squad, the same as one placed in prep, and they take orders.
-**Notes:** needs a new effect primitive that spawns a squad (after a `Delay` for the flight). Scatter on landing; a squad that lands alone can be cut off and wiped out (design-research §B.6). Can they be shot while they come down? The enemy gets it too (*Infiltrator* doctrine: drops behind your lines).
 
 ### Fast reaction force
 Status: new · Size: M · Source: own idea, design-research §B.6 (reserve deploy)
@@ -177,11 +172,6 @@ Status: new · Size: M · Source: own idea
 - The price is the cooldown and the cost, set in `content/`. As a bomber it shares its cooldown with the type, as in [Cooldowns per unit type](#cooldowns-per-unit-type-then-pick-the-weapon). Does it have a weapon choice, such as one big or two small munitions?
 - Enemy side: the commander's air war ([SEAD](#the-commanders-air-war-sead)) could use one to take out the player's AA and radars before the main strike. Then the counter has to be something other than AA: spotting it by a unit that sees it (the air control post or an AWACS?), or fighter cover.
 - Shows on the map only when it releases, with a short line to the target, so the player can see what was hit.
-
-### Airlift
-Status: picked ([M22](implementation-plan.md#m22-helipad-helicopters-and-drops)) · Size: M · Source: own idea
-**Idea:** a helicopter moves one of your own squads, an AT team for example, to a spot. It doesn't create a new squad. AA can shoot down the helicopter.
-**Notes:** shifting your reserve fast is strong, but you're betting a whole squad against the enemy's AA. Shares the ride (mount, fly, dismount) with the [Fast reaction force](#fast-reaction-force) and [Paratroopers](#paratroopers). What happens to the squad when the helicopter is shot down?
 
 ### Guided shell
 Status: new · Size: S · Source: own idea

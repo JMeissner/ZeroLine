@@ -7,13 +7,17 @@ import type { AircraftView } from '../bridge/snapshot';
 
 /** How an aircraft kind is drawn, decided by the client from its id (content doesn't say):
  * a bomber's silhouette, an attack jet's, a drone's or a cruise missile's (plan M20); an
- * AWACS's, a fighter's or a loitering munition's (plan M21). A kind not known yet is drawn as
+ * AWACS's, a fighter's or a loitering munition's (plan M21); a gunship's, a transport
+ * helicopter's or a transport plane's, `cargo` (plan M22). A kind not known yet is drawn as
  * a bomber. */
-export type AircraftLook = 'bomber' | 'attack' | 'drone' | 'missile' | 'awacs' | 'fighter' | 'loiter';
+export type AircraftLook = 'bomber' | 'attack' | 'drone' | 'missile' | 'awacs' | 'fighter' | 'loiter' | 'gunship' | 'transport' | 'cargo';
 
 export function aircraftLook(id: string | undefined): AircraftLook {
   if (id === undefined) return 'bomber';
   if (id.includes('loitering')) return 'loiter';
+  if (id.includes('gunship')) return 'gunship';
+  if (id.includes('helicopter')) return 'transport';
+  if (id.includes('transport')) return 'cargo';
   if (id.includes('awacs')) return 'awacs';
   if (id.includes('fighter')) return 'fighter';
   if (id.includes('drone')) return 'drone';
@@ -81,12 +85,14 @@ export class AircraftTracks {
     for (const key of [...this.tracks.keys()]) if (!seen.has(key)) this.tracks.delete(key);
   }
 
-  /** Each aircraft and where it's drawn `alpha` of the way from its last place. */
-  *poses(alpha: number): Generator<{ key: string; view: AircraftView; pose: Pose }> {
+  /** Each aircraft, where it's drawn `alpha` of the way from its last place, and how far it
+   * came since, m. */
+  *poses(alpha: number): Generator<{ key: string; view: AircraftView; pose: Pose; moved: number }> {
     for (const [key, { prev, cur }] of this.tracks) {
       yield {
         key,
         view: cur,
+        moved: Math.hypot(cur.at.x - prev.at.x, cur.at.y - prev.at.y),
         pose: {
           at: { x: prev.at.x + (cur.at.x - prev.at.x) * alpha, y: prev.at.y + (cur.at.y - prev.at.y) * alpha },
           heading: lerpAngle(prev.heading, cur.heading, alpha),

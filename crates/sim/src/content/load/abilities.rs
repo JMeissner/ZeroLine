@@ -3,7 +3,7 @@
 use crate::content::abilities::{Ability, Assets, compile};
 use crate::content::defs::{
     AbilityDef, AirDef, AmmoDef, ApproachDef, ImpactPlace, Quarry, ReachDef, StepDef, StructureDef,
-    TargetDef,
+    TargetDef, UnitDef,
 };
 use crate::content::load::{ContentProblem, ContentSubject, Report, is_snake_case};
 use crate::core::clock::Duration;
@@ -26,6 +26,11 @@ const REVEAL_RADIUS: (Scalar, Scalar) = (1.0, 600.0);
 const REVEAL_SECONDS: (Scalar, Scalar) = (1.0, 120.0);
 /// How long a patrol or a loiter may last, s.
 const STATION_SECONDS: (Scalar, Scalar) = (1.0, 120.0);
+/// How far a lifted squad may be from its pickup, m.
+const LIFT_RADIUS: (Scalar, Scalar) = (5.0, 100.0);
+/// How long a helicopter may stand on the ground, and paratroopers come down, s.
+const GROUND_SECONDS: (Scalar, Scalar) = (0.0, 30.0);
+const FALL_SECONDS: (Scalar, Scalar) = (0.5, 30.0);
 /// The longest a timeline may last, s.
 const LONGEST: Scalar = 120.0;
 /// How far an asset may reach, m.
@@ -35,12 +40,23 @@ const ROUNDS: (u32, u32) = (1, 99);
 /// How fast a plane may fly, m/s.
 const SPEED: (Scalar, Scalar) = (10.0, 500.0);
 
+/// The other content an ability names.
+pub(super) struct Parts<'a> {
+    pub units: &'a [UnitDef],
+    pub structures: &'a [StructureDef],
+    pub air: &'a AirDef,
+}
+
 pub(super) fn abilities(
     defs: &[AbilityDef],
-    structures: &[StructureDef],
-    air: &AirDef,
+    parts: &Parts<'_>,
     problems: &mut Vec<ContentProblem>,
 ) -> Vec<Ability> {
+    let Parts {
+        units,
+        structures,
+        air,
+    } = *parts;
     let mut carriers = Vec::with_capacity(defs.len());
     if defs.len() > usize::from(u16::MAX) {
         problems.push(ContentProblem {
@@ -67,10 +83,11 @@ pub(super) fn abilities(
             problems: &mut *problems,
             subject: ContentSubject::Ability(a.id.clone()),
         };
-        check(a, &mut r);
+        check(a, units, &mut r);
         source(a, structures, &mut r);
         let carrier = super::air::carrier(a, air, &mut r);
         stationed(a, air, &mut r);
+        super::helicopters::ability(a, units, air, &mut r);
         carriers.push(carrier);
     }
     defs.iter()
@@ -82,7 +99,7 @@ pub(super) fn abilities(
             cooldown: Duration::from_seconds(a.cooldown),
             target: a.target,
             look: a.look,
-            timeline: compile(&a.steps),
+            timeline: compile(&a.steps, units),
             assets: a.assets.as_ref().map(|s| Assets {
                 structures: s
                     .structures
@@ -126,7 +143,12 @@ fn source(a: &AbilityDef, structures: &[StructureDef], r: &mut Report<'_>) {
         ApproachDef::Asset if a.assets.is_none() => {
             r.push("approach \"asset\" needs assets to come from".into());
         }
-        ApproachDef::AirEntry { speed } => r.between("approach speed", speed, SPEED),
+        ApproachDef::Takeoff { .. } if a.assets.is_none() => {
+            r.push("approach \"takeoff\" needs assets to take off from".into());
+        }
+        ApproachDef::AirEntry { speed } | ApproachDef::Takeoff { speed } => {
+            r.between("approach speed", speed, SPEED);
+        }
         ApproachDef::None | ApproachDef::Asset => {}
     }
 }
@@ -153,7 +175,7 @@ fn stationed(a: &AbilityDef, air: &AirDef, r: &mut Report<'_>) {
     }
 }
 
-fn check(a: &AbilityDef, r: &mut Report<'_>) {
+fn check(a: &AbilityDef, units: &[UnitDef], r: &mut Report<'_>) {
     r.name(&a.name);
     r.between_u32("cost", a.cost, COST);
     r.between("cooldown", a.cooldown, COOLDOWN);
@@ -166,6 +188,10 @@ fn check(a: &AbilityDef, r: &mut Report<'_>) {
             r.between("length", length, LINE_LENGTH);
             r.between("width", width, LINE_WIDTH);
             true
+        }
+        TargetDef::Lift { radius } => {
+            r.between("radius", radius, LIFT_RADIUS);
+            false
         }
     };
     let before = r.problems.len();
@@ -185,6 +211,13 @@ fn check(a: &AbilityDef, r: &mut Report<'_>) {
                 r.push(format!("{path}: a repeat can't hold a repeat"));
             } else if matches!(**inner, StepDef::Loiter { .. }) {
                 r.push(format!("{path}: a repeat can't hold a loiter"));
+            } else if matches!(
+                **inner,
+                StepDef::Pickup { .. } | StepDef::SetDown { .. } | StepDef::Drop { .. }
+            ) {
+                r.push(format!(
+                    "{path}: a repeat can't hold a pickup, a setDown or a drop"
+                ));
             } else {
                 let at = Place { line, loitered };
                 does |= primitive(inner, &format!("{path}.step"), at, r);
@@ -201,7 +234,9 @@ fn check(a: &AbilityDef, r: &mut Report<'_>) {
         r.push("steps do nothing".into());
     }
     if r.problems.len() == before {
-        let lasts = compile(&a.steps).last().map_or(0.0, |b| b.at.seconds());
+        let lasts = compile(&a.steps, units)
+            .last()
+            .map_or(0.0, |b| b.at.seconds());
         if lasts > LONGEST + 1e-3 {
             r.push(format!("its steps last {lasts} s, more than {LONGEST}"));
         }
@@ -274,6 +309,17 @@ fn primitive(step: &StepDef, path: &str, at: Place, r: &mut Report<'_>) -> bool 
                 r.push(format!("{path}: a loiter needs an area target"));
             }
             false
+        }
+        StepDef::Pickup { seconds } | StepDef::SetDown { seconds } => {
+            r.between(&field("seconds"), seconds, GROUND_SECONDS);
+            true
+        }
+        StepDef::Drop { seconds, .. } => {
+            r.between(&field("seconds"), seconds, FALL_SECONDS);
+            if line {
+                r.push(format!("{path}: a drop needs an area target"));
+            }
+            true
         }
         StepDef::Repeat { .. } => unreachable!("handled by the caller"),
     }

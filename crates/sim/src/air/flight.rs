@@ -2,7 +2,8 @@
 //! and its pose at any tick, a pure function of it. Times in ticks, speeds in m per tick.
 
 use crate::abilities::Strike;
-use crate::air::path::{approach_distance, plane_path, pose_along};
+use crate::air::run;
+use crate::air::stops::{self, Hover, Stop};
 use crate::content::{Ability, Action, AirframeDef};
 use crate::core::clock::{Duration, TICKS_PER_SECOND, Tick};
 use crate::core::math::{Bounds, Scalar, TAU, Vec2, acos, atan2, cos, sin, vec2};
@@ -12,19 +13,15 @@ use crate::forces::Side;
 pub const ORBIT_SHARE: Scalar = 0.4;
 const LAP_SECONDS: Scalar = 9.0;
 /// A plane whose strike has one bomb flies its run's line in this long, s.
-const LINE_SECONDS: Scalar = 1.5;
-/// A plane keeps flying this long after its strike's last impact, s.
-const LINGER_SECONDS: Scalar = 4.0;
+pub(super) const LINE_SECONDS: Scalar = 1.5;
 /// How far past the map's edge an aircraft still flies (and is drawn), m.
 pub const MARGIN: Scalar = 40.0;
-/// Carriers fly side by side this far apart, m.
-const FORMATION: Scalar = 25.0;
 /// A downed aircraft is this fast at the start of its fall, as a share of its speed, and
 /// slows to half of that by the end.
 const FALL_SPEED: Scalar = 0.7;
 
 #[allow(clippy::cast_precision_loss)]
-const TPS: Scalar = TICKS_PER_SECOND as Scalar;
+pub(super) const TPS: Scalar = TICKS_PER_SECOND as Scalar;
 
 /// The shape of an aircraft's flight.
 #[derive(Clone, Debug, PartialEq)]
@@ -68,6 +65,15 @@ pub enum Flight {
         launched: Tick,
         arrive: Tick,
     },
+    /// A helicopter (plan M22): from `home` to each of its `stops` in turn, then home at
+    /// `speed`.
+    Stops {
+        home: Vec2,
+        stops: Vec<Stop>,
+        launched: Tick,
+        /// m per tick.
+        speed: Scalar,
+    },
     /// Shot down at `since` where it was (`from`, heading `heading`): it glides on, slowing,
     /// until it crashes.
     Falling {
@@ -88,7 +94,7 @@ pub enum Pose {
 }
 
 #[allow(clippy::cast_precision_loss)] // ticks of one battle
-fn ticks(t: Tick) -> Scalar {
+pub(super) fn ticks(t: Tick) -> Scalar {
     t.0 as Scalar
 }
 
@@ -105,7 +111,7 @@ impl Flight {
     ) -> Flight {
         let speed = kind.speed;
         let start = strike.start(ability);
-        let (from, to) = strike.span(ability);
+        let (from, _) = strike.span(ability);
         let home = strike.origin.point_or(off_map(strike.side, from, bounds));
         if kind.airframe == AirframeDef::Missile {
             let first = ability
@@ -118,6 +124,14 @@ impl Flight {
                 to: strike.center(ability),
                 launched: strike.cast,
                 arrive: first,
+            };
+        }
+        if kind.airframe == AirframeDef::Helicopter {
+            return Flight::Stops {
+                home,
+                stops: stops::stops(strike, ability, home),
+                launched: strike.cast,
+                speed: speed / TPS,
             };
         }
         if let Some(station) = ability.station() {
@@ -133,74 +147,7 @@ impl Flight {
                 speed: speed / TPS,
             };
         }
-        // This carrier's impacts: when the first and last fall, and how many.
-        let mut first = None;
-        let mut last = start;
-        let mut n = 0u32;
-        let mut ordinal = 0u16;
-        let mut end = start;
-        for b in &ability.timeline {
-            if let Action::Impact { .. } = b.action {
-                let mine = ability
-                    .carrier
-                    .is_none_or(|c| c.of_impact(ordinal) == carrier);
-                if mine {
-                    first.get_or_insert(start + b.at);
-                    last = start + b.at;
-                    n += 1;
-                }
-                ordinal += 1;
-                end = start + b.at;
-            }
-        }
-        let first = first.unwrap_or(start);
-        let line = (to - from).length();
-        #[allow(clippy::cast_precision_loss)]
-        let (line_ticks, before) = if n <= 1 || last <= first {
-            let t = LINE_SECONDS * TPS;
-            (t, 0.5 * t)
-        } else {
-            let t = n as Scalar * (ticks(last) - ticks(first)) / (n - 1) as Scalar;
-            (t, 0.5 * t / n as Scalar)
-        };
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a tick, ≥ the cast
-        let at_from = Tick((ticks(first) - before).max(ticks(strike.cast)).round() as u32);
-        let run_speed = if line > 1e-3 {
-            line / line_ticks.max(1.0)
-        } else {
-            speed / TPS
-        };
-        // Its run: along the line, or for a point target straight over it from the entry.
-        let (from, to) = if line > 1e-3 {
-            (from, to)
-        } else {
-            let dir = (from - home).normalize_or_zero();
-            let dir = if dir == Vec2::ZERO {
-                vec2(1.0, 0.0)
-            } else {
-                dir
-            };
-            (from, from + dir * 100.0)
-        };
-        // It lines up on its run as far out as it flies in the strike's warning (the
-        // approach's speed is the carrier's: `content::load` checks it).
-        let line_up = speed * ability.warning().seconds();
-        let mut path = plane_path(home, from, to, line_up);
-        let dir = (to - from).normalize_or_zero();
-        let side_step = vec2(-dir.y, dir.x)
-            * ((Scalar::from(carrier) - 0.5 * Scalar::from(count.max(1) - 1)) * FORMATION);
-        for p in &mut path {
-            *p += side_step;
-        }
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let done = end + Duration((LINGER_SECONDS * TPS) as u32);
-        Flight::Run {
-            path,
-            launched: strike.cast,
-            at_from,
-            speed: run_speed,
-            done,
-        }
+        run::launch(strike, ability, home, carrier, count, speed)
     }
 
     /// Where it is at `t`, given its map's bounds (an aircraft past the edge after its run
@@ -217,24 +164,7 @@ impl Flight {
                 if t > *done {
                     return Pose::Done;
                 }
-                let up_to = path.len().saturating_sub(2);
-                let approach = super::path::path_length(path, up_to);
-                let (pos, heading) = if t < *at_from {
-                    let flown = approach_distance(
-                        ticks(t) - ticks(*launched),
-                        ticks(*at_from) - ticks(*launched),
-                        approach,
-                        *speed,
-                    );
-                    pose_along(path, flown, up_to)
-                } else {
-                    let on = approach + (ticks(t) - ticks(*at_from)) * speed;
-                    pose_along(path, on, path.len() - 1)
-                };
-                if t >= *at_from && !inside(pos, bounds) {
-                    return Pose::Done;
-                }
-                Pose::At { pos, heading }
+                run::pose(path, (*launched, *at_from), *speed, t, bounds)
             }
             Flight::Orbit {
                 home,
@@ -283,6 +213,12 @@ impl Flight {
                     heading: atan2(to.y - from.y, to.x - from.x),
                 }
             }
+            Flight::Stops {
+                home,
+                stops,
+                launched,
+                speed,
+            } => stops::pose(*home, stops, *launched, *speed, t),
             Flight::Falling {
                 since,
                 from,
@@ -359,7 +295,7 @@ fn join_angle(center: Vec2, radius: Scalar, home: Vec2) -> Scalar {
 }
 
 /// Whether `p` is on the map or within `MARGIN` of it.
-fn inside(p: Vec2, b: Bounds) -> bool {
+pub(super) fn inside(p: Vec2, b: Bounds) -> bool {
     p.x >= -MARGIN && p.y >= -MARGIN && p.x <= b.width + MARGIN && p.y <= b.height + MARGIN
 }
 
@@ -373,6 +309,25 @@ fn off_map(side: Side, at: Vec2, b: Bounds) -> Vec2 {
 }
 
 impl Flight {
+    /// A helicopter's flight home from `pos`, where it is now; any other flight as it was.
+    #[must_use]
+    pub fn recalled(self, now: Tick, pos: Vec2) -> Flight {
+        match self {
+            Flight::Stops { home, speed, .. } => Flight::Stops {
+                home,
+                stops: vec![Stop {
+                    at: pos,
+                    arrive: now,
+                    leave: now,
+                    hover: Hover::Down,
+                }],
+                launched: now,
+                speed,
+            },
+            other => other,
+        }
+    }
+
     /// The flight of an aircraft shot down at `now`, where it is.
     pub fn downed(now: Tick, pos: Vec2, heading: Scalar, speed: Scalar) -> Flight {
         Flight::Falling {

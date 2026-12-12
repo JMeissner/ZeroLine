@@ -9,8 +9,9 @@ use crate::combat::Combat;
 use crate::content::Content;
 use crate::core::clock::Tick;
 use crate::core::events::{
-    AirHit, Broke, Build, Cast, Clear, Collapse, Death, Demolish, Deploy, EventQueue, Explosion,
-    Fired, Hit, Launch, MapChanged, MineSpent, StartAssault, Withdraw, Work,
+    AirHit, Boarded, Broke, Build, Cast, Clear, Collapse, Death, Demolish, Deploy, Embark,
+    EventQueue, Explosion, Fired, Handling, Hit, Landing, Launch, MapChanged, MineSpent,
+    StartAssault, Withdraw, Work,
 };
 use crate::core::rng::Rng;
 use crate::core::spatial::SpatialHash;
@@ -97,6 +98,15 @@ pub struct Events {
     pub cast: EventQueue<Cast>,
     /// Strikes with a carrier started this tick (`abilities::run`), for `air::fly`.
     pub launches: EventQueue<Launch>,
+    /// What lifts ask of their helicopters this tick (`abilities::run`), for `air::fly`.
+    pub handling: EventQueue<Handling>,
+    /// Lifted squads that board this tick (`abilities::run`), for `forces::embark`.
+    pub embarks: EventQueue<Embark>,
+    /// Squads taken off the map this tick (`forces::embark`), for `air::load`.
+    pub boarded: EventQueue<Boarded>,
+    /// Soldiers coming out of the air this tick (`abilities::run`, `air::fly`), for
+    /// `forces::land`.
+    pub landings: EventQueue<Landing>,
     /// Shots at aircraft this tick (`combat::fire`), for `air::apply_hits`.
     pub air_hits: EventQueue<AirHit>,
     pub map_changed: EventQueue<MapChanged>,

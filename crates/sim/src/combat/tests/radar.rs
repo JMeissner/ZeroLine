@@ -67,6 +67,7 @@ fn aircraft(
             speed: 1.0,
         },
         duty: crate::air::Duty::Carry,
+        cargo: crate::air::Cargo::Empty,
     })
 }
 

@@ -130,6 +130,8 @@ impl CommanderView<'_> {
                 let reach = match def.target {
                     TargetDef::Area { radius } => radius,
                     TargetDef::Line { width, .. } => width / 2.0,
+                    // A helicopter moving a squad strikes nobody.
+                    TargetDef::Lift { .. } => return None,
                 } + FELT;
                 soldiers
                     .iter()

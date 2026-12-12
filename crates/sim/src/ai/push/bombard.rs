@@ -185,29 +185,11 @@ mod tests {
         casts.push(Cast {
             side: Side::Attacker,
             ability: tuning(&w).ability,
-            target: Target::Point { at: at(50.0, 20.0) },
+            target: crate::abilities::Aimed::Point { at: at(50.0, 20.0) },
             reload: crate::abilities::Reload::Asset(gun),
             origin: crate::abilities::Origin::Overhead,
         });
-        crate::abilities::run(
-            &mut w.abilities,
-            &mut w.effects,
-            &w.content,
-            w.map.structures(),
-            &w.air,
-            &crate::abilities::Sighting {
-                forces: &w.forces,
-                vision: &w.vision,
-                content: &w.content,
-            },
-            0.0,
-            Tick(0),
-            &casts,
-            &mut w.rng,
-            &mut EventQueue::default(),
-            &mut EventQueue::default(),
-            &mut EventQueue::default(),
-        );
+        crate::testing::run_abilities(&mut w, Tick(0), 0.0, &casts);
         assert_eq!(aim(&w), None);
         w.clock = Tick(65 * 20);
         assert_eq!(aim(&w), Some(at(50.0, 20.0)));

@@ -110,14 +110,16 @@ pub enum Layout {
     Line { from: Cell, to: Cell },
 }
 
-/// Where an ability is aimed: a point (an area ability) or a line (a start and a point it
-/// heads toward; the length is the ability's).
+/// Where an ability is aimed: a point (an area ability), a line (a start and a point it
+/// heads toward; the length is the ability's), or a lift (an own squad, and the spot to fly it
+/// to; plan M22).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 #[cfg_attr(feature = "ts", derive(tsify::Tsify))]
 pub enum Target {
     Point { at: Vec2 },
     Line { from: Vec2, toward: Vec2 },
+    Lift { squad: SquadRef, to: Vec2 },
 }
 
 /// Where a squad is sent.

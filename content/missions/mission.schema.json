@@ -856,6 +856,13 @@
             }
           ]
         },
+        "paratroopers": {
+          "description": "The unit its paratroopers are (plan M22): soldiers on foot. Left out: the unit the\nability drops.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "use": {
           "description": "Ability ids, in the order the ability bar shows them.",
           "type": "array",

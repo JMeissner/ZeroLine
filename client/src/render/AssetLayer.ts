@@ -16,8 +16,9 @@ import {
 import { dotLook } from './dots';
 import { gunShells, recoil } from './guns';
 import type { Frame, FrameTime, Layer } from './Layer';
-import { AMMO_FULL, AMMO_SPENT, GUN_PIT, PAD, PAD_EDGE, PAD_MARK, RELOAD_RING, SANDBAGS, SANDBAGS_EDGE, SIDE_TINT, SITE } from './palette';
-import { BARREL, EDGE, droneArt, FRONT_BAND, hullArt, MARGIN_PX, TURRET_PIVOT_PX, turretArt } from './unitArt';
+import { AMMO_FULL, AMMO_SPENT, GUN_PIT, NET, NET_EDGE, PAD, PAD_EDGE, PAD_MARK, RELOAD_RING, SANDBAGS, SANDBAGS_EDGE, SIDE_TINT, SITE } from './palette';
+import { droneArt } from './aircraftArt';
+import { BARREL, EDGE, FRONT_BAND, hullArt, MARGIN_PX, TURRET_PIVOT_PX, turretArt } from './unitArt';
 import type { HullLook, TurretLook } from './unitLooks';
 import { HULL_PX, TURRET_RING_PX } from './vehicles';
 
@@ -56,7 +57,8 @@ type GunState = { bearing: number; shotMs: number };
  * recoiling as each shell leaves it; a drone station's truck by its concrete pad, its drone
  * parked on the landing ring while it's home; an air control post's command vehicle, with
  * its dish and mast, in its ring of sandbags; an air search radar's trailer with its wide bar
- * antenna sweeping slowly round (plan M19). A site engineers are building shows faint,
+ * antenna sweeping slowly round (plan M19); a helipad's square pad with its circle and H, its
+ * side's color round the rim, and a camouflage-net tent beside it (plan M22). A site engineers are building shows faint,
  * firmer as it's built, inside its outline. The viewer's own show their reload as a ring
  * that empties and a pip per round left; one with no rounds left is drawn faded. Before it
  * fires, each faces the middle of the map.
@@ -147,7 +149,7 @@ export class AssetLayer implements Layer {
     d.root.alpha = alpha;
     d.turret.visible = false;
     d.drone.visible = false;
-    d.body.visible = building !== 'tower';
+    d.body.visible = building !== 'tower' && building !== 'helipad';
     if (site) {
       const cs = this.map.cellSize;
       ground.rect(s.area.x * cs, s.area.y * cs, s.area.width * cs, s.area.height * cs).stroke({ width: 0.3, color: SITE, alpha: 0.7 });
@@ -213,6 +215,9 @@ export class AssetLayer implements Layer {
         d.turret.visible = true;
         break;
       }
+      case 'helipad':
+        this.helipad(ground, s, at, facing, tint, groundAlpha);
+        break;
       case 'tower': {
         // From above: its four legs splayed to the footprint's corners, the cabin on top, and
         // the cross of its roof.
@@ -232,6 +237,28 @@ export class AssetLayer implements Layer {
         break;
       }
     }
+  }
+
+  /** A helipad: its square pad, the rim in its side's color, the circle and the H; and the net
+   * tent behind it, away from the way it faces, its poles and ridge showing through. */
+  private helipad(g: Graphics, s: StructureView, at: Vec2, facing: number, tint: number, alpha: number): void {
+    const { ring, h, tent } = BUILDING_M.helipad;
+    const cs = this.map.cellSize;
+    const [x, y, w, d] = [s.area.x * cs, s.area.y * cs, s.area.width * cs, s.area.height * cs];
+    // The tent stands on the side of the pad away from the fight: left or right, whole.
+    const back = Math.cos(facing) >= 0 ? -1 : 1;
+    const tx = at.x + back * (w / 2 + tent.gap + tent.width / 2);
+    g.rect(tx - tent.width / 2, at.y - tent.length / 2, tent.width, tent.length).fill({ color: NET, alpha }).stroke({ width: 0.2, color: NET_EDGE, alpha });
+    for (let i = 1; i < 6; i++) {
+      const ny = at.y - tent.length / 2 + (i * tent.length) / 6;
+      g.moveTo(tx - tent.width / 2, ny).lineTo(tx + tent.width / 2, ny - 0.5);
+    }
+    g.moveTo(tx, at.y - tent.length / 2).lineTo(tx, at.y + tent.length / 2).stroke({ width: 0.12, color: NET_EDGE, alpha });
+    g.rect(x + 0.25, y + 0.25, w - 0.5, d - 0.5).fill({ color: PAD, alpha }).stroke({ width: 0.5, color: tint, alpha });
+    g.circle(at.x, at.y, ring).stroke({ width: 0.4, color: PAD_MARK, alpha });
+    g.moveTo(at.x - h.x, at.y - h.y).lineTo(at.x - h.x, at.y + h.y);
+    g.moveTo(at.x + h.x, at.y - h.y).lineTo(at.x + h.x, at.y + h.y);
+    g.moveTo(at.x - h.x, at.y).lineTo(at.x + h.x, at.y).stroke({ width: 0.55, color: PAD_MARK, alpha });
   }
 
   /** A ring of sandbags round `at`, open at the back of `facing`; a gun's with its pit dug

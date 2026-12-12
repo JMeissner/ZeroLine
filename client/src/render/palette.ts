@@ -115,6 +115,9 @@ export const GUN_PIT = 0x8c7a5c;
 export const PAD = 0xc9c5b8;
 export const PAD_EDGE = 0x8a867a;
 export const PAD_MARK = 0xf4f1e6;
+/** A camouflage net over a tent. */
+export const NET = 0x7f8a62;
+export const NET_EDGE = 0x57603f;
 export const RELOAD_RING = 0xe8b440;
 export const AMMO_FULL = 0x2a2a26;
 export const AMMO_SPENT = 0xd8d2bc;

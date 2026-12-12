@@ -76,5 +76,11 @@
     "effect": { "kind": "ground", "ground": "post", "hp": 250 },
     "radar": { "range": 2500 },
     "work": 40,
-    "role": "Tracks enemy aircraft far out. Your AA sees them coming, and SAM batteries in its range fire to full range." }
+    "role": "Tracks enemy aircraft far out. Your AA sees them coming, and SAM batteries in its range fire to full range." },
+  { "id": "helipad", "name": "Helipad", "cost": 150,
+    "shape": { "kind": "fixed", "width": 5, "height": 5 },
+    "on": ["open", "road", "hill"],
+    "effect": { "kind": "ground", "ground": "post", "hp": 300 },
+    "work": 40,
+    "role": "Home of the gunship and the transport helicopter. They fly low: machine guns can bring them down, and AA will." }
 ]

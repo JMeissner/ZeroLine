@@ -15,6 +15,12 @@
     { "id": "fighter", "name": "Fighter", "speed": 220, "altitude": 1800, "health": 250,
       "crash": { "radius": 10, "damage": 120, "suppression": 1.0 }, "weapon": "aam" },
     { "id": "loitering_munition", "name": "Loitering munition", "speed": 45, "altitude": 300,
-      "health": 30 }
+      "health": 30 },
+    { "id": "gunship", "name": "Gunship", "speed": 70, "altitude": 150, "health": 240, "airframe": "helicopter",
+      "crash": { "radius": 8, "damage": 120, "suppression": 1.0 }, "weapon": "gunship_cannon" },
+    { "id": "transport_helicopter", "name": "Transport helicopter", "speed": 60, "altitude": 120, "health": 220,
+      "airframe": "helicopter", "crash": { "radius": 10, "damage": 120, "suppression": 1.0 }, "seats": 12 },
+    { "id": "transport_plane", "name": "Transport plane", "speed": 100, "altitude": 450, "health": 400,
+      "crash": { "radius": 14, "damage": 180, "suppression": 1.0 } }
   ]
 }

@@ -2,7 +2,7 @@
 // snapshot and the events since the last one, for the player's side. `holds` decides a
 // step's facts and `matches` whether a command is the one a step asks for; both pure.
 import type { Grid } from '../../bridge/mapGrid';
-import type { CellArea, Command, Layout, MapDef, Order, TickEvents, Vec2, ZoneRef } from '../../bridge/protocol';
+import type { CellArea, Command, Layout, MapDef, Order, Target, TickEvents, Vec2, ZoneRef } from '../../bridge/protocol';
 import { type IntelView, type Phase, Side, type Snapshot, type SquadStatus } from '../../bridge/snapshot';
 import type { SquadRef } from '../../bridge/protocol';
 import { sectorAt } from '../strikeText';
@@ -135,10 +135,22 @@ export function matches(match: OrderMatch, command: Command, facts: TutorialFact
     case 'startAssault':
       return order.kind === 'startAssault';
     case 'useAbility':
-      return order.kind === 'useAbility' && order.ability === match.ability && inPlace(match.in, order.target.kind === 'point' ? order.target.at : order.target.from);
+      return order.kind === 'useAbility' && order.ability === match.ability && inPlace(match.in, aimedAt(order.target));
     case 'advance':
     case 'assault':
       return (order.kind === match.kind || (order.kind === 'relocate' && order.approach === match.kind)) && inPlace(match.in, order.to);
+  }
+}
+
+/** Where an ability is aimed: its point, its line's start, or the spot a lift flies to. */
+function aimedAt(target: Target): Vec2 {
+  switch (target.kind) {
+    case 'point':
+      return target.at;
+    case 'line':
+      return target.from;
+    case 'lift':
+      return target.to;
   }
 }
 

@@ -3,7 +3,7 @@ import { lineCells } from '../bridge/lines';
 import type { Catalog, Cell, CellArea, MapDef, Vec2 } from '../bridge/protocol';
 import { sameRef, type StructureView } from '../bridge/snapshot';
 import type { Frame, Layer } from './Layer';
-import { buildingOf } from './assets';
+import { type Building, buildingOf } from './assets';
 import {
   AT_MINES,
   MINES,
@@ -42,12 +42,12 @@ const WIRE_LOOP = 0.6;
 const WIRE_WIDTH = 0.7;
 
 /** How a structure is drawn, by its catalog id. */
-export type StructureLook = 'sandbags' | 'roadblock' | 'trench' | 'teeth' | 'wire' | 'mines' | 'atMines' | 'gun' | 'station' | 'post' | 'tower' | 'radar';
+export type StructureLook = 'sandbags' | 'roadblock' | 'trench' | 'teeth' | 'wire' | 'mines' | 'atMines' | Building;
 type FieldLook = Extract<StructureLook, 'mines' | 'atMines'>;
-type BuildingLook = Extract<StructureLook, 'gun' | 'station' | 'post' | 'tower' | 'radar'>;
+const BUILDINGS: ReadonlySet<StructureLook> = new Set<Building>(['gun', 'station', 'post', 'tower', 'radar', 'helipad']);
 
-function isBuilding(look: StructureLook): look is BuildingLook {
-  return look === 'gun' || look === 'station' || look === 'post' || look === 'tower' || look === 'radar';
+function isBuilding(look: StructureLook): look is Building {
+  return BUILDINGS.has(look);
 }
 
 export function lookOf(id: string | undefined): StructureLook {
@@ -179,7 +179,7 @@ export class StructureLayer implements Layer {
 
   /** A line structure in its look, from `a` to `b` (cell centres on its line, m); `caps`:
    * whether each end is the end of the whole line (a trench rounds it off). */
-  private drawLine(g: Graphics, look: Exclude<StructureLook, FieldLook | BuildingLook>, a: Vec2, b: Vec2, caps: [boolean, boolean]): void {
+  private drawLine(g: Graphics, look: Exclude<StructureLook, FieldLook | Building>, a: Vec2, b: Vec2, caps: [boolean, boolean]): void {
     const cs = this.map.cellSize;
     switch (look) {
       case 'sandbags': {

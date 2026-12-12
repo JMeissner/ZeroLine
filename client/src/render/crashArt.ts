@@ -1,25 +1,30 @@
 // A downed aircraft's wreck, broken apart (plan M19): its body with pieces missing, and 2–3
 // of them lying a few meters off, in one texture per look and variant. The bomber: a wing
 // gone and its cockpit bent askew, the wing and a wheel nearby. The drone: one wing and its
-// tail broken off beside it. Each variant lays the pieces out differently (the second is the
+// tail broken off beside it. The helicopter (plan M22): its body burnt open, the tail boom
+// snapped off beside it and its rotor's blades thrown about. Each variant lays the pieces out differently (the second is the
 // first mirrored), so two wrecks don't look the same. The geometry is pure, so it's tested
 // without Pixi; `crashArt` draws it.
 import { Graphics, Rectangle } from 'pixi.js';
 import type { AircraftLook } from './aircraft';
 import type { Art } from './unitArt';
 
-/** The wrecks a crash leaves: a jet's (the bomber's and the attack jet's), or a drone's. */
-export type CrashLook = 'bomber' | 'drone';
+/** The wrecks a crash leaves: a plane's, a drone's, or a helicopter's. */
+export type CrashLook = 'bomber' | 'drone' | 'helicopter';
 
-/** The wreck an aircraft drawn as `look` leaves: a jet's (the AWACS and the fighter too), a
- * drone's, or none for a missile or a loitering munition (it just breaks up). */
+/** The wreck an aircraft drawn as `look` leaves: a plane's (a jet, the AWACS, the transport
+ * plane), a drone's, a helicopter's, or none for a missile or a loitering munition (it just breaks up). */
 export function crashLookOf(look: AircraftLook): CrashLook | undefined {
   switch (look) {
     case 'bomber':
     case 'attack':
     case 'awacs':
     case 'fighter':
+    case 'cargo':
       return 'bomber';
+    case 'gunship':
+    case 'transport':
+      return 'helicopter';
     case 'drone':
       return 'drone';
     case 'missile':
@@ -47,7 +52,7 @@ export function crashVariant(at: { x: number; y: number }): number {
 /** `look`'s wreck in variant `variant` (taken modulo the variants). */
 export function crashShape(look: CrashLook, variant: number): CrashShape {
   const v = ((variant % CRASH_VARIANTS) + CRASH_VARIANTS) % CRASH_VARIANTS;
-  const shape = look === 'bomber' ? bomber(v === 2) : drone(v === 2);
+  const shape = SHAPES[look](v === 2);
   return v === 1 ? { box: shape.box, pieces: shape.pieces.map((p) => ({ ...p, poly: mirror(p.poly, shape.box) })) } : shape;
 }
 
@@ -103,6 +108,32 @@ function drone(apart: boolean): CrashShape {
   }
   return { box: 22, pieces };
 }
+
+/** A helicopter in `gunshipArt`'s 40-unit box, broken: its body split open at the cabin, the
+ * boom snapped off beside it, three blades of its rotor and a shard thrown about. */
+function helicopter(apart: boolean): CrashShape {
+  const boom = [15, 18.6, 13.4, 19.6, 15, 20.3, 13.8, 21.4, 2, 20.8, 1, 23.5, 0, 23.5, 0.6, 19.2];
+  const blade = [0, 0, 13, 0.3, 13, 1.5, 0, 1.6];
+  const shard = [0, 0, 3, 1, 1.2, 2.8];
+  const lay = apart ? { boom: 0.8, blades: [0.5, 2.4, -1.2] } : { boom: -0.55, blades: [-0.3, 1.5, 3.4] };
+  const around = [
+    [25, 6],
+    [8, 31],
+    [27, 31],
+  ] as const;
+  return {
+    box: 40,
+    pieces: [
+      { poly: [36, 20, 34, 17.6, 29, 16.4, 25, 17.2, 23.6, 15.8, 19, 16.4, 16.2, 18.4, 17.4, 20.2, 16, 22, 20, 23.4, 24.4, 22.6, 26, 24, 33, 22.8], dark: false },
+      { poly: [30, 18.4, 25, 18, 21, 19.2, 22, 21.6, 27, 21.4], dark: true },
+      { poly: turn(boom, lay.boom, 8, 20, 0, apart ? 7 : -5), dark: false },
+      ...around.map(([x, y], i) => ({ poly: turn(blade, lay.blades[i]!, 6.5, 0.8, x - 6.5, y - 0.8), dark: true })),
+      { poly: turn(shard, apart ? 1.4 : 0.4, 1.5, 1.4, 33, apart ? 8 : 29), dark: true },
+    ],
+  };
+}
+
+const SHAPES: Record<CrashLook, (apart: boolean) => CrashShape> = { bomber, drone, helicopter };
 
 /** `poly` turned by `angle` (rad) about (`cx`, `cy`), then moved by (`dx`, `dy`). */
 function turn(poly: readonly number[], angle: number, cx: number, cy: number, dx: number, dy: number): number[] {

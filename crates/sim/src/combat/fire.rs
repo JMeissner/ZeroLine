@@ -1,10 +1,7 @@
 //! Firing: each soldier aims at a member of one of his squad's candidate squads and fires
-//! when his weapon is ready. Every shot is a `Hit` (0 damage on a miss), a `Fired` (his
-//! muzzle flash, for `vision`) and a `Shot`; a shell that bursts is also an `Explosion`, at
-//! its target on a hit and within the weapon's `scatter` of it on a miss. The
-//! target's cover (plus `proneCover` if he's pinned, and his shield if he's an emplaced gun
-//! and the shot comes from in front of it) lowers both the hit chance and the suppression the
-//! shot causes.
+//! when his weapon is ready. Every shot is one of `shot`'s (a `Hit`, a `Shot` and, for a shell
+//! that bursts, an `Explosion`; the target's cover counts there) and a `Fired` (his muzzle
+//! flash, for `vision`).
 //!
 //! A lobbed shell (`Trajectory::Arc`) needs no line of fire and no cover counts against it:
 //! it's a `Shell` that lands where it was aimed (off it on a miss) after its flight. A mortar
@@ -18,11 +15,12 @@ use crate::combat::Shell;
 use crate::combat::anti_air;
 use crate::combat::hit_chance::hit_chance;
 use crate::combat::salvos::{self, Launcher};
+use crate::combat::shot::{self, Shot, ShotOut};
 use crate::combat::targets::range_bonus;
 use crate::combat::{Aim, Combat};
 use crate::content::{Content, Crew, Picks, Trajectory, Unit, Weapon};
 use crate::core::clock::{Duration, Tick};
-use crate::core::events::{AirHit, Blast, BlastArea, Cause, EventQueue, Explosion, Fired, Hit};
+use crate::core::events::{AirHit, EventQueue, Explosion, Fired, Hit};
 use crate::core::ids::AgentId;
 use crate::core::math::{Scalar, Vec2};
 use crate::core::rng::Rng;
@@ -330,70 +328,23 @@ fn shoot(
     if let Trajectory::Arc { flight, .. } = weapon.trajectory {
         return lob(f, out, id, me, target, distance, flight);
     }
-    let rules = f.content.combat();
-    let t = f.forces.agents.get(target).expect("validated target");
-    let mut cover = f
-        .map
-        .ground_kind_at(t.pos)
-        .map_or(0.0, |k| rules.cover(k, weapon.calibre));
-    if rules.pinned(t.suppression) {
-        cover += rules.suppression.prone_cover;
-    }
-    if let Some(them) = f.forces.squads.get(t.squad) {
-        cover += f
-            .content
-            .unit(them.unit)
-            .mobility
-            .shield(t.heading, me.pos - t.pos);
-    }
-    let p = hit_chance(weapon, distance, cover, me.suppression, me.moving(), rules);
-    let hit = out.rng.chance(p);
-    // Cover is harder to hit and harder to rattle: walls and trees stop the near misses
-    // too (and a ford, exposed, rattles more).
-    out.hits.push(Hit {
-        target,
-        source: Cause::Weapon {
-            weapon: weapon_id.0,
-        },
-        damage: if hit { weapon.damage } else { 0.0 },
-        suppression: weapon.suppression * (1.0 - cover).max(0.0),
-    });
     let side = f.forces.squads.get(me.squad).expect("live squad").side;
-    out.fired.push(Fired { side, at: me.pos });
-    // A shell bursts where it lands: at the target, or off it on a miss (only weapons that
-    // burst draw for that, so the others' rolls are as they were).
-    let lands = match weapon.blast {
-        Some(b) => {
-            let at = if hit {
-                t.pos
-            } else {
-                let off = Vec2::from_angle(out.rng.angle()) * out.rng.range_f32(0.0, b.scatter);
-                t.pos + off
-            };
-            out.explosions.push(Explosion {
-                area: BlastArea::Circle {
-                    at,
-                    radius: b.radius,
-                },
-                damage: b.damage,
-                suppression: b.suppression,
-                structure_damage: 0.0,
-                from: Blast::Weapon {
-                    weapon: weapon_id.0,
-                    side,
-                },
-            });
-            at
-        }
-        None => t.pos,
-    };
-    out.events.push(PresentationEvent::Shot {
-        from: me.pos,
-        to: lands,
-        weapon: weapon_id.0,
+    let shot = Shot {
         side,
-        hit,
-    });
+        weapon: weapon_id,
+        from: me.pos,
+        distance,
+        suppression: me.suppression,
+        moving: me.moving(),
+    };
+    let mut shot_out = ShotOut {
+        rng: out.rng,
+        hits: out.hits,
+        explosions: out.explosions,
+        events: out.events,
+    };
+    shot::shoot(&shot, target, f.forces, f.map, f.content, &mut shot_out);
+    out.fired.push(Fired { side, at: me.pos });
     Aim::Engaging {
         target,
         next_shot: next_shot(f, out, id, me, weapon),

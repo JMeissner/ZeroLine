@@ -6,10 +6,10 @@
 
 use crate::content::Content;
 use crate::content::defs::{
-    AbilityLook, AmmoDef, ApproachDef, ImpactPlace, Quarry, ReachDef, StepDef, TargetDef,
+    AbilityLook, AmmoDef, ApproachDef, ImpactPlace, Quarry, ReachDef, StepDef, TargetDef, UnitDef,
 };
 use crate::core::clock::Duration;
-use crate::core::ids::{AbilityDefId, StructureDefId};
+use crate::core::ids::{AbilityDefId, StructureDefId, UnitDefId};
 use crate::core::math::{Scalar, Vec2};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -103,7 +103,10 @@ impl Ability {
             let (radius, lasts) = match b.action {
                 Action::Reveal { radius, lasts, .. } => (radius, lasts),
                 Action::Patrol { lasts } | Action::Loiter { lasts } => (self.reach(), lasts),
-                Action::Impact { .. } => return None,
+                Action::Impact { .. }
+                | Action::Pickup { .. }
+                | Action::SetDown { .. }
+                | Action::Drop { .. } => return None,
             };
             Some(Station {
                 at: b.at,
@@ -127,10 +130,27 @@ impl Ability {
             .any(|b| matches!(b.action, Action::Patrol { .. }))
     }
 
-    /// How far the target reaches from its point: an area's radius, half a line's length.
+    /// Its pickup beat, if it lifts a squad (plan M22): its index in the timeline.
+    pub fn pickup(&self) -> Option<usize> {
+        self.timeline
+            .iter()
+            .position(|b| matches!(b.action, Action::Pickup { .. }))
+    }
+
+    /// How fast its aircraft flies in, m/s: none for one that comes from overhead, or that's
+    /// there in a fixed time (a drone).
+    pub fn flies_in(&self) -> Option<Scalar> {
+        match self.approach {
+            ApproachDef::AirEntry { speed } | ApproachDef::Takeoff { speed } => Some(speed),
+            ApproachDef::None | ApproachDef::Asset => None,
+        }
+    }
+
+    /// How far the target reaches from its point: an area's radius, half a line's length, how
+    /// close to its pickup a squad must be.
     pub fn reach(&self) -> Scalar {
         match self.target {
-            TargetDef::Area { radius } => radius,
+            TargetDef::Area { radius } | TargetDef::Lift { radius } => radius,
             TargetDef::Line { length, .. } => length / 2.0,
         }
     }
@@ -174,16 +194,26 @@ pub enum Action {
         lasts: Duration,
         only: Quarry,
     },
-    /// The carriers fire at enemy aircraft over the target for `lasts` (plan M21). The beat
-    /// itself does nothing: the aircraft's duty does.
+    /// The carriers fire at the enemy over the target, or on the ground there, for `lasts`
+    /// (plans M21, M22). The beat itself does nothing: the aircraft's duty does.
     Patrol { lasts: Duration },
     /// The carrier looks for a vehicle to dive on for up to `lasts` (plan M21). The beats
     /// after it count from the dive's end; compiled, they come `lasts` after it.
     Loiter { lasts: Duration },
+    /// The squad of a lift boards now, the helicopter having been on the ground for `waits`
+    /// (plan M22). The beats after it also wait for the flight to the spot
+    /// (`Strike::beat_at`).
+    Pickup { waits: Duration },
+    /// The lifted squad is out now, the helicopter having been on the ground for `waits`
+    /// (plan M22).
+    SetDown { waits: Duration },
+    /// A squad of `unit` jumps now, and lands after `falls` (plan M22).
+    Drop { unit: UnitDefId, falls: Duration },
 }
 
-/// Unrolls `steps` into beats, sorted by time. The steps must be valid.
-pub fn compile(steps: &[StepDef]) -> Vec<Beat> {
+/// Unrolls `steps` into beats, sorted by time. The steps must be valid (an unknown unit
+/// compiles to the first of `units`).
+pub fn compile(steps: &[StepDef], units: &[UnitDef]) -> Vec<Beat> {
     let mut beats = Vec::new();
     let mut at = Duration(0);
     for step in steps {
@@ -210,6 +240,27 @@ pub fn compile(steps: &[StepDef]) -> Vec<Beat> {
                     },
                 });
                 at = at + Duration::from_seconds(*seconds);
+            }
+            // These come at the end of their wait: the squad is aboard (or out) then.
+            StepDef::Pickup { seconds } | StepDef::SetDown { seconds } => {
+                let waits = Duration::from_seconds(*seconds);
+                at = at + waits;
+                let action = if matches!(step, StepDef::Pickup { .. }) {
+                    Action::Pickup { waits }
+                } else {
+                    Action::SetDown { waits }
+                };
+                beats.push(Beat { at, action });
+            }
+            StepDef::Drop { unit, seconds } => {
+                let unit = units.iter().position(|u| u.id == *unit).unwrap_or(0);
+                beats.push(Beat {
+                    at,
+                    action: Action::Drop {
+                        unit: UnitDefId(u16::try_from(unit).unwrap_or(0)),
+                        falls: Duration::from_seconds(*seconds),
+                    },
+                });
             }
             other => beats.extend(action(other, 0, 1).map(|action| Beat { at, action })),
         }
@@ -255,7 +306,11 @@ fn action(step: &StepDef, index: u16, of: u16) -> Option<Action> {
         StepDef::Loiter { seconds } => Some(Action::Loiter {
             lasts: Duration::from_seconds(seconds),
         }),
-        StepDef::Delay { .. } | StepDef::Repeat { .. } => None,
+        StepDef::Delay { .. }
+        | StepDef::Repeat { .. }
+        | StepDef::Pickup { .. }
+        | StepDef::SetDown { .. }
+        | StepDef::Drop { .. } => None,
     }
 }
 

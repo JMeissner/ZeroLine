@@ -1,15 +1,15 @@
 //! The commander's drone and air strike on the two-axis map.
 
+use crate::abilities::Aimed;
 use crate::ai::scenario::{NORTH, SECOND, SOUTH, world};
 use crate::content::{BombardDef, ContentDef, DroneDef};
 use crate::forces::{Side, SquadOrder};
-use crate::orders::Target;
 use crate::output::PresentationEvent;
 use crate::testing::{at, step};
 use crate::world::World;
 
 /// The attacker's strikes called within `ticks`: the ability's id and its target.
-fn strikes(w: &mut World, ticks: u32) -> Vec<(String, Target)> {
+fn strikes(w: &mut World, ticks: u32) -> Vec<(String, Aimed)> {
     let mut out = Vec::new();
     for _ in 0..ticks {
         let called = step(w, &[]).events.iter().any(|e| {
@@ -54,7 +54,7 @@ fn the_drone_looks_at_a_crossing_it_has_never_seen() {
         .build();
     let cast = strikes(&mut w, 3 * SECOND);
     assert_eq!(cast.len(), 1, "{cast:?}");
-    let (id, Target::Point { at }) = &cast[0] else {
+    let (id, Aimed::Point { at }) = &cast[0] else {
         panic!("{cast:?}");
     };
     assert_eq!(id, "recon_drone");
@@ -94,7 +94,7 @@ fn the_air_strike_runs_along_what_it_sees_in_its_target_from_its_own_side() {
         )
         .build();
     let cast = strikes(&mut w, 200 * SECOND);
-    let Some((id, Target::Line { from, toward })) = cast.first() else {
+    let Some((id, Aimed::Line { from, toward })) = cast.first() else {
         panic!("{cast:?}");
     };
     assert_eq!(id, "air_strike");

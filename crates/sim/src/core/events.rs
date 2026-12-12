@@ -7,15 +7,16 @@
 
 use serde::Serialize;
 
+use crate::abilities::Aimed;
+use crate::core::clock::Duration;
 use crate::core::grid::CellRect;
 use crate::core::ids::{
-    AbilityDefId, AgentId, DestructibleId, SquadId, StructureDefId, StructureId, UnitDefId,
-    WeaponDefId,
+    AbilityDefId, AgentId, AircraftId, DestructibleId, SquadId, StructureDefId, StructureId,
+    UnitDefId, WeaponDefId,
 };
 use crate::core::math::{Scalar, Vec2};
-use crate::forces::{Side, SquadOrder};
+use crate::forces::{Rider, Side, SquadOrder};
 use crate::map::Footprint;
-use crate::orders::Target;
 
 /// The player started the assault. Applied by `mission::start_assault`, the only writer of
 /// the phase.
@@ -213,7 +214,7 @@ pub struct Broke {
 pub struct Cast {
     pub side: Side,
     pub ability: AbilityDefId,
-    pub target: Target,
+    pub target: Aimed,
     /// Where the reload goes: the side's cooldown, or the asset that fired.
     pub reload: crate::abilities::Reload,
     /// Where the strike comes from.
@@ -224,6 +225,61 @@ pub struct Cast {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Launch {
     pub strike: crate::core::ids::StrikeId,
+}
+
+/// A lift's squad boards `aircraft` this tick (`abilities::run`, plan M22): `forces::embark`
+/// takes its soldiers off the map at the end of the tick.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Embark {
+    pub squad: SquadId,
+    pub aircraft: AircraftId,
+}
+
+/// A squad's soldiers are off the map (`forces::embark`): `air::load` puts them aboard.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Boarded {
+    pub squad: SquadId,
+    pub aircraft: AircraftId,
+    pub riders: Vec<Rider>,
+}
+
+/// What a strike asks of its helicopter this tick (`abilities::run`), for `air::fly`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Handling {
+    /// Its squad isn't at the pickup: fly home.
+    Recall { aircraft: AircraftId },
+    /// Let the squad aboard out at `at`.
+    SetDown { aircraft: AircraftId, at: Vec2 },
+}
+
+/// Soldiers who come out of the air this tick, for `forces::land` (plan M22).
+#[derive(Clone, Debug, PartialEq)]
+pub enum Landing {
+    /// A helicopter lets `squad` out at `at` (`air::fly`).
+    SetDown {
+        squad: SquadId,
+        riders: Vec<Rider>,
+        at: Vec2,
+    },
+    /// A helicopter crashed with `squad` aboard (`air::fly`): all are lost.
+    Lost {
+        squad: SquadId,
+        riders: Vec<Rider>,
+        at: Vec2,
+        heading: Scalar,
+        /// What killed them.
+        crash: Blast,
+    },
+    /// A squad of `unit` (unless the mission names another) jumps from a plane over `from`
+    /// (`abilities::run`), and lands `falls` later within `radius` m of `at`.
+    Jump {
+        side: Side,
+        unit: UnitDefId,
+        from: Vec2,
+        at: Vec2,
+        radius: Scalar,
+        falls: Duration,
+    },
 }
 
 /// A shot at an aircraft (`combat::fire`), for `air::apply_hits`: `damage` 0 on a miss.

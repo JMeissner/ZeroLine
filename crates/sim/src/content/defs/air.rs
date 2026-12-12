@@ -41,11 +41,16 @@ pub struct AircraftDef {
     /// What it does to the ground where it crashes; a drone or a missile just breaks up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crash: Option<CrashDef>,
-    /// What it fires at other aircraft (plan M21): a weapon id (`weapons.json`) that targets
-    /// the air. Its `air` block is used as AA's, over the altitude between them.
+    /// What it fires on patrol: a weapon id (`weapons.json`). One that targets the air fires
+    /// at other aircraft (plan M21), its `air` block used as AA's, over the altitude between
+    /// them; one that targets the ground fires at what its side sees there (plan M22).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", tsify(optional))]
     pub weapon: Option<String>,
+    /// How many soldiers it carries (plan M22): a lifted squad must fit.
+    #[serde(default, skip_serializing_if = "no_seats")]
+    #[cfg_attr(feature = "ts", tsify(optional))]
+    pub seats: u32,
 }
 
 /// How an aircraft flies (plan M20).
@@ -59,6 +64,9 @@ pub enum AirframeDef {
     /// Flies straight from its entry onto the strike's middle and is spent there: gone at its
     /// impact, with no crash.
     Missile,
+    /// Flies from its pad to each place it's needed, hovers or lands there, and goes home
+    /// (plan M22).
+    Helicopter,
 }
 
 impl AirframeDef {
@@ -148,6 +156,11 @@ pub struct CarrierDef {
     /// How many fly together; impact *i* is carried by aircraft *i* mod `count`.
     #[serde(default = "one")]
     pub count: u32,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if takes a reference
+fn no_seats(n: &u32) -> bool {
+    *n == 0
 }
 
 fn one() -> u32 {

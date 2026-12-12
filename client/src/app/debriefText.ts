@@ -42,6 +42,9 @@ const NOUN: Record<AbilityLook, string> = {
   sweep: 'radar sweeps',
   loiter: 'loitering munitions',
   fighters: 'fighter patrols',
+  gunship: 'gunship sorties',
+  airlift: 'airlifts',
+  paratroopers: 'paratroop drops',
 };
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];

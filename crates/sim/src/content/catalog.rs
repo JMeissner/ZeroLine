@@ -288,7 +288,7 @@ pub struct CatalogAircraft {
     pub health: Scalar,
     /// How long one shot down falls before it crashes, s (`air.json`'s `fall`).
     pub fall: Scalar,
-    /// A plane, or a missile spent on its impact (plan M20).
+    /// A plane, a missile spent on its impact (plan M20), or a helicopter (plan M22).
     pub airframe: crate::content::AirframeDef,
 }
 
